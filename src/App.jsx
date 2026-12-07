@@ -47,7 +47,6 @@ function FondoAnimadoBarrio({ intenso = false }) {
     <div style={{ position: 'fixed', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
       <style>{ESTILOS_ANIMACION_BARRIO}</style>
 
-      {/* Burbujas subiendo */}
       {burbujas.map((b, i) => (
         <div
           key={i}
@@ -66,7 +65,6 @@ function FondoAnimadoBarrio({ intenso = false }) {
         />
       ))}
 
-      {/* Cajas de envío y bolsas flotantes */}
       <div style={{ position: 'absolute', top: '12%', left: '6%', opacity: intenso ? 0.35 : 0.16, animation: 'flotarCaja 4.5s ease-in-out infinite' }}>
         <Package size={44} color={intenso ? '#ffffff' : '#ea580c'} />
       </div>
@@ -86,6 +84,7 @@ function FondoAnimadoBarrio({ intenso = false }) {
 export default function App() {
   const [session, setSession] = useState(null)
   const [perfil, setPerfil] = useState(null)
+  const [cargandoPerfil, setCargandoPerfil] = useState(false)
   const [vistaActiva, setVistaActiva] = useState('cliente')
   const [modo, setModo] = useState('registro')
   const [rolRegistro, setRolRegistro] = useState('cliente')
@@ -122,13 +121,15 @@ export default function App() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session)
       if (session) cargarPerfil(session.user.id, true)
-      else setPerfil(null)
+      else {
+        setPerfil(null)
+        setCargandoPerfil(false)
+      }
     })
 
     return () => subscription.unsubscribe()
   }, [])
 
-  // Realtime para cambios inmediatos en el perfil del usuario sin recargar
   useEffect(() => {
     if (!session?.user?.id) return
     const canalPerfil = supabase
@@ -144,19 +145,33 @@ export default function App() {
   }, [session?.user?.id])
 
   async function cargarPerfil(userId, ajustarVistaInicial = false) {
-    const { data } = await supabase.from('perfiles').select('*').eq('id', userId).single()
-    if (data) {
-      setPerfil(data)
-      if (ajustarVistaInicial) {
-        if (data.es_tendero) setVistaActiva('tendero')
-        else if (data.es_repartidor) setVistaActiva('repartidor')
-        else setVistaActiva('cliente')
+    setCargandoPerfil(true)
+    try {
+      const { data, error } = await supabase
+        .from('perfiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle()
+
+      if (error) {
+        console.error('Error cargando perfil:', error.message)
       }
+
+      if (data) {
+        setPerfil(data)
+        if (ajustarVistaInicial) {
+          if (data.es_tendero) setVistaActiva('tendero')
+          else if (data.es_repartidor) setVistaActiva('repartidor')
+          else setVistaActiva('cliente')
+        }
+      }
+    } finally {
+      setCargandoPerfil(false)
     }
   }
 
   const subirFachada = async (userId, archivo) => {
-    const extension = archivo.name.split('.').pop()
+    const extension = archivo.name.split('.').pop() || 'jpg'
     const nombreArchivo = `${userId}_${Date.now()}.${extension}`
     const { error: uploadError } = await supabase.storage.from('fachadas').upload(nombreArchivo, archivo)
     if (uploadError) throw uploadError
@@ -174,7 +189,7 @@ export default function App() {
 
       if (rolAActivar === 'tendero') {
         if (!nuevoNombreTienda.trim()) return alert('Escribe el nombre de tu tienda')
-        let fotoUrl = perfil.foto_fachada_url || null
+        let fotoUrl = perfil.foto_fachada_url || ''
         if (fotoTiendaFile) {
           fotoUrl = await subirFachada(perfil.id, fotoTiendaFile)
         }
@@ -229,7 +244,7 @@ export default function App() {
     e.preventDefault()
     setGuardandoCasa(true)
     try {
-      let nuevaFotoUrl = perfil.foto_fachada_url
+      let nuevaFotoUrl = perfil.foto_fachada_url || ''
       if (editFotoCasa) {
         nuevaFotoUrl = await subirFachada(perfil.id, editFotoCasa)
       }
@@ -275,17 +290,60 @@ export default function App() {
 
     setCargando(true)
     try {
-      const { data: authData, error: authError } = await supabase.auth.signUp({ email: form.correo, password: form.clave })
-      if (authError) throw authError
+      const correoLimpio = form.correo.trim().toLowerCase()
+      let userId = null
+      let sesionActiva = null
 
-      const userId = authData.user.id
-      let fotoPublicUrl = null
-      if (fotoArchivo) {
-        fotoPublicUrl = await subirFachada(userId, fotoArchivo)
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email: correoLimpio,
+        password: form.clave
+      })
+
+      if (authError) {
+        // Si el correo ya existía de un registro anterior incompleto, intentamos iniciar sesión y completar su perfil
+        if (authError.message?.toLowerCase().includes('already registered')) {
+          const { data: loginData, error: loginErr } = await supabase.auth.signInWithPassword({
+            email: correoLimpio,
+            password: form.clave
+          })
+          if (loginErr) {
+            throw new Error('Este correo ya está registrado. Entra por la pestaña "Entrar" con tu contraseña.')
+          }
+          userId = loginData.user.id
+          sesionActiva = loginData.session
+        } else {
+          throw authError
+        }
+      } else {
+        userId = authData.user?.id
+        sesionActiva = authData.session
       }
+
+      if (!userId) throw new Error('No se pudo obtener el identificador de usuario.')
+
+      // Si Supabase aún exige confirmar correo, avisamos claramente en lugar de dejar la pantalla colgada
+      if (!sesionActiva) {
+        setMensaje({
+          tipo: 'exito',
+          texto: 'Cuenta creada. Revisa tu correo electrónico para confirmar tu cuenta y luego entra por "Entrar".'
+        })
+        setCargando(false)
+        return
+      }
+
+      let fotoPublicUrl = ''
+      if (fotoArchivo) {
+        try {
+          fotoPublicUrl = await subirFachada(userId, fotoArchivo)
+        } catch (imgErr) {
+          console.warn('No se pudo subir la imagen, continuando sin foto:', imgErr.message)
+          fotoPublicUrl = ''
+        }
+      }
+
       const ahoraIso = new Date().toISOString()
 
-      const { error: dbError } = await supabase.from('perfiles').insert([{
+      const { error: dbError } = await supabase.from('perfiles').upsert([{
         id: userId,
         rol: rolRegistro,
         es_cliente: true,
@@ -297,7 +355,7 @@ export default function App() {
         nombres: form.nombres.trim(),
         apellidos: form.apellidos.trim(),
         cedula: form.cedula.trim(),
-        correo: form.correo.trim(),
+        correo: correoLimpio,
         nombre_tienda: rolRegistro === 'tendero' ? form.nombreTienda.trim() : null,
         direccion_texto: form.direccionTexto.trim(),
         latitud: gps.lat,
@@ -319,9 +377,9 @@ export default function App() {
         }])
       }
 
-      cargarPerfil(userId, true)
+      await cargarPerfil(userId, true)
     } catch (error) {
-      setMensaje({ tipo: 'error', texto: error.message })
+      setMensaje({ tipo: 'error', texto: error.message || 'Ocurrió un error al registrarte.' })
     } finally {
       setCargando(false)
     }
@@ -332,13 +390,29 @@ export default function App() {
     setCargando(true)
     setMensaje({ tipo: '', texto: '' })
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: form.correo, password: form.clave })
+      const { error } = await supabase.auth.signInWithPassword({
+        email: form.correo.trim().toLowerCase(),
+        password: form.clave
+      })
       if (error) throw error
     } catch {
       setMensaje({ tipo: 'error', texto: 'Correo o clave incorrectos.' })
     } finally {
       setCargando(false)
     }
+  }
+
+  // Pantalla de transición mientras carga el perfil (evita pantalla en blanco)
+  if (session && cargandoPerfil && !perfil) {
+    return (
+      <div style={styles.authBg}>
+        <FondoAnimadoBarrio intenso={true} />
+        <div className="anim-card" style={{ ...styles.card, textAlign: 'center', position: 'relative', zIndex: 1 }}>
+          <h2 style={{ margin: '0 0 8px', color: '#0f172a' }}>Entrando a DomiBarrio...</h2>
+          <p style={{ margin: 0, color: '#64748b', fontSize: '14px' }}>Preparando tu tienda y domicilios del barrio</p>
+        </div>
+      </div>
+    )
   }
 
   if (session && perfil) {
@@ -515,7 +589,6 @@ export default function App() {
           </h1>
           <p style={{ color: '#64748b', margin: 0, fontSize: '14px', fontWeight: '500' }}>Tu tienda de confianza en minutos</p>
 
-          {/* Escena animada: Tienda -> Repartidor con caja -> Casa */}
           <div style={styles.escenaBarrio}>
             <div style={styles.nodoEscena}>
               <Store size={18} color="#ea580c" />
