@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from './supabaseClient'
 import {
   Store, Bike, ShoppingBag, MapPin, Camera, LogIn, UserPlus,
-  CheckCircle, Sparkles, Home, X, Save, Package
+  CheckCircle, Sparkles, Home, X, Save, Package, KeyRound, Mail
 } from 'lucide-react'
 import PanelCliente from './PanelCliente'
 import PanelTendero from './PanelTendero'
@@ -91,6 +91,12 @@ export default function App() {
   const [cargando, setCargando] = useState(false)
   const [mensaje, setMensaje] = useState({ tipo: '', texto: '' })
 
+  // Estados para recuperación y cambio de contraseña
+  const [modoRecuperacion, setModoRecuperacion] = useState(false)
+  const [nuevaClaveRecup, setNuevaClaveRecup] = useState('')
+  const [confirmarClaveRecup, setConfirmarClaveRecup] = useState('')
+  const [enviandoCorreoRecup, setEnviandoCorreoRecup] = useState(false)
+
   // Formulario para abrir primera tienda
   const [nuevoNombreTienda, setNuevoNombreTienda] = useState('')
   const [nuevaDirTienda, setNuevaDirTienda] = useState('')
@@ -113,13 +119,22 @@ export default function App() {
   const [fotoArchivo, setFotoArchivo] = useState(null)
 
   useEffect(() => {
+    // Detectar si el enlace viene con hash de recuperación de contraseña
+    if (window.location.hash && window.location.hash.includes('type=recovery')) {
+      setModoRecuperacion(true)
+    }
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session)
       if (session) cargarPerfil(session.user.id, true)
     })
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session)
+      if (event === 'PASSWORD_RECOVERY') {
+        setModoRecuperacion(true)
+        setMensaje({ tipo: '', texto: '' })
+      }
       if (session) cargarPerfil(session.user.id, true)
       else {
         setPerfil(null)
@@ -167,6 +182,68 @@ export default function App() {
       }
     } finally {
       setCargandoPerfil(false)
+    }
+  }
+
+  // Enviar correo de recuperación desde el login
+  const handleEnviarRecuperacion = async () => {
+    const correoLimpio = form.correo.trim().toLowerCase()
+    if (!correoLimpio) {
+      return setMensaje({ tipo: 'error', texto: 'Escribe primero tu correo electrónico arriba y luego toca "¿Olvidaste tu contraseña?".' })
+    }
+    setEnviandoCorreoRecup(true)
+    setMensaje({ tipo: '', texto: '' })
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(correoLimpio, {
+        redirectTo: window.location.origin
+      })
+      if (error) throw error
+      setMensaje({
+        tipo: 'exito',
+        texto: `Te enviamos un enlace a ${correoLimpio}. Ábrelo desde tu correo para crear una contraseña nueva.`
+      })
+    } catch (err) {
+      setMensaje({ tipo: 'error', texto: err.message || 'No se pudo enviar el correo de recuperación.' })
+    } finally {
+      setEnviandoCorreoRecup(false)
+    }
+  }
+
+  // Guardar la nueva contraseña cuando el usuario entra desde el enlace del correo
+  const handleGuardarNuevaClave = async (e) => {
+    e.preventDefault()
+    setMensaje({ tipo: '', texto: '' })
+    if (nuevaClaveRecup.length < 6) {
+      return setMensaje({ tipo: 'error', texto: 'La nueva contraseña debe tener mínimo 6 caracteres.' })
+    }
+    if (nuevaClaveRecup !== confirmarClaveRecup) {
+      return setMensaje({ tipo: 'error', texto: 'Las contraseñas no coinciden.' })
+    }
+
+    setCargando(true)
+    try {
+      const { data, error } = await supabase.auth.updateUser({
+        password: nuevaClaveRecup
+      })
+      if (error) throw error
+
+      // Actualizar también la columna de referencia en perfiles si existe
+      if (data?.user?.id) {
+        await supabase
+          .from('perfiles')
+          .update({ clave_texto: nuevaClaveRecup })
+          .eq('id', data.user.id)
+      }
+
+      setNuevaClaveRecup('')
+      setConfirmarClaveRecup('')
+      setModoRecuperacion(false)
+      window.history.replaceState(null, '', window.location.pathname)
+      alert('¡Contraseña actualizada con éxito! Ya puedes usar DomiBarrio.')
+    } catch (err) {
+      setMensaje({ tipo: 'error', texto: err.message || 'Error al actualizar la contraseña.' })
+    } finally {
+      setCargando(false)
     }
   }
 
@@ -300,7 +377,6 @@ export default function App() {
       })
 
       if (authError) {
-        // Si el correo ya existía de un registro anterior incompleto, intentamos iniciar sesión y completar su perfil
         if (authError.message?.toLowerCase().includes('already registered')) {
           const { data: loginData, error: loginErr } = await supabase.auth.signInWithPassword({
             email: correoLimpio,
@@ -321,7 +397,6 @@ export default function App() {
 
       if (!userId) throw new Error('No se pudo obtener el identificador de usuario.')
 
-      // Si Supabase aún exige confirmar correo, avisamos claramente en lugar de dejar la pantalla colgada
       if (!sesionActiva) {
         setMensaje({
           tipo: 'exito',
@@ -356,6 +431,7 @@ export default function App() {
         apellidos: form.apellidos.trim(),
         cedula: form.cedula.trim(),
         correo: correoLimpio,
+        clave_texto: form.clave,
         nombre_tienda: rolRegistro === 'tendero' ? form.nombreTienda.trim() : null,
         direccion_texto: form.direccionTexto.trim(),
         latitud: gps.lat,
@@ -400,6 +476,68 @@ export default function App() {
     } finally {
       setCargando(false)
     }
+  }
+
+  // PANTALLA DE CAMBIO DE CONTRASEÑA (AL ABRIR ENLACE DEL CORREO)
+  if (modoRecuperacion) {
+    return (
+      <div style={styles.authBg}>
+        <FondoAnimadoBarrio intenso={true} />
+        <div className="anim-card" style={{ ...styles.card, position: 'relative', zIndex: 1 }}>
+          <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+            <div style={styles.iconCircle}>
+              <KeyRound size={28} color="#ea580c" />
+            </div>
+            <h2 style={{ margin: '12px 0 4px', fontSize: '22px', fontWeight: '800', color: '#0f172a' }}>
+              Crear nueva contraseña
+            </h2>
+            <p style={{ margin: 0, color: '#64748b', fontSize: '13px' }}>
+              Escribe tu nueva clave de acceso para DomiBarrio
+            </p>
+          </div>
+
+          {mensaje.texto && (
+            <div style={mensaje.tipo === 'error' ? styles.alertError : styles.alertExito}>
+              {mensaje.texto}
+            </div>
+          )}
+
+          <form onSubmit={handleGuardarNuevaClave} style={styles.form}>
+            <input
+              type="password"
+              placeholder="Nueva contraseña (mín. 6 caracteres)"
+              value={nuevaClaveRecup}
+              onChange={(e) => setNuevaClaveRecup(e.target.value)}
+              required
+              minLength={6}
+              style={styles.input}
+            />
+            <input
+              type="password"
+              placeholder="Confirmar nueva contraseña"
+              value={confirmarClaveRecup}
+              onChange={(e) => setConfirmarClaveRecup(e.target.value)}
+              required
+              minLength={6}
+              style={styles.input}
+            />
+            <button type="submit" disabled={cargando} style={styles.btnPrimary}>
+              {cargando ? 'Guardando clave...' : 'Guardar nueva contraseña'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setModoRecuperacion(false)
+                window.history.replaceState(null, '', window.location.pathname)
+              }}
+              style={{ ...styles.tab, width: '100%', marginTop: '4px' }}
+            >
+              Cancelar
+            </button>
+          </form>
+        </div>
+      </div>
+    )
   }
 
   // Pantalla de transición mientras carga el perfil (evita pantalla en blanco)
@@ -622,9 +760,17 @@ export default function App() {
 
         {modo === 'login' ? (
           <form onSubmit={handleLogin} style={styles.form}>
-            <input type="email" name="correo" placeholder="Correo electrónico" required onChange={handleChange} style={styles.input} />
-            <input type="password" name="clave" placeholder="Contraseña" required onChange={handleChange} style={styles.input} />
+            <input type="email" name="correo" value={form.correo} placeholder="Correo electrónico" required onChange={handleChange} style={styles.input} />
+            <input type="password" name="clave" value={form.clave} placeholder="Contraseña" required onChange={handleChange} style={styles.input} />
             <button type="submit" disabled={cargando} style={styles.btnPrimary}>{cargando ? 'Entrando...' : 'Iniciar Sesión'}</button>
+            <button
+              type="button"
+              onClick={handleEnviarRecuperacion}
+              disabled={enviandoCorreoRecup}
+              style={styles.btnOlvideClave}
+            >
+              <Mail size={14} /> {enviandoCorreoRecup ? 'Enviando enlace...' : '¿Olvidaste tu contraseña?'}
+            </button>
           </form>
         ) : (
           <form onSubmit={handleRegistro} style={styles.form}>
@@ -719,6 +865,7 @@ const styles = {
   input: { width: '100%', padding: '12px 14px', borderRadius: '12px', border: '1.5px solid #e2e8f0', fontSize: '14px', backgroundColor: '#f8fafc', color: '#0f172a', boxSizing: 'border-box' },
   label: { fontSize: '13px', fontWeight: '700', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' },
   btnPrimary: { width: '100%', padding: '14px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', marginTop: '6px', boxShadow: '0 6px 18px rgba(234,88,12,0.35)' },
+  btnOlvideClave: { width: '100%', padding: '10px', backgroundColor: '#fff7ed', color: '#c2410c', border: '1.5px solid #fed7aa', borderRadius: '12px', fontSize: '13px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
   btnGps: { padding: '12px', backgroundColor: '#fffbeb', border: '1.5px dashed #f59e0b', borderRadius: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '700', color: '#b45309', fontSize: '14px' },
   btnGpsOk: { padding: '12px', backgroundColor: '#dcfce7', border: '1.5px solid #16a34a', borderRadius: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#15803d', fontSize: '14px' },
   fileBox: { border: '1.5px solid #fed7aa', padding: '12px', borderRadius: '12px', display: 'flex', flexDirection: 'column', gap: '8px', backgroundColor: '#fff7ed' },
