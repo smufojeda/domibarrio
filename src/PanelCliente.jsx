@@ -110,11 +110,30 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const tiendaSelRef = useRef(null)
   const modalResenasRef = useRef(null)
   const modalCancelarRef = useRef(false)
+  const scrollGuardadoRef = useRef(null)
 
   pedidoActivoRef.current = pedidoActivo
   tiendaSelRef.current = tiendaSel
   modalResenasRef.current = modalResenas
   modalCancelarRef.current = modalCancelarPedido
+
+  // Evita desplazamientos automáticos o saltos de scroll al actualizar estados/listas
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual'
+    }
+  }, [])
+
+  useEffect(() => {
+    if (scrollGuardadoRef.current !== null && typeof window !== 'undefined') {
+      const y = scrollGuardadoRef.current
+      scrollGuardadoRef.current = null
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: y, left: 0, behavior: 'instant' })
+      })
+    }
+  }, [pedidoActivo, tiendas, productos, tiendaSel])
 
   // Interceptar el botón físico/gesto "Atrás" del celular para volver al menú anterior
   useEffect(() => {
@@ -370,6 +389,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   }
 
   async function cargarPedidoActivo(esPolling = false) {
+    if (typeof window !== 'undefined' && esPolling) {
+      scrollGuardadoRef.current = window.scrollY
+    }
+
     const { data } = await supabase
       .from('pedidos')
       .select(`*, tienda:tienda_id(id, nombre_tienda, nequi, daviplata, direccion_texto, latitud, longitud), repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url)`)

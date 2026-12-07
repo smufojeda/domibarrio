@@ -54,10 +54,12 @@ export default function ChatPedido({ pedidoId, perfil }) {
   const [subiendoFoto, setSubiendoFoto] = useState(false)
   const [fotoAmpliada, setFotoAmpliada] = useState(null)
 
-  const finChatRef = useRef(null)
+  const listaRef = useRef(null)
+  const prevCountRef = useRef(0)
   const fileInputRef = useRef(null)
 
   useEffect(() => {
+    prevCountRef.current = 0
     if (!pedidoId) return
     cargarMensajes()
 
@@ -87,7 +89,14 @@ export default function ChatPedido({ pedidoId, perfil }) {
   }, [pedidoId])
 
   useEffect(() => {
-    finChatRef.current?.scrollIntoView({ behavior: 'smooth' })
+    if (mensajes.length > prevCountRef.current && listaRef.current) {
+      requestAnimationFrame(() => {
+        if (listaRef.current) {
+          listaRef.current.scrollTop = listaRef.current.scrollHeight
+        }
+      })
+    }
+    prevCountRef.current = mensajes.length
   }, [mensajes])
 
   async function cargarMensajes() {
@@ -207,7 +216,7 @@ export default function ChatPedido({ pedidoId, perfil }) {
         <MessageCircle size={15} color="#2563eb" /> Chat del Pedido en Vivo
       </div>
 
-      <div style={st.lista}>
+      <div ref={listaRef} style={st.lista}>
         {mensajes.length === 0 && (
           <small style={{ color: '#94a3b8', textAlign: 'center', marginTop: '36px', fontSize: '12px' }}>
             Coordina aquí detalles del pedido, portería o vueltas...
@@ -253,7 +262,6 @@ export default function ChatPedido({ pedidoId, perfil }) {
             </div>
           )
         })}
-        <div ref={finChatRef} />
       </div>
 
       {previewFoto && (
