@@ -489,6 +489,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       )
     }
 
+    const metodoPagoGuardar =
+      metodoPago === 'efectivo_total'
+        ? (pagoConEfectivo !== '' && montoBillete > 0 ? `efectivo_total:${montoBillete}` : 'efectivo_total:exacto')
+        : metodoPago
+
     setEnviando(true)
     try {
       const { data: pedidoCreado, error } = await supabase
@@ -501,7 +506,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           items: itemsCarrito.map((i) => ({ nombre: i.nombre, precio: i.precio, cantidad: i.cantidad })),
           total_productos: totalProductos,
           costo_domicilio: tarifaBaseMinima,
-          metodo_pago: metodoPago,
+          metodo_pago: metodoPagoGuardar,
           ok_cliente: false,
           ok_tienda: false,
           ok_repartidor: false,
@@ -515,14 +520,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
       if (error) throw error
 
-      // Reportar automáticamente en el chat con cuánto paga si es en efectivo
+      // Reportar automáticamente en el chat (tabla 'mensajes') con cuánto paga si es en efectivo
       if (pedidoCreado?.id && metodoPago === 'efectivo_total') {
         const textoReporteChat =
           pagoConEfectivo !== '' && montoBillete > 0
             ? `💵 Pago en efectivo: el vecino ${perfil.nombres} pagará con $${montoBillete.toLocaleString('es-CO')}.`
             : `💵 Pago en efectivo: el vecino ${perfil.nombres} pagará con monto exacto.`
 
-        await supabase.from('mensajes_pedido').insert([{
+        await supabase.from('mensajes').insert([{
           pedido_id: pedidoCreado.id,
           remitente_id: perfil.id,
           mensaje: textoReporteChat
@@ -546,7 +551,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     setCancelandoPedido(true)
 
     try {
-      await supabase.from('mensajes_pedido').insert([{
+      await supabase.from('mensajes').insert([{
         pedido_id: pedidoActivo.id,
         remitente_id: perfil.id,
         mensaje: `❌ El cliente canceló el pedido. Motivo: ${motivoCancelacion}`
@@ -588,7 +593,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       })
       .eq('id', pedidoActivo.id)
 
-    await supabase.from('mensajes_pedido').insert([{
+    await supabase.from('mensajes').insert([{
       pedido_id: pedidoActivo.id,
       remitente_id: perfil.id,
       mensaje: `🤝 ¡Trato cerrado! El vecino ${perfil.nombres} aceptó $${valorAcordado.toLocaleString('es-CO')} por el domicilio.`
@@ -622,7 +627,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       })
       .eq('id', pedidoActivo.id)
 
-    await supabase.from('mensajes_pedido').insert([{
+    await supabase.from('mensajes').insert([{
       pedido_id: pedidoActivo.id,
       remitente_id: perfil.id,
       mensaje: `💬 El vecino ${perfil.nombres} propuso $${nuevoValor.toLocaleString('es-CO')} por el domicilio.`
@@ -666,7 +671,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       })
       .eq('id', idPed)
 
-    await supabase.from('mensajes_pedido').insert([{
+    await supabase.from('mensajes').insert([{
       pedido_id: idPed,
       remitente_id: perfil.id,
       mensaje: `⚠️ El vecino ${perfil.nombres} no acordó el envío con ${nombreRep}. Se busca otro domiciliario.`
@@ -822,6 +827,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     pedidoActivo.estado !== 'en_camino' &&
     pedidoActivo.estado !== 'entregado'
   )
+
+  const infoEfectivoActivo = pedidoActivo?.metodo_pago?.startsWith('efectivo_total')
+    ? pedidoActivo.metodo_pago.split(':')[1]
+    : null
 
   return (
     <div style={st.container}>
@@ -1221,6 +1230,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 <span>Total:</span>
                 <span>${(Number(pedidoActivo.total_productos) + Number(pedidoActivo.costo_domicilio)).toLocaleString('es-CO')}</span>
               </div>
+
+              {pedidoActivo.metodo_pago?.startsWith('efectivo_total') && (
+                <div style={{ marginTop: '10px', padding: '10px', backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '10px', fontSize: '12px', color: '#166534' }}>
+                  💵 <strong>Pago en efectivo:</strong>{' '}
+                  {infoEfectivoActivo && infoEfectivoActivo !== 'exacto' && Number(infoEfectivoActivo) > 0
+                    ? `Pagas con $${Number(infoEfectivoActivo).toLocaleString('es-CO')}.`
+                    : 'Pagas con monto exacto.'}
+                </div>
+              )}
 
               {pedidoActivo.metodo_pago === 'nequi' && (
                 <div style={{ marginTop: '10px', padding: '10px', backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', fontSize: '12px', color: '#92400e' }}>
