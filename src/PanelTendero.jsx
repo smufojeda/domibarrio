@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { supabase } from './supabaseClient'
 import {
   Package, Users, Store, Plus, Trash2, CheckCircle, XCircle,
@@ -7,6 +7,7 @@ import {
   Download, TrendingUp, MapPin, Camera
 } from 'lucide-react'
 import ChatPedido from './ChatPedido'
+import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 
 const CATEGORIAS_TIENDA = [
   'General',
@@ -68,22 +69,34 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [editPreview, setEditPreview] = useState(null)
   const [guardandoEdicion, setGuardandoEdicion] = useState(false)
 
-  // Pedidos, ventas y equipo de la tienda activa
+  // Pedidos, ventas, equipo y reseñas 360°
   const [solicitudes, setSolicitudes] = useState([])
+  const [repartidoresOcupadosIds, setRepartidoresOcupadosIds] = useState([])
   const [pedidosActivos, setPedidosActivos] = useState([])
   const [historialVentas, setHistorialVentas] = useState([])
   const [filtroPeriodoVentas, setFiltroPeriodoVentas] = useState('todo')
   const [busquedaVentas, setBusquedaVentas] = useState('')
   const [vistaReporteVentas, setVistaReporteVentas] = useState('pedidos')
   const [seleccionRep, setSeleccionRep] = useState({})
-  const [resenas, setResenas] = useState([])
+  const [resenasTienda, setResenasTienda] = useState([])
+  const [todasResenas, setTodasResenas] = useState([])
+
+  // Modales de reseñas y calificación de clientes
+  const [modalVerResenas, setModalVerResenas] = useState(null)
+  const [modalCalificarCliente, setModalCalificarCliente] = useState(null)
+  const [estrellasCliente, setEstrellasCliente] = useState(5)
+  const [comentarioCliente, setComentarioCliente] = useState('')
+  const [enviandoCalifCliente, setEnviandoCalifCliente] = useState(false)
+
+  const pedidosActivosIdsRef = useRef([])
+  const inicializadoPedidosRef = useRef(false)
 
   // 1. Cargar todas las tiendas del usuario
   useEffect(() => {
     cargarMisTiendas()
 
     const canalTiendas = supabase
-      .channel(`mis_tiendas_${perfil.id}`)
+      .channel(`mis_tiendas_${perfil.id}_${Date.now()}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'tiendas', filter: `propietario_id=eq.${perfil.id}` },
@@ -103,24 +116,34 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     setEditFotoTiendaFile(null)
     setNequi(tiendaActiva.nequi || '')
     setDaviplata(tiendaActiva.daviplata || '')
+    inicializadoPedidosRef.current = false
+    pedidosActivosIdsRef.current = []
   }, [tiendaActiva?.id])
 
-  // 2. Cargar datos exclusivos de la tienda seleccionada y escuchar cambios en tiempo real
+  // 2. Tiempo real instantáneo + respaldo automático cada 2.5s
   useEffect(() => {
     if (!tiendaActiva?.id) return
     const tId = tiendaActiva.id
 
     cargarProductos(tId)
     cargarSolicitudes(tId)
+    cargarRepartidoresOcupados()
     cargarPedidos(tId)
     cargarHistorialVentas(tId)
     cargarResenas(tId)
 
     const canal = supabase
-      .channel(`tienda_ctrl_${tId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `tienda_id=eq.${tId}` }, () => {
+      .channel(`tienda_ctrl_${tId}_${Date.now()}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, (payload) => {
+        if (payload.eventType === 'INSERT' && payload.new?.tienda_id === tId) {
+          sonarAlertaNueva()
+        }
+        if (payload.eventType === 'UPDATE' && payload.new?.tienda_id === tId && payload.new?.estado === 'entregado') {
+          sonarPedidoEntregado()
+        }
         cargarPedidos(tId)
         cargarHistorialVentas(tId)
+        cargarRepartidoresOcupados()
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'productos', filter: `tienda_id=eq.${tId}` }, () => {
         cargarProductos(tId)
@@ -131,12 +154,22 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'perfiles' }, () => {
         cargarSolicitudes(tId)
       })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'resenas', filter: `tienda_id=eq.${tId}` }, () => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'resenas' }, () => {
         cargarResenas(tId)
       })
       .subscribe()
 
-    return () => supabase.removeChannel(canal)
+    const intervalo = setInterval(() => {
+      cargarPedidos(tId)
+      cargarRepartidoresOcupados()
+      cargarSolicitudes(tId)
+      cargarResenas(tId)
+    }, 2500)
+
+    return () => {
+      supabase.removeChannel(canal)
+      clearInterval(intervalo)
+    }
   }, [tiendaActiva?.id])
 
   async function cargarMisTiendas() {
@@ -159,30 +192,64 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     }
   }
 
+  async function cargarRepartidoresOcupados() {
+    const { data } = await supabase
+      .from('pedidos')
+      .select('repartidor_id')
+      .not('repartidor_id', 'is', null)
+      .neq('estado', 'entregado')
+      .neq('estado', 'cancelado')
+
+    if (data) {
+      setRepartidoresOcupadosIds(data.map((p) => p.repartidor_id))
+    }
+  }
+
   async function cargarResenas(tId) {
     const { data } = await supabase
       .from('resenas')
-      .select('*, cliente:cliente_id(nombres)')
-      .eq('tienda_id', tId)
+      .select(`
+        *,
+        cliente:cliente_id(id, nombres, apellidos),
+        repartidor:repartidor_id(id, nombres, apellidos),
+        tienda:tienda_id(id, nombre_tienda)
+      `)
       .order('creado_en', { ascending: false })
-    if (data) setResenas(data)
+
+    if (data) {
+      setTodasResenas(data)
+      setResenasTienda(data.filter((r) => r.tienda_id === tId))
+    }
   }
 
   async function cargarPedidos(tId) {
     const { data } = await supabase
       .from('pedidos')
-      .select(`*, cliente:cliente_id(nombres, apellidos), repartidor:repartidor_id(nombres, apellidos, cedula)`)
+      .select(`*, cliente:cliente_id(id, nombres, apellidos), repartidor:repartidor_id(id, nombres, apellidos, cedula)`)
       .eq('tienda_id', tId)
       .neq('estado', 'entregado')
       .neq('estado', 'cancelado')
       .order('creado_en', { ascending: false })
-    if (data) setPedidosActivos(data)
+
+    if (data) {
+      const nuevosIds = data.map((p) => p.id)
+      if (inicializadoPedidosRef.current) {
+        const entroNuevo = nuevosIds.some((id) => !pedidosActivosIdsRef.current.includes(id))
+        const salioCompletado = pedidosActivosIdsRef.current.some((id) => !nuevosIds.includes(id))
+        if (entroNuevo) sonarAlertaNueva()
+        if (salioCompletado) sonarPedidoEntregado()
+      } else {
+        inicializadoPedidosRef.current = true
+      }
+      pedidosActivosIdsRef.current = nuevosIds
+      setPedidosActivos(data)
+    }
   }
 
   async function cargarHistorialVentas(tId) {
     const { data } = await supabase
       .from('pedidos')
-      .select(`*, cliente:cliente_id(nombres, apellidos), repartidor:repartidor_id(nombres, apellidos)`)
+      .select(`*, cliente:cliente_id(id, nombres, apellidos), repartidor:repartidor_id(id, nombres, apellidos)`)
       .eq('tienda_id', tId)
       .eq('estado', 'entregado')
       .order('creado_en', { ascending: false })
@@ -209,6 +276,85 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     if (data) setSolicitudes(data)
   }
 
+  const abrirReputacionUsuario = (usuarioId, nombreCompleto, rol) => {
+    if (!usuarioId) return
+    if (rol === 'repartidor') {
+      const filtradas = todasResenas.filter((r) => r.repartidor_id === usuarioId && r.estrellas_repartidor)
+      const prom = filtradas.length > 0
+        ? (filtradas.reduce((a, b) => a + Number(b.estrellas_repartidor), 0) / filtradas.length).toFixed(1)
+        : null
+      setModalVerResenas({
+        titulo: nombreCompleto,
+        rol: 'Repartidor',
+        promedio: prom,
+        lista: filtradas.map((r) => ({
+          id: r.id,
+          autor: r.cliente?.nombres || 'Vecino',
+          estrellas: r.estrellas_repartidor,
+          comentario: r.comentario,
+          fecha: r.creado_en
+        }))
+      })
+    } else {
+      const filtradas = todasResenas.filter((r) => r.cliente_id === usuarioId && r.estrellas_cliente)
+      const prom = filtradas.length > 0
+        ? (filtradas.reduce((a, b) => a + Number(b.estrellas_cliente), 0) / filtradas.length).toFixed(1)
+        : null
+      setModalVerResenas({
+        titulo: nombreCompleto,
+        rol: 'Cliente / Vecino',
+        promedio: prom,
+        lista: filtradas.map((r) => ({
+          id: r.id,
+          autor: r.tienda?.nombre_tienda || 'Tienda / Repartidor',
+          estrellas: r.estrellas_cliente,
+          comentario: r.comentario_cliente,
+          fecha: r.creado_en
+        }))
+      })
+    }
+  }
+
+  const enviarCalificacionCliente = async (e) => {
+    e.preventDefault()
+    if (!modalCalificarCliente || enviandoCalifCliente) return
+    setEnviandoCalifCliente(true)
+    const ped = modalCalificarCliente
+
+    try {
+      const existente = todasResenas.find((r) => r.pedido_id === ped.id)
+      if (existente) {
+        await supabase
+          .from('resenas')
+          .update({
+            estrellas_cliente: estrellasCliente,
+            comentario_cliente: comentarioCliente.trim() || null
+          })
+          .eq('id', existente.id)
+      } else {
+        await supabase
+          .from('resenas')
+          .insert([{
+            pedido_id: ped.id,
+            tienda_id: tiendaActiva.id,
+            cliente_id: ped.cliente_id,
+            repartidor_id: ped.repartidor_id || null,
+            estrellas_cliente: estrellasCliente,
+            comentario_cliente: comentarioCliente.trim() || null
+          }])
+      }
+
+      setModalCalificarCliente(null)
+      setEstrellasCliente(5)
+      setComentarioCliente('')
+      await cargarResenas(tiendaActiva.id)
+    } catch (err) {
+      alert('Error al guardar calificación: ' + err.message)
+    } finally {
+      setEnviandoCalifCliente(false)
+    }
+  }
+
   const subirFachadaTienda = async (archivo) => {
     const ext = archivo.name.split('.').pop()
     const nombreArchivo = `tienda_${perfil.id}_${Date.now()}.${ext}`
@@ -218,16 +364,13 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     return urlData.publicUrl
   }
 
-  // Crear una nueva sucursal o tienda independiente
   const crearNuevaTienda = async (e) => {
     e.preventDefault()
     if (!nuevaNombre.trim() || !nuevaDireccion.trim()) return
     setCreandoTienda(true)
     try {
       let fotoUrl = perfil.foto_fachada_url || ''
-      if (nuevaFotoFile) {
-        fotoUrl = await subirFachadaTienda(nuevaFotoFile)
-      }
+      if (nuevaFotoFile) fotoUrl = await subirFachadaTienda(nuevaFotoFile)
 
       const { data, error } = await supabase
         .from('tiendas')
@@ -260,16 +403,13 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     }
   }
 
-  // Guardar dirección, GPS, foto de fachada, Nequi y Daviplata de la tienda activa
   const guardarDatosTiendaActiva = async (e) => {
     e.preventDefault()
     if (!tiendaActiva || guardandoTienda) return
     setGuardandoTienda(true)
     try {
       let fotoUrl = tiendaActiva.foto_fachada_url || ''
-      if (editFotoTiendaFile) {
-        fotoUrl = await subirFachadaTienda(editFotoTiendaFile)
-      }
+      if (editFotoTiendaFile) fotoUrl = await subirFachadaTienda(editFotoTiendaFile)
 
       const { error } = await supabase
         .from('tiendas')
@@ -297,8 +437,25 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     }
   }
 
-  // 1. La tienda escoge/autoriza al repartidor postulado -> pasa a negociación entre repartidor y cliente
+  // 1. Escoger o rechazar repartidor postulado (actualización optimista inmediata)
   const responderRepartidorPedido = async (pedido, autorizar) => {
+    if (autorizar) {
+      const ocupadoEnOtro = pedidosActivos.some((p) => p.id !== pedido.id && p.repartidor_id === pedido.repartidor_id)
+      if (ocupadoEnOtro) {
+        return alert('Este repartidor ya tiene un domicilio activo en curso.')
+      }
+    }
+
+    setPedidosActivos((prev) =>
+      prev.map((p) =>
+        p.id === pedido.id
+          ? autorizar
+            ? { ...p, ok_tienda: true, ok_repartidor: false, ok_cliente: false, estado: 'negociando_domicilio', estado_repartidor_tienda: 'autorizado_tienda' }
+            : { ...p, repartidor_id: null, repartidor: null, ok_tienda: false, ok_repartidor: false, ok_cliente: false, estado: 'buscando_repartidor', estado_repartidor_tienda: 'sin_postular' }
+          : p
+      )
+    )
+
     if (autorizar) {
       await supabase
         .from('pedidos')
@@ -330,12 +487,37 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         .eq('id', pedido.id)
     }
     cargarPedidos(tiendaActiva.id)
+    cargarRepartidoresOcupados()
   }
 
-  // 2. La tienda asigna directamente a un repartidor de su equipo -> pasa a negociación repartidor <-> cliente
+  // 2. Asignar repartidor libre directamente (máximo 1 domicilio activo por repartidor)
   const asignarRepartidorManual = async (pedidoId) => {
     const repId = seleccionRep[pedidoId]
     if (!repId) return alert('Selecciona un repartidor primero')
+    if (repartidoresOcupadosIds.includes(repId)) {
+      return alert('Este repartidor está ocupado entregando otro domicilio en este momento.')
+    }
+
+    const repObj = solicitudes.find((s) => s.repartidor.id === repId)?.repartidor
+
+    setPedidosActivos((prev) =>
+      prev.map((p) =>
+        p.id === pedidoId
+          ? {
+              ...p,
+              repartidor_id: repId,
+              repartidor: repObj,
+              costo_domicilio: Number(p.costo_domicilio || 1000),
+              ok_tienda: true,
+              ok_repartidor: false,
+              ok_cliente: false,
+              estado: 'negociando_domicilio',
+              estado_repartidor_tienda: 'autorizado_tienda'
+            }
+          : p
+      )
+    )
+    setRepartidoresOcupadosIds((prev) => [...prev, repId])
 
     const { error } = await supabase
       .from('pedidos')
@@ -356,6 +538,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         .eq('tienda_id', tiendaActiva.id)
         .eq('repartidor_id', repId)
       cargarPedidos(tiendaActiva.id)
+      cargarRepartidoresOcupados()
     }
   }
 
@@ -363,6 +546,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     if (!tiendaActiva || cambiandoEstado) return
     setCambiandoEstado(true)
     const nuevoEstado = !tiendaActiva.tienda_abierta
+    setTiendaActiva((prev) => ({ ...prev, tienda_abierta: nuevoEstado }))
 
     const { error } = await supabase
       .from('tiendas')
@@ -371,9 +555,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
     if (error) {
       alert('No se pudo cambiar el estado: ' + error.message)
-    } else {
-      await cargarMisTiendas()
     }
+    await cargarMisTiendas()
     setCambiandoEstado(false)
   }
 
@@ -399,9 +582,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     setSubiendo(true)
     try {
       let fotoUrl = null
-      if (fotoProd) {
-        fotoUrl = await subirImagenProducto(fotoProd)
-      }
+      if (fotoProd) fotoUrl = await subirImagenProducto(fotoProd)
 
       const { error } = await supabase.from('productos').insert([{
         tienda_id: tiendaActiva.id,
@@ -447,9 +628,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     setGuardandoEdicion(true)
     try {
       let nuevaFotoUrl = editandoProd.foto_url
-      if (editFotoFile) {
-        nuevaFotoUrl = await subirImagenProducto(editFotoFile)
-      }
+      if (editFotoFile) nuevaFotoUrl = await subirImagenProducto(editFotoFile)
 
       const { error } = await supabase
         .from('productos')
@@ -476,11 +655,15 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
   const eliminarProducto = async (id) => {
     if (!window.confirm('¿Eliminar este producto del catálogo?')) return
+    setProductos((prev) => prev.filter((p) => p.id !== id))
     await supabase.from('productos').delete().eq('id', id)
     cargarProductos(tiendaActiva.id)
   }
 
   const gestionarRepartidor = async (solicitudId, nuevoEstado, permiteFiado = false) => {
+    setSolicitudes((prev) =>
+      prev.map((s) => (s.id === solicitudId ? { ...s, estado: nuevoEstado, permite_fiado: permiteFiado } : s))
+    )
     await supabase
       .from('repartidores_autorizados')
       .update({ estado: nuevoEstado, permite_fiado: permiteFiado })
@@ -528,12 +711,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       ;(v.items || []).forEach((it) => {
         const clave = it.nombre.trim()
         if (!acc[clave]) {
-          acc[clave] = {
-            nombre: clave,
-            cantidadTotal: 0,
-            dineroTotal: 0,
-            pedidosEnQueSale: 0
-          }
+          acc[clave] = { nombre: clave, cantidadTotal: 0, dineroTotal: 0, pedidosEnQueSale: 0 }
         }
         acc[clave].cantidadTotal += Number(it.cantidad || 1)
         acc[clave].dineroTotal += Number(it.precio || 0) * Number(it.cantidad || 1)
@@ -588,9 +766,13 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   })
 
   const repartidoresAprobados = solicitudes.filter((s) => s.estado === 'aprobado')
-  const repartidoresEnTurno = repartidoresAprobados.filter((s) => s.repartidor?.disponible)
-  const promedioEstrellas = resenas.length > 0
-    ? (resenas.reduce((acc, r) => acc + r.estrellas_tienda, 0) / resenas.length).toFixed(1)
+  const repartidoresDisponiblesLibres = repartidoresAprobados.filter(
+    (s) => s.repartidor?.disponible && !repartidoresOcupadosIds.includes(s.repartidor.id)
+  )
+
+  const resenasConEstrellasTienda = resenasTienda.filter((r) => r.estrellas_tienda)
+  const promedioEstrellas = resenasConEstrellasTienda.length > 0
+    ? (resenasConEstrellasTienda.reduce((acc, r) => acc + Number(r.estrellas_tienda), 0) / resenasConEstrellasTienda.length).toFixed(1)
     : null
 
   if (!tiendaActiva) {
@@ -640,9 +822,14 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span style={st.badge}>TIENDA {misTiendas.findIndex((x) => x.id === tiendaActiva.id) + 1} DE {misTiendas.length}</span>
-              {promedioEstrellas && (
-                <span style={st.starPill}><Star size={12} fill="#f59e0b" color="#f59e0b" /> {promedioEstrellas} ({resenas.length})</span>
-              )}
+              <button
+                type="button"
+                onClick={() => setPestana('resenas')}
+                style={st.starPillBtn}
+                title="Ver todas las reseñas de tu tienda"
+              >
+                <Star size={12} fill="#f59e0b" color="#f59e0b" /> {promedioEstrellas || 'Nueva'} ({resenasConEstrellasTienda.length})
+              </button>
             </div>
             <h2 style={{ margin: '6px 0 2px', fontSize: '21px', fontWeight: '800', color: '#0f172a' }}>{tiendaActiva.nombre_tienda}</h2>
             <small style={{ color: '#64748b', fontWeight: '500' }}>{tiendaActiva.direccion_texto}</small>
@@ -652,22 +839,25 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </button>
         </div>
 
-        {/* BARRA DE NAVEGACIÓN CON 5 PESTAÑAS */}
+        {/* BARRA DE NAVEGACIÓN */}
         <div style={st.tabs}>
           <button onClick={() => setPestana('pedidos')} style={pestana === 'pedidos' ? st.tabActive : st.tab}>
-            <ShoppingBag size={13} /> Activos ({pedidosActivos.length})
+            <ShoppingBag size={12} /> Activos ({pedidosActivos.length})
           </button>
           <button onClick={() => setPestana('ventas')} style={pestana === 'ventas' ? st.tabActive : st.tab}>
-            <BarChart3 size={13} /> Ventas ({historialVentas.length})
+            <BarChart3 size={12} /> Ventas
           </button>
           <button onClick={() => setPestana('productos')} style={pestana === 'productos' ? st.tabActive : st.tab}>
-            <Package size={13} /> Catálogo
+            <Package size={12} /> Catálogo
           </button>
           <button onClick={() => setPestana('repartidores')} style={pestana === 'repartidores' ? st.tabActive : st.tab}>
-            <Users size={13} /> Equipo ({repartidoresEnTurno.length})
+            <Users size={12} /> Equipo ({repartidoresDisponiblesLibres.length})
+          </button>
+          <button onClick={() => setPestana('resenas')} style={pestana === 'resenas' ? st.tabActive : st.tab}>
+            <Star size={12} /> Reseñas
           </button>
           <button onClick={() => setPestana('ajustes')} style={pestana === 'ajustes' ? st.tabActive : st.tab}>
-            <Store size={13} /> Perfil
+            <Store size={12} /> Perfil
           </button>
         </div>
 
@@ -724,7 +914,97 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* PESTAÑA 0: PEDIDOS ENTRANTES */}
+        {/* MODAL VER RESEÑAS DE REPARTIDOR O CLIENTE */}
+        {modalVerResenas && (
+          <div style={st.modalOverlay}>
+            <div className="anim-card" style={st.modalBox}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <div>
+                  <span style={st.badge}>{modalVerResenas.rol.toUpperCase()}</span>
+                  <h3 style={{ margin: '4px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>{modalVerResenas.titulo}</h3>
+                </div>
+                <button type="button" onClick={() => setModalVerResenas(null)} style={st.btnCerrarMini}>
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', padding: '10px', borderRadius: '12px', marginBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '12px', fontWeight: '700', color: '#92400e' }}>Calificación promedio:</span>
+                <strong style={{ fontSize: '15px', color: '#b45309' }}>
+                  {modalVerResenas.promedio ? `⭐ ${modalVerResenas.promedio} / 5 (${modalVerResenas.lista.length})` : 'Sin reseñas aún'}
+                </strong>
+              </div>
+
+              <div style={{ maxHeight: '260px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {modalVerResenas.lista.length === 0 ? (
+                  <p style={{ textAlign: 'center', fontSize: '12px', color: '#64748b', padding: '14px' }}>
+                    Todavía no hay comentarios registrados para este usuario.
+                  </p>
+                ) : (
+                  modalVerResenas.lista.map((item) => (
+                    <div key={item.id} style={{ padding: '9px 11px', borderRadius: '11px', border: '1px solid #fed7aa', backgroundColor: '#fffaf5', fontSize: '12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
+                        <strong style={{ color: '#0f172a' }}>{item.autor}</strong>
+                        <span>{'⭐'.repeat(Number(item.estrellas || 0))}</span>
+                      </div>
+                      {item.comentario && <p style={{ margin: 0, color: '#475569' }}>"{item.comentario}"</p>}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL CALIFICAR AL CLIENTE */}
+        {modalCalificarCliente && (
+          <div style={st.modalOverlay}>
+            <form onSubmit={enviarCalificacionCliente} className="anim-card" style={st.modalBox}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                  Calificar a {modalCalificarCliente.cliente?.nombres}
+                </h3>
+                <button type="button" onClick={() => setModalCalificarCliente(null)} style={st.btnCerrarMini}>
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', margin: '12px 0' }}>
+                {[1, 2, 3, 4, 5].map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setEstrellasCliente(num)}
+                    style={{
+                      border: 'none',
+                      background: estrellasCliente >= num ? '#fef3c7' : '#f1f5f9',
+                      padding: '8px 10px',
+                      borderRadius: '10px',
+                      cursor: 'pointer',
+                      fontSize: '18px'
+                    }}
+                  >
+                    {estrellasCliente >= num ? '⭐' : '☆'}
+                  </button>
+                ))}
+              </div>
+
+              <textarea
+                rows={3}
+                placeholder="¿Cómo fue la atención y pago de este vecino?"
+                value={comentarioCliente}
+                onChange={(e) => setComentarioCliente(e.target.value)}
+                style={{ ...st.input, resize: 'none', fontFamily: 'inherit' }}
+              />
+
+              <button type="submit" disabled={enviandoCalifCliente} style={{ ...st.btnPrimary, width: '100%', marginTop: '10px' }}>
+                <Star size={15} /> {enviandoCalifCliente ? 'Guardando...' : 'Guardar Calificación'}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* PESTAÑA 0: PEDIDOS ACTIVOS (FLUJO LIMPIO SIN RUTAS) */}
         {pestana === 'pedidos' && (
           <div key="pedidos" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {pedidosActivos.length === 0 && (
@@ -736,8 +1016,17 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               const tratoCerrado = Boolean(ped.ok_tienda && ped.ok_repartidor && ped.ok_cliente)
               return (
                 <div key={ped.id} className="anim-card" style={st.pedidoCard}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>{ped.cliente?.nombres} {ped.cliente?.apellidos}</strong>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: '15px', color: '#0f172a' }}>{ped.cliente?.nombres} {ped.cliente?.apellidos}</strong>
+                      <button
+                        type="button"
+                        onClick={() => abrirReputacionUsuario(ped.cliente_id, `${ped.cliente?.nombres || ''} ${ped.cliente?.apellidos || ''}`, 'cliente')}
+                        style={st.btnMiniReputacion}
+                      >
+                        ⭐ Ver reseñas
+                      </button>
+                    </div>
                     <span style={st.tagOk}>{ped.estado.replace('_', ' ').toUpperCase()}</span>
                   </div>
 
@@ -746,22 +1035,19 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                         <BellRing size={18} color="#ea580c" />
                         <div style={{ fontSize: '13px', color: '#7c2d12' }}>
-                          <strong>{ped.repartidor.nombres} {ped.repartidor.apellidos}</strong> (CC {ped.repartidor.cedula}) solicita entregar este pedido. <strong>¿Lo escoges para este envío?</strong>
+                          <strong>{ped.repartidor.nombres} {ped.repartidor.apellidos}</strong> (CC {ped.repartidor.cedula}) solicita entregar este pedido.{' '}
+                          <button
+                            type="button"
+                            onClick={() => abrirReputacionUsuario(ped.repartidor.id, `${ped.repartidor.nombres} ${ped.repartidor.apellidos}`, 'repartidor')}
+                            style={st.btnMiniReputacion}
+                          >
+                            ⭐ Ver reseñas
+                          </button>
                         </div>
                       </div>
 
                       <div style={{ backgroundColor: '#ffffff', border: '1px solid #fdba74', borderRadius: '8px', padding: '7px 9px', marginBottom: '8px', fontSize: '12px', color: '#7c2d12' }}>
-                        <div><strong>Base mínima inicial:</strong> ${Number(ped.costo_domicilio || 1000).toLocaleString('es-CO')} (Al aprobarlo, él negociará el valor del domicilio con el cliente)</div>
-                        {ped.metodo_pago === 'efectivo_total' && (
-                          <div style={{ marginTop: '3px' }}>
-                            <strong>Ruta de efectivo solicitada:</strong>{' '}
-                            {ped.modalidad_efectivo === 'casa_primero'
-                              ? 'Ruta 1: Va 1° a casa del cliente por el dinero, viene y paga'
-                              : ped.modalidad_efectivo === 'tienda_primero'
-                                ? 'Ruta 2: Saca el pedido fiado, cobra al cliente y te trae el dinero'
-                                : 'Directo (Repartidor paga de contado en tienda)'}
-                          </div>
-                        )}
+                        <strong>Base mínima inicial:</strong> ${Number(ped.costo_domicilio || 1000).toLocaleString('es-CO')} (Al aprobarlo, el domiciliario podrá aceptar o negociar el valor con el cliente)
                       </div>
 
                       <div style={{ display: 'flex', gap: '8px' }}>
@@ -775,22 +1061,33 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     </div>
                   ) : (
                     <div style={st.asignarBox}>
-                      <div style={{ fontSize: '12px', marginBottom: '6px', color: '#1e293b' }}>
-                        <strong>Repartidor asignado:</strong>{' '}
-                        {ped.repartidor ? (
-                          <span style={{ color: '#15803d', fontWeight: '800' }}>
-                            {ped.repartidor.nombres} {ped.repartidor.apellidos}
-                          </span>
-                        ) : (
-                          <span style={{ color: '#c2410c', fontWeight: '800' }}>Esperando repartidor...</span>
+                      <div style={{ fontSize: '12px', marginBottom: '6px', color: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
+                        <div>
+                          <strong>Repartidor asignado:</strong>{' '}
+                          {ped.repartidor ? (
+                            <span style={{ color: '#15803d', fontWeight: '800' }}>
+                              {ped.repartidor.nombres} {ped.repartidor.apellidos}
+                            </span>
+                          ) : (
+                            <span style={{ color: '#c2410c', fontWeight: '800' }}>Esperando repartidor...</span>
+                          )}
+                        </div>
+                        {ped.repartidor && (
+                          <button
+                            type="button"
+                            onClick={() => abrirReputacionUsuario(ped.repartidor.id, `${ped.repartidor.nombres} ${ped.repartidor.apellidos}`, 'repartidor')}
+                            style={st.btnMiniReputacion}
+                          >
+                            ⭐ Reseñas
+                          </button>
                         )}
                       </div>
 
                       {ped.repartidor && ped.ok_tienda && (
                         <div style={{ fontSize: '11px', marginBottom: '6px', padding: '6px 8px', borderRadius: '8px', backgroundColor: tratoCerrado ? '#dcfce7' : '#fef3c7', color: tratoCerrado ? '#14532d' : '#78350f', fontWeight: '700' }}>
                           {tratoCerrado
-                            ? `✅ Domicilio acordado entre repartidor y vecino: $${Number(ped.costo_domicilio).toLocaleString('es-CO')}`
-                            : `💬 Negociando domicilio entre repartidor y vecino (Propuesta actual: $${Number(ped.costo_domicilio).toLocaleString('es-CO')})`}
+                            ? `✅ Domicilio acordado: $${Number(ped.costo_domicilio).toLocaleString('es-CO')}`
+                            : `💬 Negociando domicilio repartidor ↔ vecino (Oferta actual: $${Number(ped.costo_domicilio).toLocaleString('es-CO')})`}
                         </div>
                       )}
 
@@ -801,12 +1098,16 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                             onChange={(e) => setSeleccionRep({ ...seleccionRep, [ped.id]: e.target.value })}
                             style={st.selectRep}
                           >
-                            <option value="">-- Escoger repartidor directo ({repartidoresEnTurno.length} activos) --</option>
-                            {repartidoresAprobados.map((s) => (
-                              <option key={s.repartidor.id} value={s.repartidor.id}>
-                                {s.repartidor.disponible ? '🟢' : '⚪'} {s.repartidor.nombres} {s.repartidor.apellidos}
-                              </option>
-                            ))}
+                            <option value="">-- Escoger repartidor libre ({repartidoresDisponiblesLibres.length} libres) --</option>
+                            {repartidoresAprobados.map((s) => {
+                              const estaOcupado = repartidoresOcupadosIds.includes(s.repartidor.id)
+                              const icono = estaOcupado ? '🟠 (Ocupado)' : s.repartidor.disponible ? '🟢 (Libre)' : '⚪ (Offline)'
+                              return (
+                                <option key={s.repartidor.id} value={s.repartidor.id} disabled={estaOcupado}>
+                                  {icono} {s.repartidor.nombres} {s.repartidor.apellidos}
+                                </option>
+                              )
+                            })}
                           </select>
                           <button onClick={() => asignarRepartidorManual(ped.id)} style={st.btnAsignar}>
                             <UserCheck size={14} /> Dar
@@ -835,7 +1136,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* PESTAÑA 1: REPORTE DETALLADO DE VENTAS */}
+        {/* PESTAÑA 1: REPORTE DETALLADO DE VENTAS + CALIFICACIÓN AL CLIENTE */}
         {pestana === 'ventas' && (
           <div key="ventas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={st.kpiBanner}>
@@ -898,16 +1199,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 />
               </div>
               <div style={st.viewToggle}>
-                <button
-                  onClick={() => setVistaReporteVentas('pedidos')}
-                  style={vistaReporteVentas === 'pedidos' ? st.subTabBtnOn : st.subTabBtnOff}
-                >
+                <button onClick={() => setVistaReporteVentas('pedidos')} style={vistaReporteVentas === 'pedidos' ? st.subTabBtnOn : st.subTabBtnOff}>
                   Pedidos
                 </button>
-                <button
-                  onClick={() => setVistaReporteVentas('productos')}
-                  style={vistaReporteVentas === 'productos' ? st.subTabBtnOn : st.subTabBtnOff}
-                >
+                <button onClick={() => setVistaReporteVentas('productos')} style={vistaReporteVentas === 'productos' ? st.subTabBtnOn : st.subTabBtnOff}>
                   Productos
                 </button>
               </div>
@@ -946,16 +1241,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {ventasFiltradas.map((v) => {
                   const fechaObj = new Date(v.creado_en)
-                  const fechaTexto = fechaObj.toLocaleDateString('es-CO', {
-                    day: '2-digit',
-                    month: 'short',
-                    year: 'numeric'
-                  })
-                  const horaTexto = fechaObj.toLocaleTimeString('es-CO', {
-                    hour: '2-digit',
-                    minute: '2-digit'
-                  })
+                  const fechaTexto = fechaObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })
+                  const horaTexto = fechaObj.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })
                   const totalPagadoCliente = Number(v.total_productos || 0) + Number(v.costo_domicilio || 0)
+                  const resenaPedido = todasResenas.find((r) => r.pedido_id === v.id)
 
                   return (
                     <div key={v.id} style={st.ventaDetailCard}>
@@ -969,8 +1258,23 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                       </div>
 
                       <div style={{ fontSize: '13px', color: '#0f172a', marginBottom: '6px' }}>
-                        <div>
-                          <strong>Cliente:</strong> {v.cliente?.nombres} {v.cliente?.apellidos}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                          <span><strong>Cliente:</strong> {v.cliente?.nombres} {v.cliente?.apellidos}</span>
+                          {resenaPedido?.estrellas_cliente ? (
+                            <span style={st.tagOk}>Calificado: {'⭐'.repeat(resenaPedido.estrellas_cliente)}</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEstrellasCliente(5)
+                                setComentarioCliente('')
+                                setModalCalificarCliente(v)
+                              }}
+                              style={st.btnMiniCalificar}
+                            >
+                              ⭐ Calificar cliente
+                            </button>
+                          )}
                         </div>
                         <div style={{ fontSize: '11px', color: '#64748b' }}>
                           📍 {v.direccion_entrega}
@@ -1071,9 +1375,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   <input type="file" accept="image/*" onChange={manejarSeleccionFotoCrear} style={{ display: 'none' }} />
                 </label>
 
-                {previewCrear && (
-                  <img src={previewCrear} alt="Vista previa" style={st.previewImg} />
-                )}
+                {previewCrear && <img src={previewCrear} alt="Vista previa" style={st.previewImg} />}
 
                 <button type="submit" disabled={subiendo} style={st.btnPrimary}>
                   <Plus size={16} /> {subiendo ? 'Publicando...' : 'Publicar Producto'}
@@ -1093,20 +1395,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 />
               </div>
               <div style={st.viewToggle}>
-                <button
-                  type="button"
-                  onClick={() => setVistaCuadricula(true)}
-                  style={vistaCuadricula ? st.viewBtnActive : st.viewBtn}
-                  title="Vista en cuadrícula"
-                >
+                <button type="button" onClick={() => setVistaCuadricula(true)} style={vistaCuadricula ? st.viewBtnActive : st.viewBtn} title="Vista en cuadrícula">
                   <LayoutGrid size={15} />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setVistaCuadricula(false)}
-                  style={!vistaCuadricula ? st.viewBtnActive : st.viewBtn}
-                  title="Vista en lista"
-                >
+                <button type="button" onClick={() => setVistaCuadricula(false)} style={!vistaCuadricula ? st.viewBtnActive : st.viewBtn} title="Vista en lista">
                   <List size={15} />
                 </button>
               </div>
@@ -1115,16 +1407,9 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             <div style={st.catScroll}>
               {categoriasDisponibles.map((cat) => {
                 const activo = categoriaFiltro === cat
-                const conteo = cat === 'Todas'
-                  ? productos.length
-                  : productos.filter((p) => (p.categoria || 'General') === cat).length
+                const conteo = cat === 'Todas' ? productos.length : productos.filter((p) => (p.categoria || 'General') === cat).length
                 return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setCategoriaFiltro(cat)}
-                    style={activo ? st.catChipActive : st.catChip}
-                  >
+                  <button key={cat} type="button" onClick={() => setCategoriaFiltro(cat)} style={activo ? st.catChipActive : st.catChip}>
                     {cat} ({conteo})
                   </button>
                 )
@@ -1140,11 +1425,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 {productosFiltrados.map((p) => (
                   <div key={p.id} className="anim-card" style={st.gridCard}>
                     <div style={st.gridImgWrapper}>
-                      {p.foto_url ? (
-                        <img src={p.foto_url} alt={p.nombre} style={st.gridImg} />
-                      ) : (
-                        <div style={st.gridPlaceholder}><Package size={26} color="#fdba74" /></div>
-                      )}
+                      {p.foto_url ? <img src={p.foto_url} alt={p.nombre} style={st.gridImg} /> : <div style={st.gridPlaceholder}><Package size={26} color="#fdba74" /></div>}
                       <span style={st.gridCatBadge}>{p.categoria || 'General'}</span>
                     </div>
 
@@ -1220,32 +1501,16 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               </div>
 
               <label style={st.fieldLabel}>Nombre del producto</label>
-              <input
-                type="text"
-                value={editNombre}
-                onChange={(e) => setEditNombre(e.target.value)}
-                required
-                style={st.input}
-              />
+              <input type="text" value={editNombre} onChange={(e) => setEditNombre(e.target.value)} required style={st.input} />
 
               <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
                 <div style={{ flex: 1 }}>
                   <label style={st.fieldLabel}>Precio ($)</label>
-                  <input
-                    type="number"
-                    value={editPrecio}
-                    onChange={(e) => setEditPrecio(e.target.value)}
-                    required
-                    style={st.input}
-                  />
+                  <input type="number" value={editPrecio} onChange={(e) => setEditPrecio(e.target.value)} required style={st.input} />
                 </div>
                 <div style={{ flex: 1.2 }}>
                   <label style={st.fieldLabel}>Categoría</label>
-                  <select
-                    value={editCategoria}
-                    onChange={(e) => setEditCategoria(e.target.value)}
-                    style={{ ...st.input, fontWeight: '600' }}
-                  >
+                  <select value={editCategoria} onChange={(e) => setEditCategoria(e.target.value)} style={{ ...st.input, fontWeight: '600' }}>
                     {CATEGORIAS_TIENDA.map((cat) => (
                       <option key={cat} value={cat}>{cat}</option>
                     ))}
@@ -1254,9 +1519,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               </div>
 
               <div style={{ display: 'flex', gap: '8px', marginTop: '14px' }}>
-                <button type="button" onClick={() => setEditandoProd(null)} style={st.btnCancelarModal}>
-                  Cancelar
-                </button>
+                <button type="button" onClick={() => setEditandoProd(null)} style={st.btnCancelarModal}>Cancelar</button>
                 <button type="submit" disabled={guardandoEdicion} style={{ ...st.btnPrimary, flex: 1 }}>
                   <Save size={15} /> {guardandoEdicion ? 'Guardando...' : 'Guardar Cambios'}
                 </button>
@@ -1265,64 +1528,112 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* PESTAÑA 3: REPARTIDORES DE CONFIANZA DE ESTA TIENDA */}
+        {/* PESTAÑA 3: REPARTIDORES DE CONFIANZA + ESTADO OCUPADO */}
         {pestana === 'repartidores' && (
           <div key="repartidores" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <p style={{ fontSize: '13px', color: '#475569', margin: 0 }}>
-              Equipo de <strong>{tiendaActiva.nombre_tienda}</strong>: <strong style={{ color: '#ea580c' }}>{repartidoresEnTurno.length}</strong> activos de <strong>{repartidoresAprobados.length}</strong> verificados.
+              Equipo de <strong>{tiendaActiva.nombre_tienda}</strong>: <strong style={{ color: '#16a34a' }}>{repartidoresDisponiblesLibres.length}</strong> libres de <strong>{repartidoresAprobados.length}</strong> verificados (máx. 1 domicilio por repartidor).
             </p>
             {solicitudes.length === 0 && (
               <p style={{ textAlign: 'center', color: '#78716c', padding: '20px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
                 Aún no hay repartidores inscritos en esta tienda.
               </p>
             )}
-            {solicitudes.map((sol) => (
-              <div key={sol.id} style={st.repCard}>
-                <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                  {sol.repartidor.foto_fachada_url ? (
-                    <img src={sol.repartidor.foto_fachada_url} alt="Casa" style={st.casaImg} />
-                  ) : (
-                    <div style={{ ...st.casaImg, backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', color: '#ea580c' }}>
-                      {sol.repartidor.nombres?.charAt(0)}
+            {solicitudes.map((sol) => {
+              const estaOcupado = repartidoresOcupadosIds.includes(sol.repartidor.id)
+              return (
+                <div key={sol.id} style={st.repCard}>
+                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                    {sol.repartidor.foto_fachada_url ? (
+                      <img src={sol.repartidor.foto_fachada_url} alt="Casa" style={st.casaImg} />
+                    ) : (
+                      <div style={{ ...st.casaImg, backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', color: '#ea580c' }}>
+                        {sol.repartidor.nombres?.charAt(0)}
+                      </div>
+                    )}
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
+                        <strong style={{ fontSize: '14px', color: '#0f172a' }}>{sol.repartidor.nombres} {sol.repartidor.apellidos}</strong>
+                        <span style={estaOcupado ? st.pillBusy : sol.repartidor.disponible ? st.pillOnline : st.pillOffline}>
+                          {estaOcupado ? '🟠 Ocupado en entrega' : sol.repartidor.disponible ? '🟢 Libre en turno' : '⚪ Offline'}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#64748b' }}>CC: {sol.repartidor.cedula}</div>
+                      <div style={{ fontSize: '12px', color: '#64748b' }}>{sol.repartidor.direccion_texto}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
+                        <span style={sol.estado === 'aprobado' ? st.tagOk : st.tagPend}>{sol.estado.toUpperCase()}</span>
+                        <button
+                          type="button"
+                          onClick={() => abrirReputacionUsuario(sol.repartidor.id, `${sol.repartidor.nombres} ${sol.repartidor.apellidos}`, 'repartidor')}
+                          style={st.btnMiniReputacion}
+                        >
+                          ⭐ Ver reseñas
+                        </button>
+                      </div>
                     </div>
-                  )}
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <strong style={{ fontSize: '14px', color: '#0f172a' }}>{sol.repartidor.nombres} {sol.repartidor.apellidos}</strong>
-                      <span style={sol.repartidor.disponible ? st.pillOnline : st.pillOffline}>
-                        {sol.repartidor.disponible ? '🟢 En turno' : '⚪ Offline'}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#64748b' }}>CC: {sol.repartidor.cedula}</div>
-                    <div style={{ fontSize: '12px', color: '#64748b' }}>{sol.repartidor.direccion_texto}</div>
-                    <span style={sol.estado === 'aprobado' ? st.tagOk : st.tagPend}>{sol.estado.toUpperCase()}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+                    {sol.estado !== 'aprobado' && (
+                      <button onClick={() => gestionarRepartidor(sol.id, 'aprobado', false)} style={st.btnApprove}>
+                        <CheckCircle size={15} /> Verificar Repartidor
+                      </button>
+                    )}
+                    {sol.estado === 'aprobado' && (
+                      <button
+                        onClick={() => gestionarRepartidor(sol.id, 'aprobado', !sol.permite_fiado)}
+                        style={sol.permite_fiado ? st.btnFiadoOn : st.btnFiadoOff}
+                      >
+                        {sol.permite_fiado ? '✓ Cuenta corriente activa' : 'Permitir entrega sin base'}
+                      </button>
+                    )}
+                    <button onClick={() => gestionarRepartidor(sol.id, 'rechazado')} style={st.btnReject}>
+                      <XCircle size={15} /> Bloquear
+                    </button>
                   </div>
                 </div>
-
-                <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
-                  {sol.estado !== 'aprobado' && (
-                    <button onClick={() => gestionarRepartidor(sol.id, 'aprobado', false)} style={st.btnApprove}>
-                      <CheckCircle size={15} /> Verificar Repartidor
-                    </button>
-                  )}
-                  {sol.estado === 'aprobado' && (
-                    <button
-                      onClick={() => gestionarRepartidor(sol.id, 'aprobado', !sol.permite_fiado)}
-                      style={sol.permite_fiado ? st.btnFiadoOn : st.btnFiadoOff}
-                    >
-                      {sol.permite_fiado ? '✓ Cuenta corriente activa' : 'Permitir entrega sin base'}
-                    </button>
-                  )}
-                  <button onClick={() => gestionarRepartidor(sol.id, 'rechazado')} style={st.btnReject}>
-                    <XCircle size={15} /> Bloquear
-                  </button>
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
 
-        {/* PESTAÑA 4: PERFIL, DIRECCIÓN, FOTO, NEQUI Y DAVIPLATA DE ESTA TIENDA */}
+        {/* PESTAÑA 4: RESEÑAS 360° DE LA TIENDA */}
+        {pestana === 'resenas' && (
+          <div key="resenas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ backgroundColor: '#fffbeb', border: '1.5px solid #fde68a', padding: '14px', borderRadius: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: '800', color: '#92400e' }}>REPUTACIÓN DE {tiendaActiva.nombre_tienda.toUpperCase()}</div>
+                <div style={{ fontSize: '22px', fontWeight: '900', color: '#0f172a', marginTop: '2px' }}>
+                  {promedioEstrellas ? `⭐ ${promedioEstrellas} / 5.0` : 'Sin calificaciones aún'}
+                </div>
+              </div>
+              <span style={st.badge}>{resenasConEstrellasTienda.length} reseñas</span>
+            </div>
+
+            {resenasConEstrellasTienda.length === 0 ? (
+              <p style={{ textAlign: 'center', color: '#78716c', padding: '24px 12px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
+                Aún no hay reseñas de clientes para esta tienda.
+              </p>
+            ) : (
+              resenasConEstrellasTienda.map((r) => (
+                <div key={r.id} style={{ padding: '12px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', borderRadius: '14px', fontSize: '13px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong style={{ color: '#0f172a' }}>{r.cliente?.nombres} {r.cliente?.apellidos}</strong>
+                    <span>{'⭐'.repeat(Number(r.estrellas_tienda || 0))}</span>
+                  </div>
+                  {r.comentario && <p style={{ margin: '5px 0 0', color: '#475569' }}>"{r.comentario}"</p>}
+                  {r.repartidor && (
+                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '5px' }}>
+                      🛵 Repartidor: {r.repartidor.nombres} ({r.estrellas_repartidor ? `${r.estrellas_repartidor}⭐` : 'sin calificar'})
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* PESTAÑA 5: PERFIL, DIRECCIÓN, FOTO, NEQUI Y DAVIPLATA DE ESTA TIENDA */}
         {pestana === 'ajustes' && (
           <div key="ajustes" className="anim-card">
             <form onSubmit={guardarDatosTiendaActiva} style={st.formBox}>
@@ -1331,22 +1642,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               </h4>
 
               <label style={st.fieldLabel}>Nombre de la tienda:</label>
-              <input
-                type="text"
-                value={editNombreTienda}
-                onChange={(e) => setEditNombreTienda(e.target.value)}
-                required
-                style={st.input}
-              />
+              <input type="text" value={editNombreTienda} onChange={(e) => setEditNombreTienda(e.target.value)} required style={st.input} />
 
               <label style={st.fieldLabel}>Dirección de la tienda:</label>
-              <input
-                type="text"
-                value={editDirTienda}
-                onChange={(e) => setEditDirTienda(e.target.value)}
-                required
-                style={st.input}
-              />
+              <input type="text" value={editDirTienda} onChange={(e) => setEditDirTienda(e.target.value)} required style={st.input} />
 
               <button
                 type="button"
@@ -1363,23 +1662,11 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               <div style={{ display: 'flex', gap: '8px' }}>
                 <div style={{ flex: 1 }}>
                   <label style={st.fieldLabel}>📱 Número Nequi:</label>
-                  <input
-                    type="text"
-                    placeholder="Ej: 3101234567"
-                    value={nequi}
-                    onChange={(e) => setNequi(e.target.value)}
-                    style={st.input}
-                  />
+                  <input type="text" placeholder="Ej: 3101234567" value={nequi} onChange={(e) => setNequi(e.target.value)} style={st.input} />
                 </div>
                 <div style={{ flex: 1 }}>
                   <label style={st.fieldLabel}>🔴 Número Daviplata:</label>
-                  <input
-                    type="text"
-                    placeholder="Ej: 3159876543"
-                    value={daviplata}
-                    onChange={(e) => setDaviplata(e.target.value)}
-                    style={st.input}
-                  />
+                  <input type="text" placeholder="Ej: 3159876543" value={daviplata} onChange={(e) => setDaviplata(e.target.value)} style={st.input} />
                 </div>
               </div>
 
@@ -1402,21 +1689,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               </button>
             </form>
 
-            {resenas.length > 0 && (
-              <div style={{ marginTop: '16px' }}>
-                <h4 style={{ margin: '0 0 8px', fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>Reseñas de {tiendaActiva.nombre_tienda}</h4>
-                {resenas.map((r) => (
-                  <div key={r.id} style={{ padding: '10px', border: '1.5px solid #fde68a', backgroundColor: '#fffbeb', borderRadius: '12px', marginBottom: '8px', fontSize: '13px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <strong style={{ color: '#0f172a' }}>{r.cliente?.nombres}</strong>
-                      <span>{'⭐'.repeat(r.estrellas_tienda)}</span>
-                    </div>
-                    {r.comentario && <p style={{ margin: '4px 0 0', color: '#475569' }}>{r.comentario}</p>}
-                  </div>
-                ))}
-              </div>
-            )}
-
             <button onClick={onCerrarSesion} style={st.btnLogout}>Cerrar Sesión</button>
           </div>
         )}
@@ -1435,12 +1707,15 @@ const st = {
   btnAddTienda: { backgroundColor: '#ffedd5', color: '#c2410c', border: '1.5px solid #fdba74', padding: '6px 10px', borderRadius: '11px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 },
   header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' },
   badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 11px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', border: '1px solid #fed7aa' },
-  starPill: { backgroundColor: '#fef3c7', color: '#92400e', padding: '3px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fde68a' },
+  starPillBtn: { backgroundColor: '#fef3c7', color: '#92400e', padding: '4px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fde68a', cursor: 'pointer' },
   btnAbierta: { backgroundColor: '#dcfce7', color: '#15803d', border: '1.5px solid #16a34a', padding: '8px 14px', borderRadius: '20px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px', boxShadow: '0 3px 10px rgba(22,163,74,0.18)' },
   btnCerrada: { backgroundColor: '#fee2e2', color: '#b91c1c', border: '1.5px solid #ef4444', padding: '8px 14px', borderRadius: '20px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px' },
-  tabs: { display: 'flex', gap: '3px', backgroundColor: '#fff7ed', padding: '4px', borderRadius: '14px', marginBottom: '16px', border: '1px solid #fed7aa' },
-  tab: { flex: 1, padding: '8px 2px', border: 'none', background: 'transparent', borderRadius: '10px', cursor: 'pointer', fontSize: '11px', fontWeight: '700', color: '#78716c', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px', whiteSpace: 'nowrap' },
-  tabActive: { flex: 1, padding: '8px 2px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', borderRadius: '10px', cursor: 'pointer', fontSize: '11px', fontWeight: '800', color: '#ffffff', boxShadow: '0 3px 10px rgba(234,88,12,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px', whiteSpace: 'nowrap' },
+  tabs: { display: 'flex', gap: '2px', backgroundColor: '#fff7ed', padding: '4px', borderRadius: '14px', marginBottom: '16px', border: '1px solid #fed7aa', overflowX: 'auto' },
+  tab: { flex: 1, padding: '8px 4px', border: 'none', background: 'transparent', borderRadius: '10px', cursor: 'pointer', fontSize: '10.5px', fontWeight: '700', color: '#78716c', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px', whiteSpace: 'nowrap' },
+  tabActive: { flex: 1, padding: '8px 4px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', borderRadius: '10px', cursor: 'pointer', fontSize: '10.5px', fontWeight: '800', color: '#ffffff', boxShadow: '0 3px 10px rgba(234,88,12,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px', whiteSpace: 'nowrap' },
+
+  btnMiniReputacion: { backgroundColor: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', padding: '2px 7px', borderRadius: '8px', fontSize: '10.5px', fontWeight: '800', cursor: 'pointer' },
+  btnMiniCalificar: { backgroundColor: '#ffedd5', color: '#c2410c', border: '1px solid #fdba74', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
 
   btnGpsMini: { padding: '9px 12px', backgroundColor: '#fffbeb', border: '1.5px dashed #f59e0b', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '700', color: '#b45309', fontSize: '12px' },
   btnGpsOkMini: { padding: '9px 12px', backgroundColor: '#dcfce7', border: '1.5px solid #16a34a', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '800', color: '#15803d', fontSize: '12px' },
@@ -1503,6 +1778,7 @@ const st = {
   selectRep: { flex: 1, padding: '8px', borderRadius: '10px', border: '1.5px solid #fdba74', fontSize: '12px', backgroundColor: '#ffffff', fontWeight: '600' },
   btnAsignar: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', padding: '8px 13px', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
   pillOnline: { backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '800', padding: '2px 8px', borderRadius: '12px' },
+  pillBusy: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '800', padding: '2px 8px', borderRadius: '12px', border: '1px solid #fdba74' },
   pillOffline: { backgroundColor: '#f1f5f9', color: '#64748b', fontSize: '11px', fontWeight: '700', padding: '2px 8px', borderRadius: '12px' },
   formBox: { backgroundColor: '#fff7ed', padding: '14px', borderRadius: '16px', border: '1.5px solid #fed7aa', display: 'flex', flexDirection: 'column', gap: '8px' },
   input: { width: '100%', padding: '10px 12px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '13px', backgroundColor: '#ffffff', color: '#0f172a', boxSizing: 'border-box' },

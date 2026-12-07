@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { supabase } from './supabaseClient'
 import {
   ShoppingBag, Plus, Minus, CheckCircle, Clock, Sparkles, Star,
-  ChevronRight, ArrowRightLeft, ShieldCheck, Search, LayoutGrid, List,
-  Package, MessageSquareText, X, Edit3
+  ChevronRight, ShieldCheck, Search, LayoutGrid, List,
+  Package, MessageSquareText, X, Edit3, XCircle, Zap, DollarSign
 } from 'lucide-react'
 import ChatPedido from './ChatPedido'
+import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 
 function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
   const R = 6371
@@ -24,12 +25,6 @@ function esTiendaNueva24h(fechaCreacion) {
   return horas >= 0 && horas <= 24
 }
 
-export const ETIQUETAS_RUTA = {
-  normal: 'Directo (Repartidor con base)',
-  casa_primero: 'Ruta 1: Casa (dinero) → Tienda → Casa (pedido)',
-  tienda_primero: 'Ruta 2: Tienda (pedido) → Casa (cobro) → Tienda (dinero)'
-}
-
 export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion }) {
   const [tiendas, setTiendas] = useState([])
   const [ratingsTiendas, setRatingsTiendas] = useState({})
@@ -42,14 +37,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   // Métodos de pago: 'efectivo_total' | 'nequi' | 'daviplata'
   const [metodoPago, setMetodoPago] = useState('efectivo_total')
-  const [modalidadEfectivo, setModalidadEfectivo] = useState('normal')
 
   const [pedidoActivo, setPedidoActivo] = useState(null)
   const [contraofertaInput, setContraofertaInput] = useState(1000)
   const [pedidoPorCalificar, setPedidoPorCalificar] = useState(null)
   const [enviando, setEnviando] = useState(false)
+  const [respondiendoTarifa, setRespondiendoTarifa] = useState(false)
+  const [toastAviso, setToastAviso] = useState(null)
 
-  // Modal de lectura de reseñas
+  // Modal de lectura de reseñas 360°
   const [modalResenas, setModalResenas] = useState(null)
 
   // Filtros y vista del catálogo
@@ -61,47 +57,76 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [estrellasTienda, setEstrellasTienda] = useState(5)
   const [estrellasRep, setEstrellasRep] = useState(5)
   const [comentarioResena, setComentarioResena] = useState('')
+  const [enviandoResena, setEnviandoResena] = useState(false)
+
+  const prevFirmaPedidoRef = useRef(null)
+  const pedidoActivoRef = useRef(null)
+  pedidoActivoRef.current = pedidoActivo
 
   useEffect(() => {
     cargarTiendasCercanas()
     cargarPedidoActivo()
 
     const canal = supabase
-      .channel(`cliente_realtime_${perfil.id}`)
+      .channel(`cliente_realtime_${perfil.id}_${Date.now()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tiendas' }, () => cargarTiendasCercanas())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'resenas' }, () => cargarTiendasCercanas())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'productos' }, () => {
         if (tiendaSel) recargarProductosTienda(tiendaSel.id)
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `cliente_id=eq.${perfil.id}` }, (payload) => {
+        if (payload.new?.estado === 'entregado' && pedidoActivoRef.current) {
+          sonarPedidoEntregado()
+          setPedidoPorCalificar(pedidoActivoRef.current)
+          setPedidoActivo(null)
+        } else {
+          cargarPedidoActivo()
+        }
+      })
       .subscribe()
 
-    return () => supabase.removeChannel(canal)
+    // Respaldo automático cada 2.5s por si hay microcortes en datos móviles
+    const intervalo = setInterval(() => {
+      cargarPedidoActivo(true)
+    }, 2500)
+
+    return () => {
+      supabase.removeChannel(canal)
+      clearInterval(intervalo)
+    }
   }, [perfil.id, perfil.latitud, perfil.longitud, tiendaSel?.id])
 
+  // Notificaciones instantáneas cuando el repartidor propone precio o acepta
   useEffect(() => {
-    if (!pedidoActivo?.id) return
-    const canal = supabase
-      .channel(`pedido_cli_${pedidoActivo.id}`)
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'pedidos', filter: `id=eq.${pedidoActivo.id}` },
-        async (payload) => {
-          if (payload.new.estado === 'entregado') {
-            setPedidoPorCalificar(pedidoActivo)
-            setPedidoActivo(null)
-          } else {
-            cargarPedidoActivo()
-          }
-        }
-      )
-      .subscribe()
-    return () => supabase.removeChannel(canal)
-  }, [pedidoActivo?.id])
+    if (!pedidoActivo) {
+      prevFirmaPedidoRef.current = null
+      return
+    }
+    const firma = `${pedidoActivo.repartidor_id}_${pedidoActivo.costo_domicilio}_${pedidoActivo.ok_tienda}_${pedidoActivo.ok_repartidor}_${pedidoActivo.ok_cliente}_${pedidoActivo.estado}`
+    if (prevFirmaPedidoRef.current && prevFirmaPedidoRef.current !== firma) {
+      if (pedidoActivo.ok_tienda && pedidoActivo.ok_repartidor && !pedidoActivo.ok_cliente) {
+        sonarAlertaNueva()
+        mostrarToast(`🛵 El repartidor propone $${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')} por el envío`)
+      } else if (pedidoActivo.ok_tienda && pedidoActivo.ok_repartidor && pedidoActivo.ok_cliente) {
+        sonarAlertaNueva()
+        mostrarToast(`✅ ¡Tarifa acordada en $${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}!`)
+      }
+    }
+    prevFirmaPedidoRef.current = firma
+  }, [pedidoActivo])
+
+  function mostrarToast(texto) {
+    setToastAviso(texto)
+    setTimeout(() => setToastAviso(null), 4000)
+  }
 
   async function cargarTiendasCercanas() {
     const [{ data: tiendasData }, { data: resenasData }] = await Promise.all([
       supabase.from('tiendas').select('*').eq('tienda_abierta', true),
-      supabase.from('resenas').select('*, cliente:cliente_id(nombres)').order('creado_en', { ascending: false })
+      supabase
+        .from('resenas')
+        .select('*, cliente:cliente_id(nombres), tienda:tienda_id(nombre_tienda), repartidor:repartidor_id(nombres, apellidos)')
+        .order('creado_en', { ascending: false })
     ])
 
     const mapaTiendas = {}
@@ -111,12 +136,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       resenasData.forEach((r) => {
         if (r.tienda_id && r.estrellas_tienda) {
           if (!mapaTiendas[r.tienda_id]) mapaTiendas[r.tienda_id] = { suma: 0, total: 0 }
-          mapaTiendas[r.tienda_id].suma += r.estrellas_tienda
+          mapaTiendas[r.tienda_id].suma += Number(r.estrellas_tienda)
           mapaTiendas[r.tienda_id].total += 1
         }
         if (r.repartidor_id && r.estrellas_repartidor) {
           if (!mapaReps[r.repartidor_id]) mapaReps[r.repartidor_id] = { suma: 0, total: 0 }
-          mapaReps[r.repartidor_id].suma += r.estrellas_repartidor
+          mapaReps[r.repartidor_id].suma += Number(r.estrellas_repartidor)
           mapaReps[r.repartidor_id].total += 1
         }
       })
@@ -141,10 +166,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }
 
-  async function cargarPedidoActivo() {
+  async function cargarPedidoActivo(esPolling = false) {
     const { data } = await supabase
       .from('pedidos')
-      .select(`*, tienda:tienda_id(nombre_tienda, nequi, daviplata, direccion_texto), repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url)`)
+      .select(`*, tienda:tienda_id(id, nombre_tienda, nequi, daviplata, direccion_texto), repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url)`)
       .eq('cliente_id', perfil.id)
       .neq('estado', 'entregado')
       .neq('estado', 'cancelado')
@@ -152,8 +177,21 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .limit(1)
       .maybeSingle()
 
+    // Si estaba activo y acaba de pasar a entregado, suena y abrimos el modal de reseñas
+    if (!data && pedidoActivoRef.current) {
+      const { data: recienEntregado } = await supabase
+        .from('pedidos')
+        .select('id, estado')
+        .eq('id', pedidoActivoRef.current.id)
+        .single()
+      if (recienEntregado?.estado === 'entregado') {
+        sonarPedidoEntregado()
+        setPedidoPorCalificar(pedidoActivoRef.current)
+      }
+    }
+
     setPedidoActivo(data || null)
-    if (data) {
+    if (data && !esPolling) {
       setContraofertaInput(Math.max(1000, Number(data.costo_domicilio || 1000)))
     }
   }
@@ -170,7 +208,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const seleccionarTienda = async (tienda) => {
     setTiendaSel(tienda)
     setCarrito({})
-    setModalidadEfectivo('normal')
     setCategoriaFiltro('Todas')
     setBusquedaProd('')
     await recargarProductosTienda(tienda.id)
@@ -178,13 +215,18 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   const abrirResenasTienda = (e, tienda) => {
     if (e) e.stopPropagation()
-    const lista = todasResenas.filter((r) => r.tienda_id === tienda.id)
+    const lista = todasResenas.filter((r) => r.tienda_id === tienda.id && r.estrellas_tienda)
     setModalResenas({ titulo: tienda.nombre_tienda, tipo: 'tienda', lista })
   }
 
   const abrirResenasRepartidor = (rep) => {
     const lista = todasResenas.filter((r) => r.repartidor_id === rep.id && r.estrellas_repartidor)
     setModalResenas({ titulo: `${rep.nombres} ${rep.apellidos}`, tipo: 'repartidor', lista })
+  }
+
+  const abrirMisResenasCliente = () => {
+    const lista = todasResenas.filter((r) => r.cliente_id === perfil.id && r.estrellas_cliente)
+    setModalResenas({ titulo: `${perfil.nombres} ${perfil.apellidos}`, tipo: 'cliente', lista })
   }
 
   const modificarCantidad = (prod, delta) => {
@@ -204,12 +246,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const totalProductos = itemsCarrito.reduce((acc, item) => acc + item.precio * item.cantidad, 0)
   const tarifaBaseMinima = 1000
 
-  // 1. El cliente envía el pedido con base mínima de $1.000; el domiciliario pondrá el valor final al ser escogido por la tienda
+  // 1. El cliente envía el pedido directo con base mínima de $1.000
   const confirmarPedido = async () => {
-    if (itemsCarrito.length === 0) return
+    if (itemsCarrito.length === 0 || enviando) return
     setEnviando(true)
     try {
-      const rutaFinal = metodoPago === 'efectivo_total' ? modalidadEfectivo : 'normal'
       const { error } = await supabase.from('pedidos').insert([{
         cliente_id: perfil.id,
         tienda_id: tiendaSel.id,
@@ -219,7 +260,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         total_productos: totalProductos,
         costo_domicilio: tarifaBaseMinima,
         metodo_pago: metodoPago,
-        modalidad_efectivo: rutaFinal,
         ok_cliente: false,
         ok_tienda: false,
         ok_repartidor: false,
@@ -231,7 +271,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
       if (error) throw error
       setTiendaSel(null)
-      cargarPedidoActivo()
+      mostrarToast('🚀 Pedido enviado a la tienda')
+      await cargarPedidoActivo()
     } catch (err) {
       alert('Error al pedir: ' + err.message)
     } finally {
@@ -239,9 +280,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }
 
-  // 2. El cliente acepta el valor del domicilio que puso el repartidor
+  // 2A. El cliente acepta el valor del domicilio que puso el repartidor
   const aceptarPropuestaRepartidor = async () => {
-    if (!pedidoActivo) return
+    if (!pedidoActivo || respondiendoTarifa) return
+    setRespondiendoTarifa(true)
+
+    setPedidoActivo((prev) => ({
+      ...prev,
+      ok_cliente: true,
+      estado: 'aceptado'
+    }))
+
     await supabase
       .from('pedidos')
       .update({
@@ -249,13 +298,26 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         estado: 'aceptado'
       })
       .eq('id', pedidoActivo.id)
+
+    mostrarToast(`✅ Aceptaste $${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')} de domicilio`)
+    setRespondiendoTarifa(false)
     cargarPedidoActivo()
   }
 
-  // 3. El cliente contraoferta un valor ($1.000 - $7.000) al repartidor
+  // 2B. El cliente contraoferta un valor ($1.000 - $15.000) al repartidor
   const enviarContraofertaDomi = async (valorPropuesto = null) => {
-    if (!pedidoActivo) return
-    const nuevoValor = Math.min(7000, Math.max(1000, Number(valorPropuesto ?? contraofertaInput) || 1000))
+    if (!pedidoActivo || respondiendoTarifa) return
+    const nuevoValor = Math.min(15000, Math.max(1000, Number(valorPropuesto ?? contraofertaInput) || 1000))
+    setRespondiendoTarifa(true)
+
+    setPedidoActivo((prev) => ({
+      ...prev,
+      costo_domicilio: nuevoValor,
+      ok_cliente: true,
+      ok_repartidor: false,
+      estado: 'negociando_domicilio'
+    }))
+
     await supabase
       .from('pedidos')
       .update({
@@ -265,24 +327,97 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         estado: 'negociando_domicilio'
       })
       .eq('id', pedidoActivo.id)
+
+    mostrarToast(`💸 Propuesta de $${nuevoValor.toLocaleString('es-CO')} enviada al repartidor`)
+    setRespondiendoTarifa(false)
     cargarPedidoActivo()
   }
 
+  // 2C. El cliente rechaza la tarifa del repartidor y libera el pedido para otro repartidor
+  const rechazarOfertaRepartidor = async () => {
+    if (!pedidoActivo || respondiendoTarifa) return
+    if (!window.confirm('¿Rechazar la tarifa de este repartidor y buscar otro domiciliario?')) return
+    setRespondiendoTarifa(true)
+
+    setPedidoActivo((prev) => ({
+      ...prev,
+      repartidor_id: null,
+      repartidor: null,
+      costo_domicilio: 1000,
+      ok_tienda: false,
+      ok_repartidor: false,
+      ok_cliente: false,
+      estado: 'buscando_repartidor',
+      estado_repartidor_tienda: 'sin_postular'
+    }))
+
+    await supabase
+      .from('pedidos')
+      .update({
+        repartidor_id: null,
+        costo_domicilio: 1000,
+        ok_tienda: false,
+        ok_repartidor: false,
+        ok_cliente: false,
+        estado: 'buscando_repartidor',
+        estado_repartidor_tienda: 'sin_postular'
+      })
+      .eq('id', pedidoActivo.id)
+
+    mostrarToast('🔄 Repartidor liberado, buscando otro disponible...')
+    setRespondiendoTarifa(false)
+    cargarPedidoActivo()
+  }
+
+  // 3. Guardar calificación 360° (Tienda + Repartidor) sin duplicar fila si ya existe reseña del pedido
   const enviarResena = async (e) => {
     e.preventDefault()
-    await supabase.from('resenas').insert([{
-      pedido_id: pedidoPorCalificar.id,
-      cliente_id: perfil.id,
-      tienda_id: pedidoPorCalificar.tienda_id,
-      repartidor_id: pedidoPorCalificar.repartidor_id,
-      estrellas_tienda: estrellasTienda,
-      estrellas_repartidor: pedidoPorCalificar.repartidor_id ? estrellasRep : null,
-      comentario: comentarioResena.trim()
-    }])
-    setPedidoPorCalificar(null)
-    setComentarioResena('')
-    cargarTiendasCercanas()
+    if (!pedidoPorCalificar || enviandoResena) return
+    setEnviandoResena(true)
+
+    try {
+      const { data: existente } = await supabase
+        .from('resenas')
+        .select('id')
+        .eq('pedido_id', pedidoPorCalificar.id)
+        .maybeSingle()
+
+      if (existente) {
+        await supabase
+          .from('resenas')
+          .update({
+            estrellas_tienda: estrellasTienda,
+            estrellas_repartidor: pedidoPorCalificar.repartidor_id ? estrellasRep : null,
+            comentario: comentarioResena.trim() || null
+          })
+          .eq('id', existente.id)
+      } else {
+        await supabase.from('resenas').insert([{
+          pedido_id: pedidoPorCalificar.id,
+          cliente_id: perfil.id,
+          tienda_id: pedidoPorCalificar.tienda_id,
+          repartidor_id: pedidoPorCalificar.repartidor_id || null,
+          estrellas_tienda: estrellasTienda,
+          estrellas_repartidor: pedidoPorCalificar.repartidor_id ? estrellasRep : null,
+          comentario: comentarioResena.trim() || null
+        }])
+      }
+
+      setPedidoPorCalificar(null)
+      setComentarioResena('')
+      mostrarToast('⭐ ¡Gracias por tu calificación!')
+      cargarTiendasCercanas()
+    } catch (err) {
+      alert('Error al guardar reseña: ' + err.message)
+    } finally {
+      setEnviandoResena(false)
+    }
   }
+
+  const misResenasComoCliente = todasResenas.filter((r) => r.cliente_id === perfil.id && r.estrellas_cliente)
+  const promedioCliente = misResenasComoCliente.length > 0
+    ? (misResenasComoCliente.reduce((acc, r) => acc + Number(r.estrellas_cliente), 0) / misResenasComoCliente.length).toFixed(1)
+    : null
 
   const categoriasDisponibles = ['Todas', ...new Set(productos.map((p) => p.categoria || 'General'))]
   const productosFiltrados = productos.filter((p) => {
@@ -315,10 +450,26 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   return (
     <div style={st.container}>
+      {toastAviso && (
+        <div className="anim-card" style={st.toastFloat}>
+          <Zap size={15} color="#fbbf24" /> {toastAviso}
+        </div>
+      )}
+
       <div className="anim-card" style={st.card}>
         <div style={st.header}>
           <div style={{ flex: 1, paddingRight: '8px' }}>
-            <span style={st.badge}>VECINO • RANGO 2 KM</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <span style={st.badge}>VECINO • 2 KM</span>
+              <button
+                type="button"
+                onClick={abrirMisResenasCliente}
+                style={st.starPillBtn}
+                title="Ver las reseñas que tiendas y repartidores han dejado sobre ti"
+              >
+                <Star size={12} fill="#f59e0b" color="#f59e0b" /> {promedioCliente || 'Nuevo'} ({misResenasComoCliente.length})
+              </button>
+            </div>
             <h2 style={{ margin: '6px 0 2px', fontSize: '21px', fontWeight: '800', color: '#0f172a' }}>Hola, {perfil.nombres}</h2>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
               <small style={{ color: '#64748b', fontWeight: '500' }}>{perfil.direccion_texto}</small>
@@ -332,13 +483,19 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           <button onClick={onCerrarSesion} style={st.btnSalir}>Salir</button>
         </div>
 
-        {/* MODAL PARA LEER RESEÑAS DE TIENDA O DOMICILIARIO */}
+        {/* MODAL PARA LEER RESEÑAS 360° (TIENDA, DOMICILIARIO O VECINO) */}
         {modalResenas && (
           <div style={st.modalOverlay}>
             <div className="anim-card" style={st.modalBox}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                 <div>
-                  <span style={st.badge}>{modalResenas.tipo === 'tienda' ? 'RESEÑAS DE LA TIENDA' : 'RESEÑAS DEL REPARTIDOR'}</span>
+                  <span style={st.badge}>
+                    {modalResenas.tipo === 'tienda'
+                      ? 'RESEÑAS DE LA TIENDA'
+                      : modalResenas.tipo === 'repartidor'
+                        ? 'RESEÑAS DEL REPARTIDOR'
+                        : 'TUS RESEÑAS COMO VECINO'}
+                  </span>
                   <h3 style={{ margin: '6px 0 0', fontSize: '17px', fontWeight: '800', color: '#0f172a' }}>{modalResenas.titulo}</h3>
                 </div>
                 <button onClick={() => setModalResenas(null)} style={st.btnCloseModal}><X size={16} /></button>
@@ -351,18 +508,30 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </p>
                 ) : (
                   modalResenas.lista.map((r) => {
-                    const est = modalResenas.tipo === 'tienda' ? r.estrellas_tienda : r.estrellas_repartidor
+                    const est =
+                      modalResenas.tipo === 'tienda'
+                        ? r.estrellas_tienda
+                        : modalResenas.tipo === 'repartidor'
+                          ? r.estrellas_repartidor
+                          : r.estrellas_cliente
+                    const textoComentario =
+                      modalResenas.tipo === 'cliente' ? r.comentario_cliente : r.comentario
+                    const nombreAutor =
+                      modalResenas.tipo === 'cliente'
+                        ? `${r.tienda?.nombre_tienda || 'Tienda'}${r.repartidor ? ` / ${r.repartidor.nombres}` : ''}`
+                        : r.cliente?.nombres || 'Vecino'
+
                     return (
                       <div key={r.id} style={st.reviewItem}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <strong style={{ fontSize: '13px', color: '#0f172a' }}>{r.cliente?.nombres || 'Vecino'}</strong>
-                          <span style={{ fontSize: '12px' }}>{'⭐'.repeat(est || 5)}</span>
+                          <strong style={{ fontSize: '13px', color: '#0f172a' }}>{nombreAutor}</strong>
+                          <span style={{ fontSize: '12px' }}>{'⭐'.repeat(Number(est || 5))}</span>
                         </div>
                         <small style={{ color: '#94a3b8', fontSize: '11px' }}>
                           {new Date(r.creado_en).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })}
                         </small>
-                        {r.comentario ? (
-                          <p style={{ margin: '5px 0 0', fontSize: '13px', color: '#334155' }}>"{r.comentario}"</p>
+                        {textoComentario ? (
+                          <p style={{ margin: '5px 0 0', fontSize: '13px', color: '#334155' }}>"{textoComentario}"</p>
                         ) : (
                           <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8', fontStyle: 'italic' }}>Calificación sin comentario.</p>
                         )}
@@ -415,7 +584,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               style={st.input}
             />
             <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
-              <button type="submit" style={st.btnPedir}>Enviar Reseña</button>
+              <button type="submit" disabled={enviandoResena} style={st.btnPedir}>
+                {enviandoResena ? 'Guardando...' : 'Enviar Reseña'}
+              </button>
               <button type="button" onClick={() => setPedidoPorCalificar(null)} style={st.btnOmitir}>Omitir</button>
             </div>
           </form>
@@ -440,12 +611,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
             {/* BLOQUE DE ESTADO Y NEGOCIACIÓN DE DOMICILIO */}
             <div style={acuerdoListo ? st.acuerdoOkBox : st.acuerdoPendBox}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '800', fontSize: '13px', marginBottom: '4px' }}>
-                <ArrowRightLeft size={16} />
-                <span>{ETIQUETAS_RUTA[pedidoActivo.modalidad_efectivo || 'normal']}</span>
-              </div>
-              <div style={{ fontSize: '12px', fontWeight: '700' }}>
-                Valor domicilio actual: <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong> (Base mínima $1.000)
+              <div style={{ fontSize: '13px', fontWeight: '800' }}>
+                💵 Domicilio actual: <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong> (Base mínima $1.000)
               </div>
 
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px', fontSize: '11px', fontWeight: '800' }}>
@@ -467,21 +634,25 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 </div>
               )}
 
-              {/* Caso 2: El domiciliario ya propuso el valor del domicilio -> El cliente acepta o contraoferta */}
+              {/* Caso 2: El domiciliario ya propuso el valor del domicilio -> El cliente acepta, contraoferta o rechaza */}
               {repartidorPropusoTarifa && (
-                <div style={{ marginTop: '10px', padding: '10px', backgroundColor: '#ffffff', borderRadius: '10px', border: '1.5px solid #f59e0b' }}>
-                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#92400e', marginBottom: '6px' }}>
+                <div style={{ marginTop: '10px', padding: '11px', backgroundColor: '#ffffff', borderRadius: '12px', border: '1.5px solid #f59e0b' }}>
+                  <div style={{ fontSize: '13px', fontWeight: '800', color: '#92400e', marginBottom: '8px' }}>
                     🛵 Tu domiciliario propone cobrar <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong> por el envío:
                   </div>
 
-                  <button onClick={aceptarPropuestaRepartidor} style={{ ...st.btnPedir, width: '100%', padding: '10px', fontSize: '13px', marginBottom: '8px' }}>
-                    <ShieldCheck size={15} /> Aceptar ${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')} y arrancar
+                  <button
+                    onClick={aceptarPropuestaRepartidor}
+                    disabled={respondiendoTarifa}
+                    style={{ ...st.btnPedir, width: '100%', padding: '11px', fontSize: '13px', marginBottom: '8px', background: '#16a34a', boxShadow: '0 4px 12px rgba(22,163,74,0.25)' }}
+                  >
+                    <ShieldCheck size={16} /> Aceptar ${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')} y arrancar
                   </button>
 
-                  <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', marginBottom: '4px' }}>
-                    O contraoferta otro valor ($1.000 - $7.000):
+                  <div style={{ fontSize: '11px', fontWeight: '800', color: '#475569', marginBottom: '5px' }}>
+                    O propón otro valor ($1.000 - $15.000):
                   </div>
-                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '7px' }}>
                     {[1000, 1500, 2000, 2500, 3000, 4000, 5000].map((val) => (
                       <button
                         key={val}
@@ -494,17 +665,23 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     ))}
                   </div>
                   <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                    <input
-                      type="number"
-                      min={1000}
-                      max={7000}
-                      step={500}
-                      value={contraofertaInput}
-                      onChange={(e) => setContraofertaInput(e.target.value)}
-                      style={{ ...st.input, marginTop: 0, flex: 1, padding: '8px' }}
-                    />
-                    <button onClick={() => enviarContraofertaDomi()} style={st.btnContraoferta}>
-                      Proponer ${Number(contraofertaInput || 1000).toLocaleString('es-CO')}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #f97316', borderRadius: '10px', padding: '0 8px', flex: 1 }}>
+                      <DollarSign size={14} color="#ea580c" />
+                      <input
+                        type="number"
+                        min={1000}
+                        max={15000}
+                        step={100}
+                        value={contraofertaInput}
+                        onChange={(e) => setContraofertaInput(e.target.value)}
+                        style={{ border: 'none', background: 'transparent', width: '100%', padding: '8px 0', fontSize: '14px', fontWeight: '800', outline: 'none' }}
+                      />
+                    </div>
+                    <button onClick={() => enviarContraofertaDomi()} disabled={respondiendoTarifa} style={st.btnContraoferta}>
+                      Proponer
+                    </button>
+                    <button onClick={rechazarOfertaRepartidor} disabled={respondiendoTarifa} style={st.btnRechazarDomi} title="Rechazar y buscar otro repartidor">
+                      <XCircle size={15} />
                     </button>
                   </div>
                 </div>
@@ -512,8 +689,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
               {/* Caso 3: El cliente contraofertó y espera respuesta del domiciliario */}
               {pedidoActivo.ok_tienda && pedidoActivo.ok_cliente && !pedidoActivo.ok_repartidor && (
-                <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: '700', color: '#92400e' }}>
-                  ⏳ Enviaste tu propuesta de <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong>. Esperando respuesta del domiciliario...
+                <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: '700', color: '#92400e', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span>⏳ Enviaste propuesta de <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong>. Esperando respuesta...</span>
+                  <button type="button" onClick={rechazarOfertaRepartidor} style={st.btnCancelarBusquedaMini}>
+                    Cambiar repartidor
+                  </button>
                 </div>
               )}
             </div>
@@ -545,7 +725,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </div>
             ) : (
               <p style={{ fontSize: '13px', color: '#9a3412', backgroundColor: '#ffedd5', border: '1px solid #fed7aa', padding: '11px', borderRadius: '12px', margin: 0, fontWeight: '600' }}>
-                🔔 Pedido enviado. La tienda está escogiendo domiciliario en tu sector (2 km)...
+                🔔 Pedido enviado. La tienda está escogiendo domiciliario libre en tu sector (2 km)...
               </p>
             )}
 
@@ -770,7 +950,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
             {itemsCarrito.length > 0 && (
               <div className="anim-card" style={st.checkoutBox}>
-                {/* 1. MÉTODOS DE PAGO SEPARADOS: EFECTIVO, NEQUI Y DAVIPLATA */}
                 <div>
                   <label style={{ fontSize: '13px', fontWeight: '800', color: '#1e293b', display: 'block', marginBottom: '6px' }}>
                     Método de pago:
@@ -800,39 +979,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </div>
                 </div>
 
-                {/* 2. FORMA DE ENTREGA EN EFECTIVO */}
-                {metodoPago === 'efectivo_total' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '2px' }}>
-                    <label style={{ fontSize: '12px', fontWeight: '800', color: '#9a3412' }}>
-                      Forma de entrega en efectivo:
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setModalidadEfectivo('normal')}
-                      style={modalidadEfectivo === 'normal' ? st.rutaBtnOn : st.rutaBtnOff}
-                    >
-                      <strong>Directo</strong>
-                      <span style={{ fontSize: '11px', display: 'block', opacity: 0.85 }}>El repartidor lleva base o paga directo en tienda</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setModalidadEfectivo('casa_primero')}
-                      style={modalidadEfectivo === 'casa_primero' ? st.rutaBtnOn : st.rutaBtnOff}
-                    >
-                      <strong>Ruta 1: Casa → Tienda → Casa</strong>
-                      <span style={{ fontSize: '11px', display: 'block', opacity: 0.85 }}>Pasa 1° a tu casa por el dinero, compra y te entrega</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setModalidadEfectivo('tienda_primero')}
-                      style={modalidadEfectivo === 'tienda_primero' ? st.rutaBtnOn : st.rutaBtnOff}
-                    >
-                      <strong>Ruta 2: Tienda → Casa → Tienda</strong>
-                      <span style={{ fontSize: '11px', display: 'block', opacity: 0.85 }}>Saca fiado en tienda, te entrega, cobra y lleva el dinero</span>
-                    </button>
-                  </div>
-                )}
-
                 <div style={{ fontSize: '12px', color: '#7c2d12', backgroundColor: '#ffedd5', padding: '8px 10px', borderRadius: '10px', fontWeight: '700' }}>
                   🛵 Domicilio base desde <strong>$1.000</strong>. Cuando la tienda asigne domiciliario, acuerdas el valor final directamente con él.
                 </div>
@@ -854,8 +1000,11 @@ const st = {
   card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '480px', padding: '20px', borderRadius: '24px', boxShadow: '0 14px 36px rgba(15,23,42,0.09)', border: '1px solid #fed7aa', height: 'fit-content' },
   header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' },
   badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 11px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', border: '1px solid #fed7aa' },
+  starPillBtn: { backgroundColor: '#fffbeb', color: '#92400e', padding: '4px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fde68a', cursor: 'pointer' },
   btnEditDirMini: { backgroundColor: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '2px 7px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
   btnSalir: { backgroundColor: '#18181b', color: '#ffffff', border: 'none', padding: '7px 14px', borderRadius: '10px', fontWeight: '700', cursor: 'pointer', fontSize: '12px' },
+  toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#18181b', color: '#ffffff', padding: '10px 16px', borderRadius: '999px', fontSize: '12px', fontWeight: '800', boxShadow: '0 10px 25px rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '92vw', textAlign: 'center' },
+
   tiendaCard: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', border: '1.5px solid #e2e8f0', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#ffffff' },
   tiendaCardNueva: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', border: '2px solid #f97316', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#fff7ed', boxShadow: '0 6px 18px rgba(249,115,22,0.16)' },
   newBadge: { background: 'linear-gradient(135deg, #f97316 0%, #f59e0b 100%)', color: '#ffffff', fontSize: '10px', fontWeight: '800', padding: '3px 9px', borderRadius: '20px', display: 'inline-flex', alignItems: 'center', gap: '3px' },
@@ -906,9 +1055,9 @@ const st = {
   domiPillOff: { padding: '6px 8px', borderRadius: '8px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '11px', cursor: 'pointer' },
   pagoBtnOn: { flex: 1, padding: '10px 6px', borderRadius: '11px', border: '2px solid #ea580c', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
   pagoBtnOff: { flex: 1, padding: '10px 6px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontWeight: '700', fontSize: '12px', cursor: 'pointer' },
-  rutaBtnOn: { textAlign: 'left', padding: '10px 12px', borderRadius: '12px', border: '2px solid #ea580c', backgroundColor: '#ffedd5', color: '#7c2d12', fontSize: '12px', cursor: 'pointer' },
-  rutaBtnOff: { textAlign: 'left', padding: '10px 12px', borderRadius: '12px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '12px', cursor: 'pointer' },
   btnContraoferta: { backgroundColor: '#18181b', color: '#fbbf24', border: 'none', padding: '9px 12px', borderRadius: '10px', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
+  btnRechazarDomi: { backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', padding: '9px 10px', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnCancelarBusquedaMini: { backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', padding: '4px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
   acuerdoPendBox: { backgroundColor: '#fef3c7', border: '1.5px solid #f59e0b', color: '#78350f', padding: '12px', borderRadius: '14px' },
   acuerdoOkBox: { backgroundColor: '#f0fdf4', border: '1.5px solid #16a34a', color: '#14532d', padding: '12px', borderRadius: '14px' },
   chipOk: { backgroundColor: '#dcfce7', color: '#15803d', padding: '3px 8px', borderRadius: '8px', border: '1px solid #86efac' },
