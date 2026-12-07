@@ -1,11 +1,18 @@
-// Generador de efectos de sonido con Web Audio API (sin archivos externos)
+// Precarga del MP3 ubicado en public/correcaminos-bipbip.mp3
+let audioCorrecaminos = null
+if (typeof window !== 'undefined') {
+  audioCorrecaminos = new Audio('/correcaminos-bipbip.mp3')
+  audioCorrecaminos.preload = 'auto'
+  audioCorrecaminos.volume = 1.0
+}
+
+// Generador de respaldo con Web Audio API (por si el navegador bloquea el MP3)
 function crearContextoConSalidaFuerte() {
   const AudioCtx = window.AudioContext || window.webkitAudioContext
   if (!AudioCtx) return null
 
   const ctx = new AudioCtx()
 
-  // Compresor evita saturación cuando subimos el volumen
   const compresor = ctx.createDynamicsCompressor()
   compresor.threshold.setValueAtTime(-12, ctx.currentTime)
   compresor.knee.setValueAtTime(18, ctx.currentTime)
@@ -14,7 +21,7 @@ function crearContextoConSalidaFuerte() {
   compresor.release.setValueAtTime(0.15, ctx.currentTime)
 
   const masterGain = ctx.createGain()
-  masterGain.gain.setValueAtTime(1.0, ctx.currentTime) // Volumen máximo limpio
+  masterGain.gain.setValueAtTime(1.0, ctx.currentTime)
 
   compresor.connect(masterGain)
   masterGain.connect(ctx.destination)
@@ -22,53 +29,7 @@ function crearContextoConSalidaFuerte() {
   return { ctx, destino: compresor }
 }
 
-// 1. Sonido alegre estilo "Awoo / Campanita de éxito" al entregar pedido
-export function sonarPedidoEntregado() {
-  try {
-    const audio = crearContextoConSalidaFuerte()
-    if (!audio) return
-    const { ctx, destino } = audio
-
-    const ahora = ctx.currentTime
-
-    // Deslizamiento vocal tipo "a-woo!"
-    const osc1 = ctx.createOscillator()
-    const gain1 = ctx.createGain()
-    osc1.type = 'triangle'
-    osc1.frequency.setValueAtTime(340, ahora)
-    osc1.frequency.exponentialRampToValueAtTime(520, ahora + 0.14)
-    osc1.frequency.exponentialRampToValueAtTime(780, ahora + 0.34)
-
-    gain1.gain.setValueAtTime(0.001, ahora)
-    gain1.gain.exponentialRampToValueAtTime(0.9, ahora + 0.05)
-    gain1.gain.exponentialRampToValueAtTime(0.001, ahora + 0.42)
-
-    osc1.connect(gain1)
-    gain1.connect(destino)
-    osc1.start(ahora)
-    osc1.stop(ahora + 0.44)
-
-    // Campanita de cierre (Do6)
-    const osc2 = ctx.createOscillator()
-    const gain2 = ctx.createGain()
-    osc2.type = 'sine'
-    osc2.frequency.setValueAtTime(1046.5, ahora + 0.24)
-
-    gain2.gain.setValueAtTime(0.001, ahora + 0.24)
-    gain2.gain.exponentialRampToValueAtTime(0.85, ahora + 0.27)
-    gain2.gain.exponentialRampToValueAtTime(0.001, ahora + 0.65)
-
-    osc2.connect(gain2)
-    gain2.connect(destino)
-    osc2.start(ahora + 0.24)
-    osc2.stop(ahora + 0.68)
-  } catch (e) {
-    // Ignorar si el navegador bloquea audio antes del primer toque
-  }
-}
-
-// 2. Timbre doble rápido para pedido nuevo o contraoferta
-export function sonarAlertaNueva() {
+function sonarRespaldoSintetizado() {
   try {
     const audio = crearContextoConSalidaFuerte()
     if (!audio) return
@@ -80,7 +41,7 @@ export function sonarAlertaNueva() {
       const gain = ctx.createGain()
       const inicio = ahora + idx * 0.13
 
-      osc.type = 'triangle' // 'triangle' se oye más presente en celulares que 'sine'
+      osc.type = 'triangle'
       osc.frequency.setValueAtTime(freq, inicio)
 
       gain.gain.setValueAtTime(0.001, inicio)
@@ -93,4 +54,55 @@ export function sonarAlertaNueva() {
       osc.stop(inicio + 0.24)
     })
   } catch (e) {}
+}
+
+function reproducirCorrecaminos(fallbackFn) {
+  try {
+    if (!audioCorrecaminos) {
+      audioCorrecaminos = new Audio('/correcaminos-bipbip.mp3')
+    }
+    audioCorrecaminos.currentTime = 0
+    audioCorrecaminos.volume = 1.0
+    const promesa = audioCorrecaminos.play()
+    if (promesa !== undefined) {
+      promesa.catch(() => {
+        if (fallbackFn) fallbackFn()
+      })
+    }
+  } catch (e) {
+    if (fallbackFn) fallbackFn()
+  }
+}
+
+// 1. Sonido de entrega de pedido ("¡Bip-bip!" del Correcaminos + respaldo alegre)
+export function sonarPedidoEntregado() {
+  reproducirCorrecaminos(() => {
+    try {
+      const audio = crearContextoConSalidaFuerte()
+      if (!audio) return
+      const { ctx, destino } = audio
+      const ahora = ctx.currentTime
+
+      const osc1 = ctx.createOscillator()
+      const gain1 = ctx.createGain()
+      osc1.type = 'triangle'
+      osc1.frequency.setValueAtTime(340, ahora)
+      osc1.frequency.exponentialRampToValueAtTime(520, ahora + 0.14)
+      osc1.frequency.exponentialRampToValueAtTime(780, ahora + 0.34)
+
+      gain1.gain.setValueAtTime(0.001, ahora)
+      gain1.gain.exponentialRampToValueAtTime(0.9, ahora + 0.05)
+      gain1.gain.exponentialRampToValueAtTime(0.001, ahora + 0.42)
+
+      osc1.connect(gain1)
+      gain1.connect(destino)
+      osc1.start(ahora)
+      osc1.stop(ahora + 0.44)
+    } catch (e) {}
+  })
+}
+
+// 2. Sonido para pedido nuevo o contraoferta ("¡Bip-bip!" del Correcaminos)
+export function sonarAlertaNueva() {
+  reproducirCorrecaminos(sonarRespaldoSintetizado)
 }

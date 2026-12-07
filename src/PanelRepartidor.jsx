@@ -2,10 +2,17 @@ import { useState, useEffect, useRef } from 'react'
 import { supabase } from './supabaseClient'
 import {
   Bike, Send, CheckCircle, Clock, Power, Navigation, PackageCheck,
-  Hand, Star, ShieldAlert, DollarSign, XCircle, MessageSquare, Zap, X
+  Hand, Star, ShieldAlert, DollarSign, XCircle, MessageSquare, Zap, X, ArrowLeft
 } from 'lucide-react'
 import ChatPedido from './ChatPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
+
+const MOTIVOS_CANCELACION_REPARTIDOR = [
+  'Problema mecánico con la moto / bicicleta',
+  'Imprevisto personal urgente en el camino',
+  'Tiempo de espera demasiado largo',
+  'No logramos acuerdo con el valor del envío'
+]
 
 function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
   const R = 6371
@@ -36,6 +43,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const [comentarioCliente, setComentarioCliente] = useState('')
   const [enviandoCalif, setEnviandoCalif] = useState(false)
 
+  // Modal para cancelar / soltar domicilio activo
+  const [modalCancelarDomi, setModalCancelarDomi] = useState(false)
+  const [motivoCancelacion, setMotivoCancelacion] = useState(MOTIVOS_CANCELACION_REPARTIDOR[0])
+  const [cancelandoDomi, setCancelandoDomi] = useState(false)
+
   // Estados para negociación manual limpia
   const [mostrarInputNegociar, setMostrarInputNegociar] = useState(false)
   const [precioManual, setPrecioManual] = useState('')
@@ -45,6 +57,45 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const prevEstadoRef = useRef(null)
   const prevPedidoIdRef = useRef(null)
   const prevLibresCountRef = useRef(0)
+
+  // Refs para botón físico "Atrás" del celular
+  const modalesRepRef = useRef({})
+  modalesRepRef.current = {
+    modalCancelarDomi,
+    modalVerResenas,
+    pedidoParaCalificar,
+    mostrarInputNegociar
+  }
+
+  useEffect(() => {
+    const manejarAtrasCelular = () => {
+      const m = modalesRepRef.current
+      if (m.modalCancelarDomi) { setModalCancelarDomi(false); return }
+      if (m.modalVerResenas) { setModalVerResenas(null); return }
+      if (m.pedidoParaCalificar) { setPedidoParaCalificar(null); return }
+      if (m.mostrarInputNegociar) { setMostrarInputNegociar(false); return }
+    }
+
+    window.addEventListener('popstate', manejarAtrasCelular)
+    return () => window.removeEventListener('popstate', manejarAtrasCelular)
+  }, [])
+
+  const empujarHistorialRep = (vista) => {
+    try {
+      window.history.pushState({ panel: 'repartidor', vista }, '')
+    } catch (e) {}
+  }
+
+  const cerrarOverlayRep = () => {
+    if (window.history.state?.panel === 'repartidor') {
+      window.history.back()
+    } else {
+      setModalCancelarDomi(false)
+      setModalVerResenas(null)
+      setPedidoParaCalificar(null)
+      setMostrarInputNegociar(false)
+    }
+  }
 
   useEffect(() => {
     cargarTodo()
@@ -161,7 +212,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
     setPedidoActivo(asignado || null)
 
-    // Si ya tiene un pedido activo, no mostramos pedidos libres (cupo máximo = 1)
     if (asignado) {
       setPedidosLibres([])
       return
@@ -225,6 +275,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   // Abrir modal de reseñas 360° (propias, de una tienda o de un cliente)
   const abrirReputacion = (idObjetivo, titulo, rol) => {
     if (!idObjetivo) return
+    empujarHistorialRep('resenas')
     if (rol === 'repartidor') {
       const filtradas = todasResenas.filter((r) => r.repartidor_id === idObjetivo && r.estrellas_repartidor)
       const prom = filtradas.length > 0
@@ -400,30 +451,45 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     cargarPedidos()
   }
 
-  // 2C. Rechazar la negociación y liberar el pedido
-  const rechazarNegociacion = async () => {
-    if (!pedidoActivo) return
-    if (!window.confirm('¿Rechazar negociación y soltar este domicilio?')) return
+  // 2C. Cancelar / Soltar domicilio activo con motivo y liberar el pedido para otro domiciliario
+  const confirmarCancelarSoltarDomicilio = async (e) => {
+    e.preventDefault()
+    if (!pedidoActivo || cancelandoDomi) return
+    setCancelandoDomi(true)
 
     const idPed = pedidoActivo.id
-    setPedidoActivo(null)
-    setMostrarInputNegociar(false)
+    try {
+      await supabase.from('mensajes_pedido').insert([{
+        pedido_id: idPed,
+        remitente_id: perfil.id,
+        mensaje: `⚠️ El repartidor ${perfil.nombres} liberó este domicilio (${motivoCancelacion}). El pedido vuelve a buscar repartidor disponible.`
+      }])
 
-    await supabase
-      .from('pedidos')
-      .update({
-        repartidor_id: null,
-        costo_domicilio: 1000,
-        ok_tienda: false,
-        ok_repartidor: false,
-        ok_cliente: false,
-        estado: 'buscando_repartidor',
-        estado_repartidor_tienda: 'sin_postular'
-      })
-      .eq('id', idPed)
+      const { error } = await supabase
+        .from('pedidos')
+        .update({
+          repartidor_id: null,
+          costo_domicilio: 1000,
+          ok_tienda: false,
+          ok_repartidor: false,
+          ok_cliente: false,
+          estado: 'buscando_repartidor',
+          estado_repartidor_tienda: 'sin_postular'
+        })
+        .eq('id', idPed)
 
-    mostrarToast('❌ Negociación rechazada, pedido liberado')
-    cargarPedidos()
+      if (error) throw error
+
+      setPedidoActivo(null)
+      setMostrarInputNegociar(false)
+      setModalCancelarDomi(false)
+      mostrarToast('🔄 Domicilio liberado para otro repartidor')
+      cargarPedidos()
+    } catch (err) {
+      alert('Error al liberar domicilio: ' + err.message)
+    } finally {
+      setCancelandoDomi(false)
+    }
   }
 
   const solicitarAprobacion = async (tiendaId) => {
@@ -442,6 +508,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
     if (nuevoEstado === 'entregado') {
       sonarPedidoEntregado()
+      empujarHistorialRep('calificar_vecino')
       setPedidoActivo(null)
       setPedidoParaCalificar(copiaPedido)
       setEstrellasCliente(5)
@@ -520,6 +587,51 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         </div>
       )}
 
+      {/* MODAL CANCELAR / SOLTAR DOMICILIO */}
+      {modalCancelarDomi && pedidoActivo && (
+        <div style={st.intrusiveOverlay}>
+          <form onSubmit={confirmarCancelarSoltarDomicilio} className="anim-card" style={{ ...st.intrusiveBox, textAlign: 'left' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+              <div>
+                <span style={{ ...st.badge, backgroundColor: '#fee2e2', color: '#b91c1c', borderColor: '#fecaca' }}>LIBERAR DOMICILIO</span>
+                <h3 style={{ margin: '6px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                  ¿Soltar pedido de {pedidoActivo.tienda?.nombre_tienda}?
+                </h3>
+              </div>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}>
+                <X size={16} />
+              </button>
+            </div>
+
+            <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 10px' }}>
+              El pedido quedará libre nuevamente para que otro repartidor del barrio lo tome:
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '12px' }}>
+              {MOTIVOS_CANCELACION_REPARTIDOR.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMotivoCancelacion(m)}
+                  style={motivoCancelacion === m ? st.motivoBtnOn : st.motivoBtnOff}
+                >
+                  {motivoCancelacion === m ? '● ' : '○ '} {m}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>
+                Volver
+              </button>
+              <button type="submit" disabled={cancelandoDomi} style={{ ...st.btnRejectBig, flex: 1 }}>
+                <XCircle size={15} /> {cancelandoDomi ? 'Liberando...' : 'Sí, liberar pedido'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* MODAL VER RESEÑAS 360° */}
       {modalVerResenas && (
         <div style={st.intrusiveOverlay}>
@@ -529,7 +641,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                 <span style={st.badge}>{modalVerResenas.rol.toUpperCase()}</span>
                 <h3 style={{ margin: '4px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>{modalVerResenas.titulo}</h3>
               </div>
-              <button type="button" onClick={() => setModalVerResenas(null)} style={st.btnCloseMini}>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}>
                 <X size={16} />
               </button>
             </div>
@@ -603,7 +715,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
             />
 
             <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-              <button type="button" onClick={() => setPedidoParaCalificar(null)} style={st.btnCancelMini}>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>
                 Omitir
               </button>
               <button type="submit" disabled={enviandoCalif} style={{ ...st.btnApproveBig, flex: 1 }}>
@@ -638,6 +750,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   <button
                     type="button"
                     onClick={() => {
+                      empujarHistorialRep('negociar_modal')
                       setPrecioManual(String(pedidoActivo.costo_domicilio))
                       setMostrarInputNegociar(true)
                     }}
@@ -645,7 +758,14 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   >
                     <DollarSign size={16} /> Negociar
                   </button>
-                  <button type="button" onClick={rechazarNegociacion} style={st.btnRejectBig}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      empujarHistorialRep('cancelar_domi')
+                      setModalCancelarDomi(true)
+                    }}
+                    style={st.btnRejectBig}
+                  >
                     <XCircle size={16} /> Rechazar
                   </button>
                 </div>
@@ -668,8 +788,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   />
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
-                  <button type="button" onClick={() => setMostrarInputNegociar(false)} style={st.btnCancelMini}>
-                    Volver
+                  <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>
+                    <ArrowLeft size={13} /> Volver
                   </button>
                   <button type="submit" disabled={enviandoOferta} style={{ ...st.btnApproveBig, flex: 1 }}>
                     <Send size={15} /> Enviar oferta
@@ -778,6 +898,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                         <button
                           type="button"
                           onClick={() => {
+                            empujarHistorialRep('negociar_inline')
                             setPrecioManual('')
                             setMostrarInputNegociar(true)
                           }}
@@ -785,7 +906,14 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                         >
                           <DollarSign size={15} /> Negociar precio
                         </button>
-                        <button type="button" onClick={rechazarNegociacion} style={st.btnRejectBig}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            empujarHistorialRep('cancelar_domi')
+                            setModalCancelarDomi(true)
+                          }}
+                          style={st.btnRejectBig}
+                        >
                           <XCircle size={15} /> Rechazar
                         </button>
                       </div>
@@ -811,7 +939,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                         />
                       </div>
                       <div style={{ display: 'flex', gap: '7px' }}>
-                        <button type="button" onClick={() => setMostrarInputNegociar(false)} style={st.btnCancelMini}>
+                        <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>
                           Cancelar
                         </button>
                         <button type="submit" disabled={enviandoOferta} style={{ ...st.btnApproveBig, flex: 1 }}>
@@ -905,6 +1033,17 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
             )}
 
             <ChatPedido pedidoId={pedidoActivo.id} perfil={perfil} />
+
+            <button
+              type="button"
+              onClick={() => {
+                empujarHistorialRep('cancelar_domi')
+                setModalCancelarDomi(true)
+              }}
+              style={st.btnLiberarDomicilio}
+            >
+              <XCircle size={14} /> Cancelar / Soltar domicilio
+            </button>
           </div>
         )}
 
@@ -930,7 +1069,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
             const estado = misSolicitudes[t.id]
             const resTienda = todasResenas.filter((r) => r.tienda_id === t.id && r.estrellas_tienda)
             const promTienda = resTienda.length > 0
-              ? (resTienda.reduce((a, b) => a + Number(b.estrellas_tienda), 0) / resTienda.length).toFixed(1)
+              ? (resTienda.reduce((a, b) => a + Number(r.estrellas_tienda), 0) / resTienda.length).toFixed(1)
               : null
 
             return (
@@ -994,10 +1133,14 @@ const st = {
   intrusiveBadge: { display: 'inline-block', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '900', padding: '4px 12px', borderRadius: '999px', letterSpacing: '0.4px' },
   intrusivePrice: { fontSize: '34px', fontWeight: '900', color: '#16a34a', margin: '6px 0 8px', lineHeight: '1.1' },
 
+  motivoBtnOn: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' },
+  motivoBtnOff: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer' },
+  btnLiberarDomicilio: { width: '100%', padding: '9px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', borderRadius: '10px', fontWeight: '800', fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', marginTop: '8px' },
+
   btnApproveBig: { width: '100%', padding: '11px 14px', backgroundColor: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(22,163,74,0.25)' },
   btnNegotiateBig: { flex: 1, padding: '10px 12px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
   btnRejectBig: { padding: '10px 12px', backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
-  btnCancelMini: { padding: '10px 14px', backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
+  btnCancelMini: { padding: '10px 14px', backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '12px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
   manualInputWrap: { display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#fff7ed', border: '2px solid #f97316', borderRadius: '12px', padding: '6px 12px' },
   manualInput: { width: '100%', border: 'none', background: 'transparent', fontSize: '18px', fontWeight: '900', color: '#0f172a', outline: 'none' },
 

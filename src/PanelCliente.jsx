@@ -3,10 +3,17 @@ import { supabase } from './supabaseClient'
 import {
   ShoppingBag, Plus, Minus, CheckCircle, Clock, Sparkles, Star,
   ChevronRight, ShieldCheck, Search, LayoutGrid, List,
-  Package, MessageSquareText, X, Edit3, XCircle, Zap, DollarSign
+  Package, MessageSquareText, X, Edit3, XCircle, Zap, DollarSign, Heart, Lock, ArrowLeft
 } from 'lucide-react'
 import ChatPedido from './ChatPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
+
+const MOTIVOS_CANCELACION_CLIENTE = [
+  'Me arrepentí / ya no lo necesito',
+  'Se demoró mucho en conseguir repartidor',
+  'Me equivoqué en los productos o dirección',
+  'No pudimos acordar el valor del domicilio'
+]
 
 function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
   const R = 6371
@@ -25,11 +32,41 @@ function esTiendaNueva24h(fechaCreacion) {
   return horas >= 0 && horas <= 24
 }
 
+function verificarBloqueoDireccion(fechaUltimoCambio) {
+  if (!fechaUltimoCambio) {
+    return { bloqueado: false, diasRestantes: 0, fechaDisponible: null }
+  }
+
+  const ultimo = new Date(fechaUltimoCambio).getTime()
+  const ahora = Date.now()
+  const ms30Dias = 30 * 24 * 60 * 60 * 1000
+  const diferencia = ahora - ultimo
+
+  if (diferencia >= ms30Dias) {
+    return { bloqueado: false, diasRestantes: 0, fechaDisponible: null }
+  }
+
+  const diasRestantes = Math.ceil((ms30Dias - diferencia) / (24 * 60 * 60 * 1000))
+  const fechaDisponible = new Date(ultimo + ms30Dias).toLocaleDateString('es-CO', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  })
+
+  return { bloqueado: true, diasRestantes, fechaDisponible }
+}
+
 export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion }) {
   const [tiendas, setTiendas] = useState([])
   const [ratingsTiendas, setRatingsTiendas] = useState({})
   const [ratingsRepartidores, setRatingsRepartidores] = useState({})
   const [todasResenas, setTodasResenas] = useState([])
+
+  // Favoritos (Sets con los IDs marcados)
+  const [tiendasFavIds, setTiendasFavIds] = useState(new Set())
+  const [productosFavIds, setProductosFavIds] = useState(new Set())
+  const [soloTiendasFav, setSoloTiendasFav] = useState(false)
+  const [soloProductosFav, setSoloProductosFav] = useState(false)
 
   const [tiendaSel, setTiendaSel] = useState(null)
   const [productos, setProductos] = useState([])
@@ -44,6 +81,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [enviando, setEnviando] = useState(false)
   const [respondiendoTarifa, setRespondiendoTarifa] = useState(false)
   const [toastAviso, setToastAviso] = useState(null)
+
+  // Modal cancelar pedido
+  const [modalCancelarPedido, setModalCancelarPedido] = useState(false)
+  const [motivoCancelacion, setMotivoCancelacion] = useState(MOTIVOS_CANCELACION_CLIENTE[0])
+  const [cancelandoPedido, setCancelandoPedido] = useState(false)
 
   // Modal de lectura de reseñas 360°
   const [modalResenas, setModalResenas] = useState(null)
@@ -61,9 +103,67 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   const prevFirmaPedidoRef = useRef(null)
   const pedidoActivoRef = useRef(null)
+  const prevUbicacionRef = useRef(`${perfil.latitud}_${perfil.longitud}`)
+  const tiendaSelRef = useRef(null)
+  const modalResenasRef = useRef(null)
+  const modalCancelarRef = useRef(false)
+
   pedidoActivoRef.current = pedidoActivo
+  tiendaSelRef.current = tiendaSel
+  modalResenasRef.current = modalResenas
+  modalCancelarRef.current = modalCancelarPedido
+
+  // Interceptar el botón físico/gesto "Atrás" del celular para volver al menú anterior
+  useEffect(() => {
+    const manejarBotonAtrasCelular = () => {
+      if (modalCancelarRef.current) {
+        setModalCancelarPedido(false)
+        return
+      }
+      if (modalResenasRef.current) {
+        setModalResenas(null)
+        return
+      }
+      if (tiendaSelRef.current) {
+        setTiendaSel(null)
+        return
+      }
+    }
+
+    window.addEventListener('popstate', manejarBotonAtrasCelular)
+    return () => window.removeEventListener('popstate', manejarBotonAtrasCelular)
+  }, [])
+
+  const empujarHistorialVista = (vista) => {
+    try {
+      window.history.pushState({ panel: 'cliente', vista }, '')
+    } catch (e) {}
+  }
+
+  const regresarConFlecha = () => {
+    if (window.history.state?.panel === 'cliente') {
+      window.history.back()
+    } else {
+      setModalCancelarPedido(false)
+      setModalResenas(null)
+      setTiendaSel(null)
+    }
+  }
+
+  // Sincronización automática cuando cambia la dirección / coordenadas GPS del vecino
+  useEffect(() => {
+    const nuevaUbicacion = `${perfil.latitud}_${perfil.longitud}`
+    if (prevUbicacionRef.current !== nuevaUbicacion) {
+      prevUbicacionRef.current = nuevaUbicacion
+      setTiendaSel(null)
+      setCarrito({})
+      cargarTiendasCercanas()
+      mostrarToast('📍 Ubicación actualizada: mostrando tiendas y repartidores de tu nuevo sector')
+    }
+  }, [perfil.latitud, perfil.longitud, perfil.direccion_texto])
 
   useEffect(() => {
+    cargarFavoritos()
     cargarTiendasCercanas()
     cargarPedidoActivo()
 
@@ -79,13 +179,16 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           sonarPedidoEntregado()
           setPedidoPorCalificar(pedidoActivoRef.current)
           setPedidoActivo(null)
+        } else if (payload.new?.estado === 'cancelado' && pedidoActivoRef.current) {
+          sonarAlertaNueva()
+          mostrarToast('❌ El pedido fue cancelado')
+          setPedidoActivo(null)
         } else {
           cargarPedidoActivo()
         }
       })
       .subscribe()
 
-    // Respaldo automático cada 2.5s por si hay microcortes en datos móviles
     const intervalo = setInterval(() => {
       cargarPedidoActivo(true)
     }, 2500)
@@ -120,6 +223,82 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     setTimeout(() => setToastAviso(null), 4000)
   }
 
+  const bloqueoDir = verificarBloqueoDireccion(perfil.ultima_actualizacion_dir)
+
+  const manejarClickCambiarDireccion = () => {
+    if (bloqueoDir.bloqueado) {
+      return alert(
+        `Por seguridad, solo puedes cambiar la dirección de tu casa cada 30 días. Podrás modificarla nuevamente el ${bloqueoDir.fechaDisponible} (faltan ${bloqueoDir.diasRestantes} días).`
+      )
+    }
+    if (onAbrirEditarCasa) onAbrirEditarCasa()
+  }
+
+  async function cargarFavoritos() {
+    const [{ data: favTiendas }, { data: favProds }] = await Promise.all([
+      supabase.from('tiendas_favoritas').select('tienda_id').eq('usuario_id', perfil.id),
+      supabase.from('productos_favoritos').select('producto_id').eq('usuario_id', perfil.id)
+    ])
+    if (favTiendas) setTiendasFavIds(new Set(favTiendas.map((f) => f.tienda_id)))
+    if (favProds) setProductosFavIds(new Set(favProds.map((f) => f.producto_id)))
+  }
+
+  const toggleTiendaFavorita = async (e, tiendaId) => {
+    if (e) e.stopPropagation()
+    const yaEsFav = tiendasFavIds.has(tiendaId)
+
+    setTiendasFavIds((prev) => {
+      const next = new Set(prev)
+      if (yaEsFav) next.delete(tiendaId)
+      else next.add(tiendaId)
+      return next
+    })
+
+    if (yaEsFav) {
+      await supabase
+        .from('tiendas_favoritas')
+        .delete()
+        .eq('usuario_id', perfil.id)
+        .eq('tienda_id', tiendaId)
+      mostrarToast('💔 Tienda quitada de favoritos')
+    } else {
+      await supabase
+        .from('tiendas_favoritas')
+        .insert([{ usuario_id: perfil.id, tienda_id: tiendaId }])
+      mostrarToast('❤️ Tienda agregada a favoritos')
+    }
+  }
+
+  const toggleProductoFavorito = async (e, prod) => {
+    if (e) e.stopPropagation()
+    const yaEsFav = productosFavIds.has(prod.id)
+
+    setProductosFavIds((prev) => {
+      const next = new Set(prev)
+      if (yaEsFav) next.delete(prod.id)
+      else next.add(prod.id)
+      return next
+    })
+
+    if (yaEsFav) {
+      await supabase
+        .from('productos_favoritos')
+        .delete()
+        .eq('usuario_id', perfil.id)
+        .eq('producto_id', prod.id)
+      mostrarToast('💔 Producto quitado de favoritos')
+    } else {
+      await supabase
+        .from('productos_favoritos')
+        .insert([{
+          usuario_id: perfil.id,
+          producto_id: prod.id,
+          tienda_id: prod.tienda_id || tiendaSel.id
+        }])
+      mostrarToast('❤️ Producto guardado en favoritos')
+    }
+  }
+
   async function cargarTiendasCercanas() {
     const [{ data: tiendasData }, { data: resenasData }] = await Promise.all([
       supabase.from('tiendas').select('*').eq('tienda_abierta', true),
@@ -151,15 +330,27 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
     if (tiendasData) {
       const cercanas = tiendasData
-        .map((t) => ({
-          ...t,
-          esNueva: esTiendaNueva24h(t.creada_en),
-          distancia: calcularDistanciaKm(perfil.latitud, perfil.longitud, t.latitud, t.longitud)
-        }))
+        .map((t) => {
+          const rat = mapaTiendas[t.id]
+          const promedioEstrellas = rat && rat.total > 0 ? rat.suma / rat.total : 0
+          return {
+            ...t,
+            esNueva: esTiendaNueva24h(t.creada_en),
+            promedioEstrellas,
+            totalResenas: rat?.total || 0,
+            distancia: calcularDistanciaKm(perfil.latitud, perfil.longitud, t.latitud, t.longitud)
+          }
+        })
         .filter((t) => t.distancia <= 2.0)
         .sort((a, b) => {
           if (a.esNueva && !b.esNueva) return -1
           if (!a.esNueva && b.esNueva) return 1
+          if (b.promedioEstrellas !== a.promedioEstrellas) {
+            return b.promedioEstrellas - a.promedioEstrellas
+          }
+          if (b.totalResenas !== a.totalResenas) {
+            return b.totalResenas - a.totalResenas
+          }
           return a.distancia - b.distancia
         })
       setTiendas(cercanas)
@@ -177,16 +368,18 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .limit(1)
       .maybeSingle()
 
-    // Si estaba activo y acaba de pasar a entregado, suena y abrimos el modal de reseñas
     if (!data && pedidoActivoRef.current) {
-      const { data: recienEntregado } = await supabase
+      const { data: recienCerrado } = await supabase
         .from('pedidos')
         .select('id, estado')
         .eq('id', pedidoActivoRef.current.id)
         .single()
-      if (recienEntregado?.estado === 'entregado') {
+      if (recienCerrado?.estado === 'entregado') {
         sonarPedidoEntregado()
         setPedidoPorCalificar(pedidoActivoRef.current)
+      } else if (recienCerrado?.estado === 'cancelado') {
+        sonarAlertaNueva()
+        mostrarToast('❌ Tu pedido fue cancelado')
       }
     }
 
@@ -206,25 +399,30 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   }
 
   const seleccionarTienda = async (tienda) => {
+    empujarHistorialVista('catalogo')
     setTiendaSel(tienda)
     setCarrito({})
     setCategoriaFiltro('Todas')
     setBusquedaProd('')
+    setSoloProductosFav(false)
     await recargarProductosTienda(tienda.id)
   }
 
   const abrirResenasTienda = (e, tienda) => {
     if (e) e.stopPropagation()
+    empujarHistorialVista('resenas')
     const lista = todasResenas.filter((r) => r.tienda_id === tienda.id && r.estrellas_tienda)
     setModalResenas({ titulo: tienda.nombre_tienda, tipo: 'tienda', lista })
   }
 
   const abrirResenasRepartidor = (rep) => {
+    empujarHistorialVista('resenas')
     const lista = todasResenas.filter((r) => r.repartidor_id === rep.id && r.estrellas_repartidor)
     setModalResenas({ titulo: `${rep.nombres} ${rep.apellidos}`, tipo: 'repartidor', lista })
   }
 
   const abrirMisResenasCliente = () => {
+    empujarHistorialVista('resenas')
     const lista = todasResenas.filter((r) => r.cliente_id === perfil.id && r.estrellas_cliente)
     setModalResenas({ titulo: `${perfil.nombres} ${perfil.apellidos}`, tipo: 'cliente', lista })
   }
@@ -246,9 +444,22 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const totalProductos = itemsCarrito.reduce((acc, item) => acc + item.precio * item.cantidad, 0)
   const tarifaBaseMinima = 1000
 
-  // 1. El cliente envía el pedido directo con base mínima de $1.000
   const confirmarPedido = async () => {
     if (itemsCarrito.length === 0 || enviando) return
+
+    const distanciaActual = calcularDistanciaKm(
+      perfil.latitud,
+      perfil.longitud,
+      tiendaSel.latitud,
+      tiendaSel.longitud
+    )
+    if (distanciaActual > 2.0) {
+      setTiendaSel(null)
+      setCarrito({})
+      await cargarTiendasCercanas()
+      return alert('Esta tienda ya no está dentro de tu radio de 2 km. Selecciona una tienda de tu barrio actual.')
+    }
+
     setEnviando(true)
     try {
       const { error } = await supabase.from('pedidos').insert([{
@@ -280,7 +491,35 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }
 
-  // 2A. El cliente acepta el valor del domicilio que puso el repartidor
+  const cancelarPedidoCliente = async (e) => {
+    e.preventDefault()
+    if (!pedidoActivo || cancelandoPedido) return
+    setCancelandoPedido(true)
+
+    try {
+      await supabase.from('mensajes_pedido').insert([{
+        pedido_id: pedidoActivo.id,
+        remitente_id: perfil.id,
+        mensaje: `❌ El cliente canceló el pedido. Motivo: ${motivoCancelacion}`
+      }])
+
+      const { error } = await supabase
+        .from('pedidos')
+        .update({ estado: 'cancelado' })
+        .eq('id', pedidoActivo.id)
+
+      if (error) throw error
+
+      setModalCancelarPedido(false)
+      setPedidoActivo(null)
+      mostrarToast('❌ Pedido cancelado')
+    } catch (err) {
+      alert('Error al cancelar pedido: ' + err.message)
+    } finally {
+      setCancelandoPedido(false)
+    }
+  }
+
   const aceptarPropuestaRepartidor = async () => {
     if (!pedidoActivo || respondiendoTarifa) return
     setRespondiendoTarifa(true)
@@ -304,7 +543,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     cargarPedidoActivo()
   }
 
-  // 2B. El cliente contraoferta un valor ($1.000 - $15.000) al repartidor
   const enviarContraofertaDomi = async (valorPropuesto = null) => {
     if (!pedidoActivo || respondiendoTarifa) return
     const nuevoValor = Math.min(15000, Math.max(1000, Number(valorPropuesto ?? contraofertaInput) || 1000))
@@ -333,7 +571,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     cargarPedidoActivo()
   }
 
-  // 2C. El cliente rechaza la tarifa del repartidor y libera el pedido para otro repartidor
   const rechazarOfertaRepartidor = async () => {
     if (!pedidoActivo || respondiendoTarifa) return
     if (!window.confirm('¿Rechazar la tarifa de este repartidor y buscar otro domiciliario?')) return
@@ -369,7 +606,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     cargarPedidoActivo()
   }
 
-  // 3. Guardar calificación 360° (Tienda + Repartidor) sin duplicar fila si ya existe reseña del pedido
   const enviarResena = async (e) => {
     e.preventDefault()
     if (!pedidoPorCalificar || enviandoResena) return
@@ -419,13 +655,24 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     ? (misResenasComoCliente.reduce((acc, r) => acc + Number(r.estrellas_cliente), 0) / misResenasComoCliente.length).toFixed(1)
     : null
 
+  const tiendasVisibles = soloTiendasFav
+    ? tiendas.filter((t) => tiendasFavIds.has(t.id))
+    : tiendas
+
   const categoriasDisponibles = ['Todas', ...new Set(productos.map((p) => p.categoria || 'General'))]
-  const productosFiltrados = productos.filter((p) => {
-    const catActual = p.categoria || 'General'
-    const coincideCat = categoriaFiltro === 'Todas' || catActual === categoriaFiltro
-    const coincideTexto = p.nombre.toLowerCase().includes(busquedaProd.toLowerCase().trim())
-    return coincideCat && coincideTexto
-  })
+  const productosFiltrados = productos
+    .filter((p) => {
+      const catActual = p.categoria || 'General'
+      const coincideCat = categoriaFiltro === 'Todas' || catActual === categoriaFiltro
+      const coincideTexto = p.nombre.toLowerCase().includes(busquedaProd.toLowerCase().trim())
+      const coincideFav = !soloProductosFav || productosFavIds.has(p.id)
+      return coincideCat && coincideTexto && coincideFav
+    })
+    .sort((a, b) => {
+      const aFav = productosFavIds.has(a.id) ? 1 : 0
+      const bFav = productosFavIds.has(b.id) ? 1 : 0
+      return bFav - aFav
+    })
 
   const acuerdoListo = Boolean(
     pedidoActivo &&
@@ -446,6 +693,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     pedidoActivo.ok_tienda &&
     pedidoActivo.ok_repartidor &&
     !pedidoActivo.ok_cliente
+  )
+
+  const puedeCancelarCliente = Boolean(
+    pedidoActivo &&
+    pedidoActivo.estado !== 'en_camino' &&
+    pedidoActivo.estado !== 'entregado'
   )
 
   return (
@@ -474,8 +727,25 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
               <small style={{ color: '#64748b', fontWeight: '500' }}>{perfil.direccion_texto}</small>
               {onAbrirEditarCasa && (
-                <button type="button" onClick={onAbrirEditarCasa} style={st.btnEditDirMini}>
-                  <Edit3 size={11} /> Cambiar dirección
+                <button
+                  type="button"
+                  onClick={manejarClickCambiarDireccion}
+                  style={bloqueoDir.bloqueado ? st.btnEditDirLocked : st.btnEditDirMini}
+                  title={
+                    bloqueoDir.bloqueado
+                      ? `Podrás cambiar tu dirección nuevamente el ${bloqueoDir.fechaDisponible}`
+                      : 'Cambiar dirección de tu casa (1 vez cada 30 días)'
+                  }
+                >
+                  {bloqueoDir.bloqueado ? (
+                    <>
+                      <Lock size={10} /> Dirección bloqueada ({bloqueoDir.diasRestantes}d)
+                    </>
+                  ) : (
+                    <>
+                      <Edit3 size={11} /> Cambiar dirección
+                    </>
+                  )}
                 </button>
               )}
             </div>
@@ -483,7 +753,48 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           <button onClick={onCerrarSesion} style={st.btnSalir}>Salir</button>
         </div>
 
-        {/* MODAL PARA LEER RESEÑAS 360° (TIENDA, DOMICILIARIO O VECINO) */}
+        {/* MODAL CANCELAR PEDIDO (CLIENTE) */}
+        {modalCancelarPedido && pedidoActivo && (
+          <div style={st.modalOverlay}>
+            <form onSubmit={cancelarPedidoCliente} className="anim-card" style={st.modalBox}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <div>
+                  <span style={{ ...st.badge, backgroundColor: '#fee2e2', color: '#b91c1c', borderColor: '#fecaca' }}>CANCELAR PEDIDO</span>
+                  <h3 style={{ margin: '6px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                    ¿Seguro deseas cancelar el pedido?
+                  </h3>
+                </div>
+                <button type="button" onClick={regresarConFlecha} style={st.btnCloseModal}><X size={16} /></button>
+              </div>
+
+              <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 10px' }}>
+                Selecciona el motivo para avisarle a la tienda y al repartidor:
+              </p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '12px' }}>
+                {MOTIVOS_CANCELACION_CLIENTE.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMotivoCancelacion(m)}
+                    style={motivoCancelacion === m ? st.motivoBtnOn : st.motivoBtnOff}
+                  >
+                    {motivoCancelacion === m ? '● ' : '○ '} {m}
+                  </button>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button type="button" onClick={regresarConFlecha} style={st.btnOmitir}>Volver</button>
+                <button type="submit" disabled={cancelandoPedido} style={st.btnConfirmCancel}>
+                  <XCircle size={15} /> {cancelandoPedido ? 'Cancelando...' : 'Sí, cancelar pedido'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* MODAL PARA LEER RESEÑAS 360° */}
         {modalResenas && (
           <div style={st.modalOverlay}>
             <div className="anim-card" style={st.modalBox}>
@@ -498,7 +809,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </span>
                   <h3 style={{ margin: '6px 0 0', fontSize: '17px', fontWeight: '800', color: '#0f172a' }}>{modalResenas.titulo}</h3>
                 </div>
-                <button onClick={() => setModalResenas(null)} style={st.btnCloseModal}><X size={16} /></button>
+                <button onClick={regresarConFlecha} style={st.btnCloseModal}><X size={16} /></button>
               </div>
 
               <div style={{ maxHeight: '320px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
@@ -597,7 +908,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           <div className="anim-card" style={st.pedidoBox}>
             <div style={st.estadoBanner}>
               <Clock size={22} />
-              <div>
+              <div style={{ flex: 1 }}>
                 <div style={{ fontSize: '12px', fontWeight: '600', opacity: 0.9 }}>Pedido en {pedidoActivo.tienda?.nombre_tienda}:</div>
                 <strong style={{ fontSize: '15px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>
                   {!pedidoActivo.ok_tienda
@@ -609,7 +920,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </div>
             </div>
 
-            {/* BLOQUE DE ESTADO Y NEGOCIACIÓN DE DOMICILIO */}
             <div style={acuerdoListo ? st.acuerdoOkBox : st.acuerdoPendBox}>
               <div style={{ fontSize: '13px', fontWeight: '800' }}>
                 💵 Domicilio actual: <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong> (Base mínima $1.000)
@@ -627,14 +937,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 </span>
               </div>
 
-              {/* Caso 1: La tienda ya escogió al repartidor y él está fijando el precio del domicilio */}
               {esperandoPropuestaRepartidor && (
                 <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: '700', color: '#92400e' }}>
                   🛵 ¡La tienda ya escogió a tu domiciliario! En segundos te enviará el valor del domicilio para que lo apruebes o negocies.
                 </div>
               )}
 
-              {/* Caso 2: El domiciliario ya propuso el valor del domicilio -> El cliente acepta, contraoferta o rechaza */}
               {repartidorPropusoTarifa && (
                 <div style={{ marginTop: '10px', padding: '11px', backgroundColor: '#ffffff', borderRadius: '12px', border: '1.5px solid #f59e0b' }}>
                   <div style={{ fontSize: '13px', fontWeight: '800', color: '#92400e', marginBottom: '8px' }}>
@@ -687,7 +995,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 </div>
               )}
 
-              {/* Caso 3: El cliente contraofertó y espera respuesta del domiciliario */}
               {pedidoActivo.ok_tienda && pedidoActivo.ok_cliente && !pedidoActivo.ok_repartidor && (
                 <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: '700', color: '#92400e', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <span>⏳ Enviaste propuesta de <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong>. Esperando respuesta...</span>
@@ -763,20 +1070,58 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             </div>
 
             <ChatPedido pedidoId={pedidoActivo.id} perfil={perfil} />
+
+            {puedeCancelarCliente && (
+              <button
+                type="button"
+                onClick={() => {
+                  empujarHistorialVista('cancelar_pedido')
+                  setModalCancelarPedido(true)
+                }}
+                style={st.btnCancelarPedidoFull}
+              >
+                <XCircle size={15} /> Cancelar pedido
+              </button>
+            )}
           </div>
         ) : !pedidoPorCalificar && !tiendaSel ? (
-          /* LISTA DE TIENDAS CERCANAS EN 2 KM */
+          /* LISTA DE TIENDAS CERCANAS EN 2 KM (NUEVAS PRIMERO, LUEGO MEJOR ESTRELLAS ⭐) */
           <div>
-            <h4 style={{ margin: '12px 0 12px', fontSize: '15px', color: '#1e293b', fontWeight: '800' }}>Tiendas abiertas cerca de ti (2 km)</h4>
-            {tiendas.length === 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '10px 0 12px', gap: '8px', flexWrap: 'wrap' }}>
+              <h4 style={{ margin: 0, fontSize: '15px', color: '#1e293b', fontWeight: '800' }}>
+                Tiendas abiertas (2 km)
+              </h4>
+              <div style={{ display: 'flex', gap: '5px' }}>
+                <button
+                  type="button"
+                  onClick={() => setSoloTiendasFav(false)}
+                  style={!soloTiendasFav ? st.favFilterOn : st.favFilterOff}
+                >
+                  Todas ({tiendas.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSoloTiendasFav(true)}
+                  style={soloTiendasFav ? st.favFilterHeartOn : st.favFilterOff}
+                >
+                  <Heart size={12} fill={soloTiendasFav ? '#ffffff' : '#ef4444'} color={soloTiendasFav ? '#ffffff' : '#ef4444'} /> Favoritas ({tiendas.filter((t) => tiendasFavIds.has(t.id)).length})
+                </button>
+              </div>
+            </div>
+
+            {tiendasVisibles.length === 0 && (
               <p style={{ textAlign: 'center', color: '#78716c', padding: '28px 16px', fontSize: '14px', backgroundColor: '#fff7ed', borderRadius: '14px', border: '1px dashed #fed7aa' }}>
-                No hay tiendas abiertas en un radio de 2 km aún.
+                {soloTiendasFav
+                  ? 'Aún no has marcado tiendas favoritas. Toca el corazón ❤️ en cualquier tienda para guardarla aquí.'
+                  : 'No hay tiendas abiertas en un radio de 2 km aún.'}
               </p>
             )}
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {tiendas.map((t) => {
+              {tiendasVisibles.map((t) => {
                 const rat = ratingsTiendas[t.id]
-                const promedio = rat ? (rat.suma / rat.total).toFixed(1) : 'Nueva'
+                const promedio = rat ? (rat.suma / rat.total).toFixed(1) : 'Sin calif.'
+                const esFav = tiendasFavIds.has(t.id)
                 return (
                   <div key={t.id} onClick={() => seleccionarTienda(t)} style={t.esNueva ? st.tiendaCardNueva : st.tiendaCard}>
                     {t.foto_fachada_url ? (
@@ -786,7 +1131,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         {t.nombre_tienda?.charAt(0)}
                       </div>
                     )}
-                    <div style={{ flex: 1 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         <strong style={{ fontSize: '15px', color: '#0f172a' }}>{t.nombre_tienda}</strong>
                         {t.esNueva && (
@@ -811,24 +1156,52 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         </button>
                       </div>
                     </div>
-                    <ChevronRight size={20} color="#f97316" />
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <button
+                        type="button"
+                        onClick={(e) => toggleTiendaFavorita(e, t.id)}
+                        style={esFav ? st.heartBtnOn : st.heartBtnOff}
+                        title={esFav ? 'Quitar tienda de favoritos' : 'Agregar tienda a favoritos'}
+                      >
+                        <Heart size={16} fill={esFav ? '#ef4444' : 'none'} color={esFav ? '#ef4444' : '#94a3b8'} />
+                      </button>
+                      <ChevronRight size={20} color="#f97316" />
+                    </div>
                   </div>
                 )
               })}
             </div>
           </div>
         ) : !pedidoPorCalificar && tiendaSel && (
-          /* CATÁLOGO DE LA TIENDA */
+          /* CATÁLOGO DE LA TIENDA CON FLECHA REGRESAR Y PRODUCTOS FAVORITOS */
           <div className="anim-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <button onClick={() => setTiendaSel(null)} style={st.btnVolver}>← Volver a tiendas</button>
-              <button onClick={(e) => abrirResenasTienda(e, tiendaSel)} style={st.btnLeerResenas}>
-                <Star size={12} fill="#f59e0b" color="#f59e0b" /> Ver reseñas ({ratingsTiendas[tiendaSel.id]?.total || 0})
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+              <button onClick={regresarConFlecha} style={st.btnVolver}>
+                <ArrowLeft size={14} /> Tiendas
               </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <button
+                  type="button"
+                  onClick={(e) => toggleTiendaFavorita(e, tiendaSel.id)}
+                  style={tiendasFavIds.has(tiendaSel.id) ? st.heartPillOn : st.heartPillOff}
+                >
+                  <Heart
+                    size={13}
+                    fill={tiendasFavIds.has(tiendaSel.id) ? '#ef4444' : 'none'}
+                    color={tiendasFavIds.has(tiendaSel.id) ? '#ef4444' : '#64748b'}
+                  />
+                  {tiendasFavIds.has(tiendaSel.id) ? 'Favorita' : 'Guardar tienda'}
+                </button>
+                <button onClick={(e) => abrirResenasTienda(e, tiendaSel)} style={st.btnLeerResenas}>
+                  <Star size={12} fill="#f59e0b" color="#f59e0b" /> ({ratingsTiendas[tiendaSel.id]?.total || 0})
+                </button>
+              </div>
             </div>
+
             <h3 style={{ margin: '10px 0 10px', fontSize: '19px', fontWeight: '800', color: '#0f172a' }}>{tiendaSel.nombre_tienda}</h3>
 
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
               <div style={st.searchWrapper}>
                 <Search size={15} color="#94a3b8" />
                 <input
@@ -839,6 +1212,16 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   style={st.searchInput}
                 />
               </div>
+
+              <button
+                type="button"
+                onClick={() => setSoloProductosFav((v) => !v)}
+                style={soloProductosFav ? st.favProdFilterOn : st.favProdFilterOff}
+                title="Mostrar solo mis productos favoritos de esta tienda"
+              >
+                <Heart size={14} fill={soloProductosFav ? '#ffffff' : '#ef4444'} color={soloProductosFav ? '#ffffff' : '#ef4444'} />
+              </button>
+
               <div style={st.viewToggle}>
                 <button type="button" onClick={() => setVistaCuadricula(true)} style={vistaCuadricula ? st.viewBtnActive : st.viewBtn}>
                   <LayoutGrid size={15} />
@@ -870,12 +1253,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 <p style={{ color: '#94a3b8', textAlign: 'center', padding: '20px 0' }}>Esta tienda aún no tiene productos publicados.</p>
               ) : productosFiltrados.length === 0 ? (
                 <p style={{ color: '#78716c', textAlign: 'center', padding: '20px 12px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
-                  No encontramos productos con ese filtro.
+                  {soloProductosFav
+                    ? 'Aún no tienes productos favoritos en esta tienda. Toca el ❤️ en cualquier producto para guardarlo.'
+                    : 'No encontramos productos con ese filtro.'}
                 </p>
               ) : vistaCuadricula ? (
                 <div style={st.gridContainer}>
                   {productosFiltrados.map((p) => {
                     const cant = carrito[p.id]?.cantidad || 0
+                    const esProdFav = productosFavIds.has(p.id)
                     return (
                       <div key={p.id} className="anim-card" style={cant > 0 ? st.gridCardSelected : st.gridCard}>
                         <div style={st.gridImgWrapper}>
@@ -885,6 +1271,16 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             <div style={st.gridPlaceholder}><Package size={26} color="#fdba74" /></div>
                           )}
                           <span style={st.gridCatBadge}>{p.categoria || 'General'}</span>
+
+                          <button
+                            type="button"
+                            onClick={(e) => toggleProductoFavorito(e, p)}
+                            style={st.gridFavBtn}
+                            title={esProdFav ? 'Quitar de favoritos' : 'Agregar a favoritos'}
+                          >
+                            <Heart size={14} fill={esProdFav ? '#ef4444' : 'none'} color={esProdFav ? '#ef4444' : '#475569'} />
+                          </button>
+
                           {cant > 0 && <span style={st.gridQtyBadge}>{cant}</span>}
                         </div>
 
@@ -916,6 +1312,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {productosFiltrados.map((p) => {
                     const cant = carrito[p.id]?.cantidad || 0
+                    const esProdFav = productosFavIds.has(p.id)
                     return (
                       <div key={p.id} style={st.prodRow}>
                         {p.foto_url ? (
@@ -932,7 +1329,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           </div>
                           <div style={{ color: '#ea580c', fontWeight: '800', fontSize: '15px' }}>${Number(p.precio).toLocaleString('es-CO')}</div>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <button
+                            type="button"
+                            onClick={(e) => toggleProductoFavorito(e, p)}
+                            style={esProdFav ? st.heartBtnOn : st.heartBtnOff}
+                          >
+                            <Heart size={14} fill={esProdFav ? '#ef4444' : 'none'} color={esProdFav ? '#ef4444' : '#94a3b8'} />
+                          </button>
                           {cant > 0 && (
                             <>
                               <button onClick={() => modificarCantidad(p, -1)} style={st.btnCant}><Minus size={14} /></button>
@@ -1002,24 +1406,41 @@ const st = {
   badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 11px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', border: '1px solid #fed7aa' },
   starPillBtn: { backgroundColor: '#fffbeb', color: '#92400e', padding: '4px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fde68a', cursor: 'pointer' },
   btnEditDirMini: { backgroundColor: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '2px 7px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  btnEditDirLocked: { backgroundColor: '#f1f5f9', color: '#64748b', border: '1px solid #cbd5e1', padding: '2px 7px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', cursor: 'not-allowed', display: 'inline-flex', alignItems: 'center', gap: '3px' },
   btnSalir: { backgroundColor: '#18181b', color: '#ffffff', border: 'none', padding: '7px 14px', borderRadius: '10px', fontWeight: '700', cursor: 'pointer', fontSize: '12px' },
   toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#18181b', color: '#ffffff', padding: '10px 16px', borderRadius: '999px', fontSize: '12px', fontWeight: '800', boxShadow: '0 10px 25px rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '92vw', textAlign: 'center' },
+
+  // Cancelación
+  btnCancelarPedidoFull: { width: '100%', padding: '11px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: '4px' },
+  motivoBtnOn: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' },
+  motivoBtnOff: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer' },
+  btnConfirmCancel: { flex: 1, padding: '12px', backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+
+  // Favoritos
+  favFilterOn: { padding: '5px 10px', borderRadius: '10px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
+  favFilterHeartOn: { padding: '5px 10px', borderRadius: '10px', border: '1.5px solid #ef4444', backgroundColor: '#ef4444', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  favFilterOff: { padding: '5px 10px', borderRadius: '10px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  heartBtnOn: { width: '32px', height: '32px', borderRadius: '10px', border: '1.5px solid #fecaca', backgroundColor: '#fef2f2', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  heartBtnOff: { width: '32px', height: '32px', borderRadius: '10px', border: '1.5px solid #e2e8f0', backgroundColor: '#f8fafc', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  heartPillOn: { backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', padding: '5px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  heartPillOff: { backgroundColor: '#f8fafc', color: '#475569', border: '1.5px solid #e2e8f0', padding: '5px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  favProdFilterOn: { border: '1.5px solid #ef4444', backgroundColor: '#ef4444', padding: '8px 10px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  favProdFilterOff: { border: '1.5px solid #fecaca', backgroundColor: '#fef2f2', padding: '8px 10px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  gridFavBtn: { position: 'absolute', bottom: '6px', right: '6px', width: '28px', height: '28px', borderRadius: '50%', border: '1px solid #fecaca', backgroundColor: 'rgba(255,255,255,0.92)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.12)' },
 
   tiendaCard: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', border: '1.5px solid #e2e8f0', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#ffffff' },
   tiendaCardNueva: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', border: '2px solid #f97316', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#fff7ed', boxShadow: '0 6px 18px rgba(249,115,22,0.16)' },
   newBadge: { background: 'linear-gradient(135deg, #f97316 0%, #f59e0b 100%)', color: '#ffffff', fontSize: '10px', fontWeight: '800', padding: '3px 9px', borderRadius: '20px', display: 'inline-flex', alignItems: 'center', gap: '3px' },
-  tiendaImg: { width: '62px', height: '62px', objectFit: 'cover', borderRadius: '14px', border: '1px solid #fed7aa' },
+  tiendaImg: { width: '62px', height: '62px', objectFit: 'cover', borderRadius: '14px', border: '1px solid #fed7aa', flexShrink: 0 },
   btnLeerResenas: { backgroundColor: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', padding: '3px 8px', borderRadius: '10px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
   btnVerResenasMini: { backgroundColor: '#ffffff', color: '#b45309', border: '1px solid #fde68a', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
-  btnVolver: { background: '#fff7ed', border: '1px solid #fed7aa', color: '#ea580c', fontWeight: '800', cursor: 'pointer', padding: '6px 12px', borderRadius: '10px', fontSize: '12px' },
+  btnVolver: { background: '#fff7ed', border: '1.5px solid #fdba74', color: '#ea580c', fontWeight: '800', cursor: 'pointer', padding: '6px 12px', borderRadius: '10px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
 
-  // Modal reseñas
   modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(3px)' },
   modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '420px', padding: '20px', borderRadius: '22px', border: '1.5px solid #fed7aa', boxShadow: '0 20px 45px rgba(0,0,0,0.25)' },
   btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   reviewItem: { padding: '10px 12px', backgroundColor: '#fffaf5', border: '1px solid #fed7aa', borderRadius: '12px' },
 
-  // Buscador, categorías y vistas
   searchWrapper: { flex: 1, display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#f8fafc', border: '1.5px solid #e2e8f0', borderRadius: '12px', padding: '0 10px' },
   searchInput: { width: '100%', border: 'none', background: 'transparent', padding: '9px 0', fontSize: '13px', outline: 'none', color: '#0f172a' },
   viewToggle: { display: 'flex', backgroundColor: '#fff7ed', padding: '3px', borderRadius: '10px', border: '1px solid #fed7aa' },
@@ -1049,7 +1470,6 @@ const st = {
   btnCant: { width: '32px', height: '32px', borderRadius: '10px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#ea580c', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   btnCantAdd: { width: '32px', height: '32px', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
 
-  // Checkout y negociación
   checkoutBox: { backgroundColor: '#fff7ed', padding: '14px', borderRadius: '16px', border: '1.5px solid #fed7aa', display: 'flex', flexDirection: 'column', gap: '12px' },
   domiPillOn: { padding: '6px 8px', borderRadius: '8px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontWeight: '800', fontSize: '11px', cursor: 'pointer' },
   domiPillOff: { padding: '6px 8px', borderRadius: '8px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '11px', cursor: 'pointer' },
@@ -1063,7 +1483,7 @@ const st = {
   chipOk: { backgroundColor: '#dcfce7', color: '#15803d', padding: '3px 8px', borderRadius: '8px', border: '1px solid #86efac' },
   chipWait: { backgroundColor: '#ffffff', color: '#b45309', padding: '3px 8px', borderRadius: '8px', border: '1px solid #fcd34d' },
   btnPedir: { flex: 1, padding: '14px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 6px 16px rgba(234,88,12,0.35)' },
-  btnOmitir: { padding: '14px', backgroundColor: '#f1f5f9', color: '#64748b', border: 'none', borderRadius: '14px', fontWeight: '700', cursor: 'pointer' },
+  btnOmitir: { padding: '12px 16px', backgroundColor: '#f1f5f9', color: '#64748b', border: 'none', borderRadius: '12px', fontWeight: '700', cursor: 'pointer' },
   resenaCard: { backgroundColor: '#fffbeb', border: '2px solid #f59e0b', padding: '16px', borderRadius: '18px', marginBottom: '12px' },
   starBtnOn: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1.5px solid #f59e0b', backgroundColor: '#fef3c7', color: '#92400e', fontWeight: '800', cursor: 'pointer', fontSize: '12px' },
   starBtnOff: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '12px' },
