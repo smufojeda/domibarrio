@@ -48,7 +48,6 @@ function abrirGoogleMaps(lat, lng, etiqueta = '') {
     return
   }
   const destino = encodeURIComponent(`${lat},${lng}`)
-  const query = etiqueta ? `&query=${destino}(${encodeURIComponent(etiqueta)})` : `&api=1&destination=${destino}`
   const url = etiqueta
     ? `https://www.google.com/maps/search/?api=1&query=${destino}`
     : `https://www.google.com/maps/dir/?api=1&destination=${destino}`
@@ -88,9 +87,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const [enviandoCalif, setEnviandoCalif] = useState(false)
   const [errorCalif, setErrorCalif] = useState('')
 
-  // Calculadora rápida de vueltas en efectivo
-  const [billeteRecibido, setBilleteRecibido] = useState('')
-
   // Modal para cancelar / soltar domicilio activo
   const [modalCancelarDomi, setModalCancelarDomi] = useState(false)
   const [motivoCancelacion, setMotivoCancelacion] = useState(MOTIVOS_CANCELACION_REPARTIDOR[0])
@@ -114,6 +110,12 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     modalVerResenas,
     mostrarInputNegociar
   }
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual'
+    }
+  }, [])
 
   useEffect(() => {
     const manejarAtrasCelular = () => {
@@ -700,7 +702,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       if (nuevoEstado === 'entregado') {
         sonarPedidoEntregado()
         setPedidoActivo(null)
-        setBilleteRecibido('')
         // Inicia calificación OBLIGATORIA (primero cliente, luego tienda)
         setPedidoParaCalificar(copiaPedido)
         setPasoCalificacion('cliente')
@@ -858,7 +859,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const totalCobrarActivo = pedidoActivo
     ? Number(pedidoActivo.total_productos || 0) + Number(pedidoActivo.costo_domicilio || 0)
     : 0
-  const vueltasCalculadas = billeteRecibido ? Number(billeteRecibido) - totalCobrarActivo : null
 
   return (
     <div style={st.container}>
@@ -1454,29 +1454,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                     <strong>Domi:</strong> ${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')} •{' '}
                     <strong style={{ color: '#ea580c' }}>Total: ${totalCobrarActivo.toLocaleString('es-CO')}</strong>
                   </div>
-
-                  {/* CALCULADORA RÁPIDA DE VUELTAS EN EFECTIVO */}
-                  {pedidoActivo.metodo_pago === 'efectivo_total' && (
-                    <div style={st.vueltasBox}>
-                      <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#7c2d12' }}>
-                        💵 Vueltas efectivo (Total ${totalCobrarActivo.toLocaleString('es-CO')}):
-                      </span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '5px' }}>
-                        <input
-                          type="number"
-                          placeholder="¿Con cuánto pagan? Ej: 50000"
-                          value={billeteRecibido}
-                          onChange={(e) => setBilleteRecibido(e.target.value)}
-                          style={st.vueltasInput}
-                        />
-                        {vueltasCalculadas !== null && (
-                          <strong style={{ fontSize: '12.5px', color: vueltasCalculadas >= 0 ? '#15803d' : '#dc2626' }}>
-                            {vueltasCalculadas >= 0 ? `Vueltas: $${vueltasCalculadas.toLocaleString('es-CO')}` : 'Falta dinero'}
-                          </strong>
-                        )}
-                      </div>
-                    </div>
-                  )}
                 </div>
 
                 <div style={{ backgroundColor: '#ffffff', padding: '10px', borderRadius: '12px', fontSize: '13px', border: '1.5px solid #fed7aa' }}>
@@ -1627,8 +1604,6 @@ const st = {
   btnOff: { backgroundColor: '#f1f5f9', color: '#475569', border: '1.5px solid #cbd5e1', padding: '8px 14px', borderRadius: '20px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px' },
 
   btnMapsMini: { flex: 1, padding: '8px 10px', borderRadius: '11px', border: '1px solid #fdba74', backgroundColor: '#ffffff', color: '#9a3412', fontWeight: '800', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
-  vueltasBox: { marginTop: '8px', padding: '9px 10px', borderRadius: '11px', backgroundColor: '#fff7ed', border: '1px dashed #fdba74' },
-  vueltasInput: { flex: 1, padding: '6px 9px', borderRadius: '9px', border: '1px solid #fdba74', fontSize: '12px', outline: 'none', backgroundColor: '#ffffff' },
   rapidosWrap: { display: 'flex', flexWrap: 'wrap', gap: '5px', marginTop: '10px' },
   btnRapido: { padding: '5px 9px', borderRadius: '999px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '11px', fontWeight: '700', cursor: 'pointer' },
   btnNovedad: { padding: '5px 9px', borderRadius: '999px', border: '1px solid #fecaca', backgroundColor: '#fef2f2', color: '#b91c1c', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },

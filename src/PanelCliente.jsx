@@ -75,6 +75,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   // Métodos de pago: 'efectivo_total' | 'nequi' | 'daviplata'
   const [metodoPago, setMetodoPago] = useState('efectivo_total')
+  // Billete con el que paga en efectivo ('' = monto exacto)
+  const [pagoConEfectivo, setPagoConEfectivo] = useState('')
 
   const [pedidoActivo, setPedidoActivo] = useState(null)
   const [contraofertaInput, setContraofertaInput] = useState(1000)
@@ -110,30 +112,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const tiendaSelRef = useRef(null)
   const modalResenasRef = useRef(null)
   const modalCancelarRef = useRef(false)
-  const scrollGuardadoRef = useRef(null)
 
   pedidoActivoRef.current = pedidoActivo
   tiendaSelRef.current = tiendaSel
   modalResenasRef.current = modalResenas
   modalCancelarRef.current = modalCancelarPedido
 
-  // Evita desplazamientos automáticos o saltos de scroll al actualizar estados/listas
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    if ('scrollRestoration' in window.history) {
+    if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
       window.history.scrollRestoration = 'manual'
     }
   }, [])
-
-  useEffect(() => {
-    if (scrollGuardadoRef.current !== null && typeof window !== 'undefined') {
-      const y = scrollGuardadoRef.current
-      scrollGuardadoRef.current = null
-      requestAnimationFrame(() => {
-        window.scrollTo({ top: y, left: 0, behavior: 'instant' })
-      })
-    }
-  }, [pedidoActivo, tiendas, productos, tiendaSel])
 
   // Interceptar el botón físico/gesto "Atrás" del celular para volver al menú anterior
   useEffect(() => {
@@ -215,7 +204,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           mostrarToast('❌ El pedido fue cancelado')
           setPedidoActivo(null)
         } else {
-          cargarPedidoActivo()
+          cargarPedidoActivo(true)
         }
       })
       .subscribe()
@@ -389,10 +378,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   }
 
   async function cargarPedidoActivo(esPolling = false) {
-    if (typeof window !== 'undefined' && esPolling) {
-      scrollGuardadoRef.current = window.scrollY
-    }
-
     const { data } = await supabase
       .from('pedidos')
       .select(`*, tienda:tienda_id(id, nombre_tienda, nequi, daviplata, direccion_texto, latitud, longitud), repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url)`)
@@ -437,6 +422,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     empujarHistorialVista('catalogo')
     setTiendaSel(tienda)
     setCarrito({})
+    setPagoConEfectivo('')
     setCategoriaFiltro('Todas')
     setBusquedaProd('')
     setSoloProductosFav(false)
@@ -478,6 +464,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const itemsCarrito = Object.values(carrito)
   const totalProductos = itemsCarrito.reduce((acc, item) => acc + item.precio * item.cantidad, 0)
   const tarifaBaseMinima = 1000
+  const totalEstimado = totalProductos + tarifaBaseMinima
 
   const confirmarPedido = async () => {
     if (itemsCarrito.length === 0 || enviando) return
@@ -495,28 +482,55 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       return alert('Esta tienda ya no está dentro de tu radio de 2 km. Selecciona una tienda de tu barrio actual.')
     }
 
+    const montoBillete = Number(pagoConEfectivo)
+    if (metodoPago === 'efectivo_total' && pagoConEfectivo !== '' && montoBillete > 0 && montoBillete < totalEstimado) {
+      return alert(
+        `El valor con el que vas a pagar ($${montoBillete.toLocaleString('es-CO')}) es menor al total estimado ($${totalEstimado.toLocaleString('es-CO')}).`
+      )
+    }
+
     setEnviando(true)
     try {
-      const { error } = await supabase.from('pedidos').insert([{
-        cliente_id: perfil.id,
-        tienda_id: tiendaSel.id,
-        repartidor_id: null,
-        estado_repartidor_tienda: 'sin_postular',
-        items: itemsCarrito.map((i) => ({ nombre: i.nombre, precio: i.precio, cantidad: i.cantidad })),
-        total_productos: totalProductos,
-        costo_domicilio: tarifaBaseMinima,
-        metodo_pago: metodoPago,
-        ok_cliente: false,
-        ok_tienda: false,
-        ok_repartidor: false,
-        direccion_entrega: perfil.direccion_texto,
-        latitud_entrega: perfil.latitud,
-        longitud_entrega: perfil.longitud,
-        estado: 'buscando_repartidor'
-      }])
+      const { data: pedidoCreado, error } = await supabase
+        .from('pedidos')
+        .insert([{
+          cliente_id: perfil.id,
+          tienda_id: tiendaSel.id,
+          repartidor_id: null,
+          estado_repartidor_tienda: 'sin_postular',
+          items: itemsCarrito.map((i) => ({ nombre: i.nombre, precio: i.precio, cantidad: i.cantidad })),
+          total_productos: totalProductos,
+          costo_domicilio: tarifaBaseMinima,
+          metodo_pago: metodoPago,
+          ok_cliente: false,
+          ok_tienda: false,
+          ok_repartidor: false,
+          direccion_entrega: perfil.direccion_texto,
+          latitud_entrega: perfil.latitud,
+          longitud_entrega: perfil.longitud,
+          estado: 'buscando_repartidor'
+        }])
+        .select('id')
+        .single()
 
       if (error) throw error
+
+      // Reportar automáticamente en el chat con cuánto paga si es en efectivo
+      if (pedidoCreado?.id && metodoPago === 'efectivo_total') {
+        const textoReporteChat =
+          pagoConEfectivo !== '' && montoBillete > 0
+            ? `💵 Pago en efectivo: el vecino ${perfil.nombres} pagará con $${montoBillete.toLocaleString('es-CO')}.`
+            : `💵 Pago en efectivo: el vecino ${perfil.nombres} pagará con monto exacto.`
+
+        await supabase.from('mensajes_pedido').insert([{
+          pedido_id: pedidoCreado.id,
+          remitente_id: perfil.id,
+          mensaje: textoReporteChat
+        }])
+      }
+
       setTiendaSel(null)
+      setPagoConEfectivo('')
       mostrarToast('🚀 Pedido enviado a la tienda')
       await cargarPedidoActivo()
     } catch (err) {
@@ -582,7 +596,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
     mostrarToast(`✅ Aceptaste $${valorAcordado.toLocaleString('es-CO')} de domicilio`)
     setRespondiendoTarifa(false)
-    cargarPedidoActivo()
+    cargarPedidoActivo(true)
   }
 
   const enviarContraofertaDomi = async (valorPropuesto = null) => {
@@ -616,7 +630,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
     mostrarToast(`💸 Propuesta de $${nuevoValor.toLocaleString('es-CO')} enviada al repartidor`)
     setRespondiendoTarifa(false)
-    cargarPedidoActivo()
+    cargarPedidoActivo(true)
   }
 
   const rechazarOfertaRepartidor = async () => {
@@ -660,7 +674,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
     mostrarToast('🔄 Repartidor liberado, buscando otro disponible...')
     setRespondiendoTarifa(false)
-    cargarPedidoActivo()
+    cargarPedidoActivo(true)
   }
 
   // Paso 1 obligatorio: calificar domicilio / repartidor (estrellas obligatorias)
@@ -1522,14 +1536,20 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     </button>
                     <button
                       type="button"
-                      onClick={() => setMetodoPago('nequi')}
+                      onClick={() => {
+                        setMetodoPago('nequi')
+                        setPagoConEfectivo('')
+                      }}
                       style={metodoPago === 'nequi' ? st.pagoBtnOn : st.pagoBtnOff}
                     >
                       📱 Nequi
                     </button>
                     <button
                       type="button"
-                      onClick={() => setMetodoPago('daviplata')}
+                      onClick={() => {
+                        setMetodoPago('daviplata')
+                        setPagoConEfectivo('')
+                      }}
                       style={metodoPago === 'daviplata' ? st.pagoBtnOn : st.pagoBtnOff}
                     >
                       🔴 Daviplata
@@ -1537,12 +1557,53 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </div>
                 </div>
 
+                {metodoPago === 'efectivo_total' && (
+                  <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '12px', border: '1.5px solid #fed7aa' }}>
+                    <label style={{ fontSize: '12px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '6px' }}>
+                      💵 ¿Con cuánto vas a pagar? (Se reporta en el chat):
+                    </label>
+                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '7px' }}>
+                      <button
+                        type="button"
+                        onClick={() => setPagoConEfectivo('')}
+                        style={pagoConEfectivo === '' ? st.domiPillOn : st.domiPillOff}
+                      >
+                        Monto exacto
+                      </button>
+                      {[10000, 20000, 50000, 100000]
+                        .filter((billete) => billete >= totalEstimado)
+                        .map((billete) => (
+                          <button
+                            key={billete}
+                            type="button"
+                            onClick={() => setPagoConEfectivo(String(billete))}
+                            style={Number(pagoConEfectivo) === billete ? st.domiPillOn : st.domiPillOff}
+                          >
+                            ${billete.toLocaleString('es-CO')}
+                          </button>
+                        ))}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '10px', padding: '0 10px' }}>
+                      <DollarSign size={14} color="#ea580c" />
+                      <input
+                        type="number"
+                        min={totalEstimado}
+                        step={500}
+                        placeholder="Ej: 20000 (deja vacío si pagas exacto)"
+                        value={pagoConEfectivo}
+                        onChange={(e) => setPagoConEfectivo(e.target.value)}
+                        style={{ border: 'none', background: 'transparent', width: '100%', padding: '8px 0', fontSize: '13px', fontWeight: '800', outline: 'none', color: '#0f172a' }}
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <div style={{ fontSize: '12px', color: '#7c2d12', backgroundColor: '#ffedd5', padding: '8px 10px', borderRadius: '10px', fontWeight: '700' }}>
                   🛵 Domicilio base desde <strong>$1.000</strong>. Cuando la tienda asigne domiciliario, acuerdas el valor final directamente con él.
                 </div>
 
                 <button onClick={confirmarPedido} disabled={enviando} style={st.btnPedir}>
-                  <ShoppingBag size={18} /> {enviando ? 'Enviando...' : `Enviar Pedido ($${(totalProductos + tarifaBaseMinima).toLocaleString('es-CO')})`}
+                  <ShoppingBag size={18} /> {enviando ? 'Enviando...' : `Enviar Pedido ($${totalEstimado.toLocaleString('es-CO')})`}
                 </button>
               </div>
             )}
