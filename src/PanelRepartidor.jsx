@@ -2,9 +2,11 @@ import { useState, useEffect, useRef } from 'react'
 import { supabase } from './supabaseClient'
 import {
   Bike, Send, CheckCircle, Clock, Power, Navigation, PackageCheck,
-  Hand, Star, ShieldAlert, DollarSign, XCircle, MessageSquare, Zap, X, ArrowLeft
+  Hand, Star, ShieldAlert, DollarSign, XCircle, MessageSquare, Zap, X, ArrowLeft,
+  Camera, MapPin, Wallet, AlertTriangle
 } from 'lucide-react'
-import ChatPedido from './ChatPedido'
+import ChatPedido, { registrarEventoChat, subirFotoEvidenciaChat } from './ChatPedido'
+import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 
 const MOTIVOS_CANCELACION_REPARTIDOR = [
@@ -14,7 +16,17 @@ const MOTIVOS_CANCELACION_REPARTIDOR = [
   'No logramos acuerdo con el valor del envío'
 ]
 
+const MENSAJES_RAPIDOS_REPARTIDOR = [
+  '🛵 Voy en camino hacia allá',
+  '🏪 Ya llegué a la tienda',
+  '📦 Ya salí con el pedido',
+  '🚪 Estoy afuera / en la portería'
+]
+
 function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
+  if (![lat1, lon1, lat2, lon2].every((v) => typeof v === 'number' && Number.isFinite(v))) {
+    return null
+  }
   const R = 6371
   const dLat = (lat2 - lat1) * Math.PI / 180
   const dLon = (lon2 - lon1) * Math.PI / 180
@@ -25,23 +37,59 @@ function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
   return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)))
 }
 
+function formatearDistancia(km) {
+  if (km === null || km === undefined || !Number.isFinite(km)) return null
+  return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(2)} km`
+}
+
+function abrirGoogleMaps(lat, lng, etiqueta = '') {
+  if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) {
+    alert('No hay coordenadas disponibles para abrir el mapa.')
+    return
+  }
+  const destino = encodeURIComponent(`${lat},${lng}`)
+  const query = etiqueta ? `&query=${destino}(${encodeURIComponent(etiqueta)})` : `&api=1&destination=${destino}`
+  const url = etiqueta
+    ? `https://www.google.com/maps/search/?api=1&query=${destino}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${destino}`
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
 export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const [disponible, setDisponible] = useState(Boolean(perfil.disponible))
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
+  const [gpsActivo, setGpsActivo] = useState(false)
+  const [gpsErrorMsg, setGpsErrorMsg] = useState('')
+
   const [tiendasCercanas, setTiendasCercanas] = useState([])
   const [misSolicitudes, setMisSolicitudes] = useState({})
   const [pedidoActivo, setPedidoActivo] = useState(null)
   const [pedidosLibres, setPedidosLibres] = useState([])
+  const [entregasHoy, setEntregasHoy] = useState([])
+
+  // Modal de evidencia fotográfica al llegar a tienda o entregar pedido
+  const [modalEvidencia, setModalEvidencia] = useState(null)
+  const [fotoEvidencia, setFotoEvidencia] = useState(null)
+  const [previewEvidencia, setPreviewEvidencia] = useState(null)
+  const [notaEvidencia, setNotaEvidencia] = useState('')
+  const [procesandoEvidencia, setProcesandoEvidencia] = useState(false)
 
   // Reseñas 360° (propias, de tiendas y de clientes)
   const [todasResenas, setTodasResenas] = useState([])
   const [modalVerResenas, setModalVerResenas] = useState(null)
 
-  // Modal para calificar al cliente tras entregar el domicilio
+  // Modal OBLIGATORIO para calificar CLIENTE y TIENDA tras entregar (no se puede cerrar hasta completar ambos)
   const [pedidoParaCalificar, setPedidoParaCalificar] = useState(null)
-  const [estrellasCliente, setEstrellasCliente] = useState(5)
+  const [pasoCalificacion, setPasoCalificacion] = useState('cliente') // 'cliente' | 'tienda'
+  const [estrellasCliente, setEstrellasCliente] = useState(0)
   const [comentarioCliente, setComentarioCliente] = useState('')
+  const [estrellasTienda, setEstrellasTienda] = useState(0)
+  const [comentarioTienda, setComentarioTienda] = useState('')
   const [enviandoCalif, setEnviandoCalif] = useState(false)
+  const [errorCalif, setErrorCalif] = useState('')
+
+  // Calculadora rápida de vueltas en efectivo
+  const [billeteRecibido, setBilleteRecibido] = useState('')
 
   // Modal para cancelar / soltar domicilio activo
   const [modalCancelarDomi, setModalCancelarDomi] = useState(false)
@@ -58,21 +106,21 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const prevPedidoIdRef = useRef(null)
   const prevLibresCountRef = useRef(0)
 
-  // Refs para botón físico "Atrás" del celular
+  // Refs para botón físico "Atrás" del celular (NO cierra el modal obligatorio de calificación)
   const modalesRepRef = useRef({})
   modalesRepRef.current = {
+    modalEvidencia,
     modalCancelarDomi,
     modalVerResenas,
-    pedidoParaCalificar,
     mostrarInputNegociar
   }
 
   useEffect(() => {
     const manejarAtrasCelular = () => {
       const m = modalesRepRef.current
+      if (m.modalEvidencia) { setModalEvidencia(null); return }
       if (m.modalCancelarDomi) { setModalCancelarDomi(false); return }
       if (m.modalVerResenas) { setModalVerResenas(null); return }
-      if (m.pedidoParaCalificar) { setPedidoParaCalificar(null); return }
       if (m.mostrarInputNegociar) { setMostrarInputNegociar(false); return }
     }
 
@@ -90,12 +138,60 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     if (window.history.state?.panel === 'repartidor') {
       window.history.back()
     } else {
+      setModalEvidencia(null)
       setModalCancelarDomi(false)
       setModalVerResenas(null)
-      setPedidoParaCalificar(null)
       setMostrarInputNegociar(false)
     }
   }
+
+  // GPS continuo en vivo con watchPosition cuando está en turno o en un domicilio activo
+  useEffect(() => {
+    if ((!disponible && !pedidoActivo) || !navigator.geolocation) {
+      setGpsActivo(false)
+      return
+    }
+
+    let ultimoEnvio = 0
+
+    const watchId = navigator.geolocation.watchPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude
+        const lon = pos.coords.longitude
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return
+
+        setGpsActivo(true)
+        setGpsErrorMsg('')
+
+        const ahora = Date.now()
+        if (ahora - ultimoEnvio < 3500) return
+        ultimoEnvio = ahora
+
+        const { error } = await supabase
+          .from('perfiles')
+          .update({ latitud: lat, longitud: lon })
+          .eq('id', perfil.id)
+
+        if (error) {
+          console.warn('Error actualizando GPS en perfil:', error.message)
+        }
+      },
+      (err) => {
+        setGpsActivo(false)
+        if (err.code === 1) {
+          setGpsErrorMsg('Permiso de ubicación denegado en el celular')
+        } else {
+          setGpsErrorMsg('Buscando señal GPS...')
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 2500, timeout: 10000 }
+    )
+
+    return () => {
+      navigator.geolocation.clearWatch(watchId)
+      setGpsActivo(false)
+    }
+  }, [disponible, pedidoActivo?.id, perfil.id])
 
   useEffect(() => {
     cargarTodo()
@@ -199,10 +295,13 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   }
 
   async function cargarPedidos() {
-    // Máximo 1 pedido activo a la vez por repartidor
     const { data: asignado } = await supabase
       .from('pedidos')
-      .select(`*, tienda:tienda_id(id, nombre_tienda, direccion_texto), cliente:cliente_id(id, nombres, apellidos, direccion_texto)`)
+      .select(`
+        *,
+        tienda:tienda_id(id, nombre_tienda, direccion_texto, latitud, longitud),
+        cliente:cliente_id(id, nombres, apellidos, direccion_texto, latitud, longitud)
+      `)
       .eq('repartidor_id', perfil.id)
       .neq('estado', 'entregado')
       .neq('estado', 'cancelado')
@@ -211,6 +310,23 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       .maybeSingle()
 
     setPedidoActivo(asignado || null)
+
+    // Entregas de hoy para el resumen de ganancias del día
+    const inicioHoy = new Date()
+    inicioHoy.setHours(0, 0, 0, 0)
+
+    const { data: entregados } = await supabase
+      .from('pedidos')
+      .select(`
+        id, costo_domicilio, total_productos, metodo_pago, estado, creado_en,
+        tienda:tienda_id(nombre_tienda)
+      `)
+      .eq('repartidor_id', perfil.id)
+      .eq('estado', 'entregado')
+      .gte('creado_en', inicioHoy.toISOString())
+      .order('creado_en', { ascending: false })
+
+    if (entregados) setEntregasHoy(entregados)
 
     if (asignado) {
       setPedidosLibres([])
@@ -227,7 +343,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       const idsTiendas = aprobadas.map((a) => a.tienda_id)
       const { data: libres } = await supabase
         .from('pedidos')
-        .select(`*, tienda:tienda_id(id, nombre_tienda, direccion_texto), cliente:cliente_id(id, nombres, apellidos)`)
+        .select(`
+          *,
+          tienda:tienda_id(id, nombre_tienda, direccion_texto, latitud, longitud),
+          cliente:cliente_id(id, nombres, apellidos, direccion_texto, latitud, longitud)
+        `)
         .in('tienda_id', idsTiendas)
         .is('repartidor_id', null)
         .neq('estado', 'entregado')
@@ -255,7 +375,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           ...t,
           distancia: calcularDistanciaKm(perfil.latitud, perfil.longitud, t.latitud, t.longitud)
         }))
-        .filter((t) => t.distancia <= 2.0)
+        .filter((t) => t.distancia !== null && t.distancia <= 2.0)
         .sort((a, b) => a.distancia - b.distancia)
       setTiendasCercanas(cercanas)
     }
@@ -272,7 +392,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     }
   }
 
-  // Abrir modal de reseñas 360° (propias, de una tienda o de un cliente)
   const abrirReputacion = (idObjetivo, titulo, rol) => {
     if (!idObjetivo) return
     empujarHistorialRep('resenas')
@@ -350,7 +469,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     setCambiandoEstado(false)
   }
 
-  // 1. Postularse al pedido (bloqueado si ya tiene 1 domicilio activo)
   const postularseAlPedido = async (pedido) => {
     if (pedidoActivo) {
       return alert('Ya tienes un domicilio en curso. Debes entregarlo antes de tomar otro.')
@@ -386,7 +504,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     cargarPedidos()
   }
 
-  // 2A. Aceptar el valor actual del domicilio ($1.000 inicial o la contraoferta del cliente)
   const aceptarTarifaActual = async () => {
     if (!pedidoActivo || enviandoOferta) return
     setEnviandoOferta(true)
@@ -414,7 +531,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     cargarPedidos()
   }
 
-  // 2B. Enviar propuesta manual de precio al cliente
   const enviarPropuestaManual = async (e) => {
     e.preventDefault()
     if (!pedidoActivo || enviandoOferta) return
@@ -451,7 +567,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     cargarPedidos()
   }
 
-  // 2C. Cancelar / Soltar domicilio activo con motivo y liberar el pedido para otro domiciliario
   const confirmarCancelarSoltarDomicilio = async (e) => {
     e.preventDefault()
     if (!pedidoActivo || cancelandoDomi) return
@@ -459,11 +574,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
     const idPed = pedidoActivo.id
     try {
-      await supabase.from('mensajes_pedido').insert([{
-        pedido_id: idPed,
-        remitente_id: perfil.id,
-        mensaje: `⚠️ El repartidor ${perfil.nombres} liberó este domicilio (${motivoCancelacion}). El pedido vuelve a buscar repartidor disponible.`
-      }])
+      await registrarEventoChat({
+        pedidoId: idPed,
+        perfil,
+        texto: `⚠️ El repartidor ${perfil.nombres} liberó este domicilio (${motivoCancelacion}).`
+      })
 
       const { error } = await supabase
         .from('pedidos')
@@ -492,6 +607,26 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     }
   }
 
+  const enviarMensajeRapido = async (textoRapido) => {
+    if (!pedidoActivo) return
+    await registrarEventoChat({
+      pedidoId: pedidoActivo.id,
+      perfil,
+      texto: textoRapido
+    })
+    mostrarToast('💬 Mensaje rápido enviado al chat')
+  }
+
+  const reportarNovedadEnRuta = async () => {
+    if (!pedidoActivo) return
+    await registrarEventoChat({
+      pedidoId: pedidoActivo.id,
+      perfil,
+      texto: `⚠️ Novedad en ruta reportada por ${perfil.nombres}: revisemos coordinación de entrega o dirección.`
+    })
+    mostrarToast('⚠️ Novedad registrada en el chat del pedido')
+  }
+
   const solicitarAprobacion = async (tiendaId) => {
     setMisSolicitudes((prev) => ({ ...prev, [tiendaId]: 'pendiente' }))
     const { error } = await supabase.from('repartidores_autorizados').insert([{
@@ -502,29 +637,113 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     if (!error) cargarTiendasYSolicitudes()
   }
 
+  const abrirModalEvidencia = (nuevoEstado) => {
+    if (!pedidoActivo) return
+    empujarHistorialRep('evidencia_foto')
+    setFotoEvidencia(null)
+    setPreviewEvidencia(null)
+    setNotaEvidencia('')
+
+    if (nuevoEstado === 'comprando') {
+      setModalEvidencia({
+        nuevoEstado: 'comprando',
+        titulo: '📸 Foto en la tienda',
+        textoDefault: `🏪 ${perfil.nombres} ya está en ${pedidoActivo.tienda?.nombre_tienda || 'la tienda'} recogiendo el pedido.`
+      })
+    } else if (nuevoEstado === 'entregado') {
+      setModalEvidencia({
+        nuevoEstado: 'entregado',
+        titulo: '📸 Foto de entrega',
+        textoDefault: `📦 ${perfil.nombres} entregó el pedido a ${pedidoActivo.cliente?.nombres || 'el vecino'}.`
+      })
+    }
+  }
+
+  const manejarFotoEvidencia = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setFotoEvidencia(file)
+    setPreviewEvidencia(URL.createObjectURL(file))
+  }
+
+  const confirmarEstadoConEvidencia = async (e) => {
+    e.preventDefault()
+    if (!pedidoActivo || !modalEvidencia || procesandoEvidencia) return
+    setProcesandoEvidencia(true)
+
+    const { nuevoEstado, textoDefault } = modalEvidencia
+    const copiaPedido = { ...pedidoActivo }
+    const textoMensaje = notaEvidencia.trim() || textoDefault
+
+    try {
+      let imagenUrl = null
+      if (fotoEvidencia) {
+        imagenUrl = await subirFotoEvidenciaChat(fotoEvidencia, copiaPedido.id, perfil.id)
+      }
+
+      if (fotoEvidencia || notaEvidencia.trim()) {
+        await registrarEventoChat({
+          pedidoId: copiaPedido.id,
+          perfil,
+          texto: textoMensaje,
+          imagenUrl
+        })
+      }
+
+      await supabase.from('pedidos').update({ estado: nuevoEstado }).eq('id', copiaPedido.id)
+
+      setModalEvidencia(null)
+      setFotoEvidencia(null)
+      setPreviewEvidencia(null)
+      setNotaEvidencia('')
+
+      if (nuevoEstado === 'entregado') {
+        sonarPedidoEntregado()
+        setPedidoActivo(null)
+        setBilleteRecibido('')
+        // Inicia calificación OBLIGATORIA (primero cliente, luego tienda)
+        setPedidoParaCalificar(copiaPedido)
+        setPasoCalificacion('cliente')
+        setEstrellasCliente(0)
+        setComentarioCliente('')
+        setEstrellasTienda(0)
+        setComentarioTienda('')
+        setErrorCalif('')
+        mostrarToast('🎉 ¡Entregado! Debes calificar al cliente y a la tienda')
+      } else {
+        setPedidoActivo((prev) => ({ ...prev, estado: nuevoEstado }))
+        mostrarToast('🏪 Estado actualizado en tienda')
+      }
+
+      cargarPedidos()
+    } catch (err) {
+      alert('Error al guardar evidencia: ' + err.message)
+    } finally {
+      setProcesandoEvidencia(false)
+    }
+  }
+
   const cambiarEstadoPedido = async (nuevoEstado) => {
     if (!pedidoActivo) return
-    const copiaPedido = { ...pedidoActivo }
-
-    if (nuevoEstado === 'entregado') {
-      sonarPedidoEntregado()
-      empujarHistorialRep('calificar_vecino')
-      setPedidoActivo(null)
-      setPedidoParaCalificar(copiaPedido)
-      setEstrellasCliente(5)
-      setComentarioCliente('')
-      mostrarToast('🎉 ¡Domicilio entregado! Califica al vecino')
-    } else {
-      setPedidoActivo((prev) => ({ ...prev, estado: nuevoEstado }))
+    if (nuevoEstado === 'comprando' || nuevoEstado === 'entregado') {
+      abrirModalEvidencia(nuevoEstado)
+      return
     }
 
-    await supabase.from('pedidos').update({ estado: nuevoEstado }).eq('id', copiaPedido.id)
+    setPedidoActivo((prev) => ({ ...prev, estado: nuevoEstado }))
+    await supabase.from('pedidos').update({ estado: nuevoEstado }).eq('id', pedidoActivo.id)
     cargarPedidos()
   }
 
-  const enviarCalificacionCliente = async (e) => {
+  // Paso 1 obligatorio: calificar al cliente (estrellas obligatorias)
+  const avanzarCalificacionCliente = async (e) => {
     e.preventDefault()
     if (!pedidoParaCalificar || enviandoCalif) return
+    if (!estrellasCliente || estrellasCliente < 1) {
+      setErrorCalif('Debes elegir de 1 a 5 estrellas para el cliente.')
+      return
+    }
+    setErrorCalif('')
     setEnviandoCalif(true)
 
     try {
@@ -549,11 +768,55 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
             comentario_cliente: comentarioCliente.trim() || null
           }])
       }
+
+      await cargarTodasResenas()
+      setPasoCalificacion('tienda')
+    } catch (err) {
+      setErrorCalif('Error al guardar calificación del cliente: ' + err.message)
+    } finally {
+      setEnviandoCalif(false)
+    }
+  }
+
+  // Paso 2 obligatorio: calificar a la tienda (estrellas obligatorias) y cerrar el bloqueo
+  const finalizarCalificacionTienda = async (e) => {
+    e.preventDefault()
+    if (!pedidoParaCalificar || enviandoCalif) return
+    if (!estrellasTienda || estrellasTienda < 1) {
+      setErrorCalif('Debes elegir de 1 a 5 estrellas para la tienda.')
+      return
+    }
+    setErrorCalif('')
+    setEnviandoCalif(true)
+
+    try {
+      const existente = todasResenas.find((r) => r.pedido_id === pedidoParaCalificar.id)
+      if (existente) {
+        await supabase
+          .from('resenas')
+          .update({
+            estrellas_tienda: estrellasTienda,
+            comentario: comentarioTienda.trim() || existente.comentario || null
+          })
+          .eq('id', existente.id)
+      } else {
+        await supabase
+          .from('resenas')
+          .insert([{
+            pedido_id: pedidoParaCalificar.id,
+            tienda_id: pedidoParaCalificar.tienda_id,
+            cliente_id: pedidoParaCalificar.cliente_id,
+            repartidor_id: perfil.id,
+            estrellas_tienda: estrellasTienda,
+            comentario: comentarioTienda.trim() || null
+          }])
+      }
+
       setPedidoParaCalificar(null)
       await cargarTodasResenas()
-      mostrarToast('⭐ ¡Reseña sobre el vecino guardada!')
+      mostrarToast('⭐ ¡Calificaciones completadas! Ya puedes seguir recibiendo pedidos')
     } catch (err) {
-      alert('Error al guardar reseña: ' + err.message)
+      setErrorCalif('Error al guardar calificación de la tienda: ' + err.message)
     } finally {
       setEnviandoCalif(false)
     }
@@ -563,6 +826,10 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const promedioEstrellas = misResenasRecibidas.length > 0
     ? (misResenasRecibidas.reduce((acc, r) => acc + Number(r.estrellas_repartidor), 0) / misResenasRecibidas.length).toFixed(1)
     : null
+
+  const totalGanadoHoy = entregasHoy.reduce((acc, p) => acc + Number(p.costo_domicilio || 0), 0)
+  const entregasEfectivoHoy = entregasHoy.filter((p) => p.metodo_pago === 'efectivo_total').length
+  const entregasDigitalHoy = entregasHoy.length - entregasEfectivoHoy
 
   const acuerdoConfirmado = Boolean(
     pedidoActivo &&
@@ -578,12 +845,183 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     !pedidoActivo.ok_repartidor
   )
 
+  const clienteMapaActivo = pedidoActivo
+    ? (pedidoActivo.cliente || {
+        id: pedidoActivo.cliente_id,
+        nombres: 'Vecino',
+        direccion_texto: pedidoActivo.direccion_entrega,
+        latitud: pedidoActivo.latitud_entrega,
+        longitud: pedidoActivo.longitud_entrega
+      })
+    : null
+
+  const totalCobrarActivo = pedidoActivo
+    ? Number(pedidoActivo.total_productos || 0) + Number(pedidoActivo.costo_domicilio || 0)
+    : 0
+  const vueltasCalculadas = billeteRecibido ? Number(billeteRecibido) - totalCobrarActivo : null
+
   return (
     <div style={st.container}>
-      {/* TOAST FLOTANTE INSTANTÁNEO */}
       {toastAviso && (
         <div className="anim-card" style={st.toastFloat}>
           <Zap size={15} color="#fbbf24" /> {toastAviso}
+        </div>
+      )}
+
+      {/* MODAL BLOQUEANTE OBLIGATORIO (NO SE CIERRA SIN CALIFICAR CLIENTE Y TIENDA) */}
+      {pedidoParaCalificar && (
+        <div style={st.intrusiveOverlay}>
+          {pasoCalificacion === 'cliente' ? (
+            <form onSubmit={avanzarCalificacionCliente} className="anim-card" style={st.intrusiveBox}>
+              <div style={st.intrusiveBadge}>⚠️ OBLIGATORIO • PASO 1 DE 2 (CLIENTE)</div>
+              <h3 style={{ margin: '8px 0 4px', fontSize: '17px', fontWeight: '900', color: '#0f172a' }}>
+                Califica al cliente: {pedidoParaCalificar.cliente?.nombres || 'Vecino'}
+              </h3>
+              <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#64748b' }}>
+                Selecciona las estrellas obligatorias para continuar (el comentario es opcional).
+              </p>
+
+              <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '12px' }}>
+                {[1, 2, 3, 4, 5].map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => { setEstrellasCliente(num); setErrorCalif('') }}
+                    style={{
+                      border: estrellasCliente === num ? '2px solid #f59e0b' : '1px solid transparent',
+                      background: estrellasCliente >= num ? '#fef3c7' : '#f1f5f9',
+                      padding: '8px 10px',
+                      borderRadius: '10px',
+                      cursor: 'pointer',
+                      fontSize: '18px'
+                    }}
+                  >
+                    {estrellasCliente >= num ? '⭐' : '☆'}
+                  </button>
+                ))}
+              </div>
+
+              <textarea
+                rows={2}
+                placeholder="Comentario opcional sobre el cliente..."
+                value={comentarioCliente}
+                onChange={(e) => setComentarioCliente(e.target.value)}
+                style={{ width: '100%', padding: '10px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '13px', boxSizing: 'border-box', fontFamily: 'inherit', resize: 'none' }}
+              />
+
+              {errorCalif && (
+                <div style={st.errorCalifText}>{errorCalif}</div>
+              )}
+
+              <button type="submit" disabled={enviandoCalif} style={{ ...st.btnApproveBig, marginTop: '12px' }}>
+                {enviandoCalif ? 'Guardando...' : 'Siguiente: Calificar Tienda →'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={finalizarCalificacionTienda} className="anim-card" style={st.intrusiveBox}>
+              <div style={st.intrusiveBadge}>⚠️ OBLIGATORIO • PASO 2 DE 2 (TIENDA)</div>
+              <h3 style={{ margin: '8px 0 4px', fontSize: '17px', fontWeight: '900', color: '#0f172a' }}>
+                Califica a la tienda: {pedidoParaCalificar.tienda?.nombre_tienda || 'Tienda'}
+              </h3>
+              <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#64748b' }}>
+                Selecciona las estrellas obligatorias de la tienda para finalizar (comentario opcional).
+              </p>
+
+              <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '12px' }}>
+                {[1, 2, 3, 4, 5].map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => { setEstrellasTienda(num); setErrorCalif('') }}
+                    style={{
+                      border: estrellasTienda === num ? '2px solid #f59e0b' : '1px solid transparent',
+                      background: estrellasTienda >= num ? '#fef3c7' : '#f1f5f9',
+                      padding: '8px 10px',
+                      borderRadius: '10px',
+                      cursor: 'pointer',
+                      fontSize: '18px'
+                    }}
+                  >
+                    {estrellasTienda >= num ? '⭐' : '☆'}
+                  </button>
+                ))}
+              </div>
+
+              <textarea
+                rows={2}
+                placeholder="Comentario opcional sobre la tienda..."
+                value={comentarioTienda}
+                onChange={(e) => setComentarioTienda(e.target.value)}
+                style={{ width: '100%', padding: '10px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '13px', boxSizing: 'border-box', fontFamily: 'inherit', resize: 'none' }}
+              />
+
+              {errorCalif && (
+                <div style={st.errorCalifText}>{errorCalif}</div>
+              )}
+
+              <button type="submit" disabled={enviandoCalif} style={{ ...st.btnApproveBig, marginTop: '12px' }}>
+                {enviandoCalif ? 'Guardando...' : 'Completar y Continuar'}
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {/* MODAL EVIDENCIA FOTOGRÁFICA (EN TIENDA O ENTREGA) */}
+      {modalEvidencia && (
+        <div style={st.intrusiveOverlay}>
+          <form onSubmit={confirmarEstadoConEvidencia} className="anim-card" style={{ ...st.intrusiveBox, textAlign: 'left' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '900', color: '#0f172a' }}>
+                {modalEvidencia.titulo}
+              </h3>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}>
+                <X size={16} />
+              </button>
+            </div>
+
+            <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#64748b' }}>
+              Toma o sube una foto para enviarla al chat del pedido (opcional).
+            </p>
+
+            <label style={st.camUploadBox}>
+              <Camera size={18} color="#ea580c" />
+              <span>{fotoEvidencia ? fotoEvidencia.name : 'Abrir cámara o elegir foto'}</span>
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={manejarFotoEvidencia}
+                style={{ display: 'none' }}
+              />
+            </label>
+
+            {previewEvidencia && (
+              <img src={previewEvidencia} alt="Evidencia" style={st.evidenciaPreview} />
+            )}
+
+            <input
+              type="text"
+              placeholder="Comentario opcional para el chat..."
+              value={notaEvidencia}
+              onChange={(e) => setNotaEvidencia(e.target.value)}
+              style={st.notaInput}
+            />
+
+            <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>
+                Cancelar
+              </button>
+              <button type="submit" disabled={procesandoEvidencia} style={{ ...st.btnApproveBig, flex: 1 }}>
+                <Send size={15} />{' '}
+                {procesandoEvidencia
+                  ? 'Enviando...'
+                  : fotoEvidencia
+                    ? 'Enviar foto y continuar'
+                    : 'Continuar sin foto'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
@@ -671,58 +1109,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               )}
             </div>
           </div>
-        </div>
-      )}
-
-      {/* MODAL CALIFICAR AL CLIENTE AL ENTREGAR */}
-      {pedidoParaCalificar && (
-        <div style={st.intrusiveOverlay}>
-          <form onSubmit={enviarCalificacionCliente} className="anim-card" style={st.intrusiveBox}>
-            <div style={st.intrusiveBadge}>⭐ CALIFICA AL VECINO</div>
-            <h3 style={{ margin: '8px 0 4px', fontSize: '17px', fontWeight: '900', color: '#0f172a' }}>
-              ¿Cómo te fue con {pedidoParaCalificar.cliente?.nombres}?
-            </h3>
-            <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#64748b' }}>
-              Tu opinión ayuda a otros repartidores y tiendas del barrio.
-            </p>
-
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '12px' }}>
-              {[1, 2, 3, 4, 5].map((num) => (
-                <button
-                  key={num}
-                  type="button"
-                  onClick={() => setEstrellasCliente(num)}
-                  style={{
-                    border: 'none',
-                    background: estrellasCliente >= num ? '#fef3c7' : '#f1f5f9',
-                    padding: '8px 10px',
-                    borderRadius: '10px',
-                    cursor: 'pointer',
-                    fontSize: '18px'
-                  }}
-                >
-                  {estrellasCliente >= num ? '⭐' : '☆'}
-                </button>
-              ))}
-            </div>
-
-            <textarea
-              rows={2}
-              placeholder="Comentario opcional (Ej: Muy amable, salió rápido y pagó exacto)"
-              value={comentarioCliente}
-              onChange={(e) => setComentarioCliente(e.target.value)}
-              style={{ width: '100%', padding: '10px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '13px', boxSizing: 'border-box', fontFamily: 'inherit', resize: 'none' }}
-            />
-
-            <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-              <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>
-                Omitir
-              </button>
-              <button type="submit" disabled={enviandoCalif} style={{ ...st.btnApproveBig, flex: 1 }}>
-                {enviandoCalif ? 'Guardando...' : 'Enviar calificación'}
-              </button>
-            </div>
-          </form>
         </div>
       )}
 
@@ -814,6 +1200,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               >
                 <Star size={12} fill="#f59e0b" color="#f59e0b" /> {promedioEstrellas || 'Nuevo'} ({misResenasRecibidas.length})
               </button>
+              {(disponible || pedidoActivo) && (
+                <span style={gpsActivo ? st.gpsOkPill : st.gpsWarnPill}>
+                  <MapPin size={11} /> {gpsActivo ? 'GPS Activo' : gpsErrorMsg || 'GPS...'}
+                </span>
+              )}
             </div>
             <h2 style={{ margin: '6px 0 2px', fontSize: '21px', fontWeight: '800', color: '#0f172a' }}>{perfil.nombres} {perfil.apellidos}</h2>
             <small style={{ color: '#64748b', fontWeight: '600' }}>@{perfil.usuario}</small>
@@ -823,43 +1214,104 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           </button>
         </div>
 
+        {/* RESUMEN DE GANANCIAS DEL DÍA */}
+        <div style={st.gananciasBox}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '12px', fontWeight: '800', color: '#14532d', display: 'flex', alignItems: 'center', gap: '5px' }}>
+              <Wallet size={15} color="#16a34a" /> Ganancias de hoy ({entregasHoy.length} {entregasHoy.length === 1 ? 'entrega' : 'entregas'})
+            </span>
+            <strong style={{ fontSize: '17px', fontWeight: '900', color: '#15803d' }}>
+              ${totalGanadoHoy.toLocaleString('es-CO')}
+            </strong>
+          </div>
+          <div style={{ display: 'flex', gap: '10px', marginTop: '6px', fontSize: '11.5px', color: '#166534', fontWeight: '700' }}>
+            <span>💵 Efectivo: {entregasEfectivoHoy}</span>
+            <span>📱 Transferencia: {entregasDigitalHoy}</span>
+          </div>
+        </div>
+
         {/* DOMICILIOS DISPONIBLES (SOLO SI NO TIENE UN PEDIDO ACTIVO) */}
         {!pedidoActivo && pedidosLibres.length > 0 && (
           <div className="anim-card" style={st.alertaLibre}>
             <strong className="float-pill" style={{ color: '#9a3412', display: 'inline-block', marginBottom: '8px', fontSize: '14px', fontWeight: '800' }}>
               🔔 ¡Nuevo domicilio disponible en tu zona!
             </strong>
-            {pedidosLibres.map((p) => (
-              <div key={p.id} style={st.freeOrderCard}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
-                  <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>{p.tienda?.nombre_tienda}</div>
-                  <button
-                    type="button"
-                    onClick={() => abrirReputacion(p.cliente_id, `${p.cliente?.nombres || 'Vecino'}`, 'cliente')}
-                    style={st.btnMiniReputacion}
-                  >
-                    ⭐ Vecino
+            {pedidosLibres.map((p) => {
+              const distTienda = calcularDistanciaKm(perfil.latitud, perfil.longitud, p.tienda?.latitud, p.tienda?.longitud)
+              const distEntrega = calcularDistanciaKm(
+                p.tienda?.latitud,
+                p.tienda?.longitud,
+                p.latitud_entrega ?? p.cliente?.latitud,
+                p.longitud_entrega ?? p.cliente?.longitud
+              )
+              return (
+                <div key={p.id} style={st.freeOrderCard}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
+                    <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>{p.tienda?.nombre_tienda}</div>
+                    <button
+                      type="button"
+                      onClick={() => abrirReputacion(p.cliente_id, `${p.cliente?.nombres || 'Vecino'}`, 'cliente')}
+                      style={st.btnMiniReputacion}
+                    >
+                      ⭐ Vecino
+                    </button>
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>Entregar en: {p.direccion_entrega}</div>
+                  <div style={{ fontSize: '11.5px', color: '#7c2d12', fontWeight: '700', marginTop: '4px' }}>
+                    {formatearDistancia(distTienda) ? `A tienda: ${formatearDistancia(distTienda)}` : ''}
+                    {formatearDistancia(distTienda) && formatearDistancia(distEntrega) ? ' • ' : ''}
+                    {formatearDistancia(distEntrega) ? `Ruta tienda → cliente: ${formatearDistancia(distEntrega)}` : ''}
+                  </div>
+                  <div style={{ fontSize: '13px', color: '#15803d', fontWeight: '800', margin: '6px 0 8px' }}>
+                    Base mínima: ${Number(p.costo_domicilio || 1000).toLocaleString('es-CO')} • Compra: ${Number(p.total_productos).toLocaleString('es-CO')}
+                  </div>
+
+                  <button onClick={() => postularseAlPedido(p)} style={st.btnTomar}>
+                    <Hand size={15} /> Postularme a este domicilio
                   </button>
                 </div>
-                <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>Entregar en: {p.direccion_entrega}</div>
-                <div style={{ fontSize: '13px', color: '#15803d', fontWeight: '800', margin: '6px 0 8px' }}>
-                  Base mínima: ${Number(p.costo_domicilio || 1000).toLocaleString('es-CO')} • Compra: ${Number(p.total_productos).toLocaleString('es-CO')}
-                </div>
-
-                <button onClick={() => postularseAlPedido(p)} style={st.btnTomar}>
-                  <Hand size={15} /> Postularme a este domicilio
-                </button>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
 
         {/* DOMICILIO ACTIVO (MÁXIMO 1 A LA VEZ) */}
         {pedidoActivo && (
           <div className="anim-card" style={st.pedidoCard}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
               <strong style={{ color: '#ea580c', fontSize: '14px', fontWeight: '800' }}>DOMICILIO EN CURSO (1/1)</strong>
               <span style={st.estadoTag}>{pedidoActivo.estado.replace('_', ' ').toUpperCase()}</span>
+            </div>
+
+            {/* MAPA EN VIVO DEL PEDIDO */}
+            <MapaPedido
+              tienda={pedidoActivo.tienda}
+              cliente={clienteMapaActivo}
+              repartidorId={pedidoActivo.repartidor_id}
+              latCliente={pedidoActivo.latitud_entrega}
+              lngCliente={pedidoActivo.longitud_entrega}
+            />
+
+            {/* BOTONES RÁPIDOS DE NAVEGACIÓN GOOGLE MAPS */}
+            <div style={{ display: 'flex', gap: '7px', marginTop: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => abrirGoogleMaps(pedidoActivo.tienda?.latitud, pedidoActivo.tienda?.longitud, pedidoActivo.tienda?.nombre_tienda)}
+                style={st.btnMapsMini}
+              >
+                <Navigation size={13} /> Mapa a Tienda
+              </button>
+              <button
+                type="button"
+                onClick={() => abrirGoogleMaps(
+                  pedidoActivo.latitud_entrega ?? pedidoActivo.cliente?.latitud,
+                  pedidoActivo.longitud_entrega ?? pedidoActivo.cliente?.longitud,
+                  pedidoActivo.cliente?.nombres || 'Entrega'
+                )}
+                style={st.btnMapsMini}
+              >
+                <MapPin size={13} /> Mapa a Cliente
+              </button>
             </div>
 
             <div style={{ marginTop: '8px', padding: '11px', borderRadius: '14px', backgroundColor: '#ffffff', border: '1.5px solid #fdba74', fontSize: '12px' }}>
@@ -998,16 +1450,38 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                     </button>
                   </div>
                   <div>
-                    <strong>Total compra:</strong>{' '}
-                    <span style={{ color: '#ea580c', fontWeight: '800' }}>
-                      ${Number(pedidoActivo.total_productos).toLocaleString('es-CO')} + ${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')} domi
-                    </span>
+                    <strong>Productos:</strong> ${Number(pedidoActivo.total_productos).toLocaleString('es-CO')} •{' '}
+                    <strong>Domi:</strong> ${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')} •{' '}
+                    <strong style={{ color: '#ea580c' }}>Total: ${totalCobrarActivo.toLocaleString('es-CO')}</strong>
                   </div>
+
+                  {/* CALCULADORA RÁPIDA DE VUELTAS EN EFECTIVO */}
+                  {pedidoActivo.metodo_pago === 'efectivo_total' && (
+                    <div style={st.vueltasBox}>
+                      <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#7c2d12' }}>
+                        💵 Vueltas efectivo (Total ${totalCobrarActivo.toLocaleString('es-CO')}):
+                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '5px' }}>
+                        <input
+                          type="number"
+                          placeholder="¿Con cuánto pagan? Ej: 50000"
+                          value={billeteRecibido}
+                          onChange={(e) => setBilleteRecibido(e.target.value)}
+                          style={st.vueltasInput}
+                        />
+                        {vueltasCalculadas !== null && (
+                          <strong style={{ fontSize: '12.5px', color: vueltasCalculadas >= 0 ? '#15803d' : '#dc2626' }}>
+                            {vueltasCalculadas >= 0 ? `Vueltas: $${vueltasCalculadas.toLocaleString('es-CO')}` : 'Falta dinero'}
+                          </strong>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div style={{ backgroundColor: '#ffffff', padding: '10px', borderRadius: '12px', fontSize: '13px', border: '1.5px solid #fed7aa' }}>
                   <strong style={{ color: '#0f172a' }}>Lista de productos:</strong>
-                  {pedidoActivo.items.map((it, idx) => (
+                  {(pedidoActivo.items || []).map((it, idx) => (
                     <div key={idx} style={{ color: '#334155', marginTop: '3px' }}>• {it.cantidad}x {it.nombre} (${(it.precio * it.cantidad).toLocaleString('es-CO')})</div>
                   ))}
                 </div>
@@ -1015,7 +1489,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                 <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
                   {(pedidoActivo.estado === 'aceptado' || pedidoActivo.estado === 'buscando_repartidor' || pedidoActivo.estado === 'negociando_domicilio') && (
                     <button onClick={() => cambiarEstadoPedido('comprando')} style={st.btnAccion}>
-                      <Bike size={16} /> Ya estoy en la tienda
+                      <Camera size={16} /> Ya estoy en la tienda
                     </button>
                   )}
                   {pedidoActivo.estado === 'comprando' && (
@@ -1031,6 +1505,27 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                 </div>
               </>
             )}
+
+            {/* MENSAJES RÁPIDOS CON UN TOQUE */}
+            <div style={st.rapidosWrap}>
+              {MENSAJES_RAPIDOS_REPARTIDOR.map((txt) => (
+                <button
+                  key={txt}
+                  type="button"
+                  onClick={() => enviarMensajeRapido(txt)}
+                  style={st.btnRapido}
+                >
+                  {txt}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={reportarNovedadEnRuta}
+                style={st.btnNovedad}
+              >
+                <AlertTriangle size={12} /> Reportar novedad
+              </button>
+            </div>
 
             <ChatPedido pedidoId={pedidoActivo.id} perfil={perfil} />
 
@@ -1051,7 +1546,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           <Bike size={20} color={disponible ? '#16a34a' : '#ea580c'} style={{ flexShrink: 0 }} />
           <span>
             {pedidoActivo
-              ? 'Tienes 1 domicilio activo. Entrégalo para quedar disponible nuevamente.'
+              ? 'Tienes 1 domicilio activo. Entrégalo y califica para quedar disponible nuevamente.'
               : disponible
                 ? 'Estás en turno y libre. Te llegarán alertas en vivo de tus tiendas aprobadas.'
                 : 'Activa "En turno" para recibir alertas de nuevos domicilios.'}
@@ -1094,7 +1589,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   </div>
                   <div style={{ fontSize: '12px', color: '#64748b' }}>{t.direccion_texto}</div>
                   <div style={{ fontSize: '12px', color: '#ea580c', fontWeight: '800', marginTop: '2px' }}>
-                    A {t.distancia < 1 ? `${(t.distancia * 1000).toFixed(0)} m` : `${t.distancia.toFixed(2)} km`}
+                    A {formatearDistancia(t.distancia)}
                   </div>
                 </div>
 
@@ -1119,13 +1614,29 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 const st = {
   container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', padding: '16px' },
   card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '460px', padding: '22px', borderRadius: '24px', boxShadow: '0 14px 36px rgba(15,23,42,0.09)', border: '1px solid #fed7aa', height: 'fit-content' },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' },
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' },
   badge: { backgroundColor: '#fef3c7', color: '#b45309', padding: '4px 11px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', border: '1px solid #fde68a' },
   starPillBtn: { backgroundColor: '#fffbeb', color: '#92400e', padding: '4px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fde68a', cursor: 'pointer' },
+  gpsOkPill: { backgroundColor: '#dcfce7', color: '#15803d', padding: '3px 8px', borderRadius: '20px', fontSize: '10.5px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #86efac' },
+  gpsWarnPill: { backgroundColor: '#fef3c7', color: '#b45309', padding: '3px 8px', borderRadius: '20px', fontSize: '10.5px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fcd34d' },
+  gananciasBox: { backgroundColor: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '16px', padding: '11px 13px', marginBottom: '14px' },
+
   btnMiniReputacion: { backgroundColor: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', padding: '2px 7px', borderRadius: '8px', fontSize: '10.5px', fontWeight: '800', cursor: 'pointer' },
   btnCloseMini: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   btnOn: { backgroundColor: '#dcfce7', color: '#15803d', border: '1.5px solid #16a34a', padding: '8px 14px', borderRadius: '20px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px', boxShadow: '0 3px 10px rgba(22,163,74,0.2)' },
   btnOff: { backgroundColor: '#f1f5f9', color: '#475569', border: '1.5px solid #cbd5e1', padding: '8px 14px', borderRadius: '20px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px' },
+
+  btnMapsMini: { flex: 1, padding: '8px 10px', borderRadius: '11px', border: '1px solid #fdba74', backgroundColor: '#ffffff', color: '#9a3412', fontWeight: '800', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
+  vueltasBox: { marginTop: '8px', padding: '9px 10px', borderRadius: '11px', backgroundColor: '#fff7ed', border: '1px dashed #fdba74' },
+  vueltasInput: { flex: 1, padding: '6px 9px', borderRadius: '9px', border: '1px solid #fdba74', fontSize: '12px', outline: 'none', backgroundColor: '#ffffff' },
+  rapidosWrap: { display: 'flex', flexWrap: 'wrap', gap: '5px', marginTop: '10px' },
+  btnRapido: { padding: '5px 9px', borderRadius: '999px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '11px', fontWeight: '700', cursor: 'pointer' },
+  btnNovedad: { padding: '5px 9px', borderRadius: '999px', border: '1px solid #fecaca', backgroundColor: '#fef2f2', color: '#b91c1c', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  errorCalifText: { marginTop: '8px', padding: '7px 10px', borderRadius: '10px', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '11.5px', fontWeight: '800' },
+
+  camUploadBox: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px', borderRadius: '14px', border: '2px dashed #f97316', backgroundColor: '#fff7ed', color: '#c2410c', fontWeight: '800', fontSize: '12.5px', cursor: 'pointer' },
+  evidenciaPreview: { width: '100%', height: '165px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74', marginTop: '10px' },
+  notaInput: { width: '100%', marginTop: '10px', padding: '10px 12px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '13px', boxSizing: 'border-box', outline: 'none' },
 
   toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#18181b', color: '#ffffff', padding: '10px 16px', borderRadius: '999px', fontSize: '12px', fontWeight: '800', boxShadow: '0 10px 25px rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '92vw', textAlign: 'center' },
   intrusiveOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.72)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', backdropFilter: 'blur(4px)' },

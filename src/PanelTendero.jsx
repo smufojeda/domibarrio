@@ -4,7 +4,8 @@ import {
   Package, Users, Store, Plus, Trash2, CheckCircle, XCircle,
   Power, ShoppingBag, UserCheck, Star, BellRing, Edit3, Save, X,
   LayoutGrid, List, Search, Image as ImageIcon, BarChart3, Calendar,
-  Download, TrendingUp, MapPin, Camera, Menu, LogOut, Lock, Zap, ArrowLeft
+  Download, TrendingUp, MapPin, Camera, Menu, LogOut, Lock, Zap, ArrowLeft,
+  Timer, Eye, EyeOff, Wallet, AlertTriangle
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
@@ -28,6 +29,8 @@ const MOTIVOS_CANCELACION_TENDERO = [
   'No hay repartidores disponibles en el sector',
   'El cliente pidió cancelar el pedido'
 ]
+
+const OPCIONES_PREP_MIN = [5, 10, 15, 20]
 
 function verificarBloqueoDireccion(fechaUltimoCambio) {
   if (!fechaUltimoCambio) {
@@ -71,6 +74,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
   // Notificación flotante en pantalla
   const [toastAviso, setToastAviso] = useState(null)
+  const [ahoraTick, setAhoraTick] = useState(Date.now())
 
   // Cancelación de pedido por parte del tendero
   const [pedidoACancelar, setPedidoACancelar] = useState(null)
@@ -92,6 +96,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [precioProd, setPrecioProd] = useState('')
   const [categoriaProd, setCategoriaProd] = useState('Despensa')
   const [fotoProd, setFotoProd] = useState(null)
+  const [origenFotoCrear, setOrigenFotoCrear] = useState(null) // 'camara' | 'galeria'
   const [previewCrear, setPreviewCrear] = useState(null)
   const [subiendo, setSubiendo] = useState(false)
   const [mostrarFormCrear, setMostrarFormCrear] = useState(false)
@@ -107,6 +112,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [editPrecio, setEditPrecio] = useState('')
   const [editCategoria, setEditCategoria] = useState('General')
   const [editFotoFile, setEditFotoFile] = useState(null)
+  const [origenFotoEditar, setOrigenFotoEditar] = useState(null) // 'camara' | 'galeria'
   const [editPreview, setEditPreview] = useState(null)
   const [guardandoEdicion, setGuardandoEdicion] = useState(false)
 
@@ -123,17 +129,23 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [todasResenas, setTodasResenas] = useState([])
   const [resenasVistasCount, setResenasVistasCount] = useState(0)
 
-  // Modales de reseñas y calificación de clientes
+  // Modales de reseñas y calificación obligatoria al entregar/cerrar pedido
   const [modalVerResenas, setModalVerResenas] = useState(null)
-  const [modalCalificarCliente, setModalCalificarCliente] = useState(null)
-  const [estrellasCliente, setEstrellasCliente] = useState(5)
-  const [comentarioCliente, setComentarioCliente] = useState('')
-  const [enviandoCalifCliente, setEnviandoCalifCliente] = useState(false)
+  const [pedidoPorCalificar, setPedidoPorCalificar] = useState(null)
+  const [pasoCalif, setPasoCalif] = useState('cliente') // 'cliente' | 'domicilio'
+  const [estrellasCliente, setEstrellasCliente] = useState(0)
+  const [estrellasDomicilio, setEstrellasDomicilio] = useState(0)
+  const [comentarioCalif, setComentarioCalif] = useState('')
+  const [errorCalif, setErrorCalif] = useState('')
+  const [enviandoCalif, setEnviandoCalif] = useState(false)
 
   // Refs para detectar cambios en tiempo real sin falsos positivos al cargar
   const firmaPedidosRef = useRef(null)
+  const pedidosActivosRef = useRef([])
   const solicitudesPendientesIdsRef = useRef(null)
   const resenasCountRef = useRef(null)
+
+  pedidosActivosRef.current = pedidosActivos
 
   // Refs para navegación con botón físico "Atrás" del celular
   const pestanaRef = useRef('pedidos')
@@ -145,7 +157,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     pedidoACancelar,
     modalNuevaTienda,
     modalVerResenas,
-    modalCalificarCliente,
     editandoProd,
     mostrarFormCrear
   }
@@ -156,7 +167,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       if (m.pedidoACancelar) { setPedidoACancelar(null); return }
       if (m.modalNuevaTienda) { setModalNuevaTienda(false); return }
       if (m.modalVerResenas) { setModalVerResenas(null); return }
-      if (m.modalCalificarCliente) { setModalCalificarCliente(null); return }
       if (m.editandoProd) { setEditandoProd(null); return }
       if (m.mostrarFormCrear) { setMostrarFormCrear(false); return }
       if (menuAbiertoRef.current) { setMenuAbierto(false); return }
@@ -180,7 +190,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       setPedidoACancelar(null)
       setModalNuevaTienda(false)
       setModalVerResenas(null)
-      setModalCalificarCliente(null)
       setEditandoProd(null)
       setMostrarFormCrear(false)
       setMenuAbierto(false)
@@ -191,6 +200,16 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   function mostrarToast(texto) {
     setToastAviso(texto)
     setTimeout(() => setToastAviso(null), 4200)
+  }
+
+  const iniciarCalificacionObligatoria = (ped) => {
+    if (!ped) return
+    setPedidoPorCalificar(ped)
+    setPasoCalif('cliente')
+    setEstrellasCliente(0)
+    setEstrellasDomicilio(0)
+    setComentarioCalif('')
+    setErrorCalif('')
   }
 
   useEffect(() => {
@@ -235,7 +254,14 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
     const canal = supabase
       .channel(`tienda_ctrl_${tId}_${Date.now()}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, () => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, (payload) => {
+        if (payload.new?.tienda_id === tId && payload.new?.estado === 'entregado') {
+          const previo = pedidosActivosRef.current.find((p) => p.id === payload.new.id)
+          if (previo) {
+            sonarPedidoEntregado()
+            iniciarCalificacionObligatoria({ ...previo, ...payload.new })
+          }
+        }
         cargarPedidos(tId)
         cargarHistorialVentas(tId)
         cargarRepartidoresOcupados()
@@ -255,6 +281,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       .subscribe()
 
     const intervalo = setInterval(() => {
+      setAhoraTick(Date.now())
       cargarPedidos(tId)
       cargarRepartidoresOcupados()
       cargarSolicitudes(tId)
@@ -340,7 +367,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     if (data) {
       const mapaActual = {}
       data.forEach((p) => {
-        mapaActual[p.id] = `${p.estado}_${p.repartidor_id || 'sin'}_${p.estado_repartidor_tienda}_${p.costo_domicilio}_${p.ok_cliente}`
+        mapaActual[p.id] = `${p.estado}_${p.repartidor_id || 'sin'}_${p.estado_repartidor_tienda}_${p.costo_domicilio}_${p.ok_cliente}_${p.tiempo_preparacion_min || 0}`
       })
 
       if (firmaPedidosRef.current !== null) {
@@ -371,7 +398,18 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             mostrarToast('🔔 Actualización en un pedido activo')
           }
         } else if (salioPedido) {
-          sonarPedidoEntregado()
+          const pedidoCerrado = pedidosActivosRef.current.find((p) => !idsNuevos.includes(p.id))
+          if (pedidoCerrado) {
+            const { data: infoCerrado } = await supabase
+              .from('pedidos')
+              .select('id, estado')
+              .eq('id', pedidoCerrado.id)
+              .maybeSingle()
+            if (infoCerrado?.estado === 'entregado') {
+              sonarPedidoEntregado()
+              iniciarCalificacionObligatoria(pedidoCerrado)
+            }
+          }
           mostrarToast('✅ Pedido finalizado')
         }
       }
@@ -439,6 +477,48 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       const totalActual = resenasTienda.filter((r) => r.estrellas_tienda).length
       setResenasVistasCount(totalActual)
     }
+  }
+
+  // Tiempo estimado de preparación rápido (5, 10, 15, 20 min)
+  const establecerTiempoPreparacion = async (pedido, minutos) => {
+    if (!pedido) return
+    setPedidosActivos((prev) =>
+      prev.map((p) => (p.id === pedido.id ? { ...p, tiempo_preparacion_min: minutos } : p))
+    )
+    await supabase
+      .from('pedidos')
+      .update({ tiempo_preparacion_min: minutos })
+      .eq('id', pedido.id)
+
+    await registrarEventoChat({
+      pedidoId: pedido.id,
+      perfil,
+      texto: `⏱️ La tienda estima ${minutos} minutos de preparación para este pedido.`
+    })
+    mostrarToast(`⏱️ Preparación estimada: ${minutos} min`)
+  }
+
+  // Control rápido de disponibilidad / stock del producto
+  const toggleDisponibilidadProducto = async (prod) => {
+    const estaDisponible = prod.disponible !== false
+    const nuevoEstado = !estaDisponible
+
+    setProductos((prev) =>
+      prev.map((item) => (item.id === prod.id ? { ...item, disponible: nuevoEstado } : item))
+    )
+
+    const { error } = await supabase
+      .from('productos')
+      .update({ disponible: nuevoEstado })
+      .eq('id', prod.id)
+
+    if (error) {
+      alert('No se pudo actualizar la disponibilidad: ' + error.message)
+      cargarProductos(tiendaActiva.id)
+      return
+    }
+
+    mostrarToast(nuevoEstado ? `🟢 "${prod.nombre}" marcado disponible` : `🔴 "${prod.nombre}" marcado agotado`)
   }
 
   const cancelarPedidoTendero = async (e) => {
@@ -512,49 +592,104 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     }
   }
 
-  const enviarCalificacionCliente = async (e) => {
+  // Paso 1 obligatorio al entregar: calificar al cliente/vecino (1 a 5 estrellas obligatorias)
+  const avanzarCalifClienteObligatoria = async (e) => {
     e.preventDefault()
-    if (!modalCalificarCliente || enviandoCalifCliente) return
-    setEnviandoCalifCliente(true)
-    const ped = modalCalificarCliente
+    if (!pedidoPorCalificar || enviandoCalif) return
+    if (!estrellasCliente || estrellasCliente < 1) {
+      setErrorCalif('Debes elegir de 1 a 5 estrellas para calificar al vecino.')
+      return
+    }
+    setErrorCalif('')
+    setEnviandoCalif(true)
 
     try {
-      const existente = todasResenas.find((r) => r.pedido_id === ped.id)
+      const existente = todasResenas.find((r) => r.pedido_id === pedidoPorCalificar.id)
       if (existente) {
         await supabase
           .from('resenas')
           .update({
             estrellas_cliente: estrellasCliente,
-            comentario_cliente: comentarioCliente.trim() || null
+            comentario_cliente: comentarioCalif.trim() || null
           })
           .eq('id', existente.id)
       } else {
         await supabase
           .from('resenas')
           .insert([{
-            pedido_id: ped.id,
+            pedido_id: pedidoPorCalificar.id,
             tienda_id: tiendaActiva.id,
-            cliente_id: ped.cliente_id,
-            repartidor_id: ped.repartidor_id || null,
+            cliente_id: pedidoPorCalificar.cliente_id,
+            repartidor_id: pedidoPorCalificar.repartidor_id || null,
             estrellas_cliente: estrellasCliente,
-            comentario_cliente: comentarioCliente.trim() || null
+            comentario_cliente: comentarioCalif.trim() || null
           }])
       }
 
-      setModalCalificarCliente(null)
-      setEstrellasCliente(5)
-      setComentarioCliente('')
-      await cargarResenas(tiendaActiva.id)
-      mostrarToast('⭐ Calificación del vecino guardada')
+      if (pedidoPorCalificar.repartidor_id) {
+        setPasoCalif('domicilio')
+      } else {
+        setPedidoPorCalificar(null)
+        setComentarioCalif('')
+        await cargarResenas(tiendaActiva.id)
+        mostrarToast('⭐ Calificación del vecino guardada')
+      }
     } catch (err) {
-      alert('Error al guardar calificación: ' + err.message)
+      setErrorCalif('Error al guardar calificación: ' + err.message)
     } finally {
-      setEnviandoCalifCliente(false)
+      setEnviandoCalif(false)
+    }
+  }
+
+  // Paso 2 obligatorio (cuando hubo repartidor): calificar domicilio/repartidor (1 a 5 estrellas obligatorias)
+  const finalizarCalifDomicilioObligatoria = async (e) => {
+    e.preventDefault()
+    if (!pedidoPorCalificar || enviandoCalif) return
+    if (!estrellasDomicilio || estrellasDomicilio < 1) {
+      setErrorCalif('Debes elegir de 1 a 5 estrellas para calificar el domicilio.')
+      return
+    }
+    setErrorCalif('')
+    setEnviandoCalif(true)
+
+    try {
+      const existente = todasResenas.find((r) => r.pedido_id === pedidoPorCalificar.id)
+      if (existente) {
+        await supabase
+          .from('resenas')
+          .update({
+            estrellas_cliente: estrellasCliente > 0 ? estrellasCliente : existente.estrellas_cliente,
+            estrellas_repartidor: estrellasDomicilio,
+            comentario_cliente: comentarioCalif.trim() || existente.comentario_cliente || null
+          })
+          .eq('id', existente.id)
+      } else {
+        await supabase
+          .from('resenas')
+          .insert([{
+            pedido_id: pedidoPorCalificar.id,
+            tienda_id: tiendaActiva.id,
+            cliente_id: pedidoPorCalificar.cliente_id,
+            repartidor_id: pedidoPorCalificar.repartidor_id,
+            estrellas_cliente: estrellasCliente > 0 ? estrellasCliente : 5,
+            estrellas_repartidor: estrellasDomicilio,
+            comentario_cliente: comentarioCalif.trim() || null
+          }])
+      }
+
+      setPedidoPorCalificar(null)
+      setComentarioCalif('')
+      await cargarResenas(tiendaActiva.id)
+      mostrarToast('⭐ Calificaciones de vecino y domicilio guardadas')
+    } catch (err) {
+      setErrorCalif('Error al guardar calificación del domicilio: ' + err.message)
+    } finally {
+      setEnviandoCalif(false)
     }
   }
 
   const subirFachadaTienda = async (archivo) => {
-    const ext = archivo.name.split('.').pop()
+    const ext = archivo.name.split('.').pop() || 'jpg'
     const nombreArchivo = `tienda_${perfil.id}_${Date.now()}.${ext}`
     const { error: upErr } = await supabase.storage.from('fachadas').upload(nombreArchivo, archivo)
     if (upErr) throw upErr
@@ -800,7 +935,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   }
 
   const subirImagenProducto = async (archivo) => {
-    const ext = archivo.name.split('.').pop()
+    const ext = (archivo.name && archivo.name.includes('.')) ? archivo.name.split('.').pop() : 'jpg'
     const nombreArchivo = `${tiendaActiva.id}_${Date.now()}.${ext}`
     const { error: upErr } = await supabase.storage.from('productos').upload(nombreArchivo, archivo)
     if (upErr) throw upErr
@@ -808,11 +943,13 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     return urlData.publicUrl
   }
 
-  const manejarSeleccionFotoCrear = (e) => {
+  const manejarSeleccionFotoCrear = (e, origen = 'galeria') => {
     const file = e.target.files?.[0]
     if (!file) return
     setFotoProd(file)
+    setOrigenFotoCrear(origen)
     setPreviewCrear(URL.createObjectURL(file))
+    e.target.value = ''
   }
 
   const agregarProducto = async (e) => {
@@ -828,13 +965,15 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         nombre: nombreProd.trim(),
         precio: Number(precioProd),
         categoria: categoriaProd,
-        foto_url: fotoUrl
+        foto_url: fotoUrl,
+        disponible: true
       }])
       if (error) throw error
 
       setNombreProd('')
       setPrecioProd('')
       setFotoProd(null)
+      setOrigenFotoCrear(null)
       setPreviewCrear(null)
       setMostrarFormCrear(false)
       cargarProductos(tiendaActiva.id)
@@ -853,14 +992,17 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     setEditPrecio(String(producto.precio))
     setEditCategoria(producto.categoria || 'General')
     setEditFotoFile(null)
+    setOrigenFotoEditar(null)
     setEditPreview(producto.foto_url || null)
   }
 
-  const manejarSeleccionFotoEditar = (e) => {
+  const manejarSeleccionFotoEditar = (e, origen = 'galeria') => {
     const file = e.target.files?.[0]
     if (!file) return
     setEditFotoFile(file)
+    setOrigenFotoEditar(origen)
     setEditPreview(URL.createObjectURL(file))
+    e.target.value = ''
   }
 
   const guardarEdicionProducto = async (e) => {
@@ -885,6 +1027,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
       setEditandoProd(null)
       setEditFotoFile(null)
+      setOrigenFotoEditar(null)
       setEditPreview(null)
       cargarProductos(tiendaActiva.id)
       mostrarToast('✅ Producto actualizado')
@@ -914,7 +1057,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     mostrarToast(nuevoEstado === 'aprobado' ? '✅ Repartidor verificado en tu equipo' : '🚫 Repartidor bloqueado')
   }
 
-  // Cálculos de historial de ventas
+  // Cálculos de historial de ventas y resumen de caja
   const ventasFiltradas = historialVentas.filter((v) => {
     const fechaVenta = new Date(v.creado_en)
     const ahora = new Date()
@@ -947,6 +1090,12 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
   const totalIngresosTienda = ventasFiltradas.reduce((acc, v) => acc + Number(v.total_productos || 0), 0)
   const totalDomiciliosGenerados = ventasFiltradas.reduce((acc, v) => acc + Number(v.costo_domicilio || 0), 0)
+  const totalCajaEfectivo = ventasFiltradas
+    .filter((v) => v.metodo_pago === 'efectivo_total')
+    .reduce((acc, v) => acc + Number(v.total_productos || 0), 0)
+  const totalCajaDigital = ventasFiltradas
+    .filter((v) => v.metodo_pago !== 'efectivo_total')
+    .reduce((acc, v) => acc + Number(v.total_productos || 0), 0)
   const ticketPromedio = ventasFiltradas.length > 0 ? Math.round(totalIngresosTienda / ventasFiltradas.length) : 0
 
   const resumenPorProducto = Object.values(
@@ -1048,6 +1197,87 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       {toastAviso && (
         <div className="anim-card" style={st.toastFloat}>
           <Zap size={15} color="#fbbf24" /> {toastAviso}
+        </div>
+      )}
+
+      {/* MODAL BLOQUEANTE OBLIGATORIO AL ENTREGAR / FINALIZAR PEDIDO */}
+      {pedidoPorCalificar && (
+        <div style={st.modalOverlay}>
+          {pasoCalif === 'cliente' ? (
+            <form onSubmit={avanzarCalifClienteObligatoria} className="anim-card" style={st.califModalBox}>
+              <span style={st.obligatorioTag}>
+                {pedidoPorCalificar.repartidor_id
+                  ? '⚠️ OBLIGATORIO • PASO 1 DE 2 (VECINO)'
+                  : '⚠️ OBLIGATORIO • CALIFICAR VECINO'}
+              </span>
+              <h3 style={{ margin: '8px 0 4px', fontSize: '17px', fontWeight: '900', color: '#0f172a' }}>
+                Califica a {pedidoPorCalificar.cliente?.nombres || 'el vecino'}
+              </h3>
+              <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#64748b' }}>
+                Elige de 1 a 5 estrellas obligatorias (el comentario es opcional).
+              </p>
+
+              <div style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => { setEstrellasCliente(n); setErrorCalif('') }}
+                    style={estrellasCliente === n ? st.starBtnSelected : estrellasCliente >= n ? st.starBtnOn : st.starBtnOff}
+                  >
+                    ⭐ {n}
+                  </button>
+                ))}
+              </div>
+
+              <input
+                type="text"
+                placeholder="Comentario opcional sobre la atención o pago del vecino..."
+                value={comentarioCalif}
+                onChange={(e) => setComentarioCalif(e.target.value)}
+                style={st.input}
+              />
+
+              {errorCalif && <div style={st.errorResenaBox}>{errorCalif}</div>}
+
+              <button type="submit" disabled={enviandoCalif} style={{ ...st.btnPrimary, width: '100%', marginTop: '12px' }}>
+                {enviandoCalif
+                  ? 'Guardando...'
+                  : pedidoPorCalificar.repartidor_id
+                    ? 'Siguiente: Calificar Domicilio →'
+                    : 'Completar Calificación'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={finalizarCalifDomicilioObligatoria} className="anim-card" style={st.califModalBox}>
+              <span style={st.obligatorioTag}>⚠️ OBLIGATORIO • PASO 2 DE 2 (DOMICILIO)</span>
+              <h3 style={{ margin: '8px 0 4px', fontSize: '17px', fontWeight: '900', color: '#0f172a' }}>
+                Califica el domicilio ({pedidoPorCalificar.repartidor?.nombres || 'Repartidor'})
+              </h3>
+              <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#64748b' }}>
+                Elige de 1 a 5 estrellas obligatorias para cerrar el registro.
+              </p>
+
+              <div style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => { setEstrellasDomicilio(n); setErrorCalif('') }}
+                    style={estrellasDomicilio === n ? st.starBtnSelected : estrellasDomicilio >= n ? st.starBtnOn : st.starBtnOff}
+                  >
+                    ⭐ {n}
+                  </button>
+                ))}
+              </div>
+
+              {errorCalif && <div style={st.errorResenaBox}>{errorCalif}</div>}
+
+              <button type="submit" disabled={enviandoCalif} style={{ ...st.btnPrimary, width: '100%', marginTop: '12px' }}>
+                {enviandoCalif ? 'Guardando...' : 'Completar Calificación'}
+              </button>
+            </form>
+          )}
         </div>
       )}
 
@@ -1360,54 +1590,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* MODAL CALIFICAR AL CLIENTE */}
-        {modalCalificarCliente && (
-          <div style={st.modalOverlay}>
-            <form onSubmit={enviarCalificacionCliente} className="anim-card" style={st.modalBox}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
-                  Calificar a {modalCalificarCliente.cliente?.nombres}
-                </h3>
-                <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
-                  <X size={16} />
-                </button>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', margin: '12px 0' }}>
-                {[1, 2, 3, 4, 5].map((num) => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => setEstrellasCliente(num)}
-                    style={{
-                      border: 'none',
-                      background: estrellasCliente >= num ? '#fef3c7' : '#f1f5f9',
-                      padding: '8px 10px',
-                      borderRadius: '10px',
-                      cursor: 'pointer',
-                      fontSize: '18px'
-                    }}
-                  >
-                    {estrellasCliente >= num ? '⭐' : '☆'}
-                  </button>
-                ))}
-              </div>
-
-              <textarea
-                rows={3}
-                placeholder="¿Cómo fue la atención y pago de este vecino?"
-                value={comentarioCliente}
-                onChange={(e) => setComentarioCliente(e.target.value)}
-                style={{ ...st.input, resize: 'none', fontFamily: 'inherit' }}
-              />
-
-              <button type="submit" disabled={enviandoCalifCliente} style={{ ...st.btnPrimary, width: '100%', marginTop: '10px' }}>
-                <Star size={15} /> {enviandoCalifCliente ? 'Guardando...' : 'Guardar Calificación'}
-              </button>
-            </form>
-          </div>
-        )}
-
         {/* SECCIÓN: PEDIDOS ACTIVOS */}
         {pestana === 'pedidos' && (
           <div key="pedidos" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -1418,6 +1600,11 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             )}
             {pedidosActivos.map((ped) => {
               const tratoCerrado = Boolean(ped.ok_tienda && ped.ok_repartidor && ped.ok_cliente)
+              const minutosEsperando = ped.creado_en
+                ? Math.floor((ahoraTick - new Date(ped.creado_en).getTime()) / 60000)
+                : 0
+              const alertaEsperaRep = !ped.repartidor_id && ped.estado === 'buscando_repartidor' && minutosEsperando >= 3
+
               const clienteMapa = ped.cliente || {
                 id: ped.cliente_id,
                 nombres: 'Vecino',
@@ -1440,6 +1627,37 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                       </button>
                     </div>
                     <span style={st.tagOk}>{ped.estado.replace('_', ' ').toUpperCase()}</span>
+                  </div>
+
+                  {alertaEsperaRep && (
+                    <div style={st.alertaEsperaBox}>
+                      <AlertTriangle size={15} color="#b45309" />
+                      <span>
+                        Lleva <strong>{minutosEsperando} min</strong> buscando repartidor. Puedes asignarlo manualmente o revisar el chat.
+                      </span>
+                    </div>
+                  )}
+
+                  {/* TIEMPO ESTIMADO DE PREPARACIÓN RÁPIDO */}
+                  <div style={st.prepBar}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', fontWeight: '800', color: '#7c2d12' }}>
+                      <Timer size={14} color="#ea580c" />
+                      <span>
+                        Preparación: {ped.tiempo_preparacion_min ? `${ped.tiempo_preparacion_min} min` : 'Sin definir'}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', gap: '4px' }}>
+                      {OPCIONES_PREP_MIN.map((min) => (
+                        <button
+                          key={min}
+                          type="button"
+                          onClick={() => establecerTiempoPreparacion(ped, min)}
+                          style={Number(ped.tiempo_preparacion_min) === min ? st.prepBtnOn : st.prepBtnOff}
+                        >
+                          {min}m
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   {/* MAPA EN TIEMPO REAL */}
@@ -1568,7 +1786,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* SECCIÓN: REPORTE DE VENTAS (DESDE EL MENÚ) */}
+        {/* SECCIÓN: REPORTE DE VENTAS + CUADRE DE CAJA (DESDE EL MENÚ) */}
         {pestana === 'ventas' && (
           <div key="ventas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={st.kpiBanner}>
@@ -1598,6 +1816,23 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   <strong style={{ ...st.kpiMiniVal, fontSize: '12px' }}>
                     {resumenPorProducto[0] ? `${resumenPorProducto[0].nombre} (${resumenPorProducto[0].cantidadTotal})` : '—'}
                   </strong>
+                </div>
+              </div>
+            </div>
+
+            {/* CUADRE RÁPIDO DE CAJA: EFECTIVO VS DIGITAL */}
+            <div style={st.cajaBox}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: '900', color: '#7c2d12', marginBottom: '6px' }}>
+                <Wallet size={13} color="#ea580c" /> CUADRE DE CAJA POR MÉTODO
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <div style={st.cajaCard}>
+                  <span style={{ fontSize: '11px', color: '#15803d', fontWeight: '800' }}>💵 Efectivo</span>
+                  <strong style={{ fontSize: '14px', color: '#0f172a' }}>${totalCajaEfectivo.toLocaleString('es-CO')}</strong>
+                </div>
+                <div style={st.cajaCard}>
+                  <span style={{ fontSize: '11px', color: '#b45309', fontWeight: '800' }}>📱 Nequi / Daviplata</span>
+                  <strong style={{ fontSize: '14px', color: '#0f172a' }}>${totalCajaDigital.toLocaleString('es-CO')}</strong>
                 </div>
               </div>
             </div>
@@ -1697,12 +1932,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                           ) : (
                             <button
                               type="button"
-                              onClick={() => {
-                                empujarHistorial('calificar_cliente')
-                                setEstrellasCliente(5)
-                                setComentarioCliente('')
-                                setModalCalificarCliente(v)
-                              }}
+                              onClick={() => iniciarCalificacionObligatoria(v)}
                               style={st.btnMiniCalificar}
                             >
                               ⭐ Calificar
@@ -1744,7 +1974,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* SECCIÓN: CATÁLOGO */}
+        {/* SECCIÓN: CATÁLOGO + CONTROL RÁPIDO DE STOCK */}
         {pestana === 'productos' && (
           <div key="productos" className="anim-card">
             {!mostrarFormCrear ? (
@@ -1795,11 +2025,37 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   </select>
                 </div>
 
-                <label style={st.uploadLabel}>
-                  <ImageIcon size={16} color="#ea580c" />
-                  <span>{fotoProd ? fotoProd.name : 'Seleccionar foto del producto'}</span>
-                  <input type="file" accept="image/*" onChange={manejarSeleccionFotoCrear} style={{ display: 'none' }} />
-                </label>
+                {/* TOMAR FOTO CON CÁMARA O ELEGIR DE GALERÍA */}
+                <div style={st.photoActionsRow}>
+                  <label style={st.btnCameraPick}>
+                    <Camera size={16} color="#ffffff" />
+                    <span>Tomar foto</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(e) => manejarSeleccionFotoCrear(e, 'camara')}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+
+                  <label style={st.btnGalleryPick}>
+                    <ImageIcon size={16} color="#ea580c" />
+                    <span>Galería</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => manejarSeleccionFotoCrear(e, 'galeria')}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                </div>
+
+                {fotoProd && (
+                  <div style={{ fontSize: '11px', color: '#7c2d12', fontWeight: '700' }}>
+                    {origenFotoCrear === 'camara' ? '📸 Foto tomada con cámara' : '🖼️ Imagen de galería'}: {fotoProd.name || 'foto_producto.jpg'}
+                  </div>
+                )}
 
                 {previewCrear && <img src={previewCrear} alt="Vista previa" style={st.previewImg} />}
 
@@ -1848,53 +2104,81 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               </p>
             ) : vistaCuadricula ? (
               <div style={st.gridContainer}>
-                {productosFiltrados.map((p) => (
-                  <div key={p.id} className="anim-card" style={st.gridCard}>
-                    <div style={st.gridImgWrapper}>
-                      {p.foto_url ? <img src={p.foto_url} alt={p.nombre} style={st.gridImg} /> : <div style={st.gridPlaceholder}><Package size={26} color="#fdba74" /></div>}
-                      <span style={st.gridCatBadge}>{p.categoria || 'General'}</span>
-                    </div>
-
-                    <div style={{ padding: '8px 10px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                      <div>
-                        <div style={st.gridTitle}>{p.nombre}</div>
-                        <div style={st.gridPrice}>${Number(p.precio).toLocaleString('es-CO')}</div>
-                      </div>
-
-                      <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
-                        <button onClick={() => abrirEdicion(p)} style={st.btnEditGrid}>
-                          <Edit3 size={13} /> Editar
-                        </button>
-                        <button onClick={() => eliminarProducto(p.id)} style={st.btnDelGrid} title="Eliminar">
-                          <Trash2 size={13} />
+                {productosFiltrados.map((p) => {
+                  const estaDisp = p.disponible !== false
+                  return (
+                    <div key={p.id} className="anim-card" style={estaDisp ? st.gridCard : st.gridCardAgotado}>
+                      <div style={st.gridImgWrapper}>
+                        {p.foto_url ? <img src={p.foto_url} alt={p.nombre} style={st.gridImg} /> : <div style={st.gridPlaceholder}><Package size={26} color="#fdba74" /></div>}
+                        <span style={st.gridCatBadge}>{p.categoria || 'General'}</span>
+                        <button
+                          type="button"
+                          onClick={() => toggleDisponibilidadProducto(p)}
+                          style={estaDisp ? st.stockBadgeOn : st.stockBadgeOff}
+                          title={estaDisp ? 'Marcar como agotado' : 'Marcar como disponible'}
+                        >
+                          {estaDisp ? <Eye size={11} /> : <EyeOff size={11} />}
+                          {estaDisp ? 'Stock' : 'Agotado'}
                         </button>
                       </div>
+
+                      <div style={{ padding: '8px 10px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                        <div>
+                          <div style={st.gridTitle}>{p.nombre}</div>
+                          <div style={st.gridPrice}>${Number(p.precio).toLocaleString('es-CO')}</div>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
+                          <button onClick={() => abrirEdicion(p)} style={st.btnEditGrid}>
+                            <Edit3 size={13} /> Editar
+                          </button>
+                          <button onClick={() => eliminarProducto(p.id)} style={st.btnDelGrid} title="Eliminar">
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             ) : (
               <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {productosFiltrados.map((p) => (
-                  <div key={p.id} className="anim-card" style={st.itemCard}>
-                    {p.foto_url ? (
-                      <img src={p.foto_url} alt={p.nombre} style={st.prodImg} />
-                    ) : (
-                      <div style={{ ...st.prodImg, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff7ed' }}>
-                        <Package size={20} color="#fdba74" />
+                {productosFiltrados.map((p) => {
+                  const estaDisp = p.disponible !== false
+                  return (
+                    <div key={p.id} className="anim-card" style={estaDisp ? st.itemCard : st.itemCardAgotado}>
+                      {p.foto_url ? (
+                        <img src={p.foto_url} alt={p.nombre} style={st.prodImg} />
+                      ) : (
+                        <div style={{ ...st.prodImg, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff7ed' }}>
+                          <Package size={20} color="#fdba74" />
+                        </div>
+                      )}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                          <span style={st.miniCatTag}>{p.categoria || 'General'}</span>
+                          <span style={estaDisp ? st.miniStockOn : st.miniStockOff}>
+                            {estaDisp ? 'Disponible' : 'Agotado'}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {p.nombre}
+                        </div>
+                        <div style={{ color: '#ea580c', fontWeight: '800', fontSize: '14px' }}>${Number(p.precio).toLocaleString('es-CO')}</div>
                       </div>
-                    )}
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <span style={st.miniCatTag}>{p.categoria || 'General'}</span>
-                      <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {p.nombre}
-                      </div>
-                      <div style={{ color: '#ea580c', fontWeight: '800', fontSize: '14px' }}>${Number(p.precio).toLocaleString('es-CO')}</div>
+                      <button
+                        type="button"
+                        onClick={() => toggleDisponibilidadProducto(p)}
+                        style={estaDisp ? st.btnIconStockOn : st.btnIconStockOff}
+                        title={estaDisp ? 'Marcar agotado' : 'Marcar disponible'}
+                      >
+                        {estaDisp ? <Eye size={15} /> : <EyeOff size={15} />}
+                      </button>
+                      <button onClick={() => abrirEdicion(p)} style={st.btnIconEdit} title="Editar"><Edit3 size={16} /></button>
+                      <button onClick={() => eliminarProducto(p.id)} style={st.btnIconDanger} title="Eliminar"><Trash2 size={16} /></button>
                     </div>
-                    <button onClick={() => abrirEdicion(p)} style={st.btnIconEdit} title="Editar"><Edit3 size={16} /></button>
-                    <button onClick={() => eliminarProducto(p.id)} style={st.btnIconDanger} title="Eliminar"><Trash2 size={16} /></button>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </div>
@@ -1919,11 +2203,37 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     <Package size={32} color="#fdba74" />
                   </div>
                 )}
-                <label style={{ ...st.uploadLabel, marginTop: '8px', justifyContent: 'center' }}>
-                  <ImageIcon size={15} color="#ea580c" />
-                  <span>{editFotoFile ? 'Nueva foto seleccionada' : 'Cambiar imagen'}</span>
-                  <input type="file" accept="image/*" onChange={manejarSeleccionFotoEditar} style={{ display: 'none' }} />
-                </label>
+
+                <div style={{ ...st.photoActionsRow, marginTop: '8px' }}>
+                  <label style={st.btnCameraPick}>
+                    <Camera size={15} color="#ffffff" />
+                    <span>Tomar foto</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(e) => manejarSeleccionFotoEditar(e, 'camara')}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+
+                  <label style={st.btnGalleryPick}>
+                    <ImageIcon size={15} color="#ea580c" />
+                    <span>Galería</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => manejarSeleccionFotoEditar(e, 'galeria')}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                </div>
+
+                {editFotoFile && (
+                  <div style={{ fontSize: '11px', color: '#15803d', fontWeight: '700', marginTop: '4px' }}>
+                    {origenFotoEditar === 'camara' ? '📸 Nueva foto con cámara lista' : '🖼️ Nueva imagen de galería lista'}
+                  </div>
+                )}
               </div>
 
               <label style={st.fieldLabel}>Nombre del producto</label>
@@ -2161,6 +2471,20 @@ const st = {
   btnAbierta: { backgroundColor: '#dcfce7', color: '#15803d', border: '1.5px solid #16a34a', padding: '7px 11px', borderRadius: '14px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' },
   btnCerrada: { backgroundColor: '#fee2e2', color: '#b91c1c', border: '1.5px solid #ef4444', padding: '7px 11px', borderRadius: '14px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' },
 
+  // Calificación obligatoria
+  califModalBox: { backgroundColor: '#fffbeb', width: '100%', maxWidth: '400px', padding: '20px', borderRadius: '22px', border: '2.5px solid #f59e0b', boxShadow: '0 24px 50px rgba(0,0,0,0.35)' },
+  obligatorioTag: { display: 'inline-block', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '900', padding: '4px 11px', borderRadius: '999px' },
+  starBtnOn: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1.5px solid #f59e0b', backgroundColor: '#fef3c7', color: '#92400e', fontWeight: '800', cursor: 'pointer', fontSize: '12px' },
+  starBtnSelected: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '2px solid #d97706', backgroundColor: '#fde68a', color: '#78350f', fontWeight: '900', cursor: 'pointer', fontSize: '12px' },
+  starBtnOff: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '12px' },
+  errorResenaBox: { marginTop: '8px', padding: '7px 10px', borderRadius: '10px', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '11.5px', fontWeight: '800' },
+
+  // Preparación y alertas en pedidos
+  alertaEsperaBox: { backgroundColor: '#fef3c7', border: '1px solid #f59e0b', color: '#78350f', padding: '8px 10px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '7px', marginTop: '8px' },
+  prepBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap', backgroundColor: '#fff7ed', border: '1px solid #fed7aa', padding: '7px 10px', borderRadius: '11px', marginTop: '8px' },
+  prepBtnOn: { padding: '4px 8px', borderRadius: '8px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
+  prepBtnOff: { padding: '4px 8px', borderRadius: '8px', border: '1px solid #fdba74', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '11px', fontWeight: '700', cursor: 'pointer' },
+
   // Cancelación
   btnCancelarPedidoMini: { width: '100%', padding: '9px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', borderRadius: '10px', fontWeight: '800', fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', marginTop: '8px' },
   motivoBtnOn: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' },
@@ -2196,13 +2520,15 @@ const st = {
   btnGpsMini: { padding: '9px 12px', backgroundColor: '#fffbeb', border: '1.5px dashed #f59e0b', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '700', color: '#b45309', fontSize: '12px' },
   btnGpsOkMini: { padding: '9px 12px', backgroundColor: '#dcfce7', border: '1.5px solid #16a34a', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '800', color: '#15803d', fontSize: '12px' },
 
-  // Reporte de Ventas
+  // Reporte de Ventas y Cuadre de Caja
   kpiBanner: { background: 'linear-gradient(135deg, #18181b 0%, #27272a 100%)', padding: '16px', borderRadius: '18px', border: '1.5px solid #f97316', boxShadow: '0 8px 20px rgba(15,23,42,0.14)' },
   btnExportCsv: { backgroundColor: '#16a34a', color: '#ffffff', border: 'none', padding: '6px 10px', borderRadius: '9px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
   kpiGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '12px' },
   kpiMiniBox: { backgroundColor: 'rgba(255,255,255,0.08)', padding: '8px 10px', borderRadius: '11px', display: 'flex', flexDirection: 'column', gap: '2px' },
   kpiMiniLabel: { fontSize: '10px', color: '#94a3b8', fontWeight: '700', textTransform: 'uppercase' },
   kpiMiniVal: { fontSize: '14px', color: '#fbbf24', fontWeight: '800' },
+  cajaBox: { backgroundColor: '#fff7ed', border: '1.5px solid #fed7aa', borderRadius: '14px', padding: '10px' },
+  cajaCard: { backgroundColor: '#ffffff', border: '1px solid #ffedd5', borderRadius: '10px', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '2px' },
   subTabBtnOn: { border: 'none', backgroundColor: '#ea580c', color: '#ffffff', padding: '6px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
   subTabBtnOff: { border: 'none', backgroundColor: 'transparent', color: '#78716c', padding: '6px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' },
   ventaDetailCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', padding: '12px', backgroundColor: '#ffffff', boxShadow: '0 4px 12px rgba(15,23,42,0.04)' },
@@ -2211,11 +2537,14 @@ const st = {
   rankProdCard: { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', border: '1.5px solid #fed7aa', borderRadius: '14px', backgroundColor: '#ffffff' },
   rankNumber: { width: '28px', height: '28px', borderRadius: '9px', backgroundColor: '#ffedd5', color: '#c2410c', fontWeight: '900', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
 
-  // Catálogo
+  // Catálogo, Cámara/Galería y Control de Stock
   btnNuevoProd: { width: '100%', padding: '12px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(234,88,12,0.25)' },
   btnCerrarMini: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  photoActionsRow: { display: 'flex', gap: '8px' },
+  btnCameraPick: { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '10px', borderRadius: '12px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 3px 10px rgba(234,88,12,0.25)' },
+  btnGalleryPick: { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '10px', borderRadius: '12px', border: '1.5px solid #fdba74', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
   uploadLabel: { display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', borderRadius: '12px', border: '1.5px dashed #f97316', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
-  previewImg: { width: '100%', height: '120px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' },
+  previewImg: { width: '100%', height: '130px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' },
   searchWrapper: { flex: 1, display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#f8fafc', border: '1.5px solid #e2e8f0', borderRadius: '12px', padding: '0 10px' },
   searchInput: { width: '100%', border: 'none', background: 'transparent', padding: '9px 0', fontSize: '13px', outline: 'none', color: '#0f172a' },
   viewToggle: { display: 'flex', backgroundColor: '#fff7ed', padding: '3px', borderRadius: '10px', border: '1px solid #fed7aa' },
@@ -2227,22 +2556,30 @@ const st = {
 
   gridContainer: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', marginTop: '10px' },
   gridCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 12px rgba(15,23,42,0.04)' },
+  gridCardAgotado: { border: '1.5px solid #fecaca', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#fff5f5', display: 'flex', flexDirection: 'column', opacity: 0.85 },
   gridImgWrapper: { position: 'relative', width: '100%', height: '105px', backgroundColor: '#fff7ed' },
   gridImg: { width: '100%', height: '100%', objectFit: 'cover' },
   gridPlaceholder: { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   gridCatBadge: { position: 'absolute', top: '6px', left: '6px', backgroundColor: 'rgba(15,23,42,0.75)', color: '#ffffff', fontSize: '10px', fontWeight: '700', padding: '2px 7px', borderRadius: '8px', backdropFilter: 'blur(4px)' },
+  stockBadgeOn: { position: 'absolute', bottom: '6px', right: '6px', backgroundColor: 'rgba(22,163,74,0.92)', color: '#ffffff', border: 'none', fontSize: '10px', fontWeight: '800', padding: '3px 7px', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  stockBadgeOff: { position: 'absolute', bottom: '6px', right: '6px', backgroundColor: 'rgba(220,38,38,0.92)', color: '#ffffff', border: 'none', fontSize: '10px', fontWeight: '800', padding: '3px 7px', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
   gridTitle: { fontSize: '13px', fontWeight: '800', color: '#0f172a', lineHeight: '1.25', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' },
   gridPrice: { color: '#ea580c', fontWeight: '800', fontSize: '14px', marginTop: '3px' },
   btnEditGrid: { flex: 1, backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fdba74', padding: '6px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
   btnDelGrid: { backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
 
   itemCard: { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', border: '1.5px solid #f1f5f9', borderRadius: '14px', backgroundColor: '#ffffff' },
+  itemCardAgotado: { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', border: '1.5px solid #fecaca', borderRadius: '14px', backgroundColor: '#fff5f5', opacity: 0.85 },
   prodImg: { width: '52px', height: '52px', objectFit: 'cover', borderRadius: '12px', border: '1px solid #fed7aa', flexShrink: 0 },
-  miniCatTag: { display: 'inline-block', fontSize: '10px', fontWeight: '700', color: '#c2410c', backgroundColor: '#ffedd5', padding: '1px 7px', borderRadius: '6px', marginBottom: '2px' },
+  miniCatTag: { display: 'inline-block', fontSize: '10px', fontWeight: '700', color: '#c2410c', backgroundColor: '#ffedd5', padding: '1px 7px', borderRadius: '6px' },
+  miniStockOn: { display: 'inline-block', fontSize: '10px', fontWeight: '800', color: '#15803d', backgroundColor: '#dcfce7', padding: '1px 7px', borderRadius: '6px' },
+  miniStockOff: { display: 'inline-block', fontSize: '10px', fontWeight: '800', color: '#b91c1c', backgroundColor: '#fee2e2', padding: '1px 7px', borderRadius: '6px' },
+  btnIconStockOn: { background: '#dcfce7', color: '#15803d', border: '1px solid #86efac', padding: '8px', borderRadius: '10px', cursor: 'pointer' },
+  btnIconStockOff: { background: '#fee2e2', color: '#dc2626', border: '1px solid #fecaca', padding: '8px', borderRadius: '10px', cursor: 'pointer' },
   btnIconEdit: { background: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '8px', borderRadius: '10px', cursor: 'pointer' },
   btnIconDanger: { background: '#fee2e2', color: '#dc2626', border: 'none', padding: '8px', borderRadius: '10px', cursor: 'pointer' },
 
-  modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(3px)' },
+  modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.58)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1100, backdropFilter: 'blur(3px)' },
   modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '400px', padding: '20px', borderRadius: '22px', boxShadow: '0 20px 45px rgba(0,0,0,0.22)', border: '1.5px solid #fed7aa' },
   editImgPreview: { width: '110px', height: '110px', objectFit: 'cover', borderRadius: '16px', border: '2px solid #fdba74' },
   fieldLabel: { display: 'block', fontSize: '11px', fontWeight: '800', color: '#475569', marginBottom: '4px' },

@@ -96,10 +96,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [busquedaProd, setBusquedaProd] = useState('')
   const [vistaCuadricula, setVistaCuadricula] = useState(true)
 
-  // Estados de calificación al finalizar
-  const [estrellasTienda, setEstrellasTienda] = useState(5)
-  const [estrellasRep, setEstrellasRep] = useState(5)
+  // Calificación OBLIGATORIA al finalizar: domicilio (repartidor) + tienda (estrellas obligatorias, comentario opcional)
+  const [pasoCalificacion, setPasoCalificacion] = useState('domicilio') // 'domicilio' | 'tienda'
+  const [estrellasRep, setEstrellasRep] = useState(0)
+  const [estrellasTienda, setEstrellasTienda] = useState(0)
   const [comentarioResena, setComentarioResena] = useState('')
+  const [errorResena, setErrorResena] = useState('')
   const [enviandoResena, setEnviandoResena] = useState(false)
 
   const prevFirmaPedidoRef = useRef(null)
@@ -151,6 +153,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }
 
+  const iniciarCalificacionObligatoria = (pedidoEntregado) => {
+    setPedidoPorCalificar(pedidoEntregado)
+    setEstrellasRep(0)
+    setEstrellasTienda(0)
+    setComentarioResena('')
+    setErrorResena('')
+    setPasoCalificacion(pedidoEntregado?.repartidor_id ? 'domicilio' : 'tienda')
+  }
+
   // Sincronización automática cuando cambia la dirección / coordenadas GPS del vecino
   useEffect(() => {
     const nuevaUbicacion = `${perfil.latitud}_${perfil.longitud}`
@@ -178,7 +189,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `cliente_id=eq.${perfil.id}` }, (payload) => {
         if (payload.new?.estado === 'entregado' && pedidoActivoRef.current) {
           sonarPedidoEntregado()
-          setPedidoPorCalificar(pedidoActivoRef.current)
+          iniciarCalificacionObligatoria(pedidoActivoRef.current)
           setPedidoActivo(null)
         } else if (payload.new?.estado === 'cancelado' && pedidoActivoRef.current) {
           sonarAlertaNueva()
@@ -377,7 +388,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         .single()
       if (recienCerrado?.estado === 'entregado') {
         sonarPedidoEntregado()
-        setPedidoPorCalificar(pedidoActivoRef.current)
+        iniciarCalificacionObligatoria(pedidoActivoRef.current)
       } else if (recienCerrado?.estado === 'cancelado') {
         sonarAlertaNueva()
         mostrarToast('❌ Tu pedido fue cancelado')
@@ -629,9 +640,60 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     cargarPedidoActivo()
   }
 
-  const enviarResena = async (e) => {
+  // Paso 1 obligatorio: calificar domicilio / repartidor (estrellas obligatorias)
+  const avanzarCalificacionDomicilio = async (e) => {
     e.preventDefault()
     if (!pedidoPorCalificar || enviandoResena) return
+    if (!estrellasRep || estrellasRep < 1) {
+      setErrorResena('Debes elegir de 1 a 5 estrellas para el domicilio/repartidor.')
+      return
+    }
+    setErrorResena('')
+    setEnviandoResena(true)
+
+    try {
+      const { data: existente } = await supabase
+        .from('resenas')
+        .select('id')
+        .eq('pedido_id', pedidoPorCalificar.id)
+        .maybeSingle()
+
+      if (existente) {
+        await supabase
+          .from('resenas')
+          .update({
+            estrellas_repartidor: estrellasRep,
+            comentario: comentarioResena.trim() || null
+          })
+          .eq('id', existente.id)
+      } else {
+        await supabase.from('resenas').insert([{
+          pedido_id: pedidoPorCalificar.id,
+          cliente_id: perfil.id,
+          tienda_id: pedidoPorCalificar.tienda_id,
+          repartidor_id: pedidoPorCalificar.repartidor_id || null,
+          estrellas_repartidor: estrellasRep,
+          comentario: comentarioResena.trim() || null
+        }])
+      }
+
+      setPasoCalificacion('tienda')
+    } catch (err) {
+      setErrorResena('Error al guardar calificación del domicilio: ' + err.message)
+    } finally {
+      setEnviandoResena(false)
+    }
+  }
+
+  // Paso 2 obligatorio (o único si no hubo repartidor): calificar tienda (estrellas obligatorias)
+  const finalizarCalificacionTienda = async (e) => {
+    e.preventDefault()
+    if (!pedidoPorCalificar || enviandoResena) return
+    if (!estrellasTienda || estrellasTienda < 1) {
+      setErrorResena('Debes elegir de 1 a 5 estrellas para la tienda.')
+      return
+    }
+    setErrorResena('')
     setEnviandoResena(true)
 
     try {
@@ -646,7 +708,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           .from('resenas')
           .update({
             estrellas_tienda: estrellasTienda,
-            estrellas_repartidor: pedidoPorCalificar.repartidor_id ? estrellasRep : null,
+            estrellas_repartidor: pedidoPorCalificar.repartidor_id && estrellasRep > 0 ? estrellasRep : null,
             comentario: comentarioResena.trim() || null
           })
           .eq('id', existente.id)
@@ -657,17 +719,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           tienda_id: pedidoPorCalificar.tienda_id,
           repartidor_id: pedidoPorCalificar.repartidor_id || null,
           estrellas_tienda: estrellasTienda,
-          estrellas_repartidor: pedidoPorCalificar.repartidor_id ? estrellasRep : null,
+          estrellas_repartidor: pedidoPorCalificar.repartidor_id && estrellasRep > 0 ? estrellasRep : null,
           comentario: comentarioResena.trim() || null
         }])
       }
 
       setPedidoPorCalificar(null)
       setComentarioResena('')
-      mostrarToast('⭐ ¡Gracias por tu calificación!')
+      mostrarToast('⭐ ¡Gracias por calificar tu domicilio y la tienda!')
       cargarTiendasCercanas()
     } catch (err) {
-      alert('Error al guardar reseña: ' + err.message)
+      setErrorResena('Error al guardar reseña: ' + err.message)
     } finally {
       setEnviandoResena(false)
     }
@@ -729,6 +791,91 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       {toastAviso && (
         <div className="anim-card" style={st.toastFloat}>
           <Zap size={15} color="#fbbf24" /> {toastAviso}
+        </div>
+      )}
+
+      {/* MODAL BLOQUEANTE OBLIGATORIO AL ENTREGAR PEDIDO (DOMICILIO + TIENDA, SIN OMITIR) */}
+      {pedidoPorCalificar && (
+        <div style={st.modalOverlay}>
+          {pasoCalificacion === 'domicilio' && pedidoPorCalificar.repartidor_id ? (
+            <form onSubmit={avanzarCalificacionDomicilio} className="anim-card" style={st.resenaModalBox}>
+              <span style={st.obligatorioTag}>⚠️ OBLIGATORIO • PASO 1 DE 2 (DOMICILIO)</span>
+              <h3 style={{ margin: '8px 0 4px', fontSize: '17px', fontWeight: '900', color: '#0f172a' }}>
+                Califica el domicilio ({pedidoPorCalificar.repartidor?.nombres || 'Repartidor'})
+              </h3>
+              <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#64748b' }}>
+                Elige estrellas obligatorias para continuar (el comentario es opcional).
+              </p>
+
+              <div style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    type="button"
+                    key={n}
+                    onClick={() => { setEstrellasRep(n); setErrorResena('') }}
+                    style={estrellasRep === n ? st.starBtnSelected : estrellasRep >= n ? st.starBtnOn : st.starBtnOff}
+                  >
+                    ⭐ {n}
+                  </button>
+                ))}
+              </div>
+
+              <input
+                type="text"
+                placeholder="Comentario opcional del domicilio..."
+                value={comentarioResena}
+                onChange={(e) => setComentarioResena(e.target.value)}
+                style={st.input}
+              />
+
+              {errorResena && <div style={st.errorResenaBox}>{errorResena}</div>}
+
+              <button type="submit" disabled={enviandoResena} style={{ ...st.btnPedir, width: '100%', marginTop: '12px' }}>
+                {enviandoResena ? 'Guardando...' : 'Siguiente: Calificar Tienda →'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={finalizarCalificacionTienda} className="anim-card" style={st.resenaModalBox}>
+              <span style={st.obligatorioTag}>
+                {pedidoPorCalificar.repartidor_id
+                  ? '⚠️ OBLIGATORIO • PASO 2 DE 2 (TIENDA)'
+                  : '⚠️ OBLIGATORIO • CALIFICAR TIENDA'}
+              </span>
+              <h3 style={{ margin: '8px 0 4px', fontSize: '17px', fontWeight: '900', color: '#0f172a' }}>
+                Califica a {pedidoPorCalificar.tienda?.nombre_tienda || 'la tienda'}
+              </h3>
+              <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#64748b' }}>
+                Elige estrellas obligatorias para finalizar (el comentario es opcional).
+              </p>
+
+              <div style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    type="button"
+                    key={n}
+                    onClick={() => { setEstrellasTienda(n); setErrorResena('') }}
+                    style={estrellasTienda === n ? st.starBtnSelected : estrellasTienda >= n ? st.starBtnOn : st.starBtnOff}
+                  >
+                    ⭐ {n}
+                  </button>
+                ))}
+              </div>
+
+              <input
+                type="text"
+                placeholder="Comentario opcional (Ej: Llegó súper rápido y completo)"
+                value={comentarioResena}
+                onChange={(e) => setComentarioResena(e.target.value)}
+                style={st.input}
+              />
+
+              {errorResena && <div style={st.errorResenaBox}>{errorResena}</div>}
+
+              <button type="submit" disabled={enviandoResena} style={{ ...st.btnPedir, width: '100%', marginTop: '12px' }}>
+                {enviandoResena ? 'Guardando...' : 'Completar Calificación'}
+              </button>
+            </form>
+          )}
         </div>
       )}
 
@@ -876,54 +1023,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </div>
             </div>
           </div>
-        )}
-
-        {/* PANTALLA DE RESEÑA AL ENTREGAR PEDIDO */}
-        {pedidoPorCalificar && (
-          <form onSubmit={enviarResena} className="anim-card" style={st.resenaCard}>
-            <h3 style={{ margin: '0 0 6px', fontSize: '17px', color: '#78350f' }}>¡Pedido entregado! Califica tu experiencia</h3>
-            <div style={{ margin: '10px 0' }}>
-              <label style={{ fontSize: '13px', fontWeight: '700', display: 'block', marginBottom: '6px', color: '#1e293b' }}>
-                ¿Qué tal estuvo {pedidoPorCalificar.tienda?.nombre_tienda}?
-              </label>
-              <div style={{ display: 'flex', gap: '6px' }}>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button type="button" key={n} onClick={() => setEstrellasTienda(n)} style={estrellasTienda >= n ? st.starBtnOn : st.starBtnOff}>
-                    ⭐ {n}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {pedidoPorCalificar.repartidor && (
-              <div style={{ margin: '10px 0' }}>
-                <label style={{ fontSize: '13px', fontWeight: '700', display: 'block', marginBottom: '6px', color: '#1e293b' }}>
-                  Califica al repartidor ({pedidoPorCalificar.repartidor.nombres}):
-                </label>
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <button type="button" key={n} onClick={() => setEstrellasRep(n)} style={estrellasRep >= n ? st.starBtnOn : st.starBtnOff}>
-                      ⭐ {n}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <input
-              type="text"
-              placeholder="Comentario opcional (Ej: Llegó súper rápido y completo)"
-              value={comentarioResena}
-              onChange={(e) => setComentarioResena(e.target.value)}
-              style={st.input}
-            />
-            <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
-              <button type="submit" disabled={enviandoResena} style={st.btnPedir}>
-                {enviandoResena ? 'Guardando...' : 'Enviar Reseña'}
-              </button>
-              <button type="button" onClick={() => setPedidoPorCalificar(null)} style={st.btnOmitir}>Omitir</button>
-            </div>
-          </form>
         )}
 
         {/* SEGUIMIENTO DE PEDIDO ACTIVO */}
@@ -1468,8 +1567,11 @@ const st = {
   btnVerResenasMini: { backgroundColor: '#ffffff', color: '#b45309', border: '1px solid #fde68a', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
   btnVolver: { background: '#fff7ed', border: '1.5px solid #fdba74', color: '#ea580c', fontWeight: '800', cursor: 'pointer', padding: '6px 12px', borderRadius: '10px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
 
-  modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(3px)' },
+  modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.68)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1100, backdropFilter: 'blur(3px)' },
   modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '420px', padding: '20px', borderRadius: '22px', border: '1.5px solid #fed7aa', boxShadow: '0 20px 45px rgba(0,0,0,0.25)' },
+  resenaModalBox: { backgroundColor: '#fffbeb', width: '100%', maxWidth: '400px', padding: '20px', borderRadius: '22px', border: '2.5px solid #f59e0b', boxShadow: '0 24px 50px rgba(0,0,0,0.35)' },
+  obligatorioTag: { display: 'inline-block', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '900', padding: '4px 11px', borderRadius: '999px' },
+  errorResenaBox: { marginTop: '8px', padding: '7px 10px', borderRadius: '10px', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '11.5px', fontWeight: '800' },
   btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   reviewItem: { padding: '10px 12px', backgroundColor: '#fffaf5', border: '1px solid #fed7aa', borderRadius: '12px' },
 
@@ -1516,9 +1618,9 @@ const st = {
   chipWait: { backgroundColor: '#ffffff', color: '#b45309', padding: '3px 8px', borderRadius: '8px', border: '1px solid #fcd34d' },
   btnPedir: { flex: 1, padding: '14px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 6px 16px rgba(234,88,12,0.35)' },
   btnOmitir: { padding: '12px 16px', backgroundColor: '#f1f5f9', color: '#64748b', border: 'none', borderRadius: '12px', fontWeight: '700', cursor: 'pointer' },
-  resenaCard: { backgroundColor: '#fffbeb', border: '2px solid #f59e0b', padding: '16px', borderRadius: '18px', marginBottom: '12px' },
   starBtnOn: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1.5px solid #f59e0b', backgroundColor: '#fef3c7', color: '#92400e', fontWeight: '800', cursor: 'pointer', fontSize: '12px' },
-  starBtnOff: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '12px' },
+  starBtnSelected: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '2px solid #d97706', backgroundColor: '#fde68a', color: '#78350f', fontWeight: '900', cursor: 'pointer', fontSize: '12px' },
+  starBtnOff: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '12px' },
   input: { width: '100%', padding: '11px 13px', borderRadius: '12px', border: '1.5px solid #fde68a', fontSize: '13px', backgroundColor: '#ffffff', marginTop: '6px', boxSizing: 'border-box' },
   pedidoBox: { display: 'flex', flexDirection: 'column', gap: '10px' },
   estadoBanner: { background: 'linear-gradient(135deg, #18181b 0%, #27272a 100%)', color: '#fbbf24', padding: '14px', borderRadius: '14px', display: 'flex', alignItems: 'center', gap: '12px', border: '1.5px solid #f97316' },
