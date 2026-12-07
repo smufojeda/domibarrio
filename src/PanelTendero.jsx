@@ -3,7 +3,8 @@ import { supabase } from './supabaseClient'
 import {
   Package, Users, Store, Plus, Trash2, CheckCircle, XCircle,
   Power, ShoppingBag, UserCheck, Star, BellRing, Edit3, Save, X,
-  LayoutGrid, List, Search, Image as ImageIcon, BarChart3, Calendar, Download, TrendingUp
+  LayoutGrid, List, Search, Image as ImageIcon, BarChart3, Calendar,
+  Download, TrendingUp, MapPin, Camera
 } from 'lucide-react'
 import ChatPedido from './ChatPedido'
 
@@ -20,10 +21,28 @@ const CATEGORIAS_TIENDA = [
 ]
 
 export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesion }) {
+  // Gestión de múltiples tiendas del propietario
+  const [misTiendas, setMisTiendas] = useState([])
+  const [tiendaActiva, setTiendaActiva] = useState(null)
+  const [modalNuevaTienda, setModalNuevaTienda] = useState(false)
+  const [nuevaNombre, setNuevaNombre] = useState('')
+  const [nuevaDireccion, setNuevaDireccion] = useState('')
+  const [nuevaGps, setNuevaGps] = useState({ lat: perfil.latitud, lon: perfil.longitud, capturado: false })
+  const [nuevaFotoFile, setNuevaFotoFile] = useState(null)
+  const [creandoTienda, setCreandoTienda] = useState(false)
+
+  // Pestaña y datos de la tienda seleccionada
   const [pestana, setPestana] = useState('pedidos')
-  const [abierta, setAbierta] = useState(Boolean(perfil.tienda_abierta))
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
-  const [nequi, setNequi] = useState(perfil.nequi_daviplata || '')
+
+  // Edición de datos de la tienda activa (dirección, GPS, foto, Nequi, Daviplata)
+  const [editNombreTienda, setEditNombreTienda] = useState('')
+  const [editDirTienda, setEditDirTienda] = useState('')
+  const [editGpsTienda, setEditGpsTienda] = useState({ lat: null, lon: null })
+  const [editFotoTiendaFile, setEditFotoTiendaFile] = useState(null)
+  const [nequi, setNequi] = useState('')
+  const [daviplata, setDaviplata] = useState('')
+  const [guardandoTienda, setGuardandoTienda] = useState(false)
 
   // Estados de catálogo, creación y edición
   const [productos, setProductos] = useState([])
@@ -49,116 +68,251 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [editPreview, setEditPreview] = useState(null)
   const [guardandoEdicion, setGuardandoEdicion] = useState(false)
 
-  // Estados de pedidos activos, historial de ventas y reportes
+  // Pedidos, ventas y equipo de la tienda activa
   const [solicitudes, setSolicitudes] = useState([])
   const [pedidosActivos, setPedidosActivos] = useState([])
   const [historialVentas, setHistorialVentas] = useState([])
-  const [filtroPeriodoVentas, setFiltroPeriodoVentas] = useState('todo') // 'hoy' | 'semana' | 'mes' | 'todo'
+  const [filtroPeriodoVentas, setFiltroPeriodoVentas] = useState('todo')
   const [busquedaVentas, setBusquedaVentas] = useState('')
-  const [vistaReporteVentas, setVistaReporteVentas] = useState('pedidos') // 'pedidos' | 'productos'
+  const [vistaReporteVentas, setVistaReporteVentas] = useState('pedidos')
   const [seleccionRep, setSeleccionRep] = useState({})
   const [resenas, setResenas] = useState([])
 
+  // 1. Cargar todas las tiendas del usuario
   useEffect(() => {
-    cargarEstadoTienda()
-    cargarProductos()
-    cargarSolicitudes()
-    cargarPedidos()
-    cargarHistorialVentas()
-    cargarResenas()
+    cargarMisTiendas()
+
+    const canalTiendas = supabase
+      .channel(`mis_tiendas_${perfil.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'tiendas', filter: `propietario_id=eq.${perfil.id}` },
+        () => cargarMisTiendas()
+      )
+      .subscribe()
+
+    return () => supabase.removeChannel(canalTiendas)
+  }, [perfil.id])
+
+  // Sincronizar campos del formulario de perfil cada vez que cambia la tienda activa
+  useEffect(() => {
+    if (!tiendaActiva) return
+    setEditNombreTienda(tiendaActiva.nombre_tienda || '')
+    setEditDirTienda(tiendaActiva.direccion_texto || '')
+    setEditGpsTienda({ lat: tiendaActiva.latitud, lon: tiendaActiva.longitud })
+    setEditFotoTiendaFile(null)
+    setNequi(tiendaActiva.nequi || '')
+    setDaviplata(tiendaActiva.daviplata || '')
+  }, [tiendaActiva?.id])
+
+  // 2. Cargar datos exclusivos de la tienda seleccionada y escuchar cambios en tiempo real
+  useEffect(() => {
+    if (!tiendaActiva?.id) return
+    const tId = tiendaActiva.id
+
+    cargarProductos(tId)
+    cargarSolicitudes(tId)
+    cargarPedidos(tId)
+    cargarHistorialVentas(tId)
+    cargarResenas(tId)
 
     const canal = supabase
-      .channel(`tienda_realtime_${perfil.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `tienda_id=eq.${perfil.id}` }, () => {
-        cargarPedidos()
-        cargarHistorialVentas()
+      .channel(`tienda_ctrl_${tId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `tienda_id=eq.${tId}` }, () => {
+        cargarPedidos(tId)
+        cargarHistorialVentas(tId)
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'repartidores_autorizados', filter: `tienda_id=eq.${perfil.id}` }, () => cargarSolicitudes())
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'perfiles' }, () => cargarSolicitudes())
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'resenas', filter: `tienda_id=eq.${perfil.id}` }, () => cargarResenas())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'productos', filter: `tienda_id=eq.${tId}` }, () => {
+        cargarProductos(tId)
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'repartidores_autorizados', filter: `tienda_id=eq.${tId}` }, () => {
+        cargarSolicitudes(tId)
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'perfiles' }, () => {
+        cargarSolicitudes(tId)
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'resenas', filter: `tienda_id=eq.${tId}` }, () => {
+        cargarResenas(tId)
+      })
       .subscribe()
 
     return () => supabase.removeChannel(canal)
-  }, [])
+  }, [tiendaActiva?.id])
 
-  async function cargarEstadoTienda() {
+  async function cargarMisTiendas() {
     const { data } = await supabase
-      .from('perfiles')
-      .select('tienda_abierta, nequi_daviplata')
-      .eq('id', perfil.id)
-      .single()
-    if (data) {
-      setAbierta(Boolean(data.tienda_abierta))
-      setNequi(data.nequi_daviplata || '')
+      .from('tiendas')
+      .select('*')
+      .eq('propietario_id', perfil.id)
+      .order('creada_en', { ascending: true })
+
+    if (data && data.length > 0) {
+      setMisTiendas(data)
+      setTiendaActiva((prev) => {
+        if (!prev) return data[0]
+        const actualizada = data.find((t) => t.id === prev.id)
+        return actualizada || data[0]
+      })
+    } else {
+      setMisTiendas([])
+      setTiendaActiva(null)
     }
   }
 
-  async function cargarResenas() {
+  async function cargarResenas(tId) {
     const { data } = await supabase
       .from('resenas')
       .select('*, cliente:cliente_id(nombres)')
-      .eq('tienda_id', perfil.id)
+      .eq('tienda_id', tId)
       .order('creado_en', { ascending: false })
     if (data) setResenas(data)
   }
 
-  async function cargarPedidos() {
+  async function cargarPedidos(tId) {
     const { data } = await supabase
       .from('pedidos')
       .select(`*, cliente:cliente_id(nombres, apellidos), repartidor:repartidor_id(nombres, apellidos, cedula)`)
-      .eq('tienda_id', perfil.id)
+      .eq('tienda_id', tId)
       .neq('estado', 'entregado')
       .neq('estado', 'cancelado')
       .order('creado_en', { ascending: false })
     if (data) setPedidosActivos(data)
   }
 
-  async function cargarHistorialVentas() {
+  async function cargarHistorialVentas(tId) {
     const { data } = await supabase
       .from('pedidos')
       .select(`*, cliente:cliente_id(nombres, apellidos), repartidor:repartidor_id(nombres, apellidos)`)
-      .eq('tienda_id', perfil.id)
+      .eq('tienda_id', tId)
       .eq('estado', 'entregado')
       .order('creado_en', { ascending: false })
     if (data) setHistorialVentas(data)
   }
 
-  async function cargarProductos() {
+  async function cargarProductos(tId) {
     const { data } = await supabase
       .from('productos')
       .select('*')
-      .eq('tienda_id', perfil.id)
+      .eq('tienda_id', tId)
       .order('creado_en', { ascending: false })
     if (data) setProductos(data)
   }
 
-  async function cargarSolicitudes() {
+  async function cargarSolicitudes(tId) {
     const { data } = await supabase
       .from('repartidores_autorizados')
       .select(`
         id, estado, permite_fiado,
         repartidor:repartidor_id (id, nombres, apellidos, usuario, cedula, direccion_texto, foto_fachada_url, disponible)
       `)
-      .eq('tienda_id', perfil.id)
+      .eq('tienda_id', tId)
     if (data) setSolicitudes(data)
+  }
+
+  const subirFachadaTienda = async (archivo) => {
+    const ext = archivo.name.split('.').pop()
+    const nombreArchivo = `tienda_${perfil.id}_${Date.now()}.${ext}`
+    const { error: upErr } = await supabase.storage.from('fachadas').upload(nombreArchivo, archivo)
+    if (upErr) throw upErr
+    const { data: urlData } = supabase.storage.from('fachadas').getPublicUrl(nombreArchivo)
+    return urlData.publicUrl
+  }
+
+  // Crear una nueva sucursal o tienda independiente
+  const crearNuevaTienda = async (e) => {
+    e.preventDefault()
+    if (!nuevaNombre.trim() || !nuevaDireccion.trim()) return
+    setCreandoTienda(true)
+    try {
+      let fotoUrl = perfil.foto_fachada_url
+      if (nuevaFotoFile) {
+        fotoUrl = await subirFachadaTienda(nuevaFotoFile)
+      }
+
+      const { data, error } = await supabase
+        .from('tiendas')
+        .insert([{
+          propietario_id: perfil.id,
+          nombre_tienda: nuevaNombre.trim(),
+          direccion_texto: nuevaDireccion.trim(),
+          latitud: nuevaGps.lat || perfil.latitud,
+          longitud: nuevaGps.lon || perfil.longitud,
+          foto_fachada_url: fotoUrl,
+          tienda_abierta: true,
+          creada_en: new Date().toISOString()
+        }])
+        .select()
+        .single()
+
+      if (error) throw error
+
+      setNuevaNombre('')
+      setNuevaDireccion('')
+      setNuevaFotoFile(null)
+      setNuevaGps({ lat: perfil.latitud, lon: perfil.longitud, capturado: false })
+      setModalNuevaTienda(false)
+      await cargarMisTiendas()
+      if (data) setTiendaActiva(data)
+    } catch (err) {
+      alert('Error al crear tienda: ' + err.message)
+    } finally {
+      setCreandoTienda(false)
+    }
+  }
+
+  // Guardar dirección, GPS, foto de fachada, Nequi y Daviplata de la tienda activa
+  const guardarDatosTiendaActiva = async (e) => {
+    e.preventDefault()
+    if (!tiendaActiva || guardandoTienda) return
+    setGuardandoTienda(true)
+    try {
+      let fotoUrl = tiendaActiva.foto_fachada_url
+      if (editFotoTiendaFile) {
+        fotoUrl = await subirFachadaTienda(editFotoTiendaFile)
+      }
+
+      const { error } = await supabase
+        .from('tiendas')
+        .update({
+          nombre_tienda: editNombreTienda.trim(),
+          direccion_texto: editDirTienda.trim(),
+          latitud: editGpsTienda.lat,
+          longitud: editGpsTienda.lon,
+          foto_fachada_url: fotoUrl,
+          nequi: nequi.trim() || null,
+          daviplata: daviplata.trim() || null
+        })
+        .eq('id', tiendaActiva.id)
+
+      if (error) throw error
+
+      setEditFotoTiendaFile(null)
+      await cargarMisTiendas()
+      if (onActualizarPerfil) await onActualizarPerfil()
+      alert('Datos de la tienda actualizados con éxito')
+    } catch (err) {
+      alert('Error al guardar cambios: ' + err.message)
+    } finally {
+      setGuardandoTienda(false)
+    }
   }
 
   const responderRepartidorPedido = async (pedido, autorizar) => {
     if (autorizar) {
-      const clienteYaAprobo = pedido.ok_cliente !== false
+      const acuerdoListo = pedido.ok_cliente !== false && pedido.ok_repartidor !== false
       await supabase
         .from('pedidos')
         .update({
           ok_tienda: true,
-          estado: clienteYaAprobo ? 'aceptado' : 'buscando_repartidor',
-          estado_repartidor_tienda: clienteYaAprobo ? 'autorizado_tienda' : 'pendiente_tienda'
+          estado: acuerdoListo ? 'aceptado' : 'buscando_repartidor',
+          estado_repartidor_tienda: acuerdoListo ? 'autorizado_tienda' : 'pendiente_tienda'
         })
         .eq('id', pedido.id)
 
       await supabase
         .from('repartidores_autorizados')
         .update({ ultimo_pedido_en: new Date().toISOString() })
-        .eq('tienda_id', perfil.id)
+        .eq('tienda_id', tiendaActiva.id)
         .eq('repartidor_id', pedido.repartidor_id)
     } else {
       await supabase
@@ -172,7 +326,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         })
         .eq('id', pedido.id)
     }
-    cargarPedidos()
+    cargarPedidos(tiendaActiva.id)
   }
 
   const asignarRepartidorManual = async (pedidoId) => {
@@ -181,56 +335,46 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
     const { error } = await supabase
       .from('pedidos')
-      .update({ repartidor_id: repId, estado: 'aceptado', estado_repartidor_tienda: 'autorizado_tienda' })
+      .update({
+        repartidor_id: repId,
+        ok_tienda: true,
+        ok_repartidor: true,
+        estado: 'aceptado',
+        estado_repartidor_tienda: 'autorizado_tienda'
+      })
       .eq('id', pedidoId)
 
     if (!error) {
       await supabase
         .from('repartidores_autorizados')
         .update({ ultimo_pedido_en: new Date().toISOString() })
-        .eq('tienda_id', perfil.id)
+        .eq('tienda_id', tiendaActiva.id)
         .eq('repartidor_id', repId)
-      cargarPedidos()
+      cargarPedidos(tiendaActiva.id)
     }
   }
 
   const toggleTiendaAbierta = async () => {
-    if (cambiandoEstado) return
+    if (!tiendaActiva || cambiandoEstado) return
     setCambiandoEstado(true)
-    const nuevoEstado = !abierta
+    const nuevoEstado = !tiendaActiva.tienda_abierta
 
-    const { data, error } = await supabase
-      .from('perfiles')
+    const { error } = await supabase
+      .from('tiendas')
       .update({ tienda_abierta: nuevoEstado })
-      .eq('id', perfil.id)
-      .select('tienda_abierta')
-      .single()
+      .eq('id', tiendaActiva.id)
 
     if (error) {
       alert('No se pudo cambiar el estado: ' + error.message)
-    } else if (data) {
-      setAbierta(data.tienda_abierta)
-      if (onActualizarPerfil) await onActualizarPerfil()
+    } else {
+      await cargarMisTiendas()
     }
     setCambiandoEstado(false)
   }
 
-  const guardarNequi = async (e) => {
-    e.preventDefault()
-    const { error } = await supabase
-      .from('perfiles')
-      .update({ nequi_daviplata: nequi })
-      .eq('id', perfil.id)
-
-    if (!error) {
-      if (onActualizarPerfil) await onActualizarPerfil()
-      alert('Número Nequi/Daviplata actualizado')
-    }
-  }
-
   const subirImagenProducto = async (archivo) => {
     const ext = archivo.name.split('.').pop()
-    const nombreArchivo = `${perfil.id}_${Date.now()}.${ext}`
+    const nombreArchivo = `${tiendaActiva.id}_${Date.now()}.${ext}`
     const { error: upErr } = await supabase.storage.from('productos').upload(nombreArchivo, archivo)
     if (upErr) throw upErr
     const { data: urlData } = supabase.storage.from('productos').getPublicUrl(nombreArchivo)
@@ -246,6 +390,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
   const agregarProducto = async (e) => {
     e.preventDefault()
+    if (!tiendaActiva) return
     setSubiendo(true)
     try {
       let fotoUrl = null
@@ -254,7 +399,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       }
 
       const { error } = await supabase.from('productos').insert([{
-        tienda_id: perfil.id,
+        tienda_id: tiendaActiva.id,
         nombre: nombreProd.trim(),
         precio: Number(precioProd),
         categoria: categoriaProd,
@@ -267,7 +412,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       setFotoProd(null)
       setPreviewCrear(null)
       setMostrarFormCrear(false)
-      cargarProductos()
+      cargarProductos(tiendaActiva.id)
     } catch (err) {
       alert('Error subiendo producto: ' + err.message)
     } finally {
@@ -316,7 +461,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       setEditandoProd(null)
       setEditFotoFile(null)
       setEditPreview(null)
-      cargarProductos()
+      cargarProductos(tiendaActiva.id)
     } catch (err) {
       alert('Error al actualizar producto: ' + err.message)
     } finally {
@@ -327,7 +472,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const eliminarProducto = async (id) => {
     if (!window.confirm('¿Eliminar este producto del catálogo?')) return
     await supabase.from('productos').delete().eq('id', id)
-    cargarProductos()
+    cargarProductos(tiendaActiva.id)
   }
 
   const gestionarRepartidor = async (solicitudId, nuevoEstado, permiteFiado = false) => {
@@ -335,7 +480,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       .from('repartidores_autorizados')
       .update({ estado: nuevoEstado, permite_fiado: permiteFiado })
       .eq('id', solicitudId)
-    cargarSolicitudes()
+    cargarSolicitudes(tiendaActiva.id)
   }
 
   // Cálculos de historial de ventas
@@ -373,7 +518,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const totalDomiciliosGenerados = ventasFiltradas.reduce((acc, v) => acc + Number(v.costo_domicilio || 0), 0)
   const ticketPromedio = ventasFiltradas.length > 0 ? Math.round(totalIngresosTienda / ventasFiltradas.length) : 0
 
-  // Agrupación de productos vendidos para ranking detallado
   const resumenPorProducto = Object.values(
     ventasFiltradas.reduce((acc, v) => {
       ;(v.items || []).forEach((it) => {
@@ -403,7 +547,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       const fechaFmt = new Date(v.creado_en).toLocaleString('es-CO').replace(',', '')
       const clienteFmt = `${v.cliente?.nombres || ''} ${v.cliente?.apellidos || ''}`.trim()
       const repFmt = v.repartidor ? `${v.repartidor.nombres} ${v.repartidor.apellidos}` : 'Sin repartidor'
-      const metodoFmt = v.metodo_pago === 'efectivo_total' ? 'Efectivo' : 'Nequi/Daviplata'
+      const metodoFmt = v.metodo_pago === 'efectivo_total' ? 'Efectivo' : v.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'
       const detalleFmt = (v.items || []).map((i) => `${i.cantidad}x ${i.nombre} ($${i.precio})`).join(' | ')
       const valProd = Number(v.total_productos || 0)
       const valDomi = Number(v.costo_domicilio || 0)
@@ -424,15 +568,13 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     const encodedUri = encodeURI(csvContent)
     const link = document.createElement('a')
     link.setAttribute('href', encodedUri)
-    link.setAttribute('download', `ventas_${perfil.nombre_tienda.replace(/\s+/g, '_')}_${filtroPeriodoVentas}.csv`)
+    link.setAttribute('download', `ventas_${tiendaActiva.nombre_tienda.replace(/\s+/g, '_')}_${filtroPeriodoVentas}.csv`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
   }
 
-  // Categorías presentes en los productos + opción 'Todas'
   const categoriasDisponibles = ['Todas', ...new Set(productos.map((p) => p.categoria || 'General'))]
-
   const productosFiltrados = productos.filter((p) => {
     const catActual = p.categoria || 'General'
     const coincideCat = categoriaFiltro === 'Todas' || catActual === categoriaFiltro
@@ -446,19 +588,59 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     ? (resenas.reduce((acc, r) => acc + r.estrellas_tienda, 0) / resenas.length).toFixed(1)
     : null
 
+  if (!tiendaActiva) {
+    return (
+      <div style={st.container}>
+        <div className="anim-card" style={st.card}>
+          <p style={{ textAlign: 'center', color: '#64748b' }}>Cargando tus tiendas...</p>
+        </div>
+      </div>
+    )
+  }
+
+  const abierta = Boolean(tiendaActiva.tienda_abierta)
+
   return (
     <div style={st.container}>
       <div className="anim-card" style={st.card}>
+        {/* SELECTOR DE MÚLTIPLES TIENDAS DEL DUEÑO + BOTÓN AGREGAR TIENDA */}
+        <div style={st.storeSelectorBar}>
+          <div style={st.storeChipsScroll}>
+            {misTiendas.map((t) => {
+              const sel = t.id === tiendaActiva.id
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTiendaActiva(t)}
+                  style={sel ? st.storeChipActive : st.storeChip}
+                >
+                  <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: t.tienda_abierta ? '#22c55e' : '#ef4444' }} />
+                  {t.nombre_tienda}
+                </button>
+              )
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => setModalNuevaTienda(true)}
+            style={st.btnAddTienda}
+            title="Agregar otra tienda o sucursal"
+          >
+            <Plus size={14} /> Nueva
+          </button>
+        </div>
+
         <div style={st.header}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={st.badge}>MI TIENDA</span>
+              <span style={st.badge}>TIENDA {misTiendas.findIndex((x) => x.id === tiendaActiva.id) + 1} DE {misTiendas.length}</span>
               {promedioEstrellas && (
                 <span style={st.starPill}><Star size={12} fill="#f59e0b" color="#f59e0b" /> {promedioEstrellas} ({resenas.length})</span>
               )}
             </div>
-            <h2 style={{ margin: '6px 0 2px', fontSize: '21px', fontWeight: '800', color: '#0f172a' }}>{perfil.nombre_tienda}</h2>
-            <small style={{ color: '#64748b', fontWeight: '500' }}>{perfil.direccion_texto}</small>
+            <h2 style={{ margin: '6px 0 2px', fontSize: '21px', fontWeight: '800', color: '#0f172a' }}>{tiendaActiva.nombre_tienda}</h2>
+            <small style={{ color: '#64748b', fontWeight: '500' }}>{tiendaActiva.direccion_texto}</small>
           </div>
           <button onClick={toggleTiendaAbierta} disabled={cambiandoEstado} style={abierta ? st.btnAbierta : st.btnCerrada}>
             <Power size={15} /> {cambiandoEstado ? 'Guardando...' : abierta ? 'Abierta' : 'Cerrada'}
@@ -484,12 +666,65 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </button>
         </div>
 
+        {/* MODAL PARA AGREGAR UNA NUEVA TIENDA INDEPENDIENTE */}
+        {modalNuevaTienda && (
+          <div style={st.modalOverlay}>
+            <form onSubmit={crearNuevaTienda} className="anim-card" style={st.modalBox}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>Agregar nueva tienda</h3>
+                <button type="button" onClick={() => setModalNuevaTienda(false)} style={st.btnCerrarMini}>
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <input
+                  type="text"
+                  placeholder="Nombre de la nueva tienda"
+                  value={nuevaNombre}
+                  onChange={(e) => setNuevaNombre(e.target.value)}
+                  required
+                  style={st.input}
+                />
+                <input
+                  type="text"
+                  placeholder="Dirección y barrio de esta tienda"
+                  value={nuevaDireccion}
+                  onChange={(e) => setNuevaDireccion(e.target.value)}
+                  required
+                  style={st.input}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.geolocation?.getCurrentPosition((pos) =>
+                      setNuevaGps({ lat: pos.coords.latitude, lon: pos.coords.longitude, capturado: true })
+                    )
+                  }}
+                  style={nuevaGps.capturado ? st.btnGpsOkMini : st.btnGpsMini}
+                >
+                  <MapPin size={15} /> {nuevaGps.capturado ? 'GPS de la tienda capturado' : 'Capturar GPS de esta tienda'}
+                </button>
+                <label style={st.uploadLabel}>
+                  <Camera size={16} color="#ea580c" />
+                  <span>{nuevaFotoFile ? nuevaFotoFile.name : 'Foto fachada de esta tienda'}</span>
+                  <input type="file" accept="image/*" onChange={(e) => setNuevaFotoFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
+                </label>
+
+                <button type="submit" disabled={creandoTienda} style={st.btnPrimary}>
+                  <Plus size={16} /> {creandoTienda ? 'Creando tienda...' : 'Crear y administrar tienda'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
         {/* PESTAÑA 0: PEDIDOS ENTRANTES */}
         {pestana === 'pedidos' && (
           <div key="pedidos" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {pedidosActivos.length === 0 && (
               <p style={{ textAlign: 'center', color: '#78716c', padding: '28px 16px', fontSize: '14px', backgroundColor: '#fff7ed', borderRadius: '14px', border: '1px dashed #fed7aa' }}>
-                No hay pedidos activos en este momento.
+                No hay pedidos activos en {tiendaActiva.nombre_tienda}.
               </p>
             )}
             {pedidosActivos.map((ped) => (
@@ -504,23 +739,26 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                       <BellRing size={18} color="#ea580c" />
                       <div style={{ fontSize: '13px', color: '#7c2d12' }}>
-                        <strong>{ped.repartidor.nombres} {ped.repartidor.apellidos}</strong> (CC {ped.repartidor.cedula}) acepta este pedido. <strong>¿Se lo entregas?</strong>
+                        <strong>{ped.repartidor.nombres} {ped.repartidor.apellidos}</strong> (CC {ped.repartidor.cedula}) solicita entregar este pedido. <strong>¿Se lo entregas?</strong>
                       </div>
                     </div>
 
-                    {ped.metodo_pago === 'efectivo_total' && (
-                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #fdba74', borderRadius: '8px', padding: '7px 9px', marginBottom: '8px', fontSize: '12px', color: '#7c2d12' }}>
-                        <strong>Modalidad de efectivo:</strong>{' '}
-                        {ped.modalidad_efectivo === 'casa_primero'
-                          ? 'Ruta 1: Va 1° a casa del cliente por el dinero, viene y paga'
-                          : ped.modalidad_efectivo === 'tienda_primero'
-                            ? 'Ruta 2: Lleva el pedido fiado, cobra al cliente y te trae el dinero'
-                            : 'Directo (Repartidor paga de contado en tienda)'}
-                        <div style={{ marginTop: '4px', fontSize: '11px', fontWeight: '800' }}>
-                          Firmas: {ped.ok_cliente ? '✅ Vecino' : '⏳ Vecino'} • {ped.ok_repartidor ? '✅ Repartidor' : '⏳ Repartidor'} • {ped.ok_tienda ? '✅ Tú' : '⏳ Falta tu OK'}
+                    <div style={{ backgroundColor: '#ffffff', border: '1px solid #fdba74', borderRadius: '8px', padding: '7px 9px', marginBottom: '8px', fontSize: '12px', color: '#7c2d12' }}>
+                      <div><strong>Domicilio acordado:</strong> ${Number(ped.costo_domicilio).toLocaleString('es-CO')}</div>
+                      {ped.metodo_pago === 'efectivo_total' && (
+                        <div>
+                          <strong>Ruta de efectivo:</strong>{' '}
+                          {ped.modalidad_efectivo === 'casa_primero'
+                            ? 'Ruta 1: Va 1° a casa del cliente por el dinero, viene y paga'
+                            : ped.modalidad_efectivo === 'tienda_primero'
+                              ? 'Ruta 2: Saca el pedido fiado, cobra al cliente y te trae el dinero'
+                              : 'Directo (Repartidor paga de contado en tienda)'}
                         </div>
+                      )}
+                      <div style={{ marginTop: '4px', fontSize: '11px', fontWeight: '800' }}>
+                        Firmas: {ped.ok_cliente ? '✅ Vecino' : '⏳ Vecino'} • {ped.ok_repartidor ? '✅ Repartidor' : '⏳ Repartidor'} • {ped.ok_tienda ? '✅ Tú' : '⏳ Falta tu OK'}
                       </div>
-                    )}
+                    </div>
 
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <button onClick={() => responderRepartidorPedido(ped, true)} style={st.btnApprove}>
@@ -574,7 +812,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     </div>
                   ))}
                   <div style={{ fontWeight: '800', marginTop: '6px', borderTop: '1px solid #fed7aa', paddingTop: '6px', color: '#ea580c' }}>
-                    Total tienda: ${Number(ped.total_productos).toLocaleString('es-CO')} ({ped.metodo_pago === 'efectivo_total' ? 'Efectivo' : 'Nequi/Daviplata'})
+                    Total tienda: ${Number(ped.total_productos).toLocaleString('es-CO')} (
+                    {ped.metodo_pago === 'efectivo_total' ? 'Efectivo' : ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'})
                   </div>
                 </div>
                 <ChatPedido pedidoId={ped.id} perfil={perfil} />
@@ -583,14 +822,13 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* PESTAÑA NUEVA: REPORTE DETALLADO DE VENTAS Y DESGLOSE POR PRODUCTO */}
+        {/* PESTAÑA 1: REPORTE DETALLADO DE VENTAS */}
         {pestana === 'ventas' && (
           <div key="ventas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {/* Tarjeta de KPIs principales */}
             <div style={st.kpiBanner}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                 <span style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.5px', color: '#fbbf24', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  <TrendingUp size={14} /> INGRESOS POR LA APP
+                  <TrendingUp size={14} /> VENTAS DE {tiendaActiva.nombre_tienda.toUpperCase()}
                 </span>
                 <button onClick={exportarVentasCSV} style={st.btnExportCsv} title="Descargar en Excel/CSV">
                   <Download size={13} /> Excel
@@ -618,7 +856,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               </div>
             </div>
 
-            {/* Filtros de fecha */}
             <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
               {[
                 { id: 'hoy', label: 'Hoy' },
@@ -636,7 +873,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               ))}
             </div>
 
-            {/* Buscador + Conmutador Detalle por Pedido / Ranking por Producto */}
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
               <div style={st.searchWrapper}>
                 <Search size={14} color="#94a3b8" />
@@ -669,7 +905,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 Aún no hay ventas entregadas en este período.
               </p>
             ) : vistaReporteVentas === 'productos' ? (
-              /* VISTA B: RANKING DESGLOSADO DE PRODUCTOS VENDIDOS */
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div style={{ fontSize: '12px', fontWeight: '800', color: '#475569' }}>
                   Total de unidades vendidas: {resumenPorProducto.reduce((a, b) => a + b.cantidadTotal, 0)} uds
@@ -695,7 +930,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 ))}
               </div>
             ) : (
-              /* VISTA A: DETALLE COMPLETO VENTA POR VENTA (QUIÉN, CUÁNDO, QUÉ Y VALORES) */
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {ventasFiltradas.map((v) => {
                   const fechaObj = new Date(v.creado_en)
@@ -712,17 +946,15 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
                   return (
                     <div key={v.id} style={st.ventaDetailCard}>
-                      {/* Cabecera: Fecha/hora y Badge de pago */}
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #fed7aa', paddingBottom: '7px', marginBottom: '7px' }}>
                         <span style={{ fontSize: '11px', fontWeight: '800', color: '#7c2d12', display: 'flex', alignItems: 'center', gap: '4px' }}>
                           <Calendar size={12} color="#ea580c" /> {fechaTexto} • {horaTexto}
                         </span>
                         <span style={v.metodo_pago === 'efectivo_total' ? st.badgeEfectivo : st.badgeNequi}>
-                          {v.metodo_pago === 'efectivo_total' ? '💵 Efectivo' : '📱 Nequi/Daviplata'}
+                          {v.metodo_pago === 'efectivo_total' ? '💵 Efectivo' : v.metodo_pago === 'daviplata' ? '🔴 Daviplata' : '📱 Nequi'}
                         </span>
                       </div>
 
-                      {/* Datos de quién pidió y quién entregó */}
                       <div style={{ fontSize: '13px', color: '#0f172a', marginBottom: '6px' }}>
                         <div>
                           <strong>Cliente:</strong> {v.cliente?.nombres} {v.cliente?.apellidos}
@@ -733,7 +965,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                         </div>
                       </div>
 
-                      {/* Desglose ítem por ítem */}
                       <div style={{ backgroundColor: '#fffaf5', borderRadius: '10px', padding: '8px 10px', border: '1px solid #ffedd5', fontSize: '12px' }}>
                         {(v.items || []).map((it, idx) => (
                           <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', color: '#334155', marginBottom: '3px' }}>
@@ -776,12 +1007,12 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* PESTAÑA 1: CATÁLOGO CON CATEGORÍAS, CUADRÍCULA Y EDICIÓN COMPLETA */}
+        {/* PESTAÑA 2: CATÁLOGO DE ESTA TIENDA */}
         {pestana === 'productos' && (
           <div key="productos" className="anim-card">
             {!mostrarFormCrear ? (
               <button onClick={() => setMostrarFormCrear(true)} style={st.btnNuevoProd}>
-                <Plus size={18} /> Agregar nuevo producto
+                <Plus size={18} /> Agregar producto a {tiendaActiva.nombre_tienda}
               </button>
             ) : (
               <form onSubmit={agregarProducto} className="anim-card" style={st.formBox}>
@@ -1021,12 +1252,17 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* PESTAÑA 2: REPARTIDORES DE CONFIANZA */}
+        {/* PESTAÑA 3: REPARTIDORES DE CONFIANZA DE ESTA TIENDA */}
         {pestana === 'repartidores' && (
           <div key="repartidores" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <p style={{ fontSize: '13px', color: '#475569', margin: 0 }}>
-              Activos en turno: <strong style={{ color: '#ea580c' }}>{repartidoresEnTurno.length}</strong> de <strong>{repartidoresAprobados.length}</strong> verificados.
+              Equipo de <strong>{tiendaActiva.nombre_tienda}</strong>: <strong style={{ color: '#ea580c' }}>{repartidoresEnTurno.length}</strong> activos de <strong>{repartidoresAprobados.length}</strong> verificados.
             </p>
+            {solicitudes.length === 0 && (
+              <p style={{ textAlign: 'center', color: '#78716c', padding: '20px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
+                Aún no hay repartidores inscritos en esta tienda.
+              </p>
+            )}
             {solicitudes.map((sol) => (
               <div key={sol.id} style={st.repCard}>
                 <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
@@ -1067,18 +1303,87 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* PESTAÑA 3: PERFIL, NEQUI Y RESEÑAS */}
+        {/* PESTAÑA 4: PERFIL, DIRECCIÓN, FOTO, NEQUI Y DAVIPLATA DE ESTA TIENDA */}
         {pestana === 'ajustes' && (
           <div key="ajustes" className="anim-card">
-            <form onSubmit={guardarNequi} style={st.formBox}>
-              <label style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a' }}>Número Nequi o Daviplata:</label>
-              <input type="text" placeholder="Ej: 3101234567" value={nequi} onChange={(e) => setNequi(e.target.value)} style={st.input} />
-              <button type="submit" style={st.btnPrimary}>Guardar Número</button>
+            <form onSubmit={guardarDatosTiendaActiva} style={st.formBox}>
+              <h4 style={{ margin: '0 0 4px', fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>
+                Configuración de {tiendaActiva.nombre_tienda}
+              </h4>
+
+              <label style={st.fieldLabel}>Nombre de la tienda:</label>
+              <input
+                type="text"
+                value={editNombreTienda}
+                onChange={(e) => setEditNombreTienda(e.target.value)}
+                required
+                style={st.input}
+              />
+
+              <label style={st.fieldLabel}>Dirección de la tienda:</label>
+              <input
+                type="text"
+                value={editDirTienda}
+                onChange={(e) => setEditDirTienda(e.target.value)}
+                required
+                style={st.input}
+              />
+
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.geolocation?.getCurrentPosition((pos) =>
+                    setEditGpsTienda({ lat: pos.coords.latitude, lon: pos.coords.longitude })
+                  )
+                }}
+                style={st.btnGpsOkMini}
+              >
+                <MapPin size={15} /> Actualizar GPS tienda ({editGpsTienda.lat?.toFixed(4)}, {editGpsTienda.lon?.toFixed(4)})
+              </button>
+
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ flex: 1 }}>
+                  <label style={st.fieldLabel}>📱 Número Nequi:</label>
+                  <input
+                    type="text"
+                    placeholder="Ej: 3101234567"
+                    value={nequi}
+                    onChange={(e) => setNequi(e.target.value)}
+                    style={st.input}
+                  />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={st.fieldLabel}>🔴 Número Daviplata:</label>
+                  <input
+                    type="text"
+                    placeholder="Ej: 3159876543"
+                    value={daviplata}
+                    onChange={(e) => setDaviplata(e.target.value)}
+                    style={st.input}
+                  />
+                </div>
+              </div>
+
+              <label style={st.uploadLabel}>
+                <Camera size={16} color="#ea580c" />
+                <span>{editFotoTiendaFile ? editFotoTiendaFile.name : 'Cambiar foto de fachada de esta tienda'}</span>
+                <input type="file" accept="image/*" onChange={(e) => setEditFotoTiendaFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
+              </label>
+
+              <img
+                src={editFotoTiendaFile ? URL.createObjectURL(editFotoTiendaFile) : tiendaActiva.foto_fachada_url}
+                alt="Fachada tienda"
+                style={{ width: '100%', height: '140px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' }}
+              />
+
+              <button type="submit" disabled={guardandoTienda} style={st.btnPrimary}>
+                <Save size={16} /> {guardandoTienda ? 'Guardando...' : 'Guardar Cambios de Tienda'}
+              </button>
             </form>
 
             {resenas.length > 0 && (
               <div style={{ marginTop: '16px' }}>
-                <h4 style={{ margin: '0 0 8px', fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>Últimas reseñas de vecinos</h4>
+                <h4 style={{ margin: '0 0 8px', fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>Reseñas de {tiendaActiva.nombre_tienda}</h4>
                 {resenas.map((r) => (
                   <div key={r.id} style={{ padding: '10px', border: '1.5px solid #fde68a', backgroundColor: '#fffbeb', borderRadius: '12px', marginBottom: '8px', fontSize: '13px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -1091,7 +1396,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               </div>
             )}
 
-            <img src={perfil.foto_fachada_url} alt="Fachada" style={{ width: '100%', height: '160px', objectFit: 'cover', borderRadius: '14px', marginTop: '12px', border: '1.5px solid #fed7aa' }} />
             <button onClick={onCerrarSesion} style={st.btnLogout}>Cerrar Sesión</button>
           </div>
         )}
@@ -1103,6 +1407,11 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 const st = {
   container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', padding: '16px' },
   card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '480px', padding: '20px', borderRadius: '24px', boxShadow: '0 14px 36px rgba(15,23,42,0.09)', border: '1px solid #fed7aa', height: 'fit-content' },
+  storeSelectorBar: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', paddingBottom: '10px', borderBottom: '1px solid #ffedd5' },
+  storeChipsScroll: { flex: 1, display: 'flex', gap: '6px', overflowX: 'auto', scrollbarWidth: 'none' },
+  storeChip: { whiteSpace: 'nowrap', padding: '6px 11px', borderRadius: '12px', border: '1.5px solid #fed7aa', backgroundColor: '#fffaf5', color: '#7c2d12', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' },
+  storeChipActive: { whiteSpace: 'nowrap', padding: '6px 11px', borderRadius: '12px', border: '1.5px solid #18181b', backgroundColor: '#18181b', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' },
+  btnAddTienda: { backgroundColor: '#ffedd5', color: '#c2410c', border: '1.5px solid #fdba74', padding: '6px 10px', borderRadius: '11px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 },
   header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' },
   badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 11px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', border: '1px solid #fed7aa' },
   starPill: { backgroundColor: '#fef3c7', color: '#92400e', padding: '3px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fde68a' },
@@ -1111,6 +1420,9 @@ const st = {
   tabs: { display: 'flex', gap: '3px', backgroundColor: '#fff7ed', padding: '4px', borderRadius: '14px', marginBottom: '16px', border: '1px solid #fed7aa' },
   tab: { flex: 1, padding: '8px 2px', border: 'none', background: 'transparent', borderRadius: '10px', cursor: 'pointer', fontSize: '11px', fontWeight: '700', color: '#78716c', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px', whiteSpace: 'nowrap' },
   tabActive: { flex: 1, padding: '8px 2px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', borderRadius: '10px', cursor: 'pointer', fontSize: '11px', fontWeight: '800', color: '#ffffff', boxShadow: '0 3px 10px rgba(234,88,12,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px', whiteSpace: 'nowrap' },
+
+  btnGpsMini: { padding: '9px 12px', backgroundColor: '#fffbeb', border: '1.5px dashed #f59e0b', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '700', color: '#b45309', fontSize: '12px' },
+  btnGpsOkMini: { padding: '9px 12px', backgroundColor: '#dcfce7', border: '1.5px solid #16a34a', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '800', color: '#15803d', fontSize: '12px' },
 
   // Reporte de Ventas
   kpiBanner: { background: 'linear-gradient(135deg, #18181b 0%, #27272a 100%)', padding: '16px', borderRadius: '18px', border: '1.5px solid #f97316', boxShadow: '0 8px 20px rgba(15,23,42,0.14)' },
@@ -1127,7 +1439,7 @@ const st = {
   rankProdCard: { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', border: '1.5px solid #fed7aa', borderRadius: '14px', backgroundColor: '#ffffff' },
   rankNumber: { width: '28px', height: '28px', borderRadius: '9px', backgroundColor: '#ffedd5', color: '#c2410c', fontWeight: '900', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
 
-  // Catálogo mejorado
+  // Catálogo
   btnNuevoProd: { width: '100%', padding: '12px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(234,88,12,0.25)' },
   btnCerrarMini: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   uploadLabel: { display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', borderRadius: '12px', border: '1.5px dashed #f97316', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
@@ -1141,7 +1453,6 @@ const st = {
   catChip: { whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '20px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#78716c', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
   catChipActive: { whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '20px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 2px 6px rgba(234,88,12,0.25)' },
 
-  // Cuadrícula 2 columnas
   gridContainer: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', marginTop: '10px' },
   gridCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 12px rgba(15,23,42,0.04)' },
   gridImgWrapper: { position: 'relative', width: '100%', height: '105px', backgroundColor: '#fff7ed' },
@@ -1153,21 +1464,18 @@ const st = {
   btnEditGrid: { flex: 1, backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fdba74', padding: '6px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
   btnDelGrid: { backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
 
-  // Vista lista compacta
   itemCard: { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', border: '1.5px solid #f1f5f9', borderRadius: '14px', backgroundColor: '#ffffff' },
   prodImg: { width: '52px', height: '52px', objectFit: 'cover', borderRadius: '12px', border: '1px solid #fed7aa', flexShrink: 0 },
   miniCatTag: { display: 'inline-block', fontSize: '10px', fontWeight: '700', color: '#c2410c', backgroundColor: '#ffedd5', padding: '1px 7px', borderRadius: '6px', marginBottom: '2px' },
   btnIconEdit: { background: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '8px', borderRadius: '10px', cursor: 'pointer' },
   btnIconDanger: { background: '#fee2e2', color: '#dc2626', border: 'none', padding: '8px', borderRadius: '10px', cursor: 'pointer' },
 
-  // Modal de edición
   modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(3px)' },
   modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '400px', padding: '20px', borderRadius: '22px', boxShadow: '0 20px 45px rgba(0,0,0,0.22)', border: '1.5px solid #fed7aa' },
   editImgPreview: { width: '110px', height: '110px', objectFit: 'cover', borderRadius: '16px', border: '2px solid #fdba74' },
   fieldLabel: { display: 'block', fontSize: '11px', fontWeight: '800', color: '#475569', marginBottom: '4px' },
   btnCancelarModal: { padding: '12px 14px', backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', fontSize: '13px' },
 
-  // Resto de estilos del panel
   pedidoCard: { border: '2px solid #f97316', padding: '14px', borderRadius: '18px', backgroundColor: '#ffffff', boxShadow: '0 6px 18px rgba(249,115,22,0.1)' },
   alertaConfirmarRep: { backgroundColor: '#fef3c7', border: '1.5px solid #f59e0b', padding: '11px', borderRadius: '12px', marginTop: '8px' },
   asignarBox: { backgroundColor: '#fff7ed', padding: '10px', borderRadius: '12px', marginTop: '8px', border: '1px solid #fed7aa' },
