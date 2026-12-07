@@ -1,3 +1,8 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/((?!manifest\\.json|sw\\.js|icon-192\\.png|icon-512\\.png|favicon\\.svg|icons\\.svg|correcaminos-bipbip\\.mp3).*)",
+      "destination": "/index.html"
+    }
+  ]
 }
