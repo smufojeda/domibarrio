@@ -224,7 +224,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     if (!nuevaNombre.trim() || !nuevaDireccion.trim()) return
     setCreandoTienda(true)
     try {
-      let fotoUrl = perfil.foto_fachada_url
+      let fotoUrl = perfil.foto_fachada_url || ''
       if (nuevaFotoFile) {
         fotoUrl = await subirFachadaTienda(nuevaFotoFile)
       }
@@ -266,7 +266,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     if (!tiendaActiva || guardandoTienda) return
     setGuardandoTienda(true)
     try {
-      let fotoUrl = tiendaActiva.foto_fachada_url
+      let fotoUrl = tiendaActiva.foto_fachada_url || ''
       if (editFotoTiendaFile) {
         fotoUrl = await subirFachadaTienda(editFotoTiendaFile)
       }
@@ -297,15 +297,17 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     }
   }
 
+  // 1. La tienda escoge/autoriza al repartidor postulado -> pasa a negociación entre repartidor y cliente
   const responderRepartidorPedido = async (pedido, autorizar) => {
     if (autorizar) {
-      const acuerdoListo = pedido.ok_cliente !== false && pedido.ok_repartidor !== false
       await supabase
         .from('pedidos')
         .update({
           ok_tienda: true,
-          estado: acuerdoListo ? 'aceptado' : 'buscando_repartidor',
-          estado_repartidor_tienda: acuerdoListo ? 'autorizado_tienda' : 'pendiente_tienda'
+          ok_repartidor: false,
+          ok_cliente: false,
+          estado: 'negociando_domicilio',
+          estado_repartidor_tienda: 'autorizado_tienda'
         })
         .eq('id', pedido.id)
 
@@ -321,6 +323,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           repartidor_id: null,
           ok_tienda: false,
           ok_repartidor: false,
+          ok_cliente: false,
           estado: 'buscando_repartidor',
           estado_repartidor_tienda: 'sin_postular'
         })
@@ -329,6 +332,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     cargarPedidos(tiendaActiva.id)
   }
 
+  // 2. La tienda asigna directamente a un repartidor de su equipo -> pasa a negociación repartidor <-> cliente
   const asignarRepartidorManual = async (pedidoId) => {
     const repId = seleccionRep[pedidoId]
     if (!repId) return alert('Selecciona un repartidor primero')
@@ -338,8 +342,9 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       .update({
         repartidor_id: repId,
         ok_tienda: true,
-        ok_repartidor: true,
-        estado: 'aceptado',
+        ok_repartidor: false,
+        ok_cliente: false,
+        estado: 'negociando_domicilio',
         estado_repartidor_tienda: 'autorizado_tienda'
       })
       .eq('id', pedidoId)
@@ -727,98 +732,106 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 No hay pedidos activos en {tiendaActiva.nombre_tienda}.
               </p>
             )}
-            {pedidosActivos.map((ped) => (
-              <div key={ped.id} className="anim-card" style={st.pedidoCard}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ fontSize: '15px', color: '#0f172a' }}>{ped.cliente?.nombres} {ped.cliente?.apellidos}</strong>
-                  <span style={st.tagOk}>{ped.estado.replace('_', ' ').toUpperCase()}</span>
-                </div>
-
-                {ped.repartidor && ped.estado_repartidor_tienda === 'pendiente_tienda' ? (
-                  <div style={st.alertaConfirmarRep}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                      <BellRing size={18} color="#ea580c" />
-                      <div style={{ fontSize: '13px', color: '#7c2d12' }}>
-                        <strong>{ped.repartidor.nombres} {ped.repartidor.apellidos}</strong> (CC {ped.repartidor.cedula}) solicita entregar este pedido. <strong>¿Se lo entregas?</strong>
-                      </div>
-                    </div>
-
-                    <div style={{ backgroundColor: '#ffffff', border: '1px solid #fdba74', borderRadius: '8px', padding: '7px 9px', marginBottom: '8px', fontSize: '12px', color: '#7c2d12' }}>
-                      <div><strong>Domicilio acordado:</strong> ${Number(ped.costo_domicilio).toLocaleString('es-CO')}</div>
-                      {ped.metodo_pago === 'efectivo_total' && (
-                        <div>
-                          <strong>Ruta de efectivo:</strong>{' '}
-                          {ped.modalidad_efectivo === 'casa_primero'
-                            ? 'Ruta 1: Va 1° a casa del cliente por el dinero, viene y paga'
-                            : ped.modalidad_efectivo === 'tienda_primero'
-                              ? 'Ruta 2: Saca el pedido fiado, cobra al cliente y te trae el dinero'
-                              : 'Directo (Repartidor paga de contado en tienda)'}
-                        </div>
-                      )}
-                      <div style={{ marginTop: '4px', fontSize: '11px', fontWeight: '800' }}>
-                        Firmas: {ped.ok_cliente ? '✅ Vecino' : '⏳ Vecino'} • {ped.ok_repartidor ? '✅ Repartidor' : '⏳ Repartidor'} • {ped.ok_tienda ? '✅ Tú' : '⏳ Falta tu OK'}
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      <button onClick={() => responderRepartidorPedido(ped, true)} style={st.btnApprove}>
-                        <CheckCircle size={15} /> Sí, autorizar entrega
-                      </button>
-                      <button onClick={() => responderRepartidorPedido(ped, false)} style={st.btnReject}>
-                        <XCircle size={15} /> No, rechazar
-                      </button>
-                    </div>
+            {pedidosActivos.map((ped) => {
+              const tratoCerrado = Boolean(ped.ok_tienda && ped.ok_repartidor && ped.ok_cliente)
+              return (
+                <div key={ped.id} className="anim-card" style={st.pedidoCard}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>{ped.cliente?.nombres} {ped.cliente?.apellidos}</strong>
+                    <span style={st.tagOk}>{ped.estado.replace('_', ' ').toUpperCase()}</span>
                   </div>
-                ) : (
-                  <div style={st.asignarBox}>
-                    <div style={{ fontSize: '12px', marginBottom: '6px', color: '#1e293b' }}>
-                      <strong>Repartidor autorizado:</strong>{' '}
-                      {ped.repartidor ? (
-                        <span style={{ color: '#15803d', fontWeight: '800' }}>
-                          {ped.repartidor.nombres} {ped.repartidor.apellidos}
-                        </span>
-                      ) : (
-                        <span style={{ color: '#c2410c', fontWeight: '800' }}>Esperando repartidor...</span>
-                      )}
-                    </div>
 
-                    {repartidoresAprobados.length > 0 && (
-                      <div style={{ display: 'flex', gap: '6px' }}>
-                        <select
-                          value={seleccionRep[ped.id] || ''}
-                          onChange={(e) => setSeleccionRep({ ...seleccionRep, [ped.id]: e.target.value })}
-                          style={st.selectRep}
-                        >
-                          <option value="">-- Asignar directo ({repartidoresEnTurno.length} activos) --</option>
-                          {repartidoresAprobados.map((s) => (
-                            <option key={s.repartidor.id} value={s.repartidor.id}>
-                              {s.repartidor.disponible ? '🟢' : '⚪'} {s.repartidor.nombres} {s.repartidor.apellidos}
-                            </option>
-                          ))}
-                        </select>
-                        <button onClick={() => asignarRepartidorManual(ped.id)} style={st.btnAsignar}>
-                          <UserCheck size={14} /> Dar
+                  {ped.repartidor && ped.estado_repartidor_tienda === 'pendiente_tienda' ? (
+                    <div style={st.alertaConfirmarRep}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                        <BellRing size={18} color="#ea580c" />
+                        <div style={{ fontSize: '13px', color: '#7c2d12' }}>
+                          <strong>{ped.repartidor.nombres} {ped.repartidor.apellidos}</strong> (CC {ped.repartidor.cedula}) solicita entregar este pedido. <strong>¿Lo escoges para este envío?</strong>
+                        </div>
+                      </div>
+
+                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #fdba74', borderRadius: '8px', padding: '7px 9px', marginBottom: '8px', fontSize: '12px', color: '#7c2d12' }}>
+                        <div><strong>Base mínima inicial:</strong> ${Number(ped.costo_domicilio || 1000).toLocaleString('es-CO')} (Al aprobarlo, él negociará el valor del domicilio con el cliente)</div>
+                        {ped.metodo_pago === 'efectivo_total' && (
+                          <div style={{ marginTop: '3px' }}>
+                            <strong>Ruta de efectivo solicitada:</strong>{' '}
+                            {ped.modalidad_efectivo === 'casa_primero'
+                              ? 'Ruta 1: Va 1° a casa del cliente por el dinero, viene y paga'
+                              : ped.modalidad_efectivo === 'tienda_primero'
+                                ? 'Ruta 2: Saca el pedido fiado, cobra al cliente y te trae el dinero'
+                                : 'Directo (Repartidor paga de contado en tienda)'}
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button onClick={() => responderRepartidorPedido(ped, true)} style={st.btnApprove}>
+                          <CheckCircle size={15} /> Sí, escoger repartidor
+                        </button>
+                        <button onClick={() => responderRepartidorPedido(ped, false)} style={st.btnReject}>
+                          <XCircle size={15} /> No, rechazar
                         </button>
                       </div>
-                    )}
-                  </div>
-                )}
-
-                <div style={{ backgroundColor: '#fffaf5', border: '1px solid #fed7aa', padding: '10px', borderRadius: '12px', marginTop: '8px', fontSize: '13px' }}>
-                  {ped.items.map((it, i) => (
-                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', color: '#334155', marginBottom: '2px' }}>
-                      <span>{it.cantidad}x {it.nombre}</span>
-                      <span style={{ fontWeight: '600' }}>${(it.precio * it.cantidad).toLocaleString('es-CO')}</span>
                     </div>
-                  ))}
-                  <div style={{ fontWeight: '800', marginTop: '6px', borderTop: '1px solid #fed7aa', paddingTop: '6px', color: '#ea580c' }}>
-                    Total tienda: ${Number(ped.total_productos).toLocaleString('es-CO')} (
-                    {ped.metodo_pago === 'efectivo_total' ? 'Efectivo' : ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'})
+                  ) : (
+                    <div style={st.asignarBox}>
+                      <div style={{ fontSize: '12px', marginBottom: '6px', color: '#1e293b' }}>
+                        <strong>Repartidor asignado:</strong>{' '}
+                        {ped.repartidor ? (
+                          <span style={{ color: '#15803d', fontWeight: '800' }}>
+                            {ped.repartidor.nombres} {ped.repartidor.apellidos}
+                          </span>
+                        ) : (
+                          <span style={{ color: '#c2410c', fontWeight: '800' }}>Esperando repartidor...</span>
+                        )}
+                      </div>
+
+                      {ped.repartidor && ped.ok_tienda && (
+                        <div style={{ fontSize: '11px', marginBottom: '6px', padding: '6px 8px', borderRadius: '8px', backgroundColor: tratoCerrado ? '#dcfce7' : '#fef3c7', color: tratoCerrado ? '#14532d' : '#78350f', fontWeight: '700' }}>
+                          {tratoCerrado
+                            ? `✅ Domicilio acordado entre repartidor y vecino: $${Number(ped.costo_domicilio).toLocaleString('es-CO')}`
+                            : `💬 Negociando domicilio entre repartidor y vecino (Propuesta actual: $${Number(ped.costo_domicilio).toLocaleString('es-CO')})`}
+                        </div>
+                      )}
+
+                      {repartidoresAprobados.length > 0 && (
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <select
+                            value={seleccionRep[ped.id] || ''}
+                            onChange={(e) => setSeleccionRep({ ...seleccionRep, [ped.id]: e.target.value })}
+                            style={st.selectRep}
+                          >
+                            <option value="">-- Escoger repartidor directo ({repartidoresEnTurno.length} activos) --</option>
+                            {repartidoresAprobados.map((s) => (
+                              <option key={s.repartidor.id} value={s.repartidor.id}>
+                                {s.repartidor.disponible ? '🟢' : '⚪'} {s.repartidor.nombres} {s.repartidor.apellidos}
+                              </option>
+                            ))}
+                          </select>
+                          <button onClick={() => asignarRepartidorManual(ped.id)} style={st.btnAsignar}>
+                            <UserCheck size={14} /> Dar
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div style={{ backgroundColor: '#fffaf5', border: '1px solid #fed7aa', padding: '10px', borderRadius: '12px', marginTop: '8px', fontSize: '13px' }}>
+                    {ped.items.map((it, i) => (
+                      <div key={i} style={{ display: 'flex', justifyContent: 'space-between', color: '#334155', marginBottom: '2px' }}>
+                        <span>{it.cantidad}x {it.nombre}</span>
+                        <span style={{ fontWeight: '600' }}>${(it.precio * it.cantidad).toLocaleString('es-CO')}</span>
+                      </div>
+                    ))}
+                    <div style={{ fontWeight: '800', marginTop: '6px', borderTop: '1px solid #fed7aa', paddingTop: '6px', color: '#ea580c' }}>
+                      Total tienda: ${Number(ped.total_productos).toLocaleString('es-CO')} (
+                      {ped.metodo_pago === 'efectivo_total' ? 'Efectivo' : ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'})
+                    </div>
                   </div>
+                  <ChatPedido pedidoId={ped.id} perfil={perfil} />
                 </div>
-                <ChatPedido pedidoId={ped.id} perfil={perfil} />
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
 
@@ -1266,7 +1279,13 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             {solicitudes.map((sol) => (
               <div key={sol.id} style={st.repCard}>
                 <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                  <img src={sol.repartidor.foto_fachada_url} alt="Casa" style={st.casaImg} />
+                  {sol.repartidor.foto_fachada_url ? (
+                    <img src={sol.repartidor.foto_fachada_url} alt="Casa" style={st.casaImg} />
+                  ) : (
+                    <div style={{ ...st.casaImg, backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', color: '#ea580c' }}>
+                      {sol.repartidor.nombres?.charAt(0)}
+                    </div>
+                  )}
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <strong style={{ fontSize: '14px', color: '#0f172a' }}>{sol.repartidor.nombres} {sol.repartidor.apellidos}</strong>
@@ -1370,11 +1389,13 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 <input type="file" accept="image/*" onChange={(e) => setEditFotoTiendaFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
               </label>
 
-              <img
-                src={editFotoTiendaFile ? URL.createObjectURL(editFotoTiendaFile) : tiendaActiva.foto_fachada_url}
-                alt="Fachada tienda"
-                style={{ width: '100%', height: '140px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' }}
-              />
+              {(editFotoTiendaFile || tiendaActiva.foto_fachada_url) && (
+                <img
+                  src={editFotoTiendaFile ? URL.createObjectURL(editFotoTiendaFile) : tiendaActiva.foto_fachada_url}
+                  alt="Fachada tienda"
+                  style={{ width: '100%', height: '140px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' }}
+                />
+              )}
 
               <button type="submit" disabled={guardandoTienda} style={st.btnPrimary}>
                 <Save size={16} /> {guardandoTienda ? 'Guardando...' : 'Guardar Cambios de Tienda'}
