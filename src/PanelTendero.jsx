@@ -6,7 +6,8 @@ import {
   LayoutGrid, List, Search, Image as ImageIcon, BarChart3, Calendar,
   Download, TrendingUp, MapPin, Camera, Menu, LogOut, Lock, Zap, ArrowLeft
 } from 'lucide-react'
-import ChatPedido from './ChatPedido'
+import ChatPedido, { registrarEventoChat } from './ChatPedido'
+import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 
 const CATEGORIAS_TIENDA = [
@@ -330,7 +331,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   async function cargarPedidos(tId) {
     const { data } = await supabase
       .from('pedidos')
-      .select(`*, cliente:cliente_id(id, nombres, apellidos), repartidor:repartidor_id(id, nombres, apellidos, cedula)`)
+      .select(`*, cliente:cliente_id(id, nombres, apellidos, direccion_texto, latitud, longitud), repartidor:repartidor_id(id, nombres, apellidos, cedula)`)
       .eq('tienda_id', tId)
       .neq('estado', 'entregado')
       .neq('estado', 'cancelado')
@@ -446,11 +447,11 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     setCancelandoPedido(true)
 
     try {
-      await supabase.from('mensajes_pedido').insert([{
-        pedido_id: pedidoACancelar.id,
-        remitente_id: perfil.id,
-        mensaje: `❌ La tienda (${tiendaActiva.nombre_tienda}) canceló el pedido. Motivo: ${motivoCancelacion}`
-      }])
+      await registrarEventoChat({
+        pedidoId: pedidoACancelar.id,
+        perfil,
+        texto: `❌ La tienda (${tiendaActiva.nombre_tienda}) canceló el pedido. Motivo: ${motivoCancelacion}`
+      })
 
       const { error } = await supabase
         .from('pedidos')
@@ -695,6 +696,12 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         .update({ ultimo_pedido_en: new Date().toISOString() })
         .eq('tienda_id', tiendaActiva.id)
         .eq('repartidor_id', pedido.repartidor_id)
+
+      await registrarEventoChat({
+        pedidoId: pedido.id,
+        perfil,
+        texto: `🏪 La tienda autorizó a ${pedido.repartidor?.nombres || 'el repartidor'} para negociar el valor del domicilio.`
+      })
       mostrarToast('✅ Repartidor autorizado para negociar el envío')
     } else {
       await supabase
@@ -760,6 +767,12 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         .update({ ultimo_pedido_en: new Date().toISOString() })
         .eq('tienda_id', tiendaActiva.id)
         .eq('repartidor_id', repId)
+
+      await registrarEventoChat({
+        pedidoId,
+        perfil,
+        texto: `🏪 La tienda asignó a ${repObj?.nombres || 'un repartidor'} para negociar el domicilio.`
+      })
       mostrarToast(`🛵 Pedido asignado a ${repObj?.nombres || 'repartidor'}`)
       cargarPedidos(tiendaActiva.id)
       cargarRepartidoresOcupados()
@@ -1405,6 +1418,14 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             )}
             {pedidosActivos.map((ped) => {
               const tratoCerrado = Boolean(ped.ok_tienda && ped.ok_repartidor && ped.ok_cliente)
+              const clienteMapa = ped.cliente || {
+                id: ped.cliente_id,
+                nombres: 'Vecino',
+                direccion_texto: ped.direccion_entrega,
+                latitud: ped.latitud_entrega,
+                longitud: ped.longitud_entrega
+              }
+
               return (
                 <div key={ped.id} className="anim-card" style={st.pedidoCard}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
@@ -1420,6 +1441,15 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     </div>
                     <span style={st.tagOk}>{ped.estado.replace('_', ' ').toUpperCase()}</span>
                   </div>
+
+                  {/* MAPA EN TIEMPO REAL */}
+                  <MapaPedido
+                    tienda={tiendaActiva}
+                    cliente={clienteMapa}
+                    repartidorId={ped.repartidor_id}
+                    latCliente={ped.latitud_entrega}
+                    lngCliente={ped.longitud_entrega}
+                  />
 
                   {ped.repartidor && ped.estado_repartidor_tienda === 'pendiente_tienda' ? (
                     <div style={st.alertaConfirmarRep}>

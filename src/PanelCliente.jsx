@@ -6,6 +6,7 @@ import {
   Package, MessageSquareText, X, Edit3, XCircle, Zap, DollarSign, Heart, Lock, ArrowLeft
 } from 'lucide-react'
 import ChatPedido from './ChatPedido'
+import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 
 const MOTIVOS_CANCELACION_CLIENTE = [
@@ -360,7 +361,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   async function cargarPedidoActivo(esPolling = false) {
     const { data } = await supabase
       .from('pedidos')
-      .select(`*, tienda:tienda_id(id, nombre_tienda, nequi, daviplata, direccion_texto), repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url)`)
+      .select(`*, tienda:tienda_id(id, nombre_tienda, nequi, daviplata, direccion_texto, latitud, longitud), repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url)`)
       .eq('cliente_id', perfil.id)
       .neq('estado', 'entregado')
       .neq('estado', 'cancelado')
@@ -523,6 +524,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const aceptarPropuestaRepartidor = async () => {
     if (!pedidoActivo || respondiendoTarifa) return
     setRespondiendoTarifa(true)
+    const valorAcordado = Number(pedidoActivo.costo_domicilio || 1000)
 
     setPedidoActivo((prev) => ({
       ...prev,
@@ -538,7 +540,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       })
       .eq('id', pedidoActivo.id)
 
-    mostrarToast(`✅ Aceptaste $${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')} de domicilio`)
+    await supabase.from('mensajes_pedido').insert([{
+      pedido_id: pedidoActivo.id,
+      remitente_id: perfil.id,
+      mensaje: `🤝 ¡Trato cerrado! El vecino ${perfil.nombres} aceptó $${valorAcordado.toLocaleString('es-CO')} por el domicilio.`
+    }])
+
+    mostrarToast(`✅ Aceptaste $${valorAcordado.toLocaleString('es-CO')} de domicilio`)
     setRespondiendoTarifa(false)
     cargarPedidoActivo()
   }
@@ -566,6 +574,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       })
       .eq('id', pedidoActivo.id)
 
+    await supabase.from('mensajes_pedido').insert([{
+      pedido_id: pedidoActivo.id,
+      remitente_id: perfil.id,
+      mensaje: `💬 El vecino ${perfil.nombres} propuso $${nuevoValor.toLocaleString('es-CO')} por el domicilio.`
+    }])
+
     mostrarToast(`💸 Propuesta de $${nuevoValor.toLocaleString('es-CO')} enviada al repartidor`)
     setRespondiendoTarifa(false)
     cargarPedidoActivo()
@@ -575,6 +589,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     if (!pedidoActivo || respondiendoTarifa) return
     if (!window.confirm('¿Rechazar la tarifa de este repartidor y buscar otro domiciliario?')) return
     setRespondiendoTarifa(true)
+
+    const idPed = pedidoActivo.id
+    const nombreRep = pedidoActivo.repartidor?.nombres || 'el repartidor'
 
     setPedidoActivo((prev) => ({
       ...prev,
@@ -599,7 +616,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         estado: 'buscando_repartidor',
         estado_repartidor_tienda: 'sin_postular'
       })
-      .eq('id', pedidoActivo.id)
+      .eq('id', idPed)
+
+    await supabase.from('mensajes_pedido').insert([{
+      pedido_id: idPed,
+      remitente_id: perfil.id,
+      mensaje: `⚠️ El vecino ${perfil.nombres} no acordó el envío con ${nombreRep}. Se busca otro domiciliario.`
+    }])
 
     mostrarToast('🔄 Repartidor liberado, buscando otro disponible...')
     setRespondiendoTarifa(false)
@@ -919,6 +942,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 </strong>
               </div>
             </div>
+
+            {/* MAPA EN TIEMPO REAL DEL PEDIDO */}
+            <MapaPedido
+              tienda={pedidoActivo.tienda}
+              cliente={perfil}
+              repartidorId={pedidoActivo.repartidor_id}
+              latCliente={pedidoActivo.latitud_entrega}
+              lngCliente={pedidoActivo.longitud_entrega}
+            />
 
             <div style={acuerdoListo ? st.acuerdoOkBox : st.acuerdoPendBox}>
               <div style={{ fontSize: '13px', fontWeight: '800' }}>
