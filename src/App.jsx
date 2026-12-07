@@ -1039,7 +1039,7 @@ export default function App() {
         </button>
 
         <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-          <span className="float-pill" style={styles.heroPill}>🛵 Domicilios Hiperlocales (2 km)</span>
+          <span className="float-pill" style={styles.heroPill}>🛵 Domicilios locales maximo (2 km)</span>
           <h1 style={{ margin: '10px 0 4px', fontSize: '30px', fontWeight: '800', letterSpacing: '-0.6px', color: '#0f172a' }}>
             Domi<span style={{ color: '#f97316' }}>Barrio</span>
           </h1>
