@@ -9,6 +9,8 @@ import PanelCliente from './PanelCliente'
 import PanelTendero from './PanelTendero'
 import PanelRepartidor from './PanelRepartidor'
 
+const STORAGE_VISTA_KEY = 'domibarrio_vista_activa'
+
 // ============================================================================
 // MOTOR DE EFECTOS DE SONIDO SINTETIZADOS (Web Audio API - Cero archivos extra)
 // ============================================================================
@@ -79,6 +81,209 @@ function reproducirEfectoUI(tipo = 'pop', silenciado = false) {
     }
   } catch (e) {
     // Ignorar si el navegador bloquea audio sin interacción previa
+  }
+}
+
+// ============================================================================
+// MASCOTA VIRTUAL DE BIENVENIDA E INGRESO (CAPIBARRIO)
+// ============================================================================
+const CONSEJOS_AUTH_GENERALES = [
+  'Con una sola cuenta puedes pedir como Vecino, repartir o abrir tu Tienda 🔄',
+  'Conectamos tiendas, repartidores y vecinos reales a menos de 2 km de distancia 📍',
+  'Tu ubicación GPS exacta ayuda a que los domicilios lleguen directo a tu puerta 🏡',
+  'Trato directo y transparente entre vecinos de confianza, sin intermediarios lejanos 🤝',
+  '¡Tócame si quieres leer otro dato rápido sobre DomiBarrio! 🧡'
+]
+
+function MascotaAuth({ contexto, sonidoActivo }) {
+  const [indiceTip, setIndiceTip] = useState(0)
+  const [minimizado, setMinimizado] = useState(false)
+  const [animando, setAnimando] = useState(false)
+
+  const mensajesContextuales = {
+    login: '👋 ¡Qué alegría verte de nuevo! Escribe tu correo y clave para entrar a tu barrio.',
+    paso1_cliente: '🛒 Como Vecino podrás ver tiendas cercanas, armar tu carrito y negociar el envío.',
+    paso1_repartidor: '🛵 Como Repartidor recibirás alertas de pedidos cerca de ti para ganar dinero extra.',
+    paso1_tendero: '🏪 Como Tendero tu negocio saldrá destacado 24h como "Nueva Tienda" en 2 km.',
+    paso2: '📍 Completa tus datos y toca "Capturar Ubicación GPS" para ubicarte en el mapa del barrio.',
+    recuperacion: '🔐 Elige una contraseña segura de al menos 6 caracteres que recuerdes fácilmente.'
+  }
+
+  useEffect(() => {
+    setIndiceTip(0)
+  }, [contexto])
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setIndiceTip((prev) => (prev + 1) % CONSEJOS_AUTH_GENERALES.length)
+    }, 14000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const tocarMascota = () => {
+    reproducirEfectoUI('pop', !sonidoActivo)
+    setMinimizado(false)
+    setAnimando(true)
+    setIndiceTip((prev) => (prev + 1) % CONSEJOS_AUTH_GENERALES.length)
+    setTimeout(() => setAnimando(false), 350)
+  }
+
+  const mensajeMostrar =
+    indiceTip === 0 && mensajesContextuales[contexto]
+      ? mensajesContextuales[contexto]
+      : CONSEJOS_AUTH_GENERALES[indiceTip]
+
+  return (
+    <div style={stMascotaAuth.wrap}>
+      <button
+        type="button"
+        onClick={tocarMascota}
+        title="Toca a CapiBarrio para ver consejos"
+        style={{
+          ...stMascotaAuth.avatarBtn,
+          transform: animando ? 'scale(1.12) rotate(-6deg)' : 'scale(1) rotate(0deg)'
+        }}
+      >
+        {/* Capibara anfitrión con visera naranja y pin de barrio */}
+        <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          {/* Orejas */}
+          <ellipse cx="16" cy="23" rx="4.5" ry="6" transform="rotate(-20 16 23)" fill="#92400e" stroke="#451a03" strokeWidth="2" />
+          <ellipse cx="48" cy="23" rx="4.5" ry="6" transform="rotate(20 48 23)" fill="#92400e" stroke="#451a03" strokeWidth="2" />
+          {/* Cabeza */}
+          <rect x="13" y="19" width="38" height="33" rx="16" fill="#b45309" stroke="#451a03" strokeWidth="2.4" />
+          {/* Gorra / Visera DomiBarrio */}
+          <path d="M16 22C16 14 23 10 32 10C41 10 48 14 48 22H16Z" fill="#f97316" stroke="#7c2d12" strokeWidth="2.2" />
+          <path d="M14 22H50L47 25.5H17L14 22Z" fill="#fbbf24" stroke="#7c2d12" strokeWidth="1.6" strokeLinejoin="round" />
+          <circle cx="32" cy="16" r="2.5" fill="#ffffff" />
+          {/* Ojos brillantes */}
+          <circle cx="23" cy="33" r="2.6" fill="#0f172a" />
+          <circle cx="41" cy="33" r="2.6" fill="#0f172a" />
+          <circle cx="23.8" cy="32.2" r="0.9" fill="#ffffff" />
+          <circle cx="41.8" cy="32.2" r="0.9" fill="#ffffff" />
+          {/* Mejillas */}
+          <ellipse cx="18.5" cy="37" rx="2.6" ry="1.5" fill="#fb7185" opacity="0.6" />
+          <ellipse cx="45.5" cy="37" rx="2.6" ry="1.5" fill="#fb7185" opacity="0.6" />
+          {/* Hocico */}
+          <ellipse cx="32" cy="40.5" rx="9.5" ry="6.5" fill="#d97706" stroke="#451a03" strokeWidth="1.8" />
+          <circle cx="28.5" cy="38.5" r="1.4" fill="#451a03" />
+          <circle cx="35.5" cy="38.5" r="1.4" fill="#451a03" />
+          <path d="M28 43C29.5 44.8 34.5 44.8 36 43" stroke="#451a03" strokeWidth="1.9" strokeLinecap="round" />
+          {/* Pañoleta naranja */}
+          <path d="M20 52L32 58L44 52" fill="#ea580c" stroke="#7c2d12" strokeWidth="1.8" strokeLinejoin="round" />
+        </svg>
+        <span style={stMascotaAuth.nombreTag}>CapiBarrio</span>
+      </button>
+
+      {!minimizado ? (
+        <div style={stMascotaAuth.bubble}>
+          <div style={{ flex: 1 }}>
+            <div style={stMascotaAuth.bubbleHeader}>
+              <span>🧡 Guía de CapiBarrio</span>
+              <button
+                type="button"
+                onClick={() => setMinimizado(true)}
+                style={stMascotaAuth.minBtn}
+                title="Ocultar guía"
+              >
+                —
+              </button>
+            </div>
+            <p style={stMascotaAuth.bubbleText}>{mensajeMostrar}</p>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={tocarMascota} style={stMascotaAuth.pillExpand}>
+          💬 Ayuda de CapiBarrio
+        </button>
+      )}
+    </div>
+  )
+}
+
+const stMascotaAuth = {
+  wrap: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    marginBottom: '14px',
+    backgroundColor: '#fffaf5',
+    padding: '8px 10px',
+    borderRadius: '18px',
+    border: '1.5px solid #fed7aa'
+  },
+  avatarBtn: {
+    position: 'relative',
+    width: '52px',
+    height: '52px',
+    borderRadius: '16px',
+    border: '2px solid #f97316',
+    backgroundColor: '#ffedd5',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    flexShrink: 0,
+    transition: 'transform 0.25s ease',
+    padding: 0,
+    boxShadow: '0 4px 10px rgba(249, 115, 22, 0.22)'
+  },
+  nombreTag: {
+    position: 'absolute',
+    bottom: '-6px',
+    backgroundColor: '#18181b',
+    color: '#fbbf24',
+    fontSize: '8px',
+    fontWeight: '900',
+    padding: '1px 5px',
+    borderRadius: '999px',
+    letterSpacing: '0.2px'
+  },
+  bubble: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    border: '1px solid #fde68a',
+    borderRadius: '14px',
+    padding: '7px 10px',
+    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
+  },
+  bubbleHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    fontSize: '10px',
+    fontWeight: '800',
+    color: '#c2410c',
+    marginBottom: '2px'
+  },
+  bubbleText: {
+    margin: 0,
+    fontSize: '12px',
+    fontWeight: '600',
+    color: '#334155',
+    lineHeight: '1.35'
+  },
+  minBtn: {
+    border: 'none',
+    backgroundColor: '#ffedd5',
+    color: '#9a3412',
+    borderRadius: '6px',
+    width: '18px',
+    height: '18px',
+    fontSize: '11px',
+    fontWeight: '900',
+    cursor: 'pointer',
+    lineHeight: '1',
+    padding: 0
+  },
+  pillExpand: {
+    border: '1px dashed #fb923c',
+    backgroundColor: '#ffffff',
+    color: '#c2410c',
+    borderRadius: '12px',
+    padding: '7px 11px',
+    fontSize: '11.5px',
+    fontWeight: '800',
+    cursor: 'pointer'
   }
 }
 
@@ -243,7 +448,15 @@ export default function App() {
   const [session, setSession] = useState(null)
   const [perfil, setPerfil] = useState(null)
   const [cargandoPerfil, setCargandoPerfil] = useState(false)
-  const [vistaActiva, setVistaActiva] = useState('cliente')
+  const [vistaActiva, setVistaActiva] = useState(() => {
+    try {
+      const guardada = localStorage.getItem(STORAGE_VISTA_KEY)
+      if (guardada === 'cliente' || guardada === 'repartidor' || guardada === 'tendero') {
+        return guardada
+      }
+    } catch (e) {}
+    return 'cliente'
+  })
 
   // Control de autenticación y paso 1 vs paso 2 del registro
   const [modo, setModo] = useState('registro')
@@ -286,13 +499,19 @@ export default function App() {
   const [fotoArchivo, setFotoArchivo] = useState(null)
 
   const modalCasaRef = useRef(false)
-  const vistaActivaRef = useRef('cliente')
+  const vistaActivaRef = useRef(vistaActiva)
   const modoRef = useRef('registro')
   const pasoRegistroRef = useRef(1)
   modalCasaRef.current = modalCasa
   vistaActivaRef.current = vistaActiva
   modoRef.current = modo
   pasoRegistroRef.current = pasoRegistro
+
+  const guardarVistaPersistente = (vista) => {
+    try {
+      localStorage.setItem(STORAGE_VISTA_KEY, vista)
+    } catch (e) {}
+  }
 
   // Interceptar botón "Atrás" físico del celular
   useEffect(() => {
@@ -307,6 +526,7 @@ export default function App() {
         return
       }
       if (e.state?.vistaApp && e.state.vistaApp !== vistaActivaRef.current) {
+        guardarVistaPersistente(e.state.vistaApp)
         setVistaActiva(e.state.vistaApp)
         return
       }
@@ -324,6 +544,7 @@ export default function App() {
   const cambiarVistaRol = (nuevaVista) => {
     if (nuevaVista === vistaActiva) return
     reproducirEfectoUI('pop', !sonidoActivo)
+    guardarVistaPersistente(nuevaVista)
     try {
       window.history.pushState({ vistaApp: nuevaVista }, '')
     } catch (e) {}
@@ -397,8 +618,9 @@ export default function App() {
         setModoRecuperacion(true)
         setMensaje({ tipo: '', texto: '' })
       }
-      if (session) cargarPerfil(session.user.id, true)
-      else {
+      if (session) {
+        cargarPerfil(session.user.id, true)
+      } else {
         setPerfil(null)
         setCargandoPerfil(false)
       }
@@ -437,9 +659,22 @@ export default function App() {
       if (data) {
         setPerfil(data)
         if (ajustarVistaInicial) {
-          let vistaInicial = 'cliente'
-          if (data.es_tendero) vistaInicial = 'tendero'
-          else if (data.es_repartidor) vistaInicial = 'repartidor'
+          let vistaGuardada = null
+          try {
+            vistaGuardada = localStorage.getItem(STORAGE_VISTA_KEY)
+          } catch (e) {}
+
+          // Respeta la pestaña en la que estaba el usuario (ej. al volver de la cámara o recargar);
+          // si entra por primera vez sin historial guardado, abre por defecto en 'cliente' (Pedir).
+          let vistaInicial =
+            vistaGuardada === 'cliente' || vistaGuardada === 'repartidor' || vistaGuardada === 'tendero'
+              ? vistaGuardada
+              : 'cliente'
+
+          if (vistaInicial === 'tendero' && !data.es_tendero) vistaInicial = 'cliente'
+          if (vistaInicial === 'repartidor' && !data.es_repartidor) vistaInicial = 'cliente'
+
+          guardarVistaPersistente(vistaInicial)
           setVistaActiva(vistaInicial)
 
           // Si el usuario acaba de iniciar sesión o registrarse, lanzar la mini cinemática
@@ -457,6 +692,14 @@ export default function App() {
     } finally {
       setCargandoPerfil(false)
     }
+  }
+
+  const cerrarSesion = async () => {
+    try {
+      localStorage.removeItem(STORAGE_VISTA_KEY)
+    } catch (e) {}
+    setVistaActiva('cliente')
+    await supabase.auth.signOut()
   }
 
   // Enviar correo de recuperación desde el login
@@ -652,6 +895,8 @@ export default function App() {
 
     setCargando(true)
     dispararCinematicaRef.current = { esNuevo: true }
+    guardarVistaPersistente(rolRegistro)
+
     try {
       const correoLimpio = form.correo.trim().toLowerCase()
       let userId = null
@@ -786,6 +1031,8 @@ export default function App() {
             </p>
           </div>
 
+          <MascotaAuth contexto="recuperacion" sonidoActivo={sonidoActivo} />
+
           {mensaje.texto && (
             <div style={mensaje.tipo === 'error' ? styles.alertError : styles.alertExito}>
               {mensaje.texto}
@@ -859,18 +1106,18 @@ export default function App() {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <button onClick={abrirModalCasa} style={styles.btnCasaNav} title="Editar dirección y foto de mi casa">
+              <button type="button" onClick={abrirModalCasa} style={styles.btnCasaNav} title="Editar dirección y foto de mi casa">
                 <Home size={14} /> Mi Casa
               </button>
 
               <div style={styles.switcherPill}>
-                <button onClick={() => cambiarVistaRol('cliente')} style={vistaActiva === 'cliente' ? styles.swBtnActive : styles.swBtn}>
+                <button type="button" onClick={() => cambiarVistaRol('cliente')} style={vistaActiva === 'cliente' ? styles.swBtnActive : styles.swBtn}>
                   <ShoppingBag size={13} /> Pedir
                 </button>
-                <button onClick={() => cambiarVistaRol('repartidor')} style={vistaActiva === 'repartidor' ? styles.swBtnActive : styles.swBtn}>
+                <button type="button" onClick={() => cambiarVistaRol('repartidor')} style={vistaActiva === 'repartidor' ? styles.swBtnActive : styles.swBtn}>
                   <Bike size={13} /> Repartir
                 </button>
-                <button onClick={() => cambiarVistaRol('tendero')} style={vistaActiva === 'tendero' ? styles.swBtnActive : styles.swBtn}>
+                <button type="button" onClick={() => cambiarVistaRol('tendero')} style={vistaActiva === 'tendero' ? styles.swBtnActive : styles.swBtn}>
                   <Store size={13} /> Tienda
                 </button>
               </div>
@@ -925,13 +1172,13 @@ export default function App() {
             <PanelCliente
               perfil={{ ...perfil, rol: 'cliente' }}
               onAbrirEditarCasa={abrirModalCasa}
-              onCerrarSesion={() => supabase.auth.signOut()}
+              onCerrarSesion={cerrarSesion}
             />
           )}
 
           {vistaActiva === 'repartidor' && (
             perfil.es_repartidor ? (
-              <PanelRepartidor perfil={{ ...perfil, rol: 'repartidor' }} onCerrarSesion={() => supabase.auth.signOut()} />
+              <PanelRepartidor perfil={{ ...perfil, rol: 'repartidor' }} onCerrarSesion={cerrarSesion} />
             ) : (
               <div style={styles.container}>
                 <div style={styles.card}>
@@ -943,7 +1190,7 @@ export default function App() {
                   <p style={{ fontSize: '14px', color: '#475569', textAlign: 'center', lineHeight: '1.5' }}>
                     Usaremos tu cédula ({perfil.cedula}) y datos de residencia ya verificados para que solicites domicilios en las tiendas de tu barrio.
                   </p>
-                  <button onClick={() => activarRolAdicional('repartidor')} disabled={cargando} style={styles.btnPrimary}>
+                  <button type="button" onClick={() => activarRolAdicional('repartidor')} disabled={cargando} style={styles.btnPrimary}>
                     Activar Perfil Repartidor
                   </button>
                 </div>
@@ -956,7 +1203,7 @@ export default function App() {
               <PanelTendero
                 perfil={{ ...perfil, rol: 'tendero' }}
                 onActualizarPerfil={() => cargarPerfil(perfil.id, false)}
-                onCerrarSesion={() => supabase.auth.signOut()}
+                onCerrarSesion={cerrarSesion}
               />
             ) : (
               <div style={styles.container}>
@@ -1023,6 +1270,13 @@ export default function App() {
     rolRegistro === 'tendero' ? 'Tendero' :
     rolRegistro === 'repartidor' ? 'Repartidor' : 'Vecino'
 
+  const contextoMascotaAuth =
+    modo === 'login'
+      ? 'login'
+      : pasoRegistro === 2
+        ? 'paso2'
+        : `paso1_${rolRegistro}`
+
   return (
     <div style={styles.authBg}>
       <FondoAnimadoBarrio intenso={true} />
@@ -1073,6 +1327,9 @@ export default function App() {
             <LogIn size={16} /> Entrar
           </button>
         </div>
+
+        {/* MASCOTA ANFITRIONA DE REGISTRO E INGRESO */}
+        <MascotaAuth contexto={contextoMascotaAuth} sonidoActivo={sonidoActivo} />
 
         {mensaje.texto && <div style={mensaje.tipo === 'error' ? styles.alertError : styles.alertExito}>{mensaje.texto}</div>}
 
@@ -1267,7 +1524,7 @@ const styles = {
   card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '440px', padding: '26px', borderRadius: '24px', boxShadow: '0 16px 40px rgba(15,23,42,0.12)', border: '1px solid #fed7aa' },
   heroPill: { display: 'inline-block', backgroundColor: '#fef3c7', color: '#b45309', padding: '5px 14px', borderRadius: '20px', fontSize: '12px', fontWeight: '800', border: '1px solid #fde68a' },
   iconCircle: { width: '60px', height: '60px', borderRadius: '50%', backgroundColor: '#ffedd5', border: '2px solid #fed7aa', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' },
-  tabGroup: { display: 'flex', gap: '8px', marginBottom: '18px', backgroundColor: '#fff7ed', padding: '5px', borderRadius: '14px', border: '1px solid #fed7aa' },
+  tabGroup: { display: 'flex', gap: '8px', marginBottom: '14px', backgroundColor: '#fff7ed', padding: '5px', borderRadius: '14px', border: '1px solid #fed7aa' },
   tab: { flex: 1, padding: '10px', border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', color: '#78716c', fontWeight: '600', fontSize: '14px' },
   tabActive: { flex: 1, padding: '10px', border: 'none', background: '#ffffff', cursor: 'pointer', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', color: '#ea580c', fontWeight: '800', fontSize: '14px', boxShadow: '0 3px 8px rgba(249,115,22,0.15)' },
   form: { display: 'flex', flexDirection: 'column', gap: '12px' },

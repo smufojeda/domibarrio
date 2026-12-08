@@ -16,6 +16,198 @@ const MOTIVOS_CANCELACION_CLIENTE = [
   'No pudimos acordar el valor del domicilio'
 ]
 
+const CONSEJOS_MASCOTA_GENERALES = [
+  'Recuerda ser amable con tus vecinos y repartidores 💛',
+  'Un "buenos días" y un "gracias" alegran el turno de tu domiciliario 🐾',
+  'Apoyar las tiendas de tu barrio hace crecer a toda la comunidad 🏪',
+  'Ten tu celular a la mano para responder rápido en el chat del pedido 📱',
+  '¡Miau! Tócame si quieres otro consejo de buen vecino 🐱'
+]
+
+function MascotaVecina({ estadoContexto, nombreUsuario }) {
+  const [indiceTip, setIndiceTip] = useState(0)
+  const [minimizado, setMinimizado] = useState(false)
+  const [animando, setAnimando] = useState(false)
+
+  const mensajesContextuales = {
+    explorando: `¡Hola ${nombreUsuario || 'vecino'}! 🐾 Recuerda ser amable con tus vecinos y apoyar las tiendas del barrio.`,
+    catalogo: '¡Miau! 🛒 Guarda tus productos favoritos con el ❤️ para pedir más rápido la próxima vez.',
+    negociando: '🤝 Un trato justo y amable con el repartidor hace que tu pedido llegue volando.',
+    en_camino: '🛵 ¡Tu domicilio va en camino! Ten listo el pago o recibe con una sonrisa.',
+    calificando: '⭐ ¡Miau gracias! Tu calificación sincera ayuda a mejorar todo el barrio.'
+  }
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setIndiceTip((prev) => (prev + 1) % CONSEJOS_MASCOTA_GENERALES.length)
+    }, 14000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const tocarMascota = () => {
+    setMinimizado(false)
+    setAnimando(true)
+    setIndiceTip((prev) => (prev + 1) % CONSEJOS_MASCOTA_GENERALES.length)
+    setTimeout(() => setAnimando(false), 350)
+  }
+
+  const mensajeMostrar =
+    indiceTip === 0 && mensajesContextuales[estadoContexto]
+      ? mensajesContextuales[estadoContexto]
+      : CONSEJOS_MASCOTA_GENERALES[indiceTip]
+
+  return (
+    <div style={stMascota.wrap}>
+      <button
+        type="button"
+        onClick={tocarMascota}
+        title="Toca a Michi para otro consejo"
+        style={{
+          ...stMascota.avatarBtn,
+          transform: animando ? 'scale(1.12) rotate(-6deg)' : 'scale(1) rotate(0deg)'
+        }}
+      >
+        {/* Ilustración SVG del gatito vecino */}
+        <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          {/* Orejas */}
+          <path d="M14 26L10 9L26 17Z" fill="#f97316" stroke="#9a3412" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M50 26L54 9L38 17Z" fill="#f97316" stroke="#9a3412" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M15 22L13 13L22 17Z" fill="#fed7aa" />
+          <path d="M49 22L51 13L42 17Z" fill="#fed7aa" />
+          {/* Cabeza */}
+          <ellipse cx="32" cy="36" rx="22" ry="19" fill="#fb923c" stroke="#9a3412" strokeWidth="2.5" />
+          {/* Mancha frente */}
+          <path d="M32 18V24M27 19L28 24M37 19L36 24" stroke="#9a3412" strokeWidth="2.2" strokeLinecap="round" />
+          {/* Ojos felices */}
+          <circle cx="24" cy="34" r="3.2" fill="#0f172a" />
+          <circle cx="40" cy="34" r="3.2" fill="#0f172a" />
+          <circle cx="25" cy="32.8" r="1.1" fill="#ffffff" />
+          <circle cx="41" cy="32.8" r="1.1" fill="#ffffff" />
+          {/* Mejillas */}
+          <ellipse cx="18" cy="39" rx="3" ry="1.8" fill="#fda4af" opacity="0.85" />
+          <ellipse cx="46" cy="39" rx="3" ry="1.8" fill="#fda4af" opacity="0.85" />
+          {/* Nariz y boquita */}
+          <path d="M30 39H34L32 41.5Z" fill="#be123c" />
+          <path d="M27 43C28.5 45 30.8 45 32 42.5C33.2 45 35.5 45 37 43" stroke="#7c2d12" strokeWidth="2.2" strokeLinecap="round" />
+          {/* Bigotes */}
+          <path d="M12 37H18M11 41H18M46 37H52M46 41H53" stroke="#7c2d12" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+        <span style={stMascota.nombreTag}>Michi</span>
+      </button>
+
+      {!minimizado ? (
+        <div style={stMascota.bubble}>
+          <div style={{ flex: 1 }}>
+            <div style={stMascota.bubbleHeader}>
+              <span>🐾 Consejo de Michi</span>
+              <button
+                type="button"
+                onClick={() => setMinimizado(true)}
+                style={stMascota.minBtn}
+                title="Ocultar globo"
+              >
+                —
+              </button>
+            </div>
+            <p style={stMascota.bubbleText}>{mensajeMostrar}</p>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={tocarMascota} style={stMascota.pillExpand}>
+          💬 Ver consejo de Michi
+        </button>
+      )}
+    </div>
+  )
+}
+
+const stMascota = {
+  wrap: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    marginBottom: '14px',
+    backgroundColor: '#fffaf5',
+    padding: '8px 10px',
+    borderRadius: '18px',
+    border: '1.5px solid #fed7aa'
+  },
+  avatarBtn: {
+    position: 'relative',
+    width: '52px',
+    height: '52px',
+    borderRadius: '16px',
+    border: '2px solid #f97316',
+    backgroundColor: '#ffedd5',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    flexShrink: 0,
+    transition: 'transform 0.25s ease',
+    padding: 0,
+    boxShadow: '0 4px 10px rgba(249, 115, 22, 0.2)'
+  },
+  nombreTag: {
+    position: 'absolute',
+    bottom: '-6px',
+    backgroundColor: '#18181b',
+    color: '#fbbf24',
+    fontSize: '9px',
+    fontWeight: '900',
+    padding: '1px 6px',
+    borderRadius: '999px',
+    letterSpacing: '0.3px'
+  },
+  bubble: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    border: '1px solid #fde68a',
+    borderRadius: '14px',
+    padding: '7px 10px',
+    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
+  },
+  bubbleHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    fontSize: '10px',
+    fontWeight: '800',
+    color: '#c2410c',
+    marginBottom: '2px'
+  },
+  bubbleText: {
+    margin: 0,
+    fontSize: '12px',
+    fontWeight: '600',
+    color: '#334155',
+    lineHeight: '1.35'
+  },
+  minBtn: {
+    border: 'none',
+    backgroundColor: '#ffedd5',
+    color: '#9a3412',
+    borderRadius: '6px',
+    width: '18px',
+    height: '18px',
+    fontSize: '11px',
+    fontWeight: '900',
+    cursor: 'pointer',
+    lineHeight: '1',
+    padding: 0
+  },
+  pillExpand: {
+    border: '1px dashed #fb923c',
+    backgroundColor: '#ffffff',
+    color: '#c2410c',
+    borderRadius: '12px',
+    padding: '7px 11px',
+    fontSize: '11.5px',
+    fontWeight: '800',
+    cursor: 'pointer'
+  }
+}
+
 function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
   const R = 6371
   const dLat = (lat2 - lat1) * Math.PI / 180
@@ -393,7 +585,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         .from('pedidos')
         .select('id, estado')
         .eq('id', pedidoActivoRef.current.id)
-        .single()
+        .maybeSingle()
       if (recienCerrado?.estado === 'entregado') {
         sonarPedidoEntregado()
         iniciarCalificacionObligatoria(pedidoActivoRef.current)
@@ -682,6 +874,48 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     cargarPedidoActivo(true)
   }
 
+  // Helper seguro para insertar o actualizar reseña sin error 409 (Conflict) ni 400 (Bad Request)
+  const guardarResenaCliente = async (pedidoObj, camposActualizar) => {
+    const { data: existente, error: errBusca } = await supabase
+      .from('resenas')
+      .select('id')
+      .eq('pedido_id', pedidoObj.id)
+      .maybeSingle()
+
+    if (errBusca) throw errBusca
+
+    if (existente) {
+      const { error: errUpd } = await supabase
+        .from('resenas')
+        .update(camposActualizar)
+        .eq('id', existente.id)
+
+      if (errUpd) throw errUpd
+    } else {
+      const { error: errIns } = await supabase
+        .from('resenas')
+        .insert([{
+          pedido_id: pedidoObj.id,
+          cliente_id: perfil.id,
+          tienda_id: pedidoObj.tienda_id,
+          repartidor_id: pedidoObj.repartidor_id || null,
+          ...camposActualizar
+        }])
+
+      if (errIns) {
+        if (errIns.code === '23505' || errIns.message?.includes('duplicate') || errIns.status === 409) {
+          const { error: errRetry } = await supabase
+            .from('resenas')
+            .update(camposActualizar)
+            .eq('pedido_id', pedidoObj.id)
+          if (errRetry) throw errRetry
+        } else {
+          throw errIns
+        }
+      }
+    }
+  }
+
   // Paso 1 obligatorio: calificar domicilio / repartidor (estrellas obligatorias)
   const avanzarCalificacionDomicilio = async (e) => {
     e.preventDefault()
@@ -694,34 +928,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     setEnviandoResena(true)
 
     try {
-      const { data: existente } = await supabase
-        .from('resenas')
-        .select('id')
-        .eq('pedido_id', pedidoPorCalificar.id)
-        .maybeSingle()
-
-      if (existente) {
-        await supabase
-          .from('resenas')
-          .update({
-            estrellas_repartidor: estrellasRep,
-            comentario: comentarioResena.trim() || null
-          })
-          .eq('id', existente.id)
-      } else {
-        await supabase.from('resenas').insert([{
-          pedido_id: pedidoPorCalificar.id,
-          cliente_id: perfil.id,
-          tienda_id: pedidoPorCalificar.tienda_id,
-          repartidor_id: pedidoPorCalificar.repartidor_id || null,
-          estrellas_repartidor: estrellasRep,
-          comentario: comentarioResena.trim() || null
-        }])
+      const payloadPaso1 = {
+        estrellas_repartidor: estrellasRep
+      }
+      if (comentarioResena.trim()) {
+        payloadPaso1.comentario = comentarioResena.trim()
       }
 
+      await guardarResenaCliente(pedidoPorCalificar, payloadPaso1)
       setPasoCalificacion('tienda')
     } catch (err) {
-      setErrorResena('Error al guardar calificación del domicilio: ' + err.message)
+      setErrorResena('Error al guardar calificación del domicilio: ' + (err.message || 'Intenta de nuevo'))
     } finally {
       setEnviandoResena(false)
     }
@@ -739,39 +956,24 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     setEnviandoResena(true)
 
     try {
-      const { data: existente } = await supabase
-        .from('resenas')
-        .select('id')
-        .eq('pedido_id', pedidoPorCalificar.id)
-        .maybeSingle()
-
-      if (existente) {
-        await supabase
-          .from('resenas')
-          .update({
-            estrellas_tienda: estrellasTienda,
-            estrellas_repartidor: pedidoPorCalificar.repartidor_id && estrellasRep > 0 ? estrellasRep : null,
-            comentario: comentarioResena.trim() || null
-          })
-          .eq('id', existente.id)
-      } else {
-        await supabase.from('resenas').insert([{
-          pedido_id: pedidoPorCalificar.id,
-          cliente_id: perfil.id,
-          tienda_id: pedidoPorCalificar.tienda_id,
-          repartidor_id: pedidoPorCalificar.repartidor_id || null,
-          estrellas_tienda: estrellasTienda,
-          estrellas_repartidor: pedidoPorCalificar.repartidor_id && estrellasRep > 0 ? estrellasRep : null,
-          comentario: comentarioResena.trim() || null
-        }])
+      const payloadPaso2 = {
+        estrellas_tienda: estrellasTienda
       }
+      if (pedidoPorCalificar.repartidor_id && estrellasRep > 0) {
+        payloadPaso2.estrellas_repartidor = estrellasRep
+      }
+      if (comentarioResena.trim()) {
+        payloadPaso2.comentario = comentarioResena.trim()
+      }
+
+      await guardarResenaCliente(pedidoPorCalificar, payloadPaso2)
 
       setPedidoPorCalificar(null)
       setComentarioResena('')
       mostrarToast('⭐ ¡Gracias por calificar tu domicilio y la tienda!')
       cargarTiendasCercanas()
     } catch (err) {
-      setErrorResena('Error al guardar reseña: ' + err.message)
+      setErrorResena('Error al guardar reseña: ' + (err.message || 'Intenta de nuevo'))
     } finally {
       setEnviandoResena(false)
     }
@@ -831,6 +1033,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const infoEfectivoActivo = pedidoActivo?.metodo_pago?.startsWith('efectivo_total')
     ? pedidoActivo.metodo_pago.split(':')[1]
     : null
+
+  const contextoMascota = pedidoPorCalificar
+    ? 'calificando'
+    : pedidoActivo
+      ? (!acuerdoListo ? 'negociando' : 'en_camino')
+      : tiendaSel
+        ? 'catalogo'
+        : 'explorando'
 
   return (
     <div style={st.container}>
@@ -968,6 +1178,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           </div>
           <button onClick={onCerrarSesion} style={st.btnSalir}>Salir</button>
         </div>
+
+        {/* MASCOTA VIRTUAL ACOMPAÑANTE */}
+        <MascotaVecina estadoContexto={contextoMascota} nombreUsuario={perfil.nombres} />
 
         {/* MODAL CANCELAR PEDIDO (CLIENTE) */}
         {modalCancelarPedido && pedidoActivo && (
@@ -1635,7 +1848,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 const st = {
   container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', padding: '16px' },
   card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '480px', padding: '20px', borderRadius: '24px', boxShadow: '0 14px 36px rgba(15,23,42,0.09)', border: '1px solid #fed7aa', height: 'fit-content' },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' },
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' },
   badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 11px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', border: '1px solid #fed7aa' },
   starPillBtn: { backgroundColor: '#fffbeb', color: '#92400e', padding: '4px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fde68a', cursor: 'pointer' },
   btnEditDirMini: { backgroundColor: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '2px 7px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },

@@ -23,6 +23,208 @@ const MENSAJES_RAPIDOS_REPARTIDOR = [
   '🚪 Estoy afuera / en la portería'
 ]
 
+const PERIODOS_GANANCIAS = [
+  { id: 'hoy', label: 'Hoy' },
+  { id: 'ayer', label: 'Ayer' },
+  { id: '7dias', label: '7 días' },
+  { id: '1mes', label: '1 mes' }
+]
+
+const CONSEJOS_REPARTIDOR_GENERALES = [
+  'Un saludo amable al tendero y al vecino te abre puertas y suma 5 estrellas ⭐',
+  'Cuida cada bolsa de la tienda en el camino como si fuera tu propio mercado 📦',
+  'Si hay tráfico o demora, usa los mensajes rápidos: avisar a tiempo evita molestias 💬',
+  'Carga buen sencillo en efectivo para dar vueltas rápido al llegar donde el cliente 💵',
+  '¡Tócame para ver otro consejo de ruta, tiendas y atención al vecino! 🛵'
+]
+
+function MascotaRepartidor({ contexto, nombreRepartidor, libresCount }) {
+  const [indiceTip, setIndiceTip] = useState(0)
+  const [minimizado, setMinimizado] = useState(false)
+  const [animando, setAnimando] = useState(false)
+
+  const mensajesContextuales = {
+    offline: `¡Hola ${nombreRepartidor}! ⚪ Estás Offline. Activa "En turno" cuando estés listo para rodar y ganar domicilios.`,
+    esperando_tienda: '⏳ Postulación enviada. Ten paciencia mientras la tienda revisa y te asigna el pedido.',
+    negociando: '🤝 Negocia con respeto con el vecino: una tarifa justa para ambos cierra el trato rápido.',
+    comprando: '🏪 Ya estás en la tienda. Saluda con amabilidad y verifica que el pedido esté completo.',
+    en_camino: '🚦 ¡Vas en camino! Conduce con precaución y avisa al vecino cuando estés afuera.',
+    pedidos_libres: `🔔 ¡Hay ${libresCount} domicilio(s) libre(s)! Postúlate rápido y brinda un servicio de 5 estrellas.`,
+    en_turno_libre: '🟢 Estás en turno y con GPS activo. Mantente cerca de tus tiendas aliadas para recibir alertas.'
+  }
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setIndiceTip((prev) => (prev + 1) % CONSEJOS_REPARTIDOR_GENERALES.length)
+    }, 14000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const tocarMascota = () => {
+    setMinimizado(false)
+    setAnimando(true)
+    setIndiceTip((prev) => (prev + 1) % CONSEJOS_REPARTIDOR_GENERALES.length)
+    setTimeout(() => setAnimando(false), 350)
+  }
+
+  const mensajeMostrar =
+    indiceTip === 0 && mensajesContextuales[contexto]
+      ? mensajesContextuales[contexto]
+      : CONSEJOS_REPARTIDOR_GENERALES[indiceTip]
+
+  return (
+    <div style={stMascota.wrap}>
+      <button
+        type="button"
+        onClick={tocarMascota}
+        title="Toca a CapiRuta para otro consejo"
+        style={{
+          ...stMascota.avatarBtn,
+          transform: animando ? 'scale(1.12) rotate(-6deg)' : 'scale(1) rotate(0deg)'
+        }}
+      >
+        {/* Capibara repartidor con casco de moto */}
+        <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          {/* Orejas */}
+          <ellipse cx="16" cy="24" rx="4.5" ry="6" transform="rotate(-20 16 24)" fill="#92400e" stroke="#451a03" strokeWidth="2" />
+          <ellipse cx="48" cy="24" rx="4.5" ry="6" transform="rotate(20 48 24)" fill="#92400e" stroke="#451a03" strokeWidth="2" />
+          {/* Cabeza capibara */}
+          <rect x="13" y="20" width="38" height="32" rx="16" fill="#b45309" stroke="#451a03" strokeWidth="2.4" />
+          {/* Casco naranja de domiciliario */}
+          <path d="M13 27C13 15 21 9 32 9C43 9 51 15 51 27H13Z" fill="#f97316" stroke="#7c2d12" strokeWidth="2.3" strokeLinejoin="round" />
+          <path d="M23 10H41L39 17H25L23 10Z" fill="#fbbf24" />
+          {/* Visor del casco */}
+          <path d="M15 24H49L46 30H18L15 24Z" fill="#18181b" opacity="0.88" />
+          <path d="M20 26H31" stroke="#38bdf8" strokeWidth="1.8" strokeLinecap="round" />
+          {/* Ojos amables */}
+          <circle cx="23" cy="35" r="2.6" fill="#0f172a" />
+          <circle cx="41" cy="35" r="2.6" fill="#0f172a" />
+          <circle cx="23.8" cy="34.2" r="0.9" fill="#ffffff" />
+          <circle cx="41.8" cy="34.2" r="0.9" fill="#ffffff" />
+          {/* Hocico característico */}
+          <ellipse cx="32" cy="42" rx="9.5" ry="6.5" fill="#d97706" stroke="#451a03" strokeWidth="1.8" />
+          <circle cx="28.5" cy="40" r="1.4" fill="#451a03" />
+          <circle cx="35.5" cy="40" r="1.4" fill="#451a03" />
+          <path d="M28 44.5C29.5 46.2 34.5 46.2 36 44.5" stroke="#451a03" strokeWidth="1.9" strokeLinecap="round" />
+          {/* Pañoleta verde de ruta */}
+          <path d="M20 52L32 58L44 52" fill="#16a34a" stroke="#14532d" strokeWidth="1.8" strokeLinejoin="round" />
+        </svg>
+        <span style={stMascota.nombreTag}>CapiRuta</span>
+      </button>
+
+      {!minimizado ? (
+        <div style={stMascota.bubble}>
+          <div style={{ flex: 1 }}>
+            <div style={stMascota.bubbleHeader}>
+              <span>🛵 Consejo de CapiRuta</span>
+              <button
+                type="button"
+                onClick={() => setMinimizado(true)}
+                style={stMascota.minBtn}
+                title="Ocultar globo"
+              >
+                —
+              </button>
+            </div>
+            <p style={stMascota.bubbleText}>{mensajeMostrar}</p>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={tocarMascota} style={stMascota.pillExpand}>
+          💬 Consejo de CapiRuta
+        </button>
+      )}
+    </div>
+  )
+}
+
+const stMascota = {
+  wrap: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    marginBottom: '12px',
+    backgroundColor: '#fffaf5',
+    padding: '8px 10px',
+    borderRadius: '18px',
+    border: '1.5px solid #fed7aa'
+  },
+  avatarBtn: {
+    position: 'relative',
+    width: '52px',
+    height: '52px',
+    borderRadius: '16px',
+    border: '2px solid #ea580c',
+    backgroundColor: '#ffedd5',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    flexShrink: 0,
+    transition: 'transform 0.25s ease',
+    padding: 0,
+    boxShadow: '0 4px 10px rgba(234, 88, 12, 0.2)'
+  },
+  nombreTag: {
+    position: 'absolute',
+    bottom: '-6px',
+    backgroundColor: '#18181b',
+    color: '#fbbf24',
+    fontSize: '8.5px',
+    fontWeight: '900',
+    padding: '1px 6px',
+    borderRadius: '999px',
+    letterSpacing: '0.3px'
+  },
+  bubble: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    border: '1px solid #fde68a',
+    borderRadius: '14px',
+    padding: '7px 10px',
+    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
+  },
+  bubbleHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    fontSize: '10px',
+    fontWeight: '800',
+    color: '#c2410c',
+    marginBottom: '2px'
+  },
+  bubbleText: {
+    margin: 0,
+    fontSize: '12px',
+    fontWeight: '600',
+    color: '#334155',
+    lineHeight: '1.35'
+  },
+  minBtn: {
+    border: 'none',
+    backgroundColor: '#ffedd5',
+    color: '#9a3412',
+    borderRadius: '6px',
+    width: '18px',
+    height: '18px',
+    fontSize: '11px',
+    fontWeight: '900',
+    cursor: 'pointer',
+    lineHeight: '1',
+    padding: 0
+  },
+  pillExpand: {
+    border: '1px dashed #fb923c',
+    backgroundColor: '#ffffff',
+    color: '#c2410c',
+    borderRadius: '12px',
+    padding: '7px 11px',
+    fontSize: '11.5px',
+    fontWeight: '800',
+    cursor: 'pointer'
+  }
+}
+
 function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
   if (![lat1, lon1, lat2, lon2].every((v) => typeof v === 'number' && Number.isFinite(v))) {
     return null
@@ -55,6 +257,8 @@ function abrirGoogleMaps(lat, lng, etiqueta = '') {
 }
 
 export default function PanelRepartidor({ perfil, onCerrarSesion }) {
+  if (!perfil) return null
+
   const [disponible, setDisponible] = useState(Boolean(perfil.disponible))
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
   const [gpsActivo, setGpsActivo] = useState(false)
@@ -64,7 +268,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const [misSolicitudes, setMisSolicitudes] = useState({})
   const [pedidoActivo, setPedidoActivo] = useState(null)
   const [pedidosLibres, setPedidosLibres] = useState([])
-  const [entregasHoy, setEntregasHoy] = useState([])
+  const [entregasHistorial, setEntregasHistorial] = useState([])
+  const [periodoGanancias, setPeriodoGanancias] = useState('hoy')
 
   // Modal de evidencia fotográfica al llegar a tienda o entregar pedido
   const [modalEvidencia, setModalEvidencia] = useState(null)
@@ -293,7 +498,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       `)
       .order('creado_en', { ascending: false })
 
-    if (data) setTodasResenas(data)
+    if (Array.isArray(data)) setTodasResenas(data)
   }
 
   async function cargarPedidos() {
@@ -313,9 +518,10 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
     setPedidoActivo(asignado || null)
 
-    // Entregas de hoy para el resumen de ganancias del día
-    const inicioHoy = new Date()
-    inicioHoy.setHours(0, 0, 0, 0)
+    // Entregas de los últimos 30 días para filtrar Hoy, Ayer, 7 días y 1 mes
+    const hace30Dias = new Date()
+    hace30Dias.setHours(0, 0, 0, 0)
+    hace30Dias.setDate(hace30Dias.getDate() - 30)
 
     const { data: entregados } = await supabase
       .from('pedidos')
@@ -325,10 +531,10 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       `)
       .eq('repartidor_id', perfil.id)
       .eq('estado', 'entregado')
-      .gte('creado_en', inicioHoy.toISOString())
+      .gte('creado_en', hace30Dias.toISOString())
       .order('creado_en', { ascending: false })
 
-    if (entregados) setEntregasHoy(entregados)
+    if (Array.isArray(entregados)) setEntregasHistorial(entregados)
 
     if (asignado) {
       setPedidosLibres([])
@@ -341,7 +547,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       .eq('repartidor_id', perfil.id)
       .eq('estado', 'aprobado')
 
-    if (aprobadas && aprobadas.length > 0) {
+    if (Array.isArray(aprobadas) && aprobadas.length > 0) {
       const idsTiendas = aprobadas.map((a) => a.tienda_id)
       const { data: libres } = await supabase
         .from('pedidos')
@@ -356,7 +562,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         .neq('estado', 'cancelado')
         .order('creado_en', { ascending: true })
 
-      const listaLibres = libres || []
+      const listaLibres = Array.isArray(libres) ? libres : []
       if (listaLibres.length > prevLibresCountRef.current && disponible) {
         sonarAlertaNueva()
       }
@@ -371,7 +577,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   async function cargarTiendasYSolicitudes() {
     const { data: tiendas } = await supabase.from('tiendas').select('*')
 
-    if (tiendas) {
+    if (Array.isArray(tiendas)) {
       const cercanas = tiendas
         .map((t) => ({
           ...t,
@@ -387,7 +593,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       .select('tienda_id, estado')
       .eq('repartidor_id', perfil.id)
 
-    if (sols) {
+    if (Array.isArray(sols)) {
       const mapa = {}
       sols.forEach((s) => { mapa[s.tienda_id] = s.estado })
       setMisSolicitudes(mapa)
@@ -736,6 +942,48 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     cargarPedidos()
   }
 
+  // Helper seguro para insertar o actualizar reseña sin error 409 (Conflict) ni 400 (Bad Request)
+  const guardarResenaRepartidor = async (pedidoObj, camposActualizar) => {
+    const { data: existente, error: errBusca } = await supabase
+      .from('resenas')
+      .select('id')
+      .eq('pedido_id', pedidoObj.id)
+      .maybeSingle()
+
+    if (errBusca) throw errBusca
+
+    if (existente) {
+      const { error: errUpd } = await supabase
+        .from('resenas')
+        .update(camposActualizar)
+        .eq('id', existente.id)
+
+      if (errUpd) throw errUpd
+    } else {
+      const { error: errIns } = await supabase
+        .from('resenas')
+        .insert([{
+          pedido_id: pedidoObj.id,
+          tienda_id: pedidoObj.tienda_id,
+          cliente_id: pedidoObj.cliente_id,
+          repartidor_id: perfil.id,
+          ...camposActualizar
+        }])
+
+      if (errIns) {
+        if (errIns.code === '23505' || errIns.message?.includes('duplicate') || errIns.status === 409) {
+          const { error: errRetry } = await supabase
+            .from('resenas')
+            .update(camposActualizar)
+            .eq('pedido_id', pedidoObj.id)
+          if (errRetry) throw errRetry
+        } else {
+          throw errIns
+        }
+      }
+    }
+  }
+
   // Paso 1 obligatorio: calificar al cliente (estrellas obligatorias)
   const avanzarCalificacionCliente = async (e) => {
     e.preventDefault()
@@ -748,32 +996,15 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     setEnviandoCalif(true)
 
     try {
-      const existente = todasResenas.find((r) => r.pedido_id === pedidoParaCalificar.id)
-      if (existente) {
-        await supabase
-          .from('resenas')
-          .update({
-            estrellas_cliente: estrellasCliente,
-            comentario_cliente: comentarioCliente.trim() || null
-          })
-          .eq('id', existente.id)
-      } else {
-        await supabase
-          .from('resenas')
-          .insert([{
-            pedido_id: pedidoParaCalificar.id,
-            tienda_id: pedidoParaCalificar.tienda_id,
-            cliente_id: pedidoParaCalificar.cliente_id,
-            repartidor_id: perfil.id,
-            estrellas_cliente: estrellasCliente,
-            comentario_cliente: comentarioCliente.trim() || null
-          }])
-      }
+      await guardarResenaRepartidor(pedidoParaCalificar, {
+        estrellas_cliente: estrellasCliente,
+        comentario_cliente: comentarioCliente.trim() || null
+      })
 
       await cargarTodasResenas()
       setPasoCalificacion('tienda')
     } catch (err) {
-      setErrorCalif('Error al guardar calificación del cliente: ' + err.message)
+      setErrorCalif('Error al guardar calificación del cliente: ' + (err.message || 'Intenta de nuevo'))
     } finally {
       setEnviandoCalif(false)
     }
@@ -791,33 +1022,23 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     setEnviandoCalif(true)
 
     try {
-      const existente = todasResenas.find((r) => r.pedido_id === pedidoParaCalificar.id)
-      if (existente) {
-        await supabase
-          .from('resenas')
-          .update({
-            estrellas_tienda: estrellasTienda,
-            comentario: comentarioTienda.trim() || existente.comentario || null
-          })
-          .eq('id', existente.id)
-      } else {
-        await supabase
-          .from('resenas')
-          .insert([{
-            pedido_id: pedidoParaCalificar.id,
-            tienda_id: pedidoParaCalificar.tienda_id,
-            cliente_id: pedidoParaCalificar.cliente_id,
-            repartidor_id: perfil.id,
-            estrellas_tienda: estrellasTienda,
-            comentario: comentarioTienda.trim() || null
-          }])
+      const payloadPaso2 = {
+        estrellas_tienda: estrellasTienda
       }
+      if (estrellasCliente > 0) {
+        payloadPaso2.estrellas_cliente = estrellasCliente
+      }
+      if (comentarioTienda.trim()) {
+        payloadPaso2.comentario = comentarioTienda.trim()
+      }
+
+      await guardarResenaRepartidor(pedidoParaCalificar, payloadPaso2)
 
       setPedidoParaCalificar(null)
       await cargarTodasResenas()
       mostrarToast('⭐ ¡Calificaciones completadas! Ya puedes seguir recibiendo pedidos')
     } catch (err) {
-      setErrorCalif('Error al guardar calificación de la tienda: ' + err.message)
+      setErrorCalif('Error al guardar calificación de la tienda: ' + (err.message || 'Intenta de nuevo'))
     } finally {
       setEnviandoCalif(false)
     }
@@ -828,9 +1049,36 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     ? (misResenasRecibidas.reduce((acc, r) => acc + Number(r.estrellas_repartidor), 0) / misResenasRecibidas.length).toFixed(1)
     : null
 
-  const totalGanadoHoy = entregasHoy.reduce((acc, p) => acc + Number(p.costo_domicilio || 0), 0)
-  const entregasEfectivoHoy = entregasHoy.filter((p) => p.metodo_pago === 'efectivo_total').length
-  const entregasDigitalHoy = entregasHoy.length - entregasEfectivoHoy
+  // Cálculo dinámico de ganancias por período (Hoy, Ayer, 7 días, 1 mes)
+  const ahora = new Date()
+  const inicioHoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate())
+  const inicioAyer = new Date(inicioHoy)
+  inicioAyer.setDate(inicioAyer.getDate() - 1)
+  const inicio7Dias = new Date(inicioHoy)
+  inicio7Dias.setDate(inicio7Dias.getDate() - 6)
+  const inicio1Mes = new Date(inicioHoy)
+  inicio1Mes.setDate(inicio1Mes.getDate() - 29)
+
+  const entregasFiltradas = entregasHistorial.filter((p) => {
+    const fecha = new Date(p.creado_en)
+    if (periodoGanancias === 'hoy') return fecha >= inicioHoy
+    if (periodoGanancias === 'ayer') return fecha >= inicioAyer && fecha < inicioHoy
+    if (periodoGanancias === '7dias') return fecha >= inicio7Dias
+    return fecha >= inicio1Mes
+  })
+
+  const etiquetaPeriodo =
+    periodoGanancias === 'hoy'
+      ? 'de hoy'
+      : periodoGanancias === 'ayer'
+        ? 'de ayer'
+        : periodoGanancias === '7dias'
+          ? 'últimos 7 días'
+          : 'último mes'
+
+  const totalGanadoPeriodo = entregasFiltradas.reduce((acc, p) => acc + Number(p.costo_domicilio || 0), 0)
+  const entregasEfectivoPeriodo = entregasFiltradas.filter((p) => p.metodo_pago?.startsWith('efectivo_total')).length
+  const entregasDigitalPeriodo = entregasFiltradas.length - entregasEfectivoPeriodo
 
   const acuerdoConfirmado = Boolean(
     pedidoActivo &&
@@ -856,9 +1104,25 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       })
     : null
 
+  const itemsPedidoActivo = Array.isArray(pedidoActivo?.items) ? pedidoActivo.items : []
+
   const totalCobrarActivo = pedidoActivo
     ? Number(pedidoActivo.total_productos || 0) + Number(pedidoActivo.costo_domicilio || 0)
     : 0
+
+  const contextoMascota = pedidoActivo
+    ? !pedidoActivo.ok_tienda
+      ? 'esperando_tienda'
+      : !acuerdoConfirmado
+        ? 'negociando'
+        : pedidoActivo.estado === 'comprando'
+          ? 'comprando'
+          : 'en_camino'
+    : !disponible
+      ? 'offline'
+      : pedidosLibres.length > 0
+        ? 'pedidos_libres'
+        : 'en_turno_libre'
 
   return (
     <div style={st.container}>
@@ -1214,19 +1478,39 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           </button>
         </div>
 
-        {/* RESUMEN DE GANANCIAS DEL DÍA */}
+        {/* MASCOTA VIRTUAL DEL REPARTIDOR */}
+        <MascotaRepartidor
+          contexto={contextoMascota}
+          nombreRepartidor={perfil.nombres}
+          libresCount={pedidosLibres.length}
+        />
+
+        {/* RESUMEN DE GANANCIAS (HOY / AYER / 7 DÍAS / 1 MES) */}
         <div style={st.gananciasBox}>
+          <div style={st.periodosRow}>
+            {PERIODOS_GANANCIAS.map((per) => (
+              <button
+                key={per.id}
+                type="button"
+                onClick={() => setPeriodoGanancias(per.id)}
+                style={periodoGanancias === per.id ? st.periodoBtnOn : st.periodoBtnOff}
+              >
+                {per.label}
+              </button>
+            ))}
+          </div>
+
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '12px', fontWeight: '800', color: '#14532d', display: 'flex', alignItems: 'center', gap: '5px' }}>
-              <Wallet size={15} color="#16a34a" /> Ganancias de hoy ({entregasHoy.length} {entregasHoy.length === 1 ? 'entrega' : 'entregas'})
+              <Wallet size={15} color="#16a34a" /> Ganancias {etiquetaPeriodo} ({entregasFiltradas.length} {entregasFiltradas.length === 1 ? 'entrega' : 'entregas'})
             </span>
             <strong style={{ fontSize: '17px', fontWeight: '900', color: '#15803d' }}>
-              ${totalGanadoHoy.toLocaleString('es-CO')}
+              ${totalGanadoPeriodo.toLocaleString('es-CO')}
             </strong>
           </div>
           <div style={{ display: 'flex', gap: '10px', marginTop: '6px', fontSize: '11.5px', color: '#166534', fontWeight: '700' }}>
-            <span>💵 Efectivo: {entregasEfectivoHoy}</span>
-            <span>📱 Transferencia: {entregasDigitalHoy}</span>
+            <span>💵 Efectivo: {entregasEfectivoPeriodo}</span>
+            <span>📱 Transferencia: {entregasDigitalPeriodo}</span>
           </div>
         </div>
 
@@ -1320,7 +1604,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   💵 Domicilio: ${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}
                 </span>
                 <span style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>
-                  {pedidoActivo.metodo_pago === 'efectivo_total' ? 'Efectivo' : pedidoActivo.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'}
+                  {pedidoActivo.metodo_pago?.startsWith('efectivo_total') ? 'Efectivo' : pedidoActivo.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'}
                 </span>
               </div>
 
@@ -1458,7 +1742,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
                 <div style={{ backgroundColor: '#ffffff', padding: '10px', borderRadius: '12px', fontSize: '13px', border: '1.5px solid #fed7aa' }}>
                   <strong style={{ color: '#0f172a' }}>Lista de productos:</strong>
-                  {(pedidoActivo.items || []).map((it, idx) => (
+                  {itemsPedidoActivo.map((it, idx) => (
                     <div key={idx} style={{ color: '#334155', marginTop: '3px' }}>• {it.cantidad}x {it.nombre} (${(it.precio * it.cantidad).toLocaleString('es-CO')})</div>
                   ))}
                 </div>
@@ -1541,7 +1825,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
             const estado = misSolicitudes[t.id]
             const resTienda = todasResenas.filter((r) => r.tienda_id === t.id && r.estrellas_tienda)
             const promTienda = resTienda.length > 0
-              ? (resTienda.reduce((a, b) => a + Number(r.estrellas_tienda), 0) / resTienda.length).toFixed(1)
+              ? (resTienda.reduce((a, b) => a + Number(b.estrellas_tienda), 0) / resTienda.length).toFixed(1)
               : null
 
             return (
@@ -1597,6 +1881,9 @@ const st = {
   gpsOkPill: { backgroundColor: '#dcfce7', color: '#15803d', padding: '3px 8px', borderRadius: '20px', fontSize: '10.5px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #86efac' },
   gpsWarnPill: { backgroundColor: '#fef3c7', color: '#b45309', padding: '3px 8px', borderRadius: '20px', fontSize: '10.5px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fcd34d' },
   gananciasBox: { backgroundColor: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '16px', padding: '11px 13px', marginBottom: '14px' },
+  periodosRow: { display: 'flex', gap: '5px', marginBottom: '9px' },
+  periodoBtnOn: { flex: 1, padding: '5px 6px', borderRadius: '9px', border: '1.5px solid #16a34a', backgroundColor: '#16a34a', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
+  periodoBtnOff: { flex: 1, padding: '5px 6px', borderRadius: '9px', border: '1px solid #bbf7d0', backgroundColor: '#ffffff', color: '#166534', fontSize: '11px', fontWeight: '700', cursor: 'pointer' },
 
   btnMiniReputacion: { backgroundColor: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', padding: '2px 7px', borderRadius: '8px', fontSize: '10.5px', fontWeight: '800', cursor: 'pointer' },
   btnCloseMini: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },

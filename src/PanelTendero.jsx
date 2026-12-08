@@ -32,6 +32,207 @@ const MOTIVOS_CANCELACION_TENDERO = [
 
 const OPCIONES_PREP_MIN = [5, 10, 15, 20]
 
+const CONSEJOS_TENDERO_GENERALES = [
+  'Un saludo cordial en el chat hace que el vecino siempre vuelva a tu tienda 💛',
+  'Trata a tus repartidores como aliados: un buen equipo hace crecer tus ventas 🛵',
+  'Revisar dos veces la bolsa antes de entregar evita reclamos y gana 5 estrellas ⭐',
+  'Avisa rápido en el chat si un producto se agotó y ofrece un reemplazo amable 🏪',
+  '¡Miau! Tócame para ver otro consejo de atención al vecino y repartidores 🐱'
+]
+
+function MascotaTendero({ contexto, nombreTienda, pedidosCount, solicitudesCount }) {
+  const [indiceTip, setIndiceTip] = useState(0)
+  const [minimizado, setMinimizado] = useState(false)
+  const [animando, setAnimando] = useState(false)
+
+  const mensajesContextuales = {
+    cerrada: `¡Miau! 🔴 "${nombreTienda}" está cerrada. Ábrela cuando estés listo para atender a tus vecinos.`,
+    pedidos_activos: `🛒 Tienes ${pedidosCount} pedido(s) activo(s). Define el tiempo de preparación y coordina con amabilidad en el chat.`,
+    sin_pedidos: `🏪 Todo tranquilo en "${nombreTienda}". Mantén tu catálogo al día para recibir pedidos del barrio.`,
+    solicitudes_rep: `🛵 ¡Tienes ${solicitudesCount} repartidor(es) queriendo trabajar contigo! Revísalos con respeto y arma tu equipo.`,
+    productos: '📦 Un catálogo con fotos claras y precios justos enamorará a tus clientes vecinos.',
+    ventas: '📊 ¡Excelente trabajo! Cada venta bien atendida construye la reputación de tu negocio.',
+    repartidores: '🤝 Cuidar y respetar a tus domiciliarios garantiza entregas rápidas y vecinos felices.',
+    resenas: '⭐ Las opiniones de tus vecinos son oro: agradece las buenas y aprende de cada sugerencia.',
+    ajustes: '📱 Mantén al día tu Nequi, Daviplata y foto de fachada para dar confianza a tus clientes.'
+  }
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setIndiceTip((prev) => (prev + 1) % CONSEJOS_TENDERO_GENERALES.length)
+    }, 14000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const tocarMascota = () => {
+    setMinimizado(false)
+    setAnimando(true)
+    setIndiceTip((prev) => (prev + 1) % CONSEJOS_TENDERO_GENERALES.length)
+    setTimeout(() => setAnimando(false), 350)
+  }
+
+  const mensajeMostrar =
+    indiceTip === 0 && mensajesContextuales[contexto]
+      ? mensajesContextuales[contexto]
+      : CONSEJOS_TENDERO_GENERALES[indiceTip]
+
+  return (
+    <div style={stMascota.wrap}>
+      <button
+        type="button"
+        onClick={tocarMascota}
+        title="Toca a Don Bigotes para otro consejo"
+        style={{
+          ...stMascota.avatarBtn,
+          transform: animando ? 'scale(1.12) rotate(6deg)' : 'scale(1) rotate(0deg)'
+        }}
+      >
+        {/* Gatito tendero con corbatín */}
+        <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          {/* Orejas */}
+          <path d="M14 25L10 8L26 16Z" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M50 25L54 8L38 16Z" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M15 21L13 12L22 16Z" fill="#fed7aa" />
+          <path d="M49 21L51 12L42 16Z" fill="#fed7aa" />
+          {/* Cabeza */}
+          <ellipse cx="32" cy="34" rx="22" ry="18" fill="#fb923c" stroke="#7c2d12" strokeWidth="2.5" />
+          {/* Visera de tendero */}
+          <path d="M16 22C21 17 43 17 48 22L45 25C40 22 24 22 19 25Z" fill="#18181b" />
+          <rect x="24" y="18" width="16" height="4" rx="2" fill="#f59e0b" />
+          {/* Ojos */}
+          <circle cx="24" cy="33" r="3.1" fill="#0f172a" />
+          <circle cx="40" cy="33" r="3.1" fill="#0f172a" />
+          <circle cx="25" cy="31.8" r="1.1" fill="#ffffff" />
+          <circle cx="41" cy="31.8" r="1.1" fill="#ffffff" />
+          {/* Mejillas */}
+          <ellipse cx="18" cy="38" rx="3" ry="1.7" fill="#fda4af" opacity="0.85" />
+          <ellipse cx="46" cy="38" rx="3" ry="1.7" fill="#fda4af" opacity="0.85" />
+          {/* Nariz y sonrisa */}
+          <path d="M30 38H34L32 40.5Z" fill="#be123c" />
+          <path d="M27 42C28.5 44 30.8 44 32 41.5C33.2 44 35.5 44 37 42" stroke="#7c2d12" strokeWidth="2.2" strokeLinecap="round" />
+          {/* Bigotes */}
+          <path d="M12 36H18M11 40H18M46 36H52M46 40H53" stroke="#7c2d12" strokeWidth="1.8" strokeLinecap="round" />
+          {/* Corbatín de tendero */}
+          <path d="M25 53L32 56L25 59V53Z" fill="#16a34a" stroke="#14532d" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M39 53L32 56L39 59V53Z" fill="#16a34a" stroke="#14532d" strokeWidth="1.5" strokeLinejoin="round" />
+          <circle cx="32" cy="56" r="2.2" fill="#fbbf24" />
+        </svg>
+        <span style={stMascota.nombreTag}>Tendero</span>
+      </button>
+
+      {!minimizado ? (
+        <div style={stMascota.bubble}>
+          <div style={{ flex: 1 }}>
+            <div style={stMascota.bubbleHeader}>
+              <span>🏪 Consejo de Don Bigotes</span>
+              <button
+                type="button"
+                onClick={() => setMinimizado(true)}
+                style={stMascota.minBtn}
+                title="Ocultar globo"
+              >
+                —
+              </button>
+            </div>
+            <p style={stMascota.bubbleText}>{mensajeMostrar}</p>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={tocarMascota} style={stMascota.pillExpand}>
+          💬 Consejo de Don Bigotes
+        </button>
+      )}
+    </div>
+  )
+}
+
+const stMascota = {
+  wrap: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    marginBottom: '12px',
+    backgroundColor: '#fffaf5',
+    padding: '8px 10px',
+    borderRadius: '18px',
+    border: '1.5px solid #fed7aa'
+  },
+  avatarBtn: {
+    position: 'relative',
+    width: '52px',
+    height: '52px',
+    borderRadius: '16px',
+    border: '2px solid #ea580c',
+    backgroundColor: '#ffedd5',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    flexShrink: 0,
+    transition: 'transform 0.25s ease',
+    padding: 0,
+    boxShadow: '0 4px 10px rgba(234, 88, 12, 0.2)'
+  },
+  nombreTag: {
+    position: 'absolute',
+    bottom: '-6px',
+    backgroundColor: '#18181b',
+    color: '#fbbf24',
+    fontSize: '8.5px',
+    fontWeight: '900',
+    padding: '1px 6px',
+    borderRadius: '999px',
+    letterSpacing: '0.3px'
+  },
+  bubble: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    border: '1px solid #fde68a',
+    borderRadius: '14px',
+    padding: '7px 10px',
+    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
+  },
+  bubbleHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    fontSize: '10px',
+    fontWeight: '800',
+    color: '#c2410c',
+    marginBottom: '2px'
+  },
+  bubbleText: {
+    margin: 0,
+    fontSize: '12px',
+    fontWeight: '600',
+    color: '#334155',
+    lineHeight: '1.35'
+  },
+  minBtn: {
+    border: 'none',
+    backgroundColor: '#ffedd5',
+    color: '#9a3412',
+    borderRadius: '6px',
+    width: '18px',
+    height: '18px',
+    fontSize: '11px',
+    fontWeight: '900',
+    cursor: 'pointer',
+    lineHeight: '1',
+    padding: 0
+  },
+  pillExpand: {
+    border: '1px dashed #fb923c',
+    backgroundColor: '#ffffff',
+    color: '#c2410c',
+    borderRadius: '12px',
+    padding: '7px 11px',
+    fontSize: '11.5px',
+    fontWeight: '800',
+    cursor: 'pointer'
+  }
+}
+
 function verificarBloqueoDireccion(fechaUltimoCambio) {
   if (!fechaUltimoCambio) {
     return { bloqueado: false, diasRestantes: 0, fechaDisponible: null }
@@ -592,6 +793,49 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     }
   }
 
+  // Helper seguro para insertar o actualizar reseña sin error 409 (Conflict)
+  const guardarResenaPedido = async (pedidoObj, camposActualizar) => {
+    const { data: existente, error: errBusca } = await supabase
+      .from('resenas')
+      .select('id, estrellas_cliente, estrellas_repartidor, comentario_cliente')
+      .eq('pedido_id', pedidoObj.id)
+      .maybeSingle()
+
+    if (errBusca) throw errBusca
+
+    if (existente) {
+      const { error: errUpd } = await supabase
+        .from('resenas')
+        .update(camposActualizar)
+        .eq('id', existente.id)
+
+      if (errUpd) throw errUpd
+    } else {
+      const { error: errIns } = await supabase
+        .from('resenas')
+        .insert([{
+          pedido_id: pedidoObj.id,
+          tienda_id: tiendaActiva.id,
+          cliente_id: pedidoObj.cliente_id,
+          repartidor_id: pedidoObj.repartidor_id || null,
+          ...camposActualizar
+        }])
+
+      // Si otro usuario insertó exactamente al mismo milisegundo (23505 / 409), actualiza esa fila
+      if (errIns) {
+        if (errIns.code === '23505' || errIns.message?.includes('duplicate') || errIns.status === 409) {
+          const { error: errRetry } = await supabase
+            .from('resenas')
+            .update(camposActualizar)
+            .eq('pedido_id', pedidoObj.id)
+          if (errRetry) throw errRetry
+        } else {
+          throw errIns
+        }
+      }
+    }
+  }
+
   // Paso 1 obligatorio al entregar: calificar al cliente/vecino (1 a 5 estrellas obligatorias)
   const avanzarCalifClienteObligatoria = async (e) => {
     e.preventDefault()
@@ -604,27 +848,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     setEnviandoCalif(true)
 
     try {
-      const existente = todasResenas.find((r) => r.pedido_id === pedidoPorCalificar.id)
-      if (existente) {
-        await supabase
-          .from('resenas')
-          .update({
-            estrellas_cliente: estrellasCliente,
-            comentario_cliente: comentarioCalif.trim() || null
-          })
-          .eq('id', existente.id)
-      } else {
-        await supabase
-          .from('resenas')
-          .insert([{
-            pedido_id: pedidoPorCalificar.id,
-            tienda_id: tiendaActiva.id,
-            cliente_id: pedidoPorCalificar.cliente_id,
-            repartidor_id: pedidoPorCalificar.repartidor_id || null,
-            estrellas_cliente: estrellasCliente,
-            comentario_cliente: comentarioCalif.trim() || null
-          }])
-      }
+      await guardarResenaPedido(pedidoPorCalificar, {
+        estrellas_cliente: estrellasCliente,
+        comentario_cliente: comentarioCalif.trim() || null
+      })
 
       if (pedidoPorCalificar.repartidor_id) {
         setPasoCalif('domicilio')
@@ -635,7 +862,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         mostrarToast('⭐ Calificación del vecino guardada')
       }
     } catch (err) {
-      setErrorCalif('Error al guardar calificación: ' + err.message)
+      setErrorCalif('Error al guardar calificación: ' + (err.message || 'Intenta de nuevo'))
     } finally {
       setEnviandoCalif(false)
     }
@@ -653,36 +880,24 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     setEnviandoCalif(true)
 
     try {
-      const existente = todasResenas.find((r) => r.pedido_id === pedidoPorCalificar.id)
-      if (existente) {
-        await supabase
-          .from('resenas')
-          .update({
-            estrellas_cliente: estrellasCliente > 0 ? estrellasCliente : existente.estrellas_cliente,
-            estrellas_repartidor: estrellasDomicilio,
-            comentario_cliente: comentarioCalif.trim() || existente.comentario_cliente || null
-          })
-          .eq('id', existente.id)
-      } else {
-        await supabase
-          .from('resenas')
-          .insert([{
-            pedido_id: pedidoPorCalificar.id,
-            tienda_id: tiendaActiva.id,
-            cliente_id: pedidoPorCalificar.cliente_id,
-            repartidor_id: pedidoPorCalificar.repartidor_id,
-            estrellas_cliente: estrellasCliente > 0 ? estrellasCliente : 5,
-            estrellas_repartidor: estrellasDomicilio,
-            comentario_cliente: comentarioCalif.trim() || null
-          }])
+      const payloadPaso2 = {
+        estrellas_repartidor: estrellasDomicilio
       }
+      if (estrellasCliente > 0) {
+        payloadPaso2.estrellas_cliente = estrellasCliente
+      }
+      if (comentarioCalif.trim()) {
+        payloadPaso2.comentario_cliente = comentarioCalif.trim()
+      }
+
+      await guardarResenaPedido(pedidoPorCalificar, payloadPaso2)
 
       setPedidoPorCalificar(null)
       setComentarioCalif('')
       await cargarResenas(tiendaActiva.id)
       mostrarToast('⭐ Calificaciones de vecino y domicilio guardadas')
     } catch (err) {
-      setErrorCalif('Error al guardar calificación del domicilio: ' + err.message)
+      setErrorCalif('Error al guardar calificación del domicilio: ' + (err.message || 'Intenta de nuevo'))
     } finally {
       setEnviandoCalif(false)
     }
@@ -1192,6 +1407,14 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     ajustes: 'Configuración de Tienda'
   }
 
+  const contextoMascota = !abierta
+    ? 'cerrada'
+    : solicitudesPendientes.length > 0 && pestana === 'pedidos'
+      ? 'solicitudes_rep'
+      : pestana === 'pedidos'
+        ? (pedidosActivos.length > 0 ? 'pedidos_activos' : 'sin_pedidos')
+        : pestana
+
   return (
     <div style={st.container}>
       {toastAviso && (
@@ -1409,6 +1632,14 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             )}
           </div>
         </div>
+
+        {/* MASCOTA VIRTUAL DEL TENDERO */}
+        <MascotaTendero
+          contexto={contextoMascota}
+          nombreTienda={tiendaActiva.nombre_tienda}
+          pedidosCount={pedidosActivos.length}
+          solicitudesCount={solicitudesPendientes.length}
+        />
 
         {/* ALERTA DIRECTA SI HAY REPARTIDOR PENDIENTE DE APROBAR */}
         {solicitudesPendientes.length > 0 && pestana !== 'repartidores' && (
@@ -2465,7 +2696,7 @@ const st = {
   storeChipsScroll: { display: 'flex', gap: '6px', overflowX: 'auto', scrollbarWidth: 'none', marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid #ffedd5' },
   storeChip: { whiteSpace: 'nowrap', padding: '5px 10px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fffaf5', color: '#7c2d12', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' },
   storeChipActive: { whiteSpace: 'nowrap', padding: '5px 10px', borderRadius: '11px', border: '1.5px solid #18181b', backgroundColor: '#18181b', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '14px' },
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' },
   badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 11px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', border: '1px solid #fed7aa' },
   starPillBtn: { backgroundColor: '#fef3c7', color: '#92400e', padding: '3px 8px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fde68a', cursor: 'pointer', flexShrink: 0 },
   btnAbierta: { backgroundColor: '#dcfce7', color: '#15803d', border: '1.5px solid #16a34a', padding: '7px 11px', borderRadius: '14px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' },
