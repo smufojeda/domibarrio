@@ -40,7 +40,7 @@ const CONSEJOS_REPARTIDOR_GENERALES = [
 ]
 
 /**
-- Comprime fotos de evidencia en cliente antes de subirlas para ahorrar datos y tiempo en ruta
+ * Comprime fotos de evidencia en cliente antes de subirlas para ahorrar datos y tiempo en ruta
  */
 async function comprimirImagenEvidencia(archivo, maxAncho = 850, calidad = 0.78) {
   if (!archivo || !archivo.type?.startsWith('image/')) return archivo
@@ -384,9 +384,10 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     activo: true
   })
 
-  const latActual = coordsGps?.lat ?? perfil.latitud
-  const lonActual = coordsGps?.lon ?? perfil.longitud
-  const gpsListo = estadoGps === 'activo'
+  const [coordsLiveWatch, setCoordsLiveWatch] = useState(null)
+  const latActual = coordsLiveWatch?.lat ?? coordsGps?.lat ?? perfil.latitud
+  const lonActual = coordsLiveWatch?.lon ?? coordsGps?.lon ?? perfil.longitud
+  const gpsListo = estadoGps === 'activo' || Boolean(coordsLiveWatch)
 
   const [disponible, setDisponible] = useState(Boolean(perfil.disponible))
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
@@ -439,6 +440,77 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const prevEstadoRef = useRef(null)
   const prevPedidoIdRef = useRef(null)
   const prevLibresCountRef = useRef(0)
+  const ultimoEnvioGpsRef = useRef({ ts: 0, lat: null, lon: null })
+
+  function mostrarToast(texto) {
+    setToastAviso(texto)
+    setTimeout(() => setToastAviso(null), 4000)
+  }
+
+  // Rastreador GPS continuo de alta precisión que actualiza Supabase en tiempo real al moverse
+  useEffect(() => {
+    if (!perfil?.id || typeof navigator === 'undefined' || !('geolocation' in navigator)) return
+
+    const sincronizarCoordenadaDb = async (latRaw, lonRaw) => {
+      const lat = Number(latRaw)
+      const lon = Number(lonRaw)
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0)) return
+
+      setCoordsLiveWatch({ lat, lon })
+
+      const ahora = Date.now()
+      const prev = ultimoEnvioGpsRef.current
+      const cambioReal = prev.lat !== lat || prev.lon !== lon
+
+      if (!cambioReal || ahora - prev.ts < 2500) return
+      ultimoEnvioGpsRef.current = { ts: ahora, lat, lon }
+
+      const { error } = await supabase
+        .from('perfiles')
+        .update({ latitud: lat, longitud: lon })
+        .eq('id', perfil.id)
+
+      if (error) {
+        mostrarToast(`⚠️ Error guardando GPS: ${error.message}`)
+      }
+    }
+
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        sincronizarCoordenadaDb(pos.coords.latitude, pos.coords.longitude)
+      },
+      () => {},
+      {
+        enableHighAccuracy: true,
+        maximumAge: 2000,
+        timeout: 12000
+      }
+    )
+
+    return () => {
+      navigator.geolocation.clearWatch(watchId)
+    }
+  }, [perfil?.id])
+
+  // Respaldo: si useGpsObligatorio entrega coords nuevas, también asegurar sincronización en DB
+  useEffect(() => {
+    const lat = Number(coordsGps?.lat)
+    const lon = Number(coordsGps?.lon)
+    if (!perfil?.id || !Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0)) return
+
+    const ahora = Date.now()
+    const prev = ultimoEnvioGpsRef.current
+    if ((prev.lat === lat && prev.lon === lon) || ahora - prev.ts < 2500) return
+
+    ultimoEnvioGpsRef.current = { ts: ahora, lat, lon }
+    supabase
+      .from('perfiles')
+      .update({ latitud: lat, longitud: lon })
+      .eq('id', perfil.id)
+      .then(({ error }) => {
+        if (error) mostrarToast(`⚠️ Error guardando GPS: ${error.message}`)
+      })
+  }, [coordsGps?.lat, coordsGps?.lon, perfil?.id])
 
   // Limpieza de memoria para preview de foto de evidencia
   useEffect(() => {
@@ -542,10 +614,10 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
   // Recalcular tiendas cercanas en vivo cuando se actualiza el GPS
   useEffect(() => {
-    if (coordsGps?.lat && coordsGps?.lon) {
+    if (latActual && lonActual) {
       cargarTiendasYSolicitudes()
     }
-  }, [coordsGps?.lat, coordsGps?.lon])
+  }, [latActual, lonActual])
 
   // Alertas instantáneas cuando entra asignación de tienda o contraoferta del cliente
   useEffect(() => {
@@ -578,11 +650,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     }
     prevEstadoRef.current = firmaActual
   }, [pedidoActivo])
-
-  function mostrarToast(texto) {
-    setToastAviso(texto)
-    setTimeout(() => setToastAviso(null), 4000)
-  }
 
   const abrirHistorialChatsRep = async (pedidoEspecifico = null) => {
     empujarHistorialRep('historial_chats')
@@ -1301,7 +1368,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         : 'en_turno_libre'
 
   const mostrarAvisoGpsSoloError =
-    estadoGps === 'denegado' || estadoGps === 'error' || estadoGps === 'no_soportado'
+    !coordsLiveWatch && (estadoGps === 'denegado' || estadoGps === 'error' || estadoGps === 'no_soportado')
 
   return (
     <div style={st.container}>
