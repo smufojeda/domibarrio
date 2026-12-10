@@ -4,7 +4,7 @@ import {
   Store, Bike, ShoppingBag, MapPin, Camera, Image as ImageIcon, LogIn, UserPlus,
   CheckCircle, Sparkles, Home, X, Save, Package, KeyRound, Mail,
   ArrowLeft, ArrowRight, Volume2, VolumeX, RefreshCw, ShieldCheck, Navigation, ChevronRight,
-  Menu, Lock
+  Menu, Lock, Eye, EyeOff, Zap, Clock, Star, Flame
 } from 'lucide-react'
 import PanelCliente from './PanelCliente'
 import PanelTendero from './PanelTendero'
@@ -227,7 +227,7 @@ function SelectorFotoFachada({ etiqueta, archivo, urlActual = '', onSeleccionar,
   return (
     <div style={styles.fileBox}>
       <label style={styles.label}>
-        <Camera size={16} color="#ea580c" /> {etiqueta}
+        <Camera size={16} color="#ff441f" /> {etiqueta}
       </label>
 
       <input
@@ -272,8 +272,8 @@ function SelectorFotoFachada({ etiqueta, archivo, urlActual = '', onSeleccionar,
               width: '100%',
               height: '120px',
               objectFit: 'cover',
-              borderRadius: '12px',
-              border: '1.5px solid #fdba74',
+              borderRadius: '14px',
+              border: '1.5px solid #fed7aa',
               display: 'block'
             }}
           />
@@ -303,11 +303,11 @@ const BANCO_CONSEJOS_AUTH = {
   login: [
     '👋 ¡Qué alegría verte de nuevo! Ingresa tu correo y clave para conectarte con tu barrio al instante.',
     '⚡ Al iniciar sesión sincronizamos tu GPS en tiempo real sin alterar la dirección oficial de tu casa.',
-    '🔄 Recuerda que dentro de la app puedes alternar arriba entre Pedir, Repartir o manejar tu Tienda.'
+    '🔄 Dentro de la app puedes alternar arriba entre Pedir, Repartir o manejar tu Tienda.'
   ],
   paso1_cliente: [
     '🛒 Como Vecino exploras tiendas a menos de 2 km, armas tu carrito y recibes en minutos.',
-    '💬 Negocia el valor del domicilio directamente con repartidores verificados de tu propio sector.',
+    '💬 Negocia el valor del domicilio directamente con repartidores verificados de tu sector.',
     '📸 Subir una foto de tu fachada ayuda a que el repartidor identifique tu casa sin demoras.'
   ],
   paso1_repartidor: [
@@ -316,14 +316,14 @@ const BANCO_CONSEJOS_AUTH = {
     '📍 Tu GPS en tiempo real te da prioridad en las tiendas más cercanas a tu ubicación.'
   ],
   paso1_tendero: [
-    '🏪 Como Tendero tu negocio sale destacado en primer lugar como "Nueva Tienda" por 24 horas.',
-    '📦 Publica tu catálogo con fotos y precios en segundos; los vecinos de 2 km te verán de inmediato.',
-    '🤝 Coordina entregas con repartidores aliados de confianza en el chat integrado de cada pedido.'
+    '🏪 Como Tendero tu negocio sale destacado de primero como "Nueva Tienda" por 24 horas.',
+    '📦 Publica tu catálogo con fotos y precios en segundos; los vecinos de 2 km te verán al instante.',
+    '🤝 Coordina entregas con repartidores aliados de confianza en el chat de cada pedido.'
   ],
   paso2: [
     '📍 Capturamos tu ubicación GPS exacta para fijar tu casa o tienda oficial en el mapa.',
-    '📷 Puedes tomar una foto instantánea de tu fachada o elegir una de tu galería para facilitar las entregas.',
-    '🛡️ Tus datos están protegidos y te permiten usar los 3 modos de DomiBarrio con una sola cuenta.'
+    '📷 Puedes tomar una foto instantánea de tu fachada o elegir una de tu galería.',
+    '🛡️ Una sola cuenta te da acceso a los 3 modos de DomiBarrio.'
   ],
   recuperacion: [
     '🔐 Crea una clave nueva de al menos 6 caracteres combinando letras y números.',
@@ -368,7 +368,7 @@ function MascotaAuth({ contexto, sonidoActivo }) {
           transform: animando ? 'scale(1.1) rotate(-5deg)' : 'scale(1) rotate(0deg)'
         }}
       >
-        <svg width="52" height="52" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg width="46" height="46" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <radialGradient id="capiPelajeBase" cx="42%" cy="35%" r="65%">
               <stop offset="0%" stopColor="#d98a3c" />
@@ -381,8 +381,8 @@ function MascotaAuth({ contexto, sonidoActivo }) {
               <stop offset="100%" stopColor="#94521c" />
             </radialGradient>
             <linearGradient id="capiGorraGrad" x1="16" y1="10" x2="64" y2="28" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#fb923c" />
-              <stop offset="50%" stopColor="#f97316" />
+              <stop offset="0%" stopColor="#ff6b35" />
+              <stop offset="50%" stopColor="#ff441f" />
               <stop offset="100%" stopColor="#c2410c" />
             </linearGradient>
             <linearGradient id="capiViseraGrad" x1="14" y1="24" x2="66" y2="30" gradientUnits="userSpaceOnUse">
@@ -392,7 +392,7 @@ function MascotaAuth({ contexto, sonidoActivo }) {
           </defs>
 
           <ellipse cx="40" cy="73" rx="22" ry="4.5" fill="rgba(124, 45, 18, 0.22)" />
-          <path d="M22 61L40 71L58 61L52 55H28L22 61Z" fill="#ea580c" stroke="#5c2109" strokeWidth="2.2" strokeLinejoin="round" />
+          <path d="M22 61L40 71L58 61L52 55H28L22 61Z" fill="#ff441f" stroke="#5c2109" strokeWidth="2.2" strokeLinejoin="round" />
           <path d="M33 60L40 67L47 60" stroke="#fed7aa" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
 
           <g>
@@ -413,7 +413,7 @@ function MascotaAuth({ contexto, sonidoActivo }) {
           <path d="M18 25C18 14.5 27.5 10 40 10C52.5 10 62 14.5 62 25H18Z" fill="url(#capiGorraGrad)" stroke="#5c2109" strokeWidth="2.3" />
           <path d="M31 11.5C30 16 29.5 20 29.5 25M49 11.5C50 16 50.5 20 50.5 25" stroke="#9a3412" strokeWidth="1.4" />
           <circle cx="40" cy="17.5" r="4.3" fill="#ffffff" stroke="#7c2d12" strokeWidth="1.4" />
-          <circle cx="40" cy="17.5" r="2" fill="#f97316" />
+          <circle cx="40" cy="17.5" r="2" fill="#ff441f" />
           <path d="M15 24.5H65L60.5 29.2H19.5L15 24.5Z" fill="url(#capiViseraGrad)" stroke="#5c2109" strokeWidth="1.9" strokeLinejoin="round" />
 
           <ellipse cx="28.5" cy="37.5" rx="3.3" ry="3.7" fill="#0f172a" />
@@ -432,7 +432,7 @@ function MascotaAuth({ contexto, sonidoActivo }) {
           <path d="M40 47.5V51.2" stroke="#451a03" strokeWidth="1.8" strokeLinecap="round" />
           <path d="M34.5 51.5C36.5 53.8 43.5 53.8 45.5 51.5" stroke="#451a03" strokeWidth="2" strokeLinecap="round" />
         </svg>
-        <span style={stMascotaAuth.nombreTag}>CapiBarrio</span>
+        <span style={stMascotaAuth.nombreTag}>Capi</span>
       </button>
 
       {!minimizado ? (
@@ -440,7 +440,7 @@ function MascotaAuth({ contexto, sonidoActivo }) {
           <div style={{ flex: 1 }}>
             <div style={stMascotaAuth.bubbleHeader}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Sparkles size={11} color="#ea580c" /> Asistente CapiBarrio
+                <Sparkles size={11} color="#ff441f" /> Guía rápida
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <button
@@ -449,7 +449,7 @@ function MascotaAuth({ contexto, sonidoActivo }) {
                   style={stMascotaAuth.nextTipBtn}
                   title="Siguiente consejo"
                 >
-                  Tip {indiceTip + 1}/{listaTips.length} <ChevronRight size={11} />
+                  {indiceTip + 1}/{listaTips.length} <ChevronRight size={11} />
                 </button>
                 <button
                   type="button"
@@ -469,7 +469,7 @@ function MascotaAuth({ contexto, sonidoActivo }) {
         </div>
       ) : (
         <button type="button" onClick={siguienteTip} style={stMascotaAuth.pillExpand}>
-          💬 Ver consejos de CapiBarrio ({listaTips.length})
+          💬 Ver tip de CapiBarrio ({indiceTip + 1}/{listaTips.length})
         </button>
       )}
     </div>
@@ -482,18 +482,17 @@ const stMascotaAuth = {
     alignItems: 'center',
     gap: '10px',
     marginBottom: '14px',
-    background: 'linear-gradient(135deg, #fffaf5 0%, #fff7ed 100%)',
-    padding: '9px 11px',
+    backgroundColor: '#fff7f5',
+    padding: '8px 10px',
     borderRadius: '18px',
-    border: '1.5px solid #fed7aa',
-    boxShadow: '0 4px 12px rgba(249, 115, 22, 0.08)'
+    border: '1px solid #ffe4de'
   },
   avatarBtn: {
     position: 'relative',
-    width: '58px',
-    height: '58px',
-    borderRadius: '18px',
-    border: '2px solid #f97316',
+    width: '50px',
+    height: '50px',
+    borderRadius: '16px',
+    border: '2px solid #ff441f',
     background: 'radial-gradient(circle at 30% 30%, #ffffff 0%, #ffedd5 100%)',
     display: 'flex',
     alignItems: 'center',
@@ -502,27 +501,25 @@ const stMascotaAuth = {
     flexShrink: 0,
     transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
     padding: 0,
-    boxShadow: '0 6px 14px rgba(249, 115, 22, 0.24)'
+    boxShadow: '0 4px 12px rgba(255, 68, 31, 0.2)'
   },
   nombreTag: {
     position: 'absolute',
-    bottom: '-6px',
-    backgroundColor: '#18181b',
-    color: '#fbbf24',
-    fontSize: '8.5px',
+    bottom: '-5px',
+    backgroundColor: '#111827',
+    color: '#fde047',
+    fontSize: '8px',
     fontWeight: '900',
-    padding: '1.5px 6px',
+    padding: '1px 6px',
     borderRadius: '999px',
-    letterSpacing: '0.25px',
-    border: '1px solid #f97316'
+    letterSpacing: '0.2px'
   },
   bubble: {
     flex: 1,
     backgroundColor: '#ffffff',
-    border: '1px solid #fde68a',
-    borderRadius: '14px',
-    padding: '8px 10px',
-    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
+    borderRadius: '13px',
+    padding: '7px 10px',
+    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
   },
   bubbleHeader: {
     display: 'flex',
@@ -530,20 +527,20 @@ const stMascotaAuth = {
     alignItems: 'center',
     fontSize: '10px',
     fontWeight: '800',
-    color: '#c2410c',
-    marginBottom: '3px'
+    color: '#ff441f',
+    marginBottom: '2px'
   },
   bubbleText: {
     margin: 0,
-    fontSize: '12px',
+    fontSize: '11.5px',
     fontWeight: '600',
     color: '#334155',
-    lineHeight: '1.38'
+    lineHeight: '1.36'
   },
   nextTipBtn: {
-    border: '1px solid #fed7aa',
-    backgroundColor: '#fff7ed',
-    color: '#ea580c',
+    border: 'none',
+    backgroundColor: '#fff1ee',
+    color: '#ff441f',
     borderRadius: '6px',
     padding: '1px 5px',
     fontSize: '9.5px',
@@ -567,11 +564,11 @@ const stMascotaAuth = {
     padding: 0
   },
   pillExpand: {
-    border: '1.5px dashed #fb923c',
+    border: '1px dashed #ff8c75',
     backgroundColor: '#ffffff',
-    color: '#c2410c',
+    color: '#ff441f',
     borderRadius: '12px',
-    padding: '8px 12px',
+    padding: '7px 11px',
     fontSize: '11.5px',
     fontWeight: '800',
     cursor: 'pointer',
@@ -584,12 +581,19 @@ const ESTILOS_ANIMACION_BARRIO = `
 html, body {
   overflow-x: hidden;
   max-width: 100%;
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
 }
 button, a, [role="button"] {
   transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 button:active, a:active, [role="button"]:active {
   transform: scale(0.97);
+}
+input:focus {
+  border-color: #ff441f !important;
+  background-color: #ffffff !important;
+  box-shadow: 0 0 0 3.5px rgba(255, 68, 31, 0.14) !important;
 }
 @keyframes subirBurbuja {
   0% { transform: translateY(110vh) scale(0.75) rotate(0deg); opacity: 0; }
@@ -599,14 +603,18 @@ button:active, a:active, [role="button"]:active {
 }
 @keyframes flotarCaja {
   0%, 100% { transform: translateY(0px) rotate(-6deg); }
-  50% { transform: translateY(-14px) rotate(6deg); }
+  50% { transform: translateY(-10px) rotate(6deg); }
+}
+@keyframes flotarEmoji {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-8px) scale(1.06); }
 }
 @keyframes rodarRepartidor {
-  0% { left: 6%; transform: translateY(0px); }
+  0% { left: 4%; transform: translateY(0px); }
   25% { transform: translateY(-3px); }
-  50% { left: 74%; transform: translateY(0px); }
+  50% { left: 72%; transform: translateY(0px); }
   75% { transform: translateY(-3px); }
-  100% { left: 6%; transform: translateY(0px); }
+  100% { left: 4%; transform: translateY(0px); }
 }
 @keyframes pulsarRadar {
   0%, 100% { transform: scale(1); opacity: 1; }
@@ -614,10 +622,10 @@ button:active, a:active, [role="button"]:active {
 }
 @keyframes reboteFlecha {
   0%, 100% { transform: translateX(0px); }
-  50% { transform: translateX(6px); }
+  50% { transform: translateX(5px); }
 }
 @keyframes entrarPaso {
-  0% { opacity: 0; transform: translateY(14px) scale(0.98); }
+  0% { opacity: 0; transform: translateY(12px) scale(0.99); }
   100% { opacity: 1; transform: translateY(0px) scale(1); }
 }
 @keyframes brilloBoton {
@@ -643,12 +651,12 @@ button:active, a:active, [role="button"]:active {
 
 function FondoAnimadoBarrio({ intenso = false }) {
   const burbujas = [
-    { size: 54, left: '6%', dur: '14s', delay: '0s', bg: 'rgba(255,255,255,0.24)' },
-    { size: 32, left: '18%', dur: '11s', delay: '2s', bg: 'rgba(251,191,36,0.26)' },
-    { size: 70, left: '34%', dur: '17s', delay: '4s', bg: 'rgba(255,255,255,0.2)' },
-    { size: 42, left: '52%', dur: '12s', delay: '1s', bg: 'rgba(249,115,22,0.14)' },
-    { size: 64, left: '70%', dur: '16s', delay: '3s', bg: 'rgba(255,255,255,0.22)' },
-    { size: 36, left: '86%', dur: '13s', delay: '5s', bg: 'rgba(251,191,36,0.22)' }
+    { size: 54, left: '6%', dur: '14s', delay: '0s', bg: 'rgba(255,255,255,0.22)' },
+    { size: 32, left: '18%', dur: '11s', delay: '2s', bg: 'rgba(254,240,138,0.24)' },
+    { size: 70, left: '34%', dur: '17s', delay: '4s', bg: 'rgba(255,255,255,0.18)' },
+    { size: 42, left: '52%', dur: '12s', delay: '1s', bg: 'rgba(255,255,255,0.14)' },
+    { size: 64, left: '70%', dur: '16s', delay: '3s', bg: 'rgba(255,255,255,0.2)' },
+    { size: 36, left: '86%', dur: '13s', delay: '5s', bg: 'rgba(254,240,138,0.2)' }
   ]
 
   return (
@@ -666,20 +674,17 @@ function FondoAnimadoBarrio({ intenso = false }) {
             height: `${b.size}px`,
             borderRadius: '50%',
             background: b.bg,
-            border: '1.5px solid rgba(255,255,255,0.4)',
+            border: '1.5px solid rgba(255,255,255,0.35)',
             animation: `subirBurbuja ${b.dur} linear ${b.delay} infinite`
           }}
         />
       ))}
 
-      <div style={{ position: 'absolute', top: '12%', left: '6%', opacity: intenso ? 0.3 : 0.11, animation: 'flotarCaja 4.5s ease-in-out infinite' }}>
-        <Package size={42} color={intenso ? '#ffffff' : '#ea580c'} />
+      <div style={{ position: 'absolute', top: '12%', left: '6%', opacity: intenso ? 0.25 : 0.08, animation: 'flotarCaja 4.5s ease-in-out infinite' }}>
+        <Package size={42} color={intenso ? '#ffffff' : '#ff441f'} />
       </div>
-      <div style={{ position: 'absolute', top: '24%', right: '7%', opacity: intenso ? 0.3 : 0.11, animation: 'flotarCaja 5.2s ease-in-out 1s infinite' }}>
-        <ShoppingBag size={38} color={intenso ? '#ffffff' : '#f97316'} />
-      </div>
-      <div style={{ position: 'absolute', bottom: '16%', left: '8%', opacity: intenso ? 0.28 : 0.1, animation: 'flotarCaja 4.8s ease-in-out 1.8s infinite' }}>
-        <Store size={40} color={intenso ? '#ffffff' : '#ea580c'} />
+      <div style={{ position: 'absolute', top: '24%', right: '7%', opacity: intenso ? 0.25 : 0.08, animation: 'flotarCaja 5.2s ease-in-out 1s infinite' }}>
+        <ShoppingBag size={38} color={intenso ? '#ffffff' : '#ff6b35'} />
       </div>
     </div>
   )
@@ -697,11 +702,11 @@ function CinematicaBienvenida({ info }) {
 
       <div style={styles.cinematicaCard}>
         <div style={styles.cinematicaBadge}>
-          <Sparkles size={14} color="#ea580c" /> {info.esNuevo ? '¡CUENTA CREADA!' : '¡BIENVENIDO DE VUELTA!'}
+          <Sparkles size={14} color="#ff441f" /> {info.esNuevo ? '¡CUENTA CREADA!' : '¡BIENVENIDO DE VUELTA!'}
         </div>
 
         <h2 style={{ margin: '12px 0 4px', fontSize: '26px', fontWeight: '900', color: '#0f172a', letterSpacing: '-0.5px' }}>
-          ¡Hola, <span style={{ color: '#f97316' }}>{info.nombre || 'Vecino'}</span>!
+          ¡Hola, <span style={{ color: '#ff441f' }}>{info.nombre || 'Vecino'}</span>!
         </h2>
         <p style={{ margin: '0 0 18px', fontSize: '14px', fontWeight: '700', color: '#64748b' }}>
           {rolTexto}
@@ -709,7 +714,7 @@ function CinematicaBienvenida({ info }) {
 
         <div style={styles.cinematicaPista}>
           <div style={styles.cinematicaNodoIzq}>
-            <Store size={20} color="#ea580c" />
+            <Store size={20} color="#ff441f" />
           </div>
 
           <div style={styles.cinematicaCalle}>
@@ -760,9 +765,11 @@ export default function App() {
     }
   })
 
-  const [modo, setModo] = useState('registro')
+  const [modo, setModo] = useState('login')
   const [pasoRegistro, setPasoRegistro] = useState(1)
   const [rolRegistro, setRolRegistro] = useState('cliente')
+  const [verClaveLogin, setVerClaveLogin] = useState(false)
+  const [verClaveReg, setVerClaveReg] = useState(false)
 
   const [cinematica, setCinematica] = useState(null)
   const dispararCinematicaRef = useRef(null)
@@ -797,7 +804,7 @@ export default function App() {
 
   const modalCasaRef = useRef(false)
   const vistaActivaRef = useRef(vistaActiva)
-  const modoRef = useRef('registro')
+  const modoRef = useRef('login')
   const pasoRegistroRef = useRef(1)
   modalCasaRef.current = modalCasa
   vistaActivaRef.current = vistaActiva
@@ -834,7 +841,6 @@ export default function App() {
     } catch (e) {}
   }
 
-  // SOLO actualiza lat_actual / lng_actual (GPS en vivo), NUNCA sobrescribe la casa oficial (latitud / longitud)
   const sincronizarGpsAlEntrar = useCallback((userId) => {
     if (!userId || typeof navigator === 'undefined' || !navigator.geolocation) return
     navigator.geolocation.getCurrentPosition(
@@ -1279,7 +1285,6 @@ export default function App() {
 
     setGuardandoCasa(true)
     try {
-      // Verificar que el usuario esté físicamente en el lugar que está fijando (<= 200 m)
       if (navigator.geolocation) {
         const posActual = await new Promise((resolve) => {
           navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), {
@@ -1392,7 +1397,7 @@ export default function App() {
             password: form.clave
           })
           if (loginErr) {
-            throw new Error('Este correo ya está registrado. Entra por la pestaña "Entrar" con tu contraseña.')
+            throw new Error('Este correo ya está registrado. Entra por la pestaña "Iniciar sesión" con tu contraseña.')
           }
           userId = loginData.user.id
           sesionActiva = loginData.session
@@ -1411,7 +1416,7 @@ export default function App() {
         reproducirEfectoUI('exito', !sonidoActivo)
         setMensaje({
           tipo: 'exito',
-          texto: 'Cuenta creada. Revisa tu correo electrónico para confirmar tu cuenta y luego entra por "Entrar".'
+          texto: 'Cuenta creada. Revisa tu correo electrónico para confirmar tu cuenta y luego entra por "Iniciar sesión".'
         })
         setCargando(false)
         return
@@ -1506,21 +1511,18 @@ export default function App() {
   // PANTALLA DE CAMBIO DE CONTRASEÑA
   if (modoRecuperacion) {
     return (
-      <div style={styles.authBg}>
+      <div style={styles.authShell}>
         <FondoAnimadoBarrio intenso={true} />
-        <div className="anim-card" style={{ ...styles.card, position: 'relative', zIndex: 1 }}>
-          <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-            <div style={styles.iconCircle}>
-              <KeyRound size={28} color="#ea580c" />
-            </div>
-            <h2 style={{ margin: '12px 0 4px', fontSize: '22px', fontWeight: '900', color: '#0f172a' }}>
-              Crear nueva contraseña
-            </h2>
-            <p style={{ margin: 0, color: '#64748b', fontSize: '13px' }}>
-              Escribe tu nueva clave de acceso para DomiBarrio
-            </p>
+        <div style={styles.heroBanner}>
+          <div style={styles.heroBrandRow}>
+            <div style={styles.heroLogoBadge}><Bike size={20} color="#ff441f" /></div>
+            <span style={styles.heroLogoText}>DomiBarrio</span>
           </div>
+          <h2 style={styles.heroHeadline}>Recupera tu acceso</h2>
+          <p style={styles.heroSubline}>Crea una clave nueva segura en segundos</p>
+        </div>
 
+        <div style={styles.sheetCard}>
           <MascotaAuth contexto="recuperacion" sonidoActivo={sonidoActivo} />
 
           {mensaje.texto && (
@@ -1530,25 +1532,31 @@ export default function App() {
           )}
 
           <form onSubmit={handleGuardarNuevaClave} style={styles.form}>
-            <input
-              type="password"
-              placeholder="Nueva contraseña (mín. 6 caracteres)"
-              value={nuevaClaveRecup}
-              onChange={(e) => setNuevaClaveRecup(e.target.value)}
-              required
-              minLength={6}
-              style={styles.input}
-            />
-            <input
-              type="password"
-              placeholder="Confirmar nueva contraseña"
-              value={confirmarClaveRecup}
-              onChange={(e) => setConfirmarClaveRecup(e.target.value)}
-              required
-              minLength={6}
-              style={styles.input}
-            />
-            <button type="submit" disabled={cargando} style={styles.btnPrimary}>
+            <div style={styles.inputGroup}>
+              <KeyRound size={17} color="#94a3b8" style={styles.inputIconLeft} />
+              <input
+                type="password"
+                placeholder="Nueva contraseña (mín. 6 caracteres)"
+                value={nuevaClaveRecup}
+                onChange={(e) => setNuevaClaveRecup(e.target.value)}
+                required
+                minLength={6}
+                style={styles.inputWithIcon}
+              />
+            </div>
+            <div style={styles.inputGroup}>
+              <KeyRound size={17} color="#94a3b8" style={styles.inputIconLeft} />
+              <input
+                type="password"
+                placeholder="Confirmar nueva contraseña"
+                value={confirmarClaveRecup}
+                onChange={(e) => setConfirmarClaveRecup(e.target.value)}
+                required
+                minLength={6}
+                style={styles.inputWithIcon}
+              />
+            </div>
+            <button type="submit" disabled={cargando} style={styles.btnRappiPrimary}>
               {cargando ? 'Guardando clave...' : 'Guardar nueva contraseña'}
             </button>
             <button
@@ -1557,9 +1565,9 @@ export default function App() {
                 setModoRecuperacion(false)
                 window.history.replaceState(null, '', window.location.pathname)
               }}
-              style={{ ...styles.tab, width: '100%', marginTop: '4px' }}
+              style={styles.btnGhostCancel}
             >
-              Cancelar
+              Cancelar y volver
             </button>
           </form>
         </div>
@@ -1569,11 +1577,11 @@ export default function App() {
 
   if (session && cargandoPerfil && !perfil) {
     return (
-      <div style={styles.authBg}>
+      <div style={styles.authShell}>
         <FondoAnimadoBarrio intenso={true} />
-        <div className="anim-card" style={{ ...styles.card, textAlign: 'center', position: 'relative', zIndex: 1 }}>
+        <div style={{ ...styles.sheetCard, margin: 'auto', textAlign: 'center', borderRadius: '30px' }}>
           <div style={styles.iconCircle}>
-            <Bike size={30} color="#ea580c" />
+            <Bike size={30} color="#ff441f" />
           </div>
           <h2 style={{ margin: '12px 0 6px', color: '#0f172a', fontWeight: '900' }}>Entrando a DomiBarrio...</h2>
           <p style={{ margin: 0, color: '#64748b', fontSize: '14px' }}>Preparando tiendas y domicilios a menos de 2 km</p>
@@ -1598,7 +1606,7 @@ export default function App() {
               </div>
               <div>
                 <div style={{ lineHeight: '1.1', fontSize: '14px', fontWeight: '900', color: '#ffffff' }}>
-                  Domi<span style={{ color: '#fb923c' }}>Barrio</span>
+                  Domi<span style={{ color: '#ff6b35' }}>Barrio</span>
                 </div>
                 <div style={styles.liveTagRow}>
                   <span style={styles.liveRadarDot} />
@@ -1650,7 +1658,7 @@ export default function App() {
                 style={menuNavAbierto ? styles.btnMenuNavActive : styles.btnMenuNav}
                 title="Más opciones"
               >
-                {menuNavAbierto ? <X size={16} color="#fb923c" /> : <Menu size={16} color="#ffffff" />}
+                {menuNavAbierto ? <X size={16} color="#ff6b35" /> : <Menu size={16} color="#ffffff" />}
               </button>
 
               {menuNavAbierto && (
@@ -1742,7 +1750,7 @@ export default function App() {
                 sonidoActivo={sonidoActivo}
               />
 
-              <button type="submit" disabled={guardandoCasa} style={{ ...styles.btnPrimary, marginTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+              <button type="submit" disabled={guardandoCasa} style={{ ...styles.btnRappiPrimary, marginTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
                 <Save size={16} /> {guardandoCasa ? 'Guardando...' : 'Guardar punto de entrega'}
               </button>
             </form>
@@ -1767,12 +1775,12 @@ export default function App() {
                   <button type="button" onClick={() => cambiarVistaRol('cliente')} style={styles.btnBackPill}>
                     <ArrowLeft size={14} /> Volver a Pedir
                   </button>
-                  <div style={styles.iconCircle}><Bike size={30} color="#ea580c" /></div>
+                  <div style={styles.iconCircle}><Bike size={30} color="#ff441f" /></div>
                   <h2 style={{ textAlign: 'center', margin: '12px 0 6px', color: '#0f172a', fontWeight: '900' }}>Activar modo Repartidor</h2>
                   <p style={{ fontSize: '14px', color: '#475569', textAlign: 'center', lineHeight: '1.5' }}>
                     Usaremos tu cédula ({perfil.cedula}) y datos verificados para que recibas alertas de pedidos en tu barrio.
                   </p>
-                  <button type="button" onClick={() => activarRolAdicional('repartidor')} disabled={cargando} style={styles.btnPrimary}>
+                  <button type="button" onClick={() => activarRolAdicional('repartidor')} disabled={cargando} style={styles.btnRappiPrimary}>
                     Activar Perfil Repartidor
                   </button>
                 </div>
@@ -1793,10 +1801,10 @@ export default function App() {
                   <button type="button" onClick={() => cambiarVistaRol('cliente')} style={styles.btnBackPill}>
                     <ArrowLeft size={14} /> Volver a Pedir
                   </button>
-                  <div style={styles.iconCircle}><Store size={30} color="#ea580c" /></div>
+                  <div style={styles.iconCircle}><Store size={30} color="#ff441f" /></div>
                   <h2 style={{ textAlign: 'center', margin: '12px 0 6px', color: '#0f172a', fontWeight: '900' }}>Abrir mi primera Tienda</h2>
                   <p style={{ fontSize: '14px', color: '#475569', textAlign: 'center', lineHeight: '1.5' }}>
-                    Tu tienda aparecerá <strong>de primera</strong> con el sello <Sparkles size={13} color="#ea580c" style={{ display: 'inline' }} /> <strong>Nueva Tienda</strong> por 24 horas en un radio de <strong>2 km</strong>.
+                    Tu tienda aparecerá <strong>de primera</strong> con el sello <Sparkles size={13} color="#ff441f" style={{ display: 'inline' }} /> <strong>Nueva Tienda</strong> por 24 horas en un radio de <strong>2 km</strong>.
                   </p>
                   <form
                     onSubmit={(e) => {
@@ -1840,7 +1848,7 @@ export default function App() {
                       sonidoActivo={sonidoActivo}
                     />
 
-                    <button type="submit" disabled={cargando} style={styles.btnPrimary}>
+                    <button type="submit" disabled={cargando} style={styles.btnRappiPrimary}>
                       {cargando ? 'Publicando...' : 'Publicar mi Tienda ahora'}
                     </button>
                   </form>
@@ -1864,84 +1872,197 @@ export default function App() {
         ? 'paso2'
         : `paso1_${rolRegistro}`
 
+  // ============================================================================
+  // PANTALLA DE LOGIN / REGISTRO ESTILO RAPPI & APPS TOP DE DELIVERY
+  // ============================================================================
   return (
-    <div style={styles.authBg}>
+    <div style={styles.authShell}>
       <FondoAnimadoBarrio intenso={true} />
 
-      <div className="anim-card" style={{ ...styles.card, position: 'relative', zIndex: 1 }}>
-        <button
-          type="button"
-          onClick={alternarSonidoGlobal}
-          style={styles.btnMuteFloat}
-          title={sonidoActivo ? 'Silenciar efectos de sonido' : 'Activar efectos de sonido'}
-        >
-          {sonidoActivo ? <Volume2 size={15} color="#ea580c" /> : <VolumeX size={15} color="#94a3b8" />}
-        </button>
-
-        <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-          <span className="float-pill" style={styles.heroPill}>
-            🛵 Entregas ultrarrápidas • Radio 2 km
-          </span>
-          <h1 style={{ margin: '10px 0 3px', fontSize: '31px', fontWeight: '900', letterSpacing: '-0.8px', color: '#0f172a' }}>
-            Domi<span style={{ color: '#f97316' }}>Barrio</span>
-          </h1>
-          <p style={{ color: '#64748b', margin: 0, fontSize: '13.5px', fontWeight: '600' }}>
-            Tu tienda y repartidores de confianza en minutos
-          </p>
-
-          <div style={styles.escenaBarrio}>
-            <div style={styles.nodoEscena}>
-              <div style={styles.nodoEscenaIcon}><Store size={15} color="#ea580c" /></div>
-              <span style={{ fontSize: '9px', fontWeight: '800', color: '#7c2d12' }}>Tienda</span>
+      {/* HERO BANNER SUPERIOR CORAL-NARANJA VIBRANTE */}
+      <div style={styles.heroBanner}>
+        {/* Barra superior de marca y sonido */}
+        <div style={styles.heroTopBar}>
+          <div style={styles.heroBrandRow}>
+            <div style={styles.heroLogoBadge}>
+              <Bike size={20} color="#ff441f" strokeWidth={2.6} />
             </div>
-
-            <div style={styles.calleEscena}>
-              <div style={styles.repartidorMovil}>
-                <div style={styles.motoTagMini}>
-                  <Bike size={15} color="#ffffff" />
-                  <Package size={10} color="#fde047" />
-                </div>
-              </div>
-            </div>
-
-            <div style={styles.nodoEscena}>
-              <div style={{ ...styles.nodoEscenaIcon, backgroundColor: '#dcfce7' }}><Home size={15} color="#16a34a" /></div>
-              <span style={{ fontSize: '9px', fontWeight: '800', color: '#14532d' }}>Tu Casa</span>
-            </div>
+            <span style={styles.heroLogoText}>
+              Domi<span style={{ color: '#fef08a' }}>Barrio</span>
+            </span>
           </div>
+
+          <button
+            type="button"
+            onClick={alternarSonidoGlobal}
+            style={styles.heroSoundBtn}
+            title={sonidoActivo ? 'Silenciar efectos' : 'Activar efectos'}
+          >
+            {sonidoActivo ? <Volume2 size={16} color="#ffffff" /> : <VolumeX size={16} color="rgba(255,255,255,0.7)" />}
+          </button>
         </div>
 
-        <div style={styles.tabGroup}>
-          <button type="button" onClick={() => cambiarModoAuth('registro')} style={modo === 'registro' ? styles.tabActive : styles.tab}>
-            <UserPlus size={16} /> Crear Cuenta
+        {/* Stickers flotantes tipo App de Delivery */}
+        <div style={{ ...styles.floatingFoodChip, top: '58px', left: '16px', animation: 'flotarEmoji 3.8s ease-in-out infinite' }}>
+          🥖 Pan fresco
+        </div>
+        <div style={{ ...styles.floatingFoodChip, top: '54px', right: '16px', animation: 'flotarEmoji 4.2s ease-in-out 0.6s infinite' }}>
+          🛒 Mercado
+        </div>
+
+        {/* Titular de alto impacto */}
+        <div style={styles.heroCenterCopy}>
+          <div style={styles.heroExpressPill}>
+            <Zap size={12} color="#ff441f" fill="#ff441f" />
+            <span>ENTREGAS EN MINUTOS • RADIO 2 KM</span>
+          </div>
+          <h1 style={styles.heroHeadline}>
+            Todo lo de tu barrio,{' '}
+            <span style={{ color: '#fef08a' }}>directo a tu puerta</span>
+          </h1>
+        </div>
+
+        {/* Pista animada mini en el Hero */}
+        <div style={styles.heroTrack}>
+          <div style={styles.heroTrackNode}>
+            <Store size={14} color="#ff441f" />
+          </div>
+          <div style={styles.heroTrackLine}>
+            <div style={styles.heroTrackRider}>
+              <div style={styles.heroRiderPill}>
+                <Bike size={14} color="#ffffff" />
+                <Flame size={10} color="#fde047" />
+              </div>
+            </div>
+          </div>
+          <div style={{ ...styles.heroTrackNode, backgroundColor: '#dcfce7' }}>
+            <Home size={14} color="#16a34a" />
+          </div>
+        </div>
+      </div>
+
+      {/* TARJETA INFERIOR ESTILO BOTTOM-SHEET REDONDEADA */}
+      <div className="anim-card" style={styles.sheetCard}>
+        {/* Píldora visual de arrastre superior */}
+        <div style={styles.sheetHandle} />
+
+        {/* Selector de modo estilo App moderna */}
+        <div style={styles.rappiTabGroup}>
+          <button
+            type="button"
+            onClick={() => cambiarModoAuth('login')}
+            style={modo === 'login' ? styles.rappiTabActive : styles.rappiTab}
+          >
+            <LogIn size={15} /> Iniciar sesión
           </button>
-          <button type="button" onClick={() => cambiarModoAuth('login')} style={modo === 'login' ? styles.tabActive : styles.tab}>
-            <LogIn size={16} /> Entrar
+          <button
+            type="button"
+            onClick={() => cambiarModoAuth('registro')}
+            style={modo === 'registro' ? styles.rappiTabActive : styles.rappiTab}
+          >
+            <UserPlus size={15} /> Crear cuenta
           </button>
         </div>
 
         <MascotaAuth contexto={contextoMascotaAuth} sonidoActivo={sonidoActivo} />
 
-        {mensaje.texto && <div style={mensaje.tipo === 'error' ? styles.alertError : styles.alertExito}>{mensaje.texto}</div>}
+        {mensaje.texto && (
+          <div style={mensaje.tipo === 'error' ? styles.alertError : styles.alertExito}>
+            {mensaje.texto}
+          </div>
+        )}
 
         {modo === 'login' ? (
-          <form onSubmit={handleLogin} style={{ ...styles.form, animation: 'entrarPaso 0.3s ease' }}>
-            <input type="email" name="correo" value={form.correo} placeholder="Correo electrónico" required onChange={handleChange} style={styles.input} />
-            <input type="password" name="clave" value={form.clave} placeholder="Contraseña" required onChange={handleChange} style={styles.input} />
-            <button type="submit" disabled={cargando} style={styles.btnPrimary}>{cargando ? 'Conectando...' : 'Entrar a mi barrio'}</button>
-            <button
-              type="button"
-              onClick={handleEnviarRecuperacion}
-              disabled={enviandoCorreoRecup}
-              style={styles.btnOlvideClave}
-            >
-              <Mail size={14} /> {enviandoCorreoRecup ? 'Enviando enlace...' : '¿Olvidaste tu contraseña?'}
+          <form onSubmit={handleLogin} style={{ ...styles.form, animation: 'entrarPaso 0.28s ease' }}>
+            <div>
+              <label style={styles.fieldLabel}>Correo electrónico</label>
+              <div style={styles.inputGroup}>
+                <Mail size={17} color="#94a3b8" style={styles.inputIconLeft} />
+                <input
+                  type="email"
+                  name="correo"
+                  value={form.correo}
+                  placeholder="ejemplo@correo.com"
+                  required
+                  onChange={handleChange}
+                  style={styles.inputWithIcon}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
+                <label style={{ ...styles.fieldLabel, marginBottom: 0 }}>Contraseña</label>
+                <button
+                  type="button"
+                  onClick={handleEnviarRecuperacion}
+                  disabled={enviandoCorreoRecup}
+                  style={styles.linkOlvide}
+                >
+                  {enviandoCorreoRecup ? 'Enviando...' : '¿Olvidaste tu clave?'}
+                </button>
+              </div>
+              <div style={styles.inputGroup}>
+                <Lock size={17} color="#94a3b8" style={styles.inputIconLeft} />
+                <input
+                  type={verClaveLogin ? 'text' : 'password'}
+                  name="clave"
+                  value={form.clave}
+                  placeholder="Tu contraseña"
+                  required
+                  onChange={handleChange}
+                  style={{ ...styles.inputWithIcon, paddingRight: '42px' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setVerClaveLogin((v) => !v)}
+                  style={styles.eyeBtn}
+                  tabIndex={-1}
+                >
+                  {verClaveLogin ? <EyeOff size={17} color="#64748b" /> : <Eye size={17} color="#64748b" />}
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" disabled={cargando} style={styles.btnRappiPrimary}>
+              <span style={styles.shimmerOverlay} />
+              <span>{cargando ? 'Conectando a tu barrio...' : 'Entrar ahora'}</span>
+              <ArrowRight size={18} />
             </button>
+
+            {/* Badges de confianza tipo Rappi */}
+            <div style={styles.benefitsStrip}>
+              <div style={styles.benefitItem}>
+                <Clock size={13} color="#ff441f" />
+                <span>15-25 min</span>
+              </div>
+              <div style={styles.benefitDivider} />
+              <div style={styles.benefitItem}>
+                <Star size={13} color="#f59e0b" fill="#f59e0b" />
+                <span>Tiendas locales</span>
+              </div>
+              <div style={styles.benefitDivider} />
+              <div style={styles.benefitItem}>
+                <ShieldCheck size={13} color="#16a34a" />
+                <span>Pago directo</span>
+              </div>
+            </div>
+
+            <div style={styles.switchPromptRow}>
+              <span>¿Primera vez en DomiBarrio?</span>
+              <button
+                type="button"
+                onClick={() => cambiarModoAuth('registro')}
+                style={styles.switchPromptBtn}
+              >
+                Regístrate gratis
+              </button>
+            </div>
           </form>
         ) : pasoRegistro === 1 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', animation: 'entrarPaso 0.3s ease' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', animation: 'entrarPaso 0.28s ease' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <label style={styles.label}>¿Cómo vas a usar DomiBarrio?</label>
+              <label style={styles.label}>Elige cómo quieres empezar</label>
               <span style={styles.stepPill}>Paso 1 de 2</span>
             </div>
 
@@ -1952,7 +2073,7 @@ export default function App() {
                 style={rolRegistro === 'cliente' ? styles.rolActive : styles.rolBtn}
               >
                 <div style={rolRegistro === 'cliente' ? styles.rolIconCircleActive : styles.rolIconCircle}>
-                  <ShoppingBag size={22} />
+                  <ShoppingBag size={21} />
                 </div>
                 <span>Vecino</span>
                 <small style={styles.rolSubTag}>Pedir</small>
@@ -1964,7 +2085,7 @@ export default function App() {
                 style={rolRegistro === 'repartidor' ? styles.rolActive : styles.rolBtn}
               >
                 <div style={rolRegistro === 'repartidor' ? styles.rolIconCircleActive : styles.rolIconCircle}>
-                  <Bike size={22} />
+                  <Bike size={21} />
                 </div>
                 <span>Repartidor</span>
                 <small style={styles.rolSubTag}>Ganar</small>
@@ -1976,7 +2097,7 @@ export default function App() {
                 style={rolRegistro === 'tendero' ? styles.rolActive : styles.rolBtn}
               >
                 <div style={rolRegistro === 'tendero' ? styles.rolIconCircleActive : styles.rolIconCircle}>
-                  <Store size={22} />
+                  <Store size={21} />
                 </div>
                 <span>Tendero</span>
                 <small style={styles.rolSubTag}>Vender</small>
@@ -1993,7 +2114,7 @@ export default function App() {
               <span style={styles.shimmerOverlay} />
               <span>Continuar como {etiquetaRol}</span>
               <span style={styles.flechaCircle}>
-                <ArrowRight size={18} color="#ea580c" style={{ animation: 'reboteFlecha 1.1s ease-in-out infinite' }} />
+                <ArrowRight size={17} color="#ff441f" style={{ animation: 'reboteFlecha 1.1s ease-in-out infinite' }} />
               </span>
             </button>
 
@@ -2003,7 +2124,7 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleRegistro} style={{ ...styles.form, animation: 'entrarPaso 0.3s ease' }}>
+          <form onSubmit={handleRegistro} style={{ ...styles.form, animation: 'entrarPaso 0.28s ease' }}>
             <div style={styles.paso2TopBar}>
               <button type="button" onClick={volverPaso1Registro} style={styles.btnVolverPaso1}>
                 <ArrowLeft size={14} /> Cambiar rol
@@ -2026,9 +2147,35 @@ export default function App() {
             <input type="text" name="usuario" value={form.usuario} placeholder="Usuario (sin espacios)" required onChange={handleChange} style={styles.input} />
             <input type="email" name="correo" value={form.correo} placeholder="Correo electrónico" required onChange={handleChange} style={styles.input} />
 
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <input type="password" name="clave" value={form.clave} placeholder="Clave (mín. 6)" required minLength={6} onChange={handleChange} style={styles.input} />
-              <input type="password" name="confirmarClave" value={form.confirmarClave} placeholder="Confirmar clave" required minLength={6} onChange={handleChange} style={styles.input} />
+            <div style={{ display: 'flex', gap: '10px', position: 'relative' }}>
+              <input
+                type={verClaveReg ? 'text' : 'password'}
+                name="clave"
+                value={form.clave}
+                placeholder="Clave (mín. 6)"
+                required
+                minLength={6}
+                onChange={handleChange}
+                style={styles.input}
+              />
+              <input
+                type={verClaveReg ? 'text' : 'password'}
+                name="confirmarClave"
+                value={form.confirmarClave}
+                placeholder="Confirmar"
+                required
+                minLength={6}
+                onChange={handleChange}
+                style={{ ...styles.input, paddingRight: '36px' }}
+              />
+              <button
+                type="button"
+                onClick={() => setVerClaveReg((v) => !v)}
+                style={{ ...styles.eyeBtn, right: '8px' }}
+                tabIndex={-1}
+              >
+                {verClaveReg ? <EyeOff size={15} color="#64748b" /> : <Eye size={15} color="#64748b" />}
+              </button>
             </div>
 
             <input
@@ -2045,7 +2192,7 @@ export default function App() {
               {gps.lat ? <CheckCircle size={18} /> : <RefreshCw size={18} />}
               {gps.lat ? 'GPS Capturado con éxito (Actualizar)' : 'Capturar Ubicación GPS'}
             </button>
-            <small style={{ color: '#64748b', textAlign: 'center', fontSize: '12px' }}>{gps.estado}</small>
+            <small style={{ color: '#64748b', textAlign: 'center', fontSize: '11.5px' }}>{gps.estado}</small>
 
             <SelectorFotoFachada
               etiqueta={rolRegistro === 'tendero' ? 'Foto fachada tienda (opcional):' : 'Foto fachada de tu casa (opcional):'}
@@ -2054,7 +2201,11 @@ export default function App() {
               sonidoActivo={sonidoActivo}
             />
 
-            <button type="submit" disabled={cargando} style={styles.btnPrimary}>{cargando ? 'Creando cuenta...' : 'Registrarme ahora'}</button>
+            <button type="submit" disabled={cargando} style={styles.btnRappiPrimary}>
+              <span style={styles.shimmerOverlay} />
+              <span>{cargando ? 'Creando cuenta...' : 'Registrarme y entrar'}</span>
+              <ArrowRight size={18} />
+            </button>
           </form>
         )}
       </div>
@@ -2063,79 +2214,404 @@ export default function App() {
 }
 
 const styles = {
-  authBg: { minHeight: '100vh', background: 'linear-gradient(145deg, #ea580c 0%, #f97316 42%, #fbbf24 100%)', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '16px', position: 'relative', overflow: 'hidden' },
-  btnMuteFloat: { position: 'absolute', top: '14px', right: '14px', width: '34px', height: '34px', borderRadius: '50%', backgroundColor: '#fff7ed', border: '1.5px solid #fed7aa', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', zIndex: 5, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' },
-  escenaBarrio: { marginTop: '12px', padding: '8px 14px', background: 'linear-gradient(90deg, #fff7ed 0%, #ffffff 50%, #f0fdf4 100%)', borderRadius: '16px', border: '1.5px solid #fed7aa', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'relative', overflow: 'hidden' },
-  nodoEscena: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px', zIndex: 2 },
-  nodoEscenaIcon: { width: '28px', height: '28px', borderRadius: '9px', backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  calleEscena: { flex: 1, height: '26px', margin: '0 10px', borderBottom: '2px dashed #fdba74', position: 'relative' },
-  repartidorMovil: { position: 'absolute', bottom: '3px', display: 'flex', alignItems: 'center', animation: 'rodarRepartidor 4.2s ease-in-out infinite' },
-  motoTagMini: { backgroundColor: '#18181b', padding: '3px 7px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '3px', boxShadow: '0 3px 8px rgba(0,0,0,0.18)' },
+  // ESTRUCTURA HERO + BOTTOM SHEET ESTILO RAPPI
+  authShell: {
+    minHeight: '100vh',
+    background: 'linear-gradient(160deg, #ff441f 0%, #ff6b35 55%, #f97316 100%)',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    position: 'relative',
+    overflowX: 'hidden'
+  },
+  heroBanner: {
+    width: '100%',
+    maxWidth: '460px',
+    padding: '18px 20px 38px',
+    boxSizing: 'border-box',
+    position: 'relative',
+    zIndex: 1,
+    color: '#ffffff'
+  },
+  heroTopBar: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: '26px'
+  },
+  heroBrandRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '9px'
+  },
+  heroLogoBadge: {
+    width: '36px',
+    height: '36px',
+    borderRadius: '12px',
+    backgroundColor: '#ffffff',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 6px 16px rgba(15, 23, 42, 0.16)'
+  },
+  heroLogoText: {
+    fontSize: '21px',
+    fontWeight: '900',
+    letterSpacing: '-0.6px',
+    color: '#ffffff'
+  },
+  heroSoundBtn: {
+    width: '36px',
+    height: '36px',
+    borderRadius: '12px',
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    border: '1px solid rgba(255, 255, 255, 0.3)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    backdropFilter: 'blur(6px)'
+  },
+  floatingFoodChip: {
+    position: 'absolute',
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backdropFilter: 'blur(6px)',
+    border: '1px solid rgba(255, 255, 255, 0.35)',
+    color: '#ffffff',
+    fontSize: '11px',
+    fontWeight: '800',
+    padding: '4px 10px',
+    borderRadius: '999px',
+    boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
+  },
+  heroCenterCopy: {
+    textAlign: 'center',
+    marginTop: '14px'
+  },
+  heroExpressPill: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    backgroundColor: '#ffffff',
+    color: '#0f172a',
+    fontSize: '10px',
+    fontWeight: '900',
+    padding: '4px 11px',
+    borderRadius: '999px',
+    letterSpacing: '0.3px',
+    boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
+    marginBottom: '10px'
+  },
+  heroHeadline: {
+    margin: '0 auto',
+    maxWidth: '330px',
+    fontSize: '25px',
+    fontWeight: '900',
+    lineHeight: '1.15',
+    letterSpacing: '-0.6px',
+    color: '#ffffff',
+    textShadow: '0 2px 10px rgba(154, 52, 18, 0.25)'
+  },
+  heroSubline: {
+    margin: '6px 0 0',
+    fontSize: '13.5px',
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.9)',
+    textAlign: 'center'
+  },
+  heroTrack: {
+    marginTop: '16px',
+    padding: '7px 14px',
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    backdropFilter: 'blur(6px)',
+    borderRadius: '999px',
+    border: '1px solid rgba(255, 255, 255, 0.28)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between'
+  },
+  heroTrackNode: {
+    width: '26px',
+    height: '26px',
+    borderRadius: '50%',
+    backgroundColor: '#ffffff',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+    boxShadow: '0 2px 6px rgba(0,0,0,0.12)'
+  },
+  heroTrackLine: {
+    flex: 1,
+    height: '22px',
+    margin: '0 8px',
+    borderBottom: '2px dashed rgba(255, 255, 255, 0.65)',
+    position: 'relative'
+  },
+  heroTrackRider: {
+    position: 'absolute',
+    bottom: '2px',
+    animation: 'rodarRepartidor 4s ease-in-out infinite'
+  },
+  heroRiderPill: {
+    backgroundColor: '#111827',
+    padding: '3px 8px',
+    borderRadius: '999px',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '3px',
+    boxShadow: '0 4px 10px rgba(0,0,0,0.25)'
+  },
 
-  stepPill: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '800', padding: '3px 9px', borderRadius: '999px' },
-  rolGroup: { display: 'flex', gap: '10px', marginBottom: '2px' },
-  rolBtn: { flex: 1, padding: '13px 8px', border: '2px solid #e2e8f0', borderRadius: '18px', background: '#ffffff', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', fontWeight: '800', color: '#475569', fontSize: '13.5px' },
-  rolActive: { flex: 1, padding: '13px 8px', border: '2.5px solid #f97316', borderRadius: '18px', background: 'linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', fontWeight: '900', color: '#ea580c', fontSize: '13.5px', boxShadow: '0 10px 22px rgba(249,115,22,0.22)', transform: 'translateY(-3px)' },
-  rolSubTag: { fontSize: '10px', fontWeight: '700', opacity: 0.8 },
-  rolIconCircle: { width: '42px', height: '42px', borderRadius: '14px', backgroundColor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b' },
-  rolIconCircleActive: { width: '42px', height: '42px', borderRadius: '14px', backgroundColor: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', boxShadow: '0 4px 12px rgba(234,88,12,0.2)' },
-  rolDescBox: { backgroundColor: '#fffbeb', border: '1px solid #fde68a', color: '#78350f', padding: '10px 12px', borderRadius: '14px', fontSize: '12.5px', fontWeight: '600', lineHeight: '1.45', textAlign: 'center' },
-  btnContinuarFlecha: { position: 'relative', overflow: 'hidden', width: '100%', padding: '13px 16px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '16px', fontSize: '15px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 10px 24px rgba(234,88,12,0.36)', marginTop: '2px' },
+  // TARJETA PRINCIPAL TIPO SHEET
+  sheetCard: {
+    width: '100%',
+    maxWidth: '460px',
+    flex: 1,
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: '32px',
+    borderTopRightRadius: '32px',
+    marginTop: '-18px',
+    padding: '14px 22px 28px',
+    boxSizing: 'border-box',
+    position: 'relative',
+    zIndex: 2,
+    boxShadow: '0 -12px 40px rgba(15, 23, 42, 0.18)'
+  },
+  sheetHandle: {
+    width: '40px',
+    height: '4px',
+    borderRadius: '999px',
+    backgroundColor: '#e2e8f0',
+    margin: '0 auto 14px'
+  },
+  rappiTabGroup: {
+    display: 'flex',
+    gap: '6px',
+    marginBottom: '14px',
+    backgroundColor: '#f1f5f9',
+    padding: '4px',
+    borderRadius: '16px'
+  },
+  rappiTab: {
+    flex: 1,
+    padding: '10px',
+    border: 'none',
+    background: 'transparent',
+    cursor: 'pointer',
+    borderRadius: '12px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    color: '#64748b',
+    fontWeight: '700',
+    fontSize: '13.5px'
+  },
+  rappiTabActive: {
+    flex: 1,
+    padding: '10px',
+    border: 'none',
+    background: '#ffffff',
+    cursor: 'pointer',
+    borderRadius: '12px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    color: '#ff441f',
+    fontWeight: '900',
+    fontSize: '13.5px',
+    boxShadow: '0 3px 10px rgba(15, 23, 42, 0.08)'
+  },
+
+  // INPUTS CON ICONO Y BOTÓN PRINCIPAL ESTILO RAPPI
+  fieldLabel: {
+    display: 'block',
+    fontSize: '12px',
+    fontWeight: '800',
+    color: '#334155',
+    marginBottom: '5px'
+  },
+  inputGroup: {
+    position: 'relative',
+    display: 'flex',
+    alignItems: 'center'
+  },
+  inputIconLeft: {
+    position: 'absolute',
+    left: '14px',
+    pointerEvents: 'none'
+  },
+  inputWithIcon: {
+    width: '100%',
+    padding: '13px 14px 13px 40px',
+    borderRadius: '15px',
+    border: '1.5px solid #e2e8f0',
+    fontSize: '14px',
+    fontWeight: '600',
+    backgroundColor: '#f8fafc',
+    color: '#0f172a',
+    boxSizing: 'border-box',
+    outline: 'none'
+  },
+  eyeBtn: {
+    position: 'absolute',
+    right: '12px',
+    background: 'transparent',
+    border: 'none',
+    cursor: 'pointer',
+    padding: '4px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  linkOlvide: {
+    background: 'transparent',
+    border: 'none',
+    color: '#ff441f',
+    fontSize: '12px',
+    fontWeight: '800',
+    cursor: 'pointer',
+    padding: 0
+  },
+  btnRappiPrimary: {
+    position: 'relative',
+    overflow: 'hidden',
+    width: '100%',
+    padding: '15px 18px',
+    background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: '16px',
+    fontSize: '15.5px',
+    fontWeight: '900',
+    cursor: 'pointer',
+    marginTop: '4px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '8px',
+    boxShadow: '0 10px 24px rgba(255, 68, 31, 0.34)'
+  },
+  btnGhostCancel: {
+    width: '100%',
+    padding: '11px',
+    backgroundColor: '#f1f5f9',
+    color: '#475569',
+    border: 'none',
+    borderRadius: '14px',
+    fontSize: '13.5px',
+    fontWeight: '800',
+    cursor: 'pointer'
+  },
+  benefitsStrip: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0',
+    borderRadius: '14px',
+    padding: '9px 10px',
+    marginTop: '4px'
+  },
+  benefitItem: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '5px',
+    fontSize: '11.5px',
+    fontWeight: '800',
+    color: '#334155'
+  },
+  benefitDivider: {
+    width: '1px',
+    height: '14px',
+    backgroundColor: '#cbd5e1'
+  },
+  switchPromptRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    fontSize: '13px',
+    fontWeight: '600',
+    color: '#64748b',
+    marginTop: '2px'
+  },
+  switchPromptBtn: {
+    background: 'transparent',
+    border: 'none',
+    color: '#ff441f',
+    fontSize: '13px',
+    fontWeight: '900',
+    cursor: 'pointer',
+    padding: 0,
+    textDecoration: 'underline'
+  },
+
+  // SELECTOR DE ROLES PASO 1
+  stepPill: { backgroundColor: '#fff1ee', color: '#ff441f', fontSize: '11px', fontWeight: '900', padding: '3px 10px', borderRadius: '999px' },
+  rolGroup: { display: 'flex', gap: '9px', marginBottom: '2px' },
+  rolBtn: { flex: 1, padding: '13px 8px', border: '1.5px solid #e2e8f0', borderRadius: '18px', background: '#f8fafc', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', fontWeight: '800', color: '#475569', fontSize: '13px' },
+  rolActive: { flex: 1, padding: '13px 8px', border: '2px solid #ff441f', borderRadius: '18px', background: 'linear-gradient(180deg, #fff5f2 0%, #ffe4de 100%)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', fontWeight: '900', color: '#ff441f', fontSize: '13px', boxShadow: '0 8px 20px rgba(255, 68, 31, 0.18)', transform: 'translateY(-2px)' },
+  rolSubTag: { fontSize: '10px', fontWeight: '700', opacity: 0.85 },
+  rolIconCircle: { width: '40px', height: '40px', borderRadius: '14px', backgroundColor: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' },
+  rolIconCircleActive: { width: '40px', height: '40px', borderRadius: '14px', backgroundColor: '#ff441f', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff', boxShadow: '0 4px 12px rgba(255, 68, 31, 0.28)' },
+  rolDescBox: { backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#334155', padding: '10px 12px', borderRadius: '14px', fontSize: '12.5px', fontWeight: '600', lineHeight: '1.45', textAlign: 'center' },
+  btnContinuarFlecha: { position: 'relative', overflow: 'hidden', width: '100%', padding: '13px 16px', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', color: '#ffffff', border: 'none', borderRadius: '16px', fontSize: '15px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 10px 24px rgba(255, 68, 31, 0.34)', marginTop: '2px' },
   flechaCircle: { width: '32px', height: '32px', borderRadius: '50%', backgroundColor: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.15)' },
-  shimmerOverlay: { position: 'absolute', top: 0, width: '40%', height: '100%', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent)', transform: 'skewX(-20deg)', animation: 'brilloBoton 2.4s infinite' },
+  shimmerOverlay: { position: 'absolute', top: 0, width: '40%', height: '100%', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.32), transparent)', transform: 'skewX(-20deg)', animation: 'brilloBoton 2.4s infinite' },
   trustFooter: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '11.5px', fontWeight: '600', color: '#64748b', marginTop: '2px' },
-  paso2TopBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff7ed', padding: '7px 10px', borderRadius: '12px', border: '1px solid #fed7aa' },
-  btnVolverPaso1: { background: '#ffffff', color: '#ea580c', border: '1px solid #fdba74', padding: '5px 10px', borderRadius: '9px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
-  rolElegidoChip: { fontSize: '12px', fontWeight: '800', color: '#9a3412', display: 'inline-flex', alignItems: 'center', gap: '5px' },
+  paso2TopBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff5f2', padding: '7px 10px', borderRadius: '12px', border: '1px solid #ffd6cc' },
+  btnVolverPaso1: { background: '#ffffff', color: '#ff441f', border: '1px solid #ffbdad', padding: '5px 10px', borderRadius: '9px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  rolElegidoChip: { fontSize: '12px', fontWeight: '800', color: '#c2410c', display: 'inline-flex', alignItems: 'center', gap: '5px' },
 
-  cinematicaOverlay: { position: 'fixed', inset: 0, zIndex: 2000, background: 'linear-gradient(135deg, #ea580c 0%, #f97316 50%, #fbbf24 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' },
-  cinematicaCard: { position: 'relative', zIndex: 2, width: '100%', maxWidth: '380px', backgroundColor: '#ffffff', borderRadius: '28px', padding: '26px 22px', textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.3)', border: '2px solid #fed7aa', animation: 'cinematicaPop 0.45s ease forwards' },
-  cinematicaBadge: { display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '900', padding: '5px 12px', borderRadius: '999px' },
-  cinematicaPista: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff7ed', border: '2px solid #fdba74', borderRadius: '18px', padding: '14px 14px', marginBottom: '16px', position: 'relative', overflow: 'hidden' },
-  cinematicaNodoIzq: { width: '38px', height: '38px', borderRadius: '12px', backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  // CINEMÁTICA DE BIENVENIDA
+  cinematicaOverlay: { position: 'fixed', inset: 0, zIndex: 2000, background: 'linear-gradient(145deg, #ff441f 0%, #ff6b35 55%, #fbbf24 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' },
+  cinematicaCard: { position: 'relative', zIndex: 2, width: '100%', maxWidth: '380px', backgroundColor: '#ffffff', borderRadius: '28px', padding: '26px 22px', textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.3)', border: '2px solid #ffd6cc', animation: 'cinematicaPop 0.45s ease forwards' },
+  cinematicaBadge: { display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#fff1ee', color: '#ff441f', fontSize: '11px', fontWeight: '900', padding: '5px 12px', borderRadius: '999px' },
+  cinematicaPista: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff7f5', border: '2px solid #ffd6cc', borderRadius: '18px', padding: '14px 14px', marginBottom: '16px', position: 'relative', overflow: 'hidden' },
+  cinematicaNodoIzq: { width: '38px', height: '38px', borderRadius: '12px', backgroundColor: '#ffe4de', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
   cinematicaNodoDer: { width: '38px', height: '38px', borderRadius: '12px', backgroundColor: '#dcfce7', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
-  cinematicaCalle: { flex: 1, height: '34px', margin: '0 8px', borderBottom: '2.5px dashed #f97316', position: 'relative' },
+  cinematicaCalle: { flex: 1, height: '34px', margin: '0 8px', borderBottom: '2.5px dashed #ff441f', position: 'relative' },
   cinematicaCorredor: { position: 'absolute', bottom: '3px', animation: 'cinematicaMoto 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards' },
-  cinematicaMotoPill: { background: 'linear-gradient(135deg, #18181b 0%, #ea580c 100%)', padding: '5px 9px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '3px', boxShadow: '0 6px 14px rgba(234,88,12,0.4)' },
-  cinematicaBarraFondo: { width: '100%', height: '7px', backgroundColor: '#ffedd5', borderRadius: '999px', overflow: 'hidden' },
-  cinematicaBarraRelleno: { height: '100%', background: 'linear-gradient(90deg, #f97316, #16a34a)', borderRadius: '999px', animation: 'cinematicaProgreso 2.25s linear forwards' },
+  cinematicaMotoPill: { background: 'linear-gradient(135deg, #18181b 0%, #ff441f 100%)', padding: '5px 9px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '3px', boxShadow: '0 6px 14px rgba(255,68,31,0.4)' },
+  cinematicaBarraFondo: { width: '100%', height: '7px', backgroundColor: '#ffe4de', borderRadius: '999px', overflow: 'hidden' },
+  cinematicaBarraRelleno: { height: '100%', background: 'linear-gradient(90deg, #ff441f, #16a34a)', borderRadius: '999px', animation: 'cinematicaProgreso 2.25s linear forwards' },
 
-  navWrapper: { backgroundColor: '#111827', borderBottom: '2px solid #f97316', padding: '8px 10px', position: 'sticky', top: 0, zIndex: 50, boxShadow: '0 6px 20px rgba(17,24,39,0.22)', width: '100%', boxSizing: 'border-box' },
+  // NAVEGACIÓN SUPERIOR DENTRO DE LA APP
+  navWrapper: { backgroundColor: '#111827', borderBottom: '2px solid #ff441f', padding: '8px 10px', position: 'sticky', top: 0, zIndex: 50, boxShadow: '0 6px 20px rgba(17,24,39,0.22)', width: '100%', boxSizing: 'border-box' },
   navContainer: { maxWidth: '480px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', boxSizing: 'border-box' },
   brandMini: { display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 },
-  brandLogoBox: { width: '26px', height: '26px', borderRadius: '8px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(249,115,22,0.45)', flexShrink: 0 },
+  brandLogoBox: { width: '26px', height: '26px', borderRadius: '8px', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(255,68,31,0.45)', flexShrink: 0 },
   liveTagRow: { display: 'flex', alignItems: 'center', gap: '4px', fontSize: '8px', fontWeight: '900', color: '#4ade80', letterSpacing: '0.3px' },
   liveRadarDot: { width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#22c55e', animation: 'pulsarRadar 1.6s ease-in-out infinite' },
   switcherPill: { display: 'flex', backgroundColor: '#1f2937', padding: '3px', borderRadius: '10px', gap: '2px', border: '1px solid #374151' },
   swBtn: { padding: '5px 7px', border: 'none', background: 'transparent', color: '#9ca3af', borderRadius: '7px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' },
-  swBtnActive: { padding: '5px 7px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', borderRadius: '7px', fontSize: '11px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px', boxShadow: '0 3px 10px rgba(249,115,22,0.45)', whiteSpace: 'nowrap' },
+  swBtnActive: { padding: '5px 7px', border: 'none', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', color: '#ffffff', borderRadius: '7px', fontSize: '11px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px', boxShadow: '0 3px 10px rgba(255,68,31,0.45)', whiteSpace: 'nowrap' },
   btnMenuNav: { backgroundColor: '#1f2937', border: '1px solid #374151', width: '30px', height: '30px', borderRadius: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
-  btnMenuNavActive: { backgroundColor: '#27272a', border: '1.5px solid #f97316', width: '30px', height: '30px', borderRadius: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
+  btnMenuNavActive: { backgroundColor: '#27272a', border: '1.5px solid #ff441f', width: '30px', height: '30px', borderRadius: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
   dropdownNav: { position: 'absolute', top: '38px', right: 0, backgroundColor: '#1f2937', border: '1.5px solid #374151', borderRadius: '14px', padding: '6px', minWidth: '175px', boxShadow: '0 14px 32px rgba(0,0,0,0.45)', zIndex: 100, display: 'flex', flexDirection: 'column', gap: '4px' },
   dropdownItem: { width: '100%', background: 'transparent', border: 'none', color: '#f8fafc', padding: '9px 10px', borderRadius: '9px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', textAlign: 'left' },
 
+  // MODALES Y CONTENEDORES INTERNOS
   modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(4px)' },
-  modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '420px', padding: '20px', borderRadius: '24px', border: '1.5px solid #fed7aa', boxShadow: '0 24px 50px rgba(0,0,0,0.28)' },
+  modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '420px', padding: '20px', borderRadius: '24px', border: '1.5px solid #ffd6cc', boxShadow: '0 24px 50px rgba(0,0,0,0.28)' },
   btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnBackMini: { background: '#fff7ed', color: '#ea580c', border: '1px solid #fed7aa', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnBackPill: { background: '#fff7ed', color: '#ea580c', border: '1.5px solid #fdba74', padding: '6px 12px', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', marginBottom: '12px' },
+  btnBackMini: { background: '#fff5f2', color: '#ff441f', border: '1px solid #ffd6cc', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnBackPill: { background: '#fff5f2', color: '#ff441f', border: '1.5px solid #ffbdad', padding: '6px 12px', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', marginBottom: '12px' },
   container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '16px' },
-  card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '440px', padding: '24px', borderRadius: '26px', boxShadow: '0 20px 50px rgba(15,23,42,0.16)', border: '1.5px solid #fed7aa' },
-  heroPill: { display: 'inline-block', backgroundColor: '#fef3c7', color: '#b45309', padding: '5px 14px', borderRadius: '20px', fontSize: '11.5px', fontWeight: '800', border: '1px solid #fde68a' },
-  iconCircle: { width: '60px', height: '60px', borderRadius: '50%', backgroundColor: '#ffedd5', border: '2px solid #fed7aa', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' },
-  tabGroup: { display: 'flex', gap: '6px', marginBottom: '14px', backgroundColor: '#f1f5f9', padding: '4px', borderRadius: '14px' },
-  tab: { flex: 1, padding: '10px', border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', color: '#64748b', fontWeight: '700', fontSize: '14px' },
-  tabActive: { flex: 1, padding: '10px', border: 'none', background: '#ffffff', cursor: 'pointer', borderRadius: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', color: '#ea580c', fontWeight: '900', fontSize: '14px', boxShadow: '0 3px 10px rgba(15,23,42,0.08)' },
+  card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '440px', padding: '24px', borderRadius: '26px', boxShadow: '0 20px 50px rgba(15,23,42,0.16)', border: '1.5px solid #ffd6cc' },
+  iconCircle: { width: '60px', height: '60px', borderRadius: '50%', backgroundColor: '#fff1ee', border: '2px solid #ffd6cc', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' },
   form: { display: 'flex', flexDirection: 'column', gap: '11px' },
-  input: { width: '100%', padding: '12px 14px', borderRadius: '13px', border: '1.5px solid #e2e8f0', fontSize: '14px', backgroundColor: '#f8fafc', color: '#0f172a', boxSizing: 'border-box', outline: 'none' },
+  input: { width: '100%', padding: '12px 14px', borderRadius: '14px', border: '1.5px solid #e2e8f0', fontSize: '14px', fontWeight: '600', backgroundColor: '#f8fafc', color: '#0f172a', boxSizing: 'border-box', outline: 'none' },
   label: { fontSize: '13px', fontWeight: '800', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' },
-  btnPrimary: { width: '100%', padding: '14px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '15px', fontSize: '15px', fontWeight: '900', cursor: 'pointer', marginTop: '4px', boxShadow: '0 8px 20px rgba(234,88,12,0.34)' },
-  btnOlvideClave: { width: '100%', padding: '10px', backgroundColor: '#fff7ed', color: '#c2410c', border: '1.5px solid #fed7aa', borderRadius: '12px', fontSize: '13px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
-  btnGps: { padding: '12px', backgroundColor: '#fffbeb', border: '1.5px dashed #f59e0b', borderRadius: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#b45309', fontSize: '13.5px' },
-  btnGpsOk: { padding: '12px', backgroundColor: '#dcfce7', border: '1.5px solid #16a34a', borderRadius: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#15803d', fontSize: '13.5px' },
-  fileBox: { border: '1.5px solid #fed7aa', padding: '12px', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '8px', backgroundColor: '#fff7ed' },
-  btnFotoCamara: { flex: 1, padding: '10px 12px', backgroundColor: '#ea580c', color: '#ffffff', border: 'none', borderRadius: '11px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 3px 10px rgba(234,88,12,0.22)' },
-  btnFotoGaleria: { flex: 1, padding: '10px 12px', backgroundColor: '#ffffff', color: '#c2410c', border: '1.5px solid #fdba74', borderRadius: '11px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  btnGps: { padding: '12px', backgroundColor: '#fffbeb', border: '1.5px dashed #f59e0b', borderRadius: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#b45309', fontSize: '13.5px' },
+  btnGpsOk: { padding: '12px', backgroundColor: '#dcfce7', border: '1.5px solid #16a34a', borderRadius: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#15803d', fontSize: '13.5px' },
+  fileBox: { border: '1.5px solid #ffd6cc', padding: '12px', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '8px', backgroundColor: '#fff7f5' },
+  btnFotoCamara: { flex: 1, padding: '10px 12px', backgroundColor: '#ff441f', color: '#ffffff', border: 'none', borderRadius: '11px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 3px 10px rgba(255,68,31,0.22)' },
+  btnFotoGaleria: { flex: 1, padding: '10px 12px', backgroundColor: '#ffffff', color: '#ff441f', border: '1.5px solid #ffbdad', borderRadius: '11px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
   btnQuitarFoto: { position: 'absolute', top: '6px', right: '6px', backgroundColor: 'rgba(15,23,42,0.78)', color: '#ffffff', border: 'none', borderRadius: '8px', padding: '4px 8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
   alertError: { padding: '12px', backgroundColor: '#fee2e2', color: '#b91c1c', borderRadius: '13px', fontSize: '13px', fontWeight: '700', marginBottom: '12px' },
   alertExito: { padding: '12px', backgroundColor: '#dcfce7', color: '#15803d', borderRadius: '13px', fontSize: '13px', fontWeight: '700', marginBottom: '12px' }
