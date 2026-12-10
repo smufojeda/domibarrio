@@ -3,11 +3,12 @@ import { supabase } from './supabaseClient'
 import {
   ShoppingBag, Plus, Minus, CheckCircle, Clock, Sparkles, Star,
   ChevronRight, ShieldCheck, Search, LayoutGrid, List,
-  Package, MessageSquareText, X, Edit3, XCircle, Zap, DollarSign, Heart, Lock, ArrowLeft
+  Package, MessageSquareText, X, Edit3, XCircle, Zap, DollarSign, Heart, Lock, ArrowLeft, History, Camera
 } from 'lucide-react'
-import ChatPedido from './ChatPedido'
+import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
+import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio.jsx'
 
 const MOTIVOS_CANCELACION_CLIENTE = [
   'Me arrepentí / ya no lo necesito',
@@ -67,29 +68,21 @@ function MascotaVecina({ estadoContexto, nombreUsuario }) {
           transform: animando ? 'scale(1.12) rotate(-6deg)' : 'scale(1) rotate(0deg)'
         }}
       >
-        {/* Ilustración SVG del gatito vecino */}
         <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-          {/* Orejas */}
           <path d="M14 26L10 9L26 17Z" fill="#f97316" stroke="#9a3412" strokeWidth="2.5" strokeLinejoin="round" />
           <path d="M50 26L54 9L38 17Z" fill="#f97316" stroke="#9a3412" strokeWidth="2.5" strokeLinejoin="round" />
           <path d="M15 22L13 13L22 17Z" fill="#fed7aa" />
           <path d="M49 22L51 13L42 17Z" fill="#fed7aa" />
-          {/* Cabeza */}
           <ellipse cx="32" cy="36" rx="22" ry="19" fill="#fb923c" stroke="#9a3412" strokeWidth="2.5" />
-          {/* Mancha frente */}
           <path d="M32 18V24M27 19L28 24M37 19L36 24" stroke="#9a3412" strokeWidth="2.2" strokeLinecap="round" />
-          {/* Ojos felices */}
           <circle cx="24" cy="34" r="3.2" fill="#0f172a" />
           <circle cx="40" cy="34" r="3.2" fill="#0f172a" />
           <circle cx="25" cy="32.8" r="1.1" fill="#ffffff" />
           <circle cx="41" cy="32.8" r="1.1" fill="#ffffff" />
-          {/* Mejillas */}
           <ellipse cx="18" cy="39" rx="3" ry="1.8" fill="#fda4af" opacity="0.85" />
           <ellipse cx="46" cy="39" rx="3" ry="1.8" fill="#fda4af" opacity="0.85" />
-          {/* Nariz y boquita */}
           <path d="M30 39H34L32 41.5Z" fill="#be123c" />
           <path d="M27 43C28.5 45 30.8 45 32 42.5C33.2 45 35.5 45 37 43" stroke="#7c2d12" strokeWidth="2.2" strokeLinecap="round" />
-          {/* Bigotes */}
           <path d="M12 37H18M11 41H18M46 37H52M46 41H53" stroke="#7c2d12" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
         <span style={stMascota.nombreTag}>Michi</span>
@@ -250,6 +243,15 @@ function verificarBloqueoDireccion(fechaUltimoCambio) {
 }
 
 export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion }) {
+  // GPS obligatorio continuo en movimiento
+  const { estadoGps, coords: coordsGps, precision, errorDetalle, reintentarGps } = useGpsObligatorio({
+    perfilId: perfil.id,
+    activo: true
+  })
+
+  const latEfectiva = coordsGps?.lat ?? perfil.latitud
+  const lngEfectiva = coordsGps?.lon ?? perfil.longitud
+
   const [tiendas, setTiendas] = useState([])
   const [ratingsTiendas, setRatingsTiendas] = useState({})
   const [ratingsRepartidores, setRatingsRepartidores] = useState({})
@@ -267,15 +269,21 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   // Métodos de pago: 'efectivo_total' | 'nequi' | 'daviplata'
   const [metodoPago, setMetodoPago] = useState('efectivo_total')
-  // Billete con el que paga en efectivo ('' = monto exacto)
   const [pagoConEfectivo, setPagoConEfectivo] = useState('')
 
   const [pedidoActivo, setPedidoActivo] = useState(null)
   const [contraofertaInput, setContraofertaInput] = useState(1000)
   const [pedidoPorCalificar, setPedidoPorCalificar] = useState(null)
+  const [fotoEvidenciaCalificar, setFotoEvidenciaCalificar] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const [respondiendoTarifa, setRespondiendoTarifa] = useState(false)
   const [toastAviso, setToastAviso] = useState(null)
+
+  // Historial de pedidos, chats y evidencias fotográficas
+  const [modalHistorial, setModalHistorial] = useState(false)
+  const [historialPedidos, setHistorialPedidos] = useState([])
+  const [pedidoHistorialSel, setPedidoHistorialSel] = useState(null)
+  const [cargandoHistorial, setCargandoHistorial] = useState(false)
 
   // Modal cancelar pedido
   const [modalCancelarPedido, setModalCancelarPedido] = useState(false)
@@ -290,8 +298,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [busquedaProd, setBusquedaProd] = useState('')
   const [vistaCuadricula, setVistaCuadricula] = useState(true)
 
-  // Calificación OBLIGATORIA al finalizar: domicilio (repartidor) + tienda (estrellas obligatorias, comentario opcional)
-  const [pasoCalificacion, setPasoCalificacion] = useState('domicilio') // 'domicilio' | 'tienda'
+  // Calificación OBLIGATORIA al finalizar
+  const [pasoCalificacion, setPasoCalificacion] = useState('domicilio')
   const [estrellasRep, setEstrellasRep] = useState(0)
   const [estrellasTienda, setEstrellasTienda] = useState(0)
   const [comentarioResena, setComentarioResena] = useState('')
@@ -304,11 +312,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const tiendaSelRef = useRef(null)
   const modalResenasRef = useRef(null)
   const modalCancelarRef = useRef(false)
+  const modalHistorialRef = useRef(false)
 
   pedidoActivoRef.current = pedidoActivo
   tiendaSelRef.current = tiendaSel
   modalResenasRef.current = modalResenas
   modalCancelarRef.current = modalCancelarPedido
+  modalHistorialRef.current = modalHistorial
 
   useEffect(() => {
     if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
@@ -316,11 +326,16 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }, [])
 
-  // Interceptar el botón físico/gesto "Atrás" del celular para volver al menú anterior
+  // Interceptar el botón físico/gesto "Atrás" del celular
   useEffect(() => {
     const manejarBotonAtrasCelular = () => {
       if (modalCancelarRef.current) {
         setModalCancelarPedido(false)
+        return
+      }
+      if (modalHistorialRef.current) {
+        setModalHistorial(false)
+        setPedidoHistorialSel(null)
         return
       }
       if (modalResenasRef.current) {
@@ -348,21 +363,37 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       window.history.back()
     } else {
       setModalCancelarPedido(false)
+      setModalHistorial(false)
+      setPedidoHistorialSel(null)
       setModalResenas(null)
       setTiendaSel(null)
     }
   }
 
-  const iniciarCalificacionObligatoria = (pedidoEntregado) => {
+  const iniciarCalificacionObligatoria = async (pedidoEntregado) => {
     setPedidoPorCalificar(pedidoEntregado)
     setEstrellasRep(0)
     setEstrellasTienda(0)
     setComentarioResena('')
     setErrorResena('')
+    setFotoEvidenciaCalificar(null)
     setPasoCalificacion(pedidoEntregado?.repartidor_id ? 'domicilio' : 'tienda')
+
+    if (pedidoEntregado?.id) {
+      const { data: msgsFoto } = await supabase
+        .from('mensajes')
+        .select('imagen_url')
+        .eq('pedido_id', pedidoEntregado.id)
+        .not('imagen_url', 'is', null)
+        .order('creado_en', { ascending: false })
+        .limit(1)
+      if (msgsFoto?.[0]?.imagen_url) {
+        setFotoEvidenciaCalificar(msgsFoto[0].imagen_url)
+      }
+    }
   }
 
-  // Sincronización automática cuando cambia la dirección / coordenadas GPS del vecino
+  // Sincronización automática cuando cambia la dirección configurada de casa
   useEffect(() => {
     const nuevaUbicacion = `${perfil.latitud}_${perfil.longitud}`
     if (prevUbicacionRef.current !== nuevaUbicacion) {
@@ -409,7 +440,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       supabase.removeChannel(canal)
       clearInterval(intervalo)
     }
-  }, [perfil.id, perfil.latitud, perfil.longitud, tiendaSel?.id])
+  }, [perfil.id, latEfectiva, lngEfectiva, tiendaSel?.id])
 
   // Notificaciones instantáneas cuando el repartidor propone precio o acepta
   useEffect(() => {
@@ -433,6 +464,26 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   function mostrarToast(texto) {
     setToastAviso(texto)
     setTimeout(() => setToastAviso(null), 4000)
+  }
+
+  const abrirHistorialChats = async () => {
+    empujarHistorialVista('historial')
+    setModalHistorial(true)
+    setPedidoHistorialSel(null)
+    setCargandoHistorial(true)
+
+    const { data } = await supabase
+      .from('pedidos')
+      .select(`*, tienda:tienda_id(nombre_tienda), repartidor:repartidor_id(nombres, apellidos)`)
+      .eq('cliente_id', perfil.id)
+      .in('estado', ['entregado', 'cancelado'])
+      .order('creado_en', { ascending: false })
+      .limit(20)
+
+    const lista = data || []
+    setHistorialPedidos(lista)
+    if (lista.length > 0) setPedidoHistorialSel(lista[0])
+    setCargandoHistorial(false)
   }
 
   const bloqueoDir = verificarBloqueoDireccion(perfil.ultima_actualizacion_dir)
@@ -550,7 +601,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             esNueva: esTiendaNueva24h(t.creada_en),
             promedioEstrellas,
             totalResenas: rat?.total || 0,
-            distancia: calcularDistanciaKm(perfil.latitud, perfil.longitud, t.latitud, t.longitud)
+            distancia: calcularDistanciaKm(latEfectiva, lngEfectiva, t.latitud, t.longitud)
           }
         })
         .filter((t) => t.distancia <= 2.0)
@@ -662,8 +713,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     if (itemsCarrito.length === 0 || enviando) return
 
     const distanciaActual = calcularDistanciaKm(
-      perfil.latitud,
-      perfil.longitud,
+      latEfectiva,
+      lngEfectiva,
       tiendaSel.latitud,
       tiendaSel.longitud
     )
@@ -703,8 +754,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           ok_tienda: false,
           ok_repartidor: false,
           direccion_entrega: perfil.direccion_texto,
-          latitud_entrega: perfil.latitud,
-          longitud_entrega: perfil.longitud,
+          latitud_entrega: latEfectiva,
+          longitud_entrega: lngEfectiva,
           estado: 'buscando_repartidor'
         }])
         .select('id')
@@ -712,18 +763,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
       if (error) throw error
 
-      // Reportar automáticamente en el chat (tabla 'mensajes') con cuánto paga si es en efectivo
       if (pedidoCreado?.id && metodoPago === 'efectivo_total') {
         const textoReporteChat =
           pagoConEfectivo !== '' && montoBillete > 0
             ? `💵 Pago en efectivo: el vecino ${perfil.nombres} pagará con $${montoBillete.toLocaleString('es-CO')}.`
             : `💵 Pago en efectivo: el vecino ${perfil.nombres} pagará con monto exacto.`
 
-        await supabase.from('mensajes').insert([{
-          pedido_id: pedidoCreado.id,
-          remitente_id: perfil.id,
-          mensaje: textoReporteChat
-        }])
+        await registrarEventoChat({
+          pedidoId: pedidoCreado.id,
+          perfil,
+          texto: textoReporteChat
+        })
       }
 
       setTiendaSel(null)
@@ -743,11 +793,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     setCancelandoPedido(true)
 
     try {
-      await supabase.from('mensajes').insert([{
-        pedido_id: pedidoActivo.id,
-        remitente_id: perfil.id,
-        mensaje: `❌ El cliente canceló el pedido. Motivo: ${motivoCancelacion}`
-      }])
+      await registrarEventoChat({
+        pedidoId: pedidoActivo.id,
+        perfil,
+        texto: `❌ El cliente canceló el pedido. Motivo: ${motivoCancelacion}`
+      })
 
       const { error } = await supabase
         .from('pedidos')
@@ -785,11 +835,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       })
       .eq('id', pedidoActivo.id)
 
-    await supabase.from('mensajes').insert([{
-      pedido_id: pedidoActivo.id,
-      remitente_id: perfil.id,
-      mensaje: `🤝 ¡Trato cerrado! El vecino ${perfil.nombres} aceptó $${valorAcordado.toLocaleString('es-CO')} por el domicilio.`
-    }])
+    await registrarEventoChat({
+      pedidoId: pedidoActivo.id,
+      perfil,
+      texto: `🤝 ¡Trato cerrado! El vecino ${perfil.nombres} aceptó $${valorAcordado.toLocaleString('es-CO')} por el domicilio.`
+    })
 
     mostrarToast(`✅ Aceptaste $${valorAcordado.toLocaleString('es-CO')} de domicilio`)
     setRespondiendoTarifa(false)
@@ -819,11 +869,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       })
       .eq('id', pedidoActivo.id)
 
-    await supabase.from('mensajes').insert([{
-      pedido_id: pedidoActivo.id,
-      remitente_id: perfil.id,
-      mensaje: `💬 El vecino ${perfil.nombres} propuso $${nuevoValor.toLocaleString('es-CO')} por el domicilio.`
-    }])
+    await registrarEventoChat({
+      pedidoId: pedidoActivo.id,
+      perfil,
+      texto: `💬 El vecino ${perfil.nombres} propuso $${nuevoValor.toLocaleString('es-CO')} por el domicilio.`
+    })
 
     mostrarToast(`💸 Propuesta de $${nuevoValor.toLocaleString('es-CO')} enviada al repartidor`)
     setRespondiendoTarifa(false)
@@ -863,18 +913,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       })
       .eq('id', idPed)
 
-    await supabase.from('mensajes').insert([{
-      pedido_id: idPed,
-      remitente_id: perfil.id,
-      mensaje: `⚠️ El vecino ${perfil.nombres} no acordó el envío con ${nombreRep}. Se busca otro domiciliario.`
-    }])
+    await registrarEventoChat({
+      pedidoId: idPed,
+      perfil,
+      texto: `⚠️ El vecino ${perfil.nombres} no acordó el envío con ${nombreRep}. Se busca otro domiciliario.`
+    })
 
     mostrarToast('🔄 Repartidor liberado, buscando otro disponible...')
     setRespondiendoTarifa(false)
     cargarPedidoActivo(true)
   }
 
-  // Helper seguro para insertar o actualizar reseña sin error 409 (Conflict) ni 400 (Bad Request)
   const guardarResenaCliente = async (pedidoObj, camposActualizar) => {
     const { data: existente, error: errBusca } = await supabase
       .from('resenas')
@@ -916,7 +965,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }
 
-  // Paso 1 obligatorio: calificar domicilio / repartidor (estrellas obligatorias)
   const avanzarCalificacionDomicilio = async (e) => {
     e.preventDefault()
     if (!pedidoPorCalificar || enviandoResena) return
@@ -944,7 +992,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }
 
-  // Paso 2 obligatorio (o único si no hubo repartidor): calificar tienda (estrellas obligatorias)
   const finalizarCalificacionTienda = async (e) => {
     e.preventDefault()
     if (!pedidoPorCalificar || enviandoResena) return
@@ -969,6 +1016,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       await guardarResenaCliente(pedidoPorCalificar, payloadPaso2)
 
       setPedidoPorCalificar(null)
+      setFotoEvidenciaCalificar(null)
       setComentarioResena('')
       mostrarToast('⭐ ¡Gracias por calificar tu domicilio y la tienda!')
       cargarTiendasCercanas()
@@ -1050,7 +1098,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         </div>
       )}
 
-      {/* MODAL BLOQUEANTE OBLIGATORIO AL ENTREGAR PEDIDO (DOMICILIO + TIENDA, SIN OMITIR) */}
+      {/* MODAL BLOQUEANTE OBLIGATORIO AL ENTREGAR PEDIDO (CON FOTO DE EVIDENCIA) */}
       {pedidoPorCalificar && (
         <div style={st.modalOverlay}>
           {pasoCalificacion === 'domicilio' && pedidoPorCalificar.repartidor_id ? (
@@ -1062,6 +1110,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#64748b' }}>
                 Elige estrellas obligatorias para continuar (el comentario es opcional).
               </p>
+
+              {fotoEvidenciaCalificar && (
+                <div style={{ marginBottom: '10px', backgroundColor: '#ffffff', padding: '8px', borderRadius: '12px', border: '1px solid #fde68a', textAlign: 'center' }}>
+                  <div style={{ fontSize: '11px', fontWeight: '800', color: '#92400e', marginBottom: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                    <Camera size={12} /> Evidencia fotográfica de entrega:
+                  </div>
+                  <img src={fotoEvidenciaCalificar} alt="Evidencia de entrega" style={{ width: '100%', maxHeight: '130px', objectFit: 'cover', borderRadius: '9px' }} />
+                </div>
+              )}
 
               <div style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
                 {[1, 2, 3, 4, 5].map((n) => (
@@ -1176,11 +1233,94 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               )}
             </div>
           </div>
-          <button onClick={onCerrarSesion} style={st.btnSalir}>Salir</button>
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <button type="button" onClick={abrirHistorialChats} style={st.btnHistorial}>
+              <History size={13} /> Historial
+            </button>
+            <button onClick={onCerrarSesion} style={st.btnSalir}>Salir</button>
+          </div>
         </div>
+
+        {/* GPS OBLIGATORIO CONTINUO EN MOVIMIENTO */}
+        <AvisoGpsObligatorio
+          estadoGps={estadoGps}
+          precision={precision}
+          errorDetalle={errorDetalle}
+          onReintentar={reintentarGps}
+          rolTexto="cliente / vecino"
+        />
 
         {/* MASCOTA VIRTUAL ACOMPAÑANTE */}
         <MascotaVecina estadoContexto={contextoMascota} nombreUsuario={perfil.nombres} />
+
+        {/* MODAL HISTORIAL DE CHATS Y EVIDENCIAS DE ENTREGA */}
+        {modalHistorial && (
+          <div style={st.modalOverlay}>
+            <div className="anim-card" style={{ ...st.modalBox, maxWidth: '450px', maxHeight: '88vh', overflowY: 'auto' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <div>
+                  <span style={st.badge}>HISTORIAL • CHATS Y FOTOS</span>
+                  <h3 style={{ margin: '5px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                    Mis pedidos anteriores
+                  </h3>
+                </div>
+                <button type="button" onClick={regresarConFlecha} style={st.btnCloseModal}><X size={16} /></button>
+              </div>
+
+              {cargandoHistorial ? (
+                <p style={{ textAlign: 'center', color: '#64748b', fontSize: '13px', padding: '20px 0' }}>Cargando historial...</p>
+              ) : historialPedidos.length === 0 ? (
+                <p style={{ textAlign: 'center', color: '#64748b', fontSize: '13px', padding: '20px 0' }}>
+                  Aún no tienes pedidos finalizados o cancelados.
+                </p>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '8px' }}>
+                    {historialPedidos.map((h) => {
+                      const sel = pedidoHistorialSel?.id === h.id
+                      return (
+                        <button
+                          key={h.id}
+                          type="button"
+                          onClick={() => setPedidoHistorialSel(h)}
+                          style={sel ? st.histChipOn : st.histChipOff}
+                        >
+                          <div style={{ fontWeight: '800', fontSize: '11.5px' }}>
+                            {h.tienda?.nombre_tienda || 'Tienda'}
+                          </div>
+                          <div style={{ fontSize: '10px', opacity: 0.85 }}>
+                            {new Date(h.creado_en).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })} • {h.estado === 'entregado' ? '✅' : '❌'}
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {pedidoHistorialSel && (
+                    <div style={{ marginTop: '8px' }}>
+                      <div style={{ backgroundColor: '#fffaf5', border: '1px solid #fed7aa', borderRadius: '12px', padding: '10px', fontSize: '12px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '800', color: '#0f172a' }}>
+                          <span>🏪 {pedidoHistorialSel.tienda?.nombre_tienda}</span>
+                          <span style={{ color: pedidoHistorialSel.estado === 'entregado' ? '#16a34a' : '#dc2626' }}>
+                            {pedidoHistorialSel.estado.toUpperCase()}
+                          </span>
+                        </div>
+                        <div style={{ color: '#475569', marginTop: '3px' }}>
+                          🛵 Repartidor: <strong>{pedidoHistorialSel.repartidor ? `${pedidoHistorialSel.repartidor.nombres} ${pedidoHistorialSel.repartidor.apellidos}` : 'Sin asignar'}</strong>
+                        </div>
+                        <div style={{ color: '#ea580c', fontWeight: '800', marginTop: '3px' }}>
+                          Total: ${(Number(pedidoHistorialSel.total_productos || 0) + Number(pedidoHistorialSel.costo_domicilio || 0)).toLocaleString('es-CO')}
+                        </div>
+                      </div>
+
+                      <ChatPedido pedidoId={pedidoHistorialSel.id} perfil={perfil} soloLectura={true} />
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* MODAL CANCELAR PEDIDO (CLIENTE) */}
         {modalCancelarPedido && pedidoActivo && (
@@ -1255,7 +1395,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           ? r.estrellas_repartidor
                           : r.estrellas_cliente
                     const textoComentario =
-                      modalResenas.tipo === 'cliente' ? r.comentario_cliente : r.comentario
+                      modalResenas.tipo === 'cliente'
+                        ? r.comentario_cliente
+                        : modalResenas.tipo === 'tienda'
+                          ? [r.comentario, r.comentario_tienda_rep ? `(Repartidor: ${r.comentario_tienda_rep})` : '']
+                              .filter(Boolean)
+                              .join(' • ')
+                          : r.comentario
                     const nombreAutor =
                       modalResenas.tipo === 'cliente'
                         ? `${r.tienda?.nombre_tienda || 'Tienda'}${r.repartidor ? ` / ${r.repartidor.nombres}` : ''}`
@@ -1301,13 +1447,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </div>
             </div>
 
-            {/* MAPA EN TIEMPO REAL DEL PEDIDO */}
             <MapaPedido
               tienda={pedidoActivo.tienda}
-              cliente={perfil}
+              cliente={{ ...perfil, latitud: latEfectiva, longitud: lngEfectiva }}
               repartidorId={pedidoActivo.repartidor_id}
-              latCliente={pedidoActivo.latitud_entrega}
-              lngCliente={pedidoActivo.longitud_entrega}
+              latCliente={latEfectiva}
+              lngCliente={lngEfectiva}
             />
 
             <div style={acuerdoListo ? st.acuerdoOkBox : st.acuerdoPendBox}>
@@ -1484,7 +1629,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             )}
           </div>
         ) : !pedidoPorCalificar && !tiendaSel ? (
-          /* LISTA DE TIENDAS CERCANAS EN 2 KM (NUEVAS PRIMERO, LUEGO MEJOR ESTRELLAS ⭐) */
+          /* LISTA DE TIENDAS CERCANAS EN 2 KM */
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '10px 0 12px', gap: '8px', flexWrap: 'wrap' }}>
               <h4 style={{ margin: 0, fontSize: '15px', color: '#1e293b', fontWeight: '800' }}>
@@ -1573,7 +1718,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             </div>
           </div>
         ) : !pedidoPorCalificar && tiendaSel && (
-          /* CATÁLOGO DE LA TIENDA CON FLECHA REGRESAR Y PRODUCTOS FAVORITOS */
+          /* CATÁLOGO DE LA TIENDA */
           <div className="anim-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
               <button onClick={regresarConFlecha} style={st.btnVolver}>
@@ -1853,16 +1998,18 @@ const st = {
   starPillBtn: { backgroundColor: '#fffbeb', color: '#92400e', padding: '4px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fde68a', cursor: 'pointer' },
   btnEditDirMini: { backgroundColor: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '2px 7px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
   btnEditDirLocked: { backgroundColor: '#f1f5f9', color: '#64748b', border: '1px solid #cbd5e1', padding: '2px 7px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', cursor: 'not-allowed', display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  btnHistorial: { backgroundColor: '#fff7ed', color: '#ea580c', border: '1.5px solid #fdba74', padding: '6px 10px', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', fontSize: '11.5px', display: 'inline-flex', alignItems: 'center', gap: '4px' },
   btnSalir: { backgroundColor: '#18181b', color: '#ffffff', border: 'none', padding: '7px 14px', borderRadius: '10px', fontWeight: '700', cursor: 'pointer', fontSize: '12px' },
   toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#18181b', color: '#ffffff', padding: '10px 16px', borderRadius: '999px', fontSize: '12px', fontWeight: '800', boxShadow: '0 10px 25px rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '92vw', textAlign: 'center' },
 
-  // Cancelación
+  histChipOn: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
+  histChipOff: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
+
   btnCancelarPedidoFull: { width: '100%', padding: '11px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: '4px' },
   motivoBtnOn: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' },
   motivoBtnOff: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer' },
   btnConfirmCancel: { flex: 1, padding: '12px', backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
 
-  // Favoritos
   favFilterOn: { padding: '5px 10px', borderRadius: '10px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
   favFilterHeartOn: { padding: '5px 10px', borderRadius: '10px', border: '1.5px solid #ef4444', backgroundColor: '#ef4444', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
   favFilterOff: { padding: '5px 10px', borderRadius: '10px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },

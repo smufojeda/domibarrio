@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from './supabaseClient'
-import { Send, Camera, X, Smile, CheckCheck, Sparkles } from 'lucide-react'
+import { Send, Camera, X, Smile, CheckCheck, Sparkles, Lock } from 'lucide-react'
 
 const EMOJIS_CHATS = [
   '👋', '😊', '🙏', '👍', '👌', '🛵', '🏪', '📦',
@@ -34,7 +34,7 @@ export async function registrarEventoChat({ pedidoId, perfil, texto, imagenUrl =
     imagen_url: imagenUrl || null
   }
 
-  let { error } = await supabase.from('mensajes').insert([payloadBase])
+  const { error } = await supabase.from('mensajes').insert([payloadBase])
   if (error) {
     await supabase.from('mensajes').insert([{
       pedido_id: pedidoId,
@@ -49,7 +49,7 @@ export async function registrarEventoChat({ pedidoId, perfil, texto, imagenUrl =
 function esMensajeNegociacion(m) {
   if (m.remitente_rol === 'negociacion') return true
   const t = (m.texto || '').trim()
-  return ['💸', '💬', '🤝', '🏪', '📦', '✅', '⚠️', '❌'].some((emoji) => t.startsWith(emoji))
+  return ['💸', '💬', '🤝', '🏪', '📦', '✅', '⚠️', '❌', '📸'].some((emoji) => t.startsWith(emoji))
 }
 
 function formatearHora(fechaIso) {
@@ -75,7 +75,7 @@ function obtenerInfoRol(rol) {
   return { icono: '🏠', etiqueta: 'Cliente', color: '#0284c7', bg: '#e0f2fe' }
 }
 
-export default function ChatPedido({ pedidoId, perfil }) {
+export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
   const [mensajes, setMensajes] = useState([])
   const [texto, setTexto] = useState('')
   const [fotoAdjunta, setFotoAdjunta] = useState(null)
@@ -93,6 +93,8 @@ export default function ChatPedido({ pedidoId, perfil }) {
     prevCountRef.current = 0
     if (!pedidoId) return
     cargarMensajes()
+
+    if (soloLectura) return
 
     const canal = supabase
       .channel(`chat_${pedidoId}_${Date.now()}`)
@@ -117,7 +119,7 @@ export default function ChatPedido({ pedidoId, perfil }) {
       supabase.removeChannel(canal)
       clearInterval(polling)
     }
-  }, [pedidoId])
+  }, [pedidoId, soloLectura])
 
   useEffect(() => {
     if (mensajes.length > prevCountRef.current && listaRef.current) {
@@ -129,6 +131,14 @@ export default function ChatPedido({ pedidoId, perfil }) {
     }
     prevCountRef.current = mensajes.length
   }, [mensajes])
+
+  useEffect(() => {
+    return () => {
+      if (previewFoto && previewFoto.startsWith('blob:')) {
+        URL.revokeObjectURL(previewFoto)
+      }
+    }
+  }, [previewFoto])
 
   async function cargarMensajes() {
     const { data } = await supabase
@@ -142,12 +152,29 @@ export default function ChatPedido({ pedidoId, perfil }) {
   const manejarFoto = (e) => {
     const file = e.target.files?.[0]
     if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      alert('Por favor selecciona una imagen válida.')
+      return
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      alert('La foto supera los 8 MB. Intenta con una imagen más ligera.')
+      return
+    }
+
+    if (previewFoto && previewFoto.startsWith('blob:')) {
+      URL.revokeObjectURL(previewFoto)
+    }
+
     setFotoAdjunta(file)
     setPreviewFoto(URL.createObjectURL(file))
     setMostrarEmojis(false)
   }
 
   const limpiarFoto = () => {
+    if (previewFoto && previewFoto.startsWith('blob:')) {
+      URL.revokeObjectURL(previewFoto)
+    }
     setFotoAdjunta(null)
     setPreviewFoto(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
@@ -160,7 +187,7 @@ export default function ChatPedido({ pedidoId, perfil }) {
 
   const enviarMensaje = async (e) => {
     e.preventDefault()
-    if ((!texto.trim() && !fotoAdjunta) || subiendoFoto) return
+    if (soloLectura || (!texto.trim() && !fotoAdjunta) || subiendoFoto || !perfil) return
 
     const msg = texto.trim() || '📷 Foto enviada'
     const archivo = fotoAdjunta
@@ -168,7 +195,9 @@ export default function ChatPedido({ pedidoId, perfil }) {
 
     setTexto('')
     setMostrarEmojis(false)
-    limpiarFoto()
+    setFotoAdjunta(null)
+    setPreviewFoto(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
 
     const tempId = `temp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     setMensajes((prev) => [
@@ -233,6 +262,9 @@ export default function ChatPedido({ pedidoId, perfil }) {
       setMensajes((prev) => prev.filter((item) => item.id !== tempId))
       alert('Error al subir la foto: ' + err.message)
     } finally {
+      if (previewActual && previewActual.startsWith('blob:')) {
+        URL.revokeObjectURL(previewActual)
+      }
       setSubiendoFoto(false)
     }
   }
@@ -256,10 +288,18 @@ export default function ChatPedido({ pedidoId, perfil }) {
           <div style={st.headerAvatar}>💬</div>
           <div>
             <div style={{ fontSize: '13px', fontWeight: '900', color: '#ffffff', lineHeight: '1.1' }}>
-              Chat del Pedido
+              {soloLectura ? 'Historial del Chat y Evidencias' : 'Chat del Pedido'}
             </div>
             <div style={{ fontSize: '10.5px', color: '#fed7aa', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-              <span style={st.onlineDot} /> En vivo • Cliente, Tienda y Repartidor
+              {soloLectura ? (
+                <>
+                  <Lock size={10} /> Registro guardado • Toca cualquier foto para ampliar
+                </>
+              ) : (
+                <>
+                  <span style={st.onlineDot} /> En vivo • Cliente, Tienda y Repartidor
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -267,14 +307,18 @@ export default function ChatPedido({ pedidoId, perfil }) {
       </div>
 
       {/* ZONA DE MENSAJES */}
-      <div ref={listaRef} style={st.lista}>
+      <div ref={listaRef} style={soloLectura ? { ...st.lista, height: '290px' } : st.lista}>
         {mensajes.length === 0 && (
           <div style={st.emptyState}>
             <div style={{ fontSize: '28px', marginBottom: '4px' }}>👋🛵</div>
-            <strong style={{ fontSize: '12.5px', color: '#475569' }}>¡Inicia la conversación!</strong>
-            <span style={{ fontSize: '11.5px', color: '#94a3b8' }}>
-              Coordina dirección, portería, vueltas o estado del envío.
-            </span>
+            <strong style={{ fontSize: '12.5px', color: '#475569' }}>
+              {soloLectura ? 'Sin mensajes guardados en este pedido' : '¡Inicia la conversación!'}
+            </strong>
+            {!soloLectura && (
+              <span style={{ fontSize: '11.5px', color: '#94a3b8' }}>
+                Coordina dirección, portería, vueltas o estado del envío.
+              </span>
+            )}
           </div>
         )}
 
@@ -304,7 +348,7 @@ export default function ChatPedido({ pedidoId, perfil }) {
             )
           }
 
-          const esMio = m.remitente_id === perfil.id
+          const esMio = m.remitente_id === perfil?.id
           const infoRol = obtenerInfoRol(m.remitente_rol)
 
           if (esMio) {
@@ -358,7 +402,7 @@ export default function ChatPedido({ pedidoId, perfil }) {
       </div>
 
       {/* PANEL DE EMOJIS DESPLEGABLE */}
-      {mostrarEmojis && (
+      {!soloLectura && mostrarEmojis && (
         <div style={st.emojiTray}>
           {EMOJIS_CHATS.map((em) => (
             <button
@@ -374,7 +418,7 @@ export default function ChatPedido({ pedidoId, perfil }) {
       )}
 
       {/* VISTA PREVIA DE FOTO ADJUNTA */}
-      {previewFoto && (
+      {!soloLectura && previewFoto && (
         <div style={st.previewBar}>
           <img src={previewFoto} alt="Vista previa" style={st.previewThumb} />
           <span style={{ flex: 1, fontSize: '12px', fontWeight: '800', color: '#9a3412' }}>
@@ -386,57 +430,59 @@ export default function ChatPedido({ pedidoId, perfil }) {
         </div>
       )}
 
-      {/* BARRA DE ESCRITURA */}
-      <form onSubmit={enviarMensaje} style={st.form}>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={manejarFoto}
-          style={{ display: 'none' }}
-        />
+      {/* BARRA DE ESCRITURA (OCULTA EN HISTORIAL SOLO LECTURA) */}
+      {!soloLectura && (
+        <form onSubmit={enviarMensaje} style={st.form}>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={manejarFoto}
+            style={{ display: 'none' }}
+          />
 
-        <button
-          type="button"
-          onClick={() => setMostrarEmojis((prev) => !prev)}
-          style={mostrarEmojis ? st.iconBtnActive : st.iconBtn}
-          title="Elegir emoji"
-        >
-          <Smile size={18} />
-        </button>
+          <button
+            type="button"
+            onClick={() => setMostrarEmojis((prev) => !prev)}
+            style={mostrarEmojis ? st.iconBtnActive : st.iconBtn}
+            title="Elegir emoji"
+          >
+            <Smile size={18} />
+          </button>
 
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          style={st.iconBtn}
-          title="Tomar o elegir foto"
-        >
-          <Camera size={17} />
-        </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            style={st.iconBtn}
+            title="Tomar o elegir foto"
+          >
+            <Camera size={17} />
+          </button>
 
-        <input
-          ref={inputTextoRef}
-          type="text"
-          placeholder="Escribe un mensaje... 😊"
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          style={st.input}
-        />
+          <input
+            ref={inputTextoRef}
+            type="text"
+            placeholder="Escribe un mensaje... 😊"
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            style={st.input}
+          />
 
-        <button
-          type="submit"
-          disabled={subiendoFoto || (!texto.trim() && !fotoAdjunta)}
-          style={
-            subiendoFoto || (!texto.trim() && !fotoAdjunta)
-              ? { ...st.btnSend, opacity: 0.55 }
-              : st.btnSend
-          }
-          title="Enviar mensaje"
-        >
-          <Send size={15} />
-        </button>
-      </form>
+          <button
+            type="submit"
+            disabled={subiendoFoto || (!texto.trim() && !fotoAdjunta)}
+            style={
+              subiendoFoto || (!texto.trim() && !fotoAdjunta)
+                ? { ...st.btnSend, opacity: 0.55 }
+                : st.btnSend
+            }
+            title="Enviar mensaje"
+          >
+            <Send size={15} />
+          </button>
+        </form>
+      )}
     </div>
   )
 }
@@ -727,8 +773,8 @@ const st = {
   lightboxOverlay: {
     position: 'fixed',
     inset: 0,
-    backgroundColor: 'rgba(15,23,42,0.82)',
-    zIndex: 1500,
+    backgroundColor: 'rgba(15,23,42,0.85)',
+    zIndex: 2500,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',

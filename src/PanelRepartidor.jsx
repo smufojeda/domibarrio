@@ -3,11 +3,12 @@ import { supabase } from './supabaseClient'
 import {
   Bike, Send, CheckCircle, Clock, Power, Navigation, PackageCheck,
   Hand, Star, ShieldAlert, DollarSign, XCircle, MessageSquare, Zap, X, ArrowLeft,
-  Camera, MapPin, Wallet, AlertTriangle
+  Camera, MapPin, Wallet, AlertTriangle, History
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat, subirFotoEvidenciaChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
+import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
 
 const MOTIVOS_CANCELACION_REPARTIDOR = [
   'Problema mecánico con la moto / bicicleta',
@@ -83,30 +84,22 @@ function MascotaRepartidor({ contexto, nombreRepartidor, libresCount }) {
           transform: animando ? 'scale(1.12) rotate(-6deg)' : 'scale(1) rotate(0deg)'
         }}
       >
-        {/* Capibara repartidor con casco de moto */}
         <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-          {/* Orejas */}
           <ellipse cx="16" cy="24" rx="4.5" ry="6" transform="rotate(-20 16 24)" fill="#92400e" stroke="#451a03" strokeWidth="2" />
           <ellipse cx="48" cy="24" rx="4.5" ry="6" transform="rotate(20 48 24)" fill="#92400e" stroke="#451a03" strokeWidth="2" />
-          {/* Cabeza capibara */}
           <rect x="13" y="20" width="38" height="32" rx="16" fill="#b45309" stroke="#451a03" strokeWidth="2.4" />
-          {/* Casco naranja de domiciliario */}
           <path d="M13 27C13 15 21 9 32 9C43 9 51 15 51 27H13Z" fill="#f97316" stroke="#7c2d12" strokeWidth="2.3" strokeLinejoin="round" />
           <path d="M23 10H41L39 17H25L23 10Z" fill="#fbbf24" />
-          {/* Visor del casco */}
           <path d="M15 24H49L46 30H18L15 24Z" fill="#18181b" opacity="0.88" />
           <path d="M20 26H31" stroke="#38bdf8" strokeWidth="1.8" strokeLinecap="round" />
-          {/* Ojos amables */}
           <circle cx="23" cy="35" r="2.6" fill="#0f172a" />
           <circle cx="41" cy="35" r="2.6" fill="#0f172a" />
           <circle cx="23.8" cy="34.2" r="0.9" fill="#ffffff" />
           <circle cx="41.8" cy="34.2" r="0.9" fill="#ffffff" />
-          {/* Hocico característico */}
           <ellipse cx="32" cy="42" rx="9.5" ry="6.5" fill="#d97706" stroke="#451a03" strokeWidth="1.8" />
           <circle cx="28.5" cy="40" r="1.4" fill="#451a03" />
           <circle cx="35.5" cy="40" r="1.4" fill="#451a03" />
           <path d="M28 44.5C29.5 46.2 34.5 46.2 36 44.5" stroke="#451a03" strokeWidth="1.9" strokeLinecap="round" />
-          {/* Pañoleta verde de ruta */}
           <path d="M20 52L32 58L44 52" fill="#16a34a" stroke="#14532d" strokeWidth="1.8" strokeLinejoin="round" />
         </svg>
         <span style={stMascota.nombreTag}>CapiRuta</span>
@@ -259,10 +252,18 @@ function abrirGoogleMaps(lat, lng, etiqueta = '') {
 export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   if (!perfil) return null
 
+  // GPS obligatorio en tiempo real (sincroniza perfil en vivo y bloquea si está apagado)
+  const { estadoGps, coords: coordsGps, precision, errorDetalle, reintentarGps } = useGpsObligatorio({
+    perfilId: perfil.id,
+    activo: true
+  })
+
+  const latActual = coordsGps?.lat ?? perfil.latitud
+  const lonActual = coordsGps?.lon ?? perfil.longitud
+  const gpsListo = estadoGps === 'activo'
+
   const [disponible, setDisponible] = useState(Boolean(perfil.disponible))
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
-  const [gpsActivo, setGpsActivo] = useState(false)
-  const [gpsErrorMsg, setGpsErrorMsg] = useState('')
 
   const [tiendasCercanas, setTiendasCercanas] = useState([])
   const [misSolicitudes, setMisSolicitudes] = useState({})
@@ -270,6 +271,12 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const [pedidosLibres, setPedidosLibres] = useState([])
   const [entregasHistorial, setEntregasHistorial] = useState([])
   const [periodoGanancias, setPeriodoGanancias] = useState('hoy')
+
+  // Historial de chats y fotos de evidencia de entregas anteriores
+  const [modalHistorialChats, setModalHistorialChats] = useState(false)
+  const [historialChatsPedidos, setHistorialChatsPedidos] = useState([])
+  const [pedidoChatHistorialSel, setPedidoChatHistorialSel] = useState(null)
+  const [cargandoHistorialChats, setCargandoHistorialChats] = useState(false)
 
   // Modal de evidencia fotográfica al llegar a tienda o entregar pedido
   const [modalEvidencia, setModalEvidencia] = useState(null)
@@ -282,9 +289,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const [todasResenas, setTodasResenas] = useState([])
   const [modalVerResenas, setModalVerResenas] = useState(null)
 
-  // Modal OBLIGATORIO para calificar CLIENTE y TIENDA tras entregar (no se puede cerrar hasta completar ambos)
+  // Modal OBLIGATORIO para calificar CLIENTE y TIENDA tras entregar
   const [pedidoParaCalificar, setPedidoParaCalificar] = useState(null)
-  const [pasoCalificacion, setPasoCalificacion] = useState('cliente') // 'cliente' | 'tienda'
+  const [pasoCalificacion, setPasoCalificacion] = useState('cliente')
   const [estrellasCliente, setEstrellasCliente] = useState(0)
   const [comentarioCliente, setComentarioCliente] = useState('')
   const [estrellasTienda, setEstrellasTienda] = useState(0)
@@ -307,13 +314,14 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const prevPedidoIdRef = useRef(null)
   const prevLibresCountRef = useRef(0)
 
-  // Refs para botón físico "Atrás" del celular (NO cierra el modal obligatorio de calificación)
+  // Refs para botón físico "Atrás" del celular
   const modalesRepRef = useRef({})
   modalesRepRef.current = {
     modalEvidencia,
     modalCancelarDomi,
     modalVerResenas,
-    mostrarInputNegociar
+    mostrarInputNegociar,
+    modalHistorialChats
   }
 
   useEffect(() => {
@@ -326,6 +334,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     const manejarAtrasCelular = () => {
       const m = modalesRepRef.current
       if (m.modalEvidencia) { setModalEvidencia(null); return }
+      if (m.modalHistorialChats) { setModalHistorialChats(false); setPedidoChatHistorialSel(null); return }
       if (m.modalCancelarDomi) { setModalCancelarDomi(false); return }
       if (m.modalVerResenas) { setModalVerResenas(null); return }
       if (m.mostrarInputNegociar) { setMostrarInputNegociar(false); return }
@@ -346,59 +355,13 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       window.history.back()
     } else {
       setModalEvidencia(null)
+      setModalHistorialChats(false)
+      setPedidoChatHistorialSel(null)
       setModalCancelarDomi(false)
       setModalVerResenas(null)
       setMostrarInputNegociar(false)
     }
   }
-
-  // GPS continuo en vivo con watchPosition cuando está en turno o en un domicilio activo
-  useEffect(() => {
-    if ((!disponible && !pedidoActivo) || !navigator.geolocation) {
-      setGpsActivo(false)
-      return
-    }
-
-    let ultimoEnvio = 0
-
-    const watchId = navigator.geolocation.watchPosition(
-      async (pos) => {
-        const lat = pos.coords.latitude
-        const lon = pos.coords.longitude
-        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return
-
-        setGpsActivo(true)
-        setGpsErrorMsg('')
-
-        const ahora = Date.now()
-        if (ahora - ultimoEnvio < 3500) return
-        ultimoEnvio = ahora
-
-        const { error } = await supabase
-          .from('perfiles')
-          .update({ latitud: lat, longitud: lon })
-          .eq('id', perfil.id)
-
-        if (error) {
-          console.warn('Error actualizando GPS en perfil:', error.message)
-        }
-      },
-      (err) => {
-        setGpsActivo(false)
-        if (err.code === 1) {
-          setGpsErrorMsg('Permiso de ubicación denegado en el celular')
-        } else {
-          setGpsErrorMsg('Buscando señal GPS...')
-        }
-      },
-      { enableHighAccuracy: true, maximumAge: 2500, timeout: 10000 }
-    )
-
-    return () => {
-      navigator.geolocation.clearWatch(watchId)
-      setGpsActivo(false)
-    }
-  }, [disponible, pedidoActivo?.id, perfil.id])
 
   useEffect(() => {
     cargarTodo()
@@ -433,6 +396,13 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       clearInterval(intervalo)
     }
   }, [perfil.id])
+
+  // Recalcular tiendas cercanas en vivo cuando se actualiza el GPS
+  useEffect(() => {
+    if (coordsGps?.lat && coordsGps?.lon) {
+      cargarTiendasYSolicitudes()
+    }
+  }, [coordsGps?.lat, coordsGps?.lon])
 
   // Alertas instantáneas cuando entra asignación de tienda o contraoferta del cliente
   useEffect(() => {
@@ -469,6 +439,32 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   function mostrarToast(texto) {
     setToastAviso(texto)
     setTimeout(() => setToastAviso(null), 4000)
+  }
+
+  const abrirHistorialChatsRep = async (pedidoEspecifico = null) => {
+    empujarHistorialRep('historial_chats')
+    setModalHistorialChats(true)
+    setCargandoHistorialChats(true)
+
+    const { data } = await supabase
+      .from('pedidos')
+      .select(`*, tienda:tienda_id(nombre_tienda), cliente:cliente_id(nombres, apellidos)`)
+      .eq('repartidor_id', perfil.id)
+      .in('estado', ['entregado', 'cancelado'])
+      .order('creado_en', { ascending: false })
+      .limit(20)
+
+    const lista = data || []
+    setHistorialChatsPedidos(lista)
+    if (pedidoEspecifico) {
+      const encontrado = lista.find((p) => p.id === pedidoEspecifico.id) || pedidoEspecifico
+      setPedidoChatHistorialSel(encontrado)
+    } else if (lista.length > 0) {
+      setPedidoChatHistorialSel(lista[0])
+    } else {
+      setPedidoChatHistorialSel(null)
+    }
+    setCargandoHistorialChats(false)
   }
 
   async function cargarTodo() {
@@ -518,7 +514,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
     setPedidoActivo(asignado || null)
 
-    // Entregas de los últimos 30 días para filtrar Hoy, Ayer, 7 días y 1 mes
     const hace30Dias = new Date()
     hace30Dias.setHours(0, 0, 0, 0)
     hace30Dias.setDate(hace30Dias.getDate() - 30)
@@ -527,7 +522,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       .from('pedidos')
       .select(`
         id, costo_domicilio, total_productos, metodo_pago, estado, creado_en,
-        tienda:tienda_id(nombre_tienda)
+        tienda:tienda_id(nombre_tienda),
+        cliente:cliente_id(nombres, apellidos)
       `)
       .eq('repartidor_id', perfil.id)
       .eq('estado', 'entregado')
@@ -581,7 +577,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       const cercanas = tiendas
         .map((t) => ({
           ...t,
-          distancia: calcularDistanciaKm(perfil.latitud, perfil.longitud, t.latitud, t.longitud)
+          distancia: calcularDistanciaKm(latActual, lonActual, t.latitud, t.longitud)
         }))
         .filter((t) => t.distancia !== null && t.distancia <= 2.0)
         .sort((a, b) => a.distancia - b.distancia)
@@ -656,8 +652,14 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
   const toggleDisponible = async () => {
     if (cambiandoEstado) return
-    setCambiandoEstado(true)
     const nuevo = !disponible
+    if (nuevo && !gpsListo) {
+      reintentarGps()
+      alert('Activa el GPS de alta precisión en tu celular antes de entrar en turno.')
+      return
+    }
+
+    setCambiandoEstado(true)
     setDisponible(nuevo)
 
     const { data, error } = await supabase
@@ -678,6 +680,10 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   }
 
   const postularseAlPedido = async (pedido) => {
+    if (!gpsListo) {
+      reintentarGps()
+      return alert('Debes tener tu GPS activo en tiempo real para postularte a un domicilio.')
+    }
     if (pedidoActivo) {
       return alert('Ya tienes un domicilio en curso. Debes entregarlo antes de tomar otro.')
     }
@@ -908,7 +914,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       if (nuevoEstado === 'entregado') {
         sonarPedidoEntregado()
         setPedidoActivo(null)
-        // Inicia calificación OBLIGATORIA (primero cliente, luego tienda)
         setPedidoParaCalificar(copiaPedido)
         setPasoCalificacion('cliente')
         setEstrellasCliente(0)
@@ -942,7 +947,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     cargarPedidos()
   }
 
-  // Helper seguro para insertar o actualizar reseña sin error 409 (Conflict) ni 400 (Bad Request)
   const guardarResenaRepartidor = async (pedidoObj, camposActualizar) => {
     const { data: existente, error: errBusca } = await supabase
       .from('resenas')
@@ -984,7 +988,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     }
   }
 
-  // Paso 1 obligatorio: calificar al cliente (estrellas obligatorias)
   const avanzarCalificacionCliente = async (e) => {
     e.preventDefault()
     if (!pedidoParaCalificar || enviandoCalif) return
@@ -1010,7 +1013,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     }
   }
 
-  // Paso 2 obligatorio: calificar a la tienda (estrellas obligatorias) y cerrar el bloqueo
   const finalizarCalificacionTienda = async (e) => {
     e.preventDefault()
     if (!pedidoParaCalificar || enviandoCalif) return
@@ -1029,7 +1031,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         payloadPaso2.estrellas_cliente = estrellasCliente
       }
       if (comentarioTienda.trim()) {
-        payloadPaso2.comentario = comentarioTienda.trim()
+        payloadPaso2.comentario_tienda_rep = comentarioTienda.trim()
       }
 
       await guardarResenaRepartidor(pedidoParaCalificar, payloadPaso2)
@@ -1049,7 +1051,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     ? (misResenasRecibidas.reduce((acc, r) => acc + Number(r.estrellas_repartidor), 0) / misResenasRecibidas.length).toFixed(1)
     : null
 
-  // Cálculo dinámico de ganancias por período (Hoy, Ayer, 7 días, 1 mes)
   const ahora = new Date()
   const inicioHoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate())
   const inicioAyer = new Date(inicioHoy)
@@ -1110,6 +1111,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     ? Number(pedidoActivo.total_productos || 0) + Number(pedidoActivo.costo_domicilio || 0)
     : 0
 
+  const esEfectivoActivo = pedidoActivo?.metodo_pago?.startsWith('efectivo_total')
+  const billeteEfectivoActivo = esEfectivoActivo ? pedidoActivo.metodo_pago.split(':')[1] : null
+
   const contextoMascota = pedidoActivo
     ? !pedidoActivo.ok_tienda
       ? 'esperando_tienda'
@@ -1129,6 +1133,77 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       {toastAviso && (
         <div className="anim-card" style={st.toastFloat}>
           <Zap size={15} color="#fbbf24" /> {toastAviso}
+        </div>
+      )}
+
+      {/* MODAL HISTORIAL DE CHATS Y FOTOS DE EVIDENCIA */}
+      {modalHistorialChats && (
+        <div style={st.intrusiveOverlay}>
+          <div className="anim-card" style={{ ...st.intrusiveBox, maxWidth: '440px', maxHeight: '88vh', overflowY: 'auto', textAlign: 'left' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+              <div>
+                <span style={st.badge}>HISTORIAL • CHATS Y EVIDENCIAS</span>
+                <h3 style={{ margin: '5px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                  Mis entregas recientes
+                </h3>
+              </div>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}>
+                <X size={16} />
+              </button>
+            </div>
+
+            {cargandoHistorialChats ? (
+              <p style={{ textAlign: 'center', color: '#64748b', fontSize: '13px', padding: '20px 0' }}>Cargando historial...</p>
+            ) : historialChatsPedidos.length === 0 ? (
+              <p style={{ textAlign: 'center', color: '#64748b', fontSize: '13px', padding: '20px 0' }}>
+                Aún no tienes entregas registradas en tu historial.
+              </p>
+            ) : (
+              <>
+                <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '8px' }}>
+                  {historialChatsPedidos.map((h) => {
+                    const sel = pedidoChatHistorialSel?.id === h.id
+                    return (
+                      <button
+                        key={h.id}
+                        type="button"
+                        onClick={() => setPedidoChatHistorialSel(h)}
+                        style={sel ? st.histChipOn : st.histChipOff}
+                      >
+                        <div style={{ fontWeight: '800', fontSize: '11.5px' }}>
+                          {h.tienda?.nombre_tienda || 'Tienda'}
+                        </div>
+                        <div style={{ fontSize: '10px', opacity: 0.85 }}>
+                          {new Date(h.creado_en).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })} • {h.estado === 'entregado' ? '✅' : '❌'}
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {pedidoChatHistorialSel && (
+                  <div style={{ marginTop: '8px' }}>
+                    <div style={{ backgroundColor: '#fffaf5', border: '1px solid #fed7aa', borderRadius: '12px', padding: '10px', fontSize: '12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '800', color: '#0f172a' }}>
+                        <span>🏪 {pedidoChatHistorialSel.tienda?.nombre_tienda}</span>
+                        <span style={{ color: pedidoChatHistorialSel.estado === 'entregado' ? '#16a34a' : '#dc2626' }}>
+                          {pedidoChatHistorialSel.estado.toUpperCase()}
+                        </span>
+                      </div>
+                      <div style={{ color: '#475569', marginTop: '3px' }}>
+                        👤 Vecino: <strong>{pedidoChatHistorialSel.cliente?.nombres} {pedidoChatHistorialSel.cliente?.apellidos}</strong>
+                      </div>
+                      <div style={{ color: '#15803d', fontWeight: '800', marginTop: '3px' }}>
+                        Ganancia domicilio: ${Number(pedidoChatHistorialSel.costo_domicilio || 0).toLocaleString('es-CO')}
+                      </div>
+                    </div>
+
+                    <ChatPedido pedidoId={pedidoChatHistorialSel.id} perfil={perfil} soloLectura={true} />
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         </div>
       )}
 
@@ -1464,19 +1539,35 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               >
                 <Star size={12} fill="#f59e0b" color="#f59e0b" /> {promedioEstrellas || 'Nuevo'} ({misResenasRecibidas.length})
               </button>
-              {(disponible || pedidoActivo) && (
-                <span style={gpsActivo ? st.gpsOkPill : st.gpsWarnPill}>
-                  <MapPin size={11} /> {gpsActivo ? 'GPS Activo' : gpsErrorMsg || 'GPS...'}
-                </span>
-              )}
+              <button
+                type="button"
+                onClick={() => abrirHistorialChatsRep()}
+                style={st.btnHistorialTop}
+                title="Ver historial de chats y fotos de entrega"
+              >
+                <History size={12} /> Chats y fotos
+              </button>
             </div>
             <h2 style={{ margin: '6px 0 2px', fontSize: '21px', fontWeight: '800', color: '#0f172a' }}>{perfil.nombres} {perfil.apellidos}</h2>
             <small style={{ color: '#64748b', fontWeight: '600' }}>@{perfil.usuario}</small>
           </div>
-          <button onClick={toggleDisponible} disabled={cambiandoEstado} style={disponible ? st.btnOn : st.btnOff}>
+          <button
+            onClick={toggleDisponible}
+            disabled={cambiandoEstado}
+            style={disponible ? st.btnOn : st.btnOff}
+          >
             <Power size={15} /> {cambiandoEstado ? 'Guardando...' : disponible ? 'En turno' : 'Offline'}
           </button>
         </div>
+
+        {/* GPS OBLIGATORIO EN TIEMPO REAL */}
+        <AvisoGpsObligatorio
+          estadoGps={estadoGps}
+          precision={precision}
+          errorDetalle={errorDetalle}
+          onReintentar={reintentarGps}
+          rolTexto="repartidor"
+        />
 
         {/* MASCOTA VIRTUAL DEL REPARTIDOR */}
         <MascotaRepartidor
@@ -1508,9 +1599,17 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               ${totalGanadoPeriodo.toLocaleString('es-CO')}
             </strong>
           </div>
-          <div style={{ display: 'flex', gap: '10px', marginTop: '6px', fontSize: '11.5px', color: '#166534', fontWeight: '700' }}>
-            <span>💵 Efectivo: {entregasEfectivoPeriodo}</span>
-            <span>📱 Transferencia: {entregasDigitalPeriodo}</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', fontSize: '11.5px', color: '#166534', fontWeight: '700' }}>
+            <span>💵 Efectivo: {entregasEfectivoPeriodo} • 📱 Transferencia: {entregasDigitalPeriodo}</span>
+            {entregasFiltradas.length > 0 && (
+              <button
+                type="button"
+                onClick={() => abrirHistorialChatsRep(entregasFiltradas[0])}
+                style={st.btnMiniChatHist}
+              >
+                <History size={11} /> Ver último chat
+              </button>
+            )}
           </div>
         </div>
 
@@ -1521,7 +1620,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               🔔 ¡Nuevo domicilio disponible en tu zona!
             </strong>
             {pedidosLibres.map((p) => {
-              const distTienda = calcularDistanciaKm(perfil.latitud, perfil.longitud, p.tienda?.latitud, p.tienda?.longitud)
+              const distTienda = calcularDistanciaKm(latActual, lonActual, p.tienda?.latitud, p.tienda?.longitud)
               const distEntrega = calcularDistanciaKm(
                 p.tienda?.latitud,
                 p.tienda?.longitud,
@@ -1599,12 +1698,18 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
             </div>
 
             <div style={{ marginTop: '8px', padding: '11px', borderRadius: '14px', backgroundColor: '#ffffff', border: '1.5px solid #fdba74', fontSize: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 <span style={{ fontWeight: '800', color: '#15803d', fontSize: '14px' }}>
                   💵 Domicilio: ${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}
                 </span>
                 <span style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>
-                  {pedidoActivo.metodo_pago?.startsWith('efectivo_total') ? 'Efectivo' : pedidoActivo.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'}
+                  {esEfectivoActivo
+                    ? (billeteEfectivoActivo && billeteEfectivoActivo !== 'exacto' && Number(billeteEfectivoActivo) > 0
+                        ? `Efectivo • Paga con $${Number(billeteEfectivoActivo).toLocaleString('es-CO')}`
+                        : 'Efectivo • Exacto')
+                    : pedidoActivo.metodo_pago === 'daviplata'
+                      ? 'Daviplata'
+                      : 'Nequi'}
                 </span>
               </div>
 
@@ -1878,8 +1983,11 @@ const st = {
   header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' },
   badge: { backgroundColor: '#fef3c7', color: '#b45309', padding: '4px 11px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', border: '1px solid #fde68a' },
   starPillBtn: { backgroundColor: '#fffbeb', color: '#92400e', padding: '4px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fde68a', cursor: 'pointer' },
-  gpsOkPill: { backgroundColor: '#dcfce7', color: '#15803d', padding: '3px 8px', borderRadius: '20px', fontSize: '10.5px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #86efac' },
-  gpsWarnPill: { backgroundColor: '#fef3c7', color: '#b45309', padding: '3px 8px', borderRadius: '20px', fontSize: '10.5px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fcd34d' },
+  btnHistorialTop: { backgroundColor: '#fff7ed', color: '#ea580c', padding: '4px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '4px', border: '1px solid #fed7aa', cursor: 'pointer' },
+  btnMiniChatHist: { backgroundColor: '#ffffff', color: '#15803d', border: '1px solid #86efac', padding: '3px 8px', borderRadius: '8px', fontSize: '10.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  histChipOn: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
+  histChipOff: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
+
   gananciasBox: { backgroundColor: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '16px', padding: '11px 13px', marginBottom: '14px' },
   periodosRow: { display: 'flex', gap: '5px', marginBottom: '9px' },
   periodoBtnOn: { flex: 1, padding: '5px 6px', borderRadius: '9px', border: '1.5px solid #16a34a', backgroundColor: '#16a34a', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
