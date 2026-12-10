@@ -5,7 +5,8 @@ import {
   Power, ShoppingBag, UserCheck, Star, BellRing, Edit3, Save, X,
   LayoutGrid, List, Search, Image as ImageIcon, BarChart3, Calendar,
   Download, TrendingUp, MapPin, Camera, Menu, LogOut, Lock, Zap, ArrowLeft,
-  Timer, Eye, EyeOff, Wallet, AlertTriangle, History, Sparkles, ChevronRight
+  Timer, Eye, EyeOff, Wallet, AlertTriangle, History, Sparkles, ChevronRight,
+  MessageCircle, Send, CreditCard, ShieldCheck
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
@@ -41,9 +42,6 @@ const CONSEJOS_TENDERO_GENERALES = [
   '¡Miau! Tócame para ver otro consejo de atención al vecino y repartidores 🐱'
 ]
 
-/**
-- Comprime y redimensiona imágenes en cliente antes de subirlas a Supabase Storage
- */
 async function comprimirImagen(archivo, maxAncho = 800, calidad = 0.8) {
   if (!archivo || !archivo.type?.startsWith('image/')) return archivo
 
@@ -105,14 +103,15 @@ function MascotaTendero({ contexto, nombreTienda, pedidosCount, solicitudesCount
 
   const mensajesContextuales = {
     cerrada: `¡Miau! 🔴 "${nombreTienda}" está cerrada. Ábrela cuando estés listo para atender a tus vecinos.`,
-    pedidos_activos: `🛒 Tienes ${pedidosCount} pedido(s) activo(s). Define el tiempo de preparación y coordina con amabilidad en el chat.`,
+    pedidos_activos: `🛒 Tienes ${pedidosCount} pedido(s) activo(s). Revisa pagos digitales antes de despachar y coordina con amabilidad.`,
     sin_pedidos: `🏪 Todo tranquilo en "${nombreTienda}". Mantén tu catálogo al día para recibir pedidos del barrio.`,
+    consultas: '💬 Responde rápido a tus vecinos: si no está en el catálogo, créales el producto o cobro directo desde el chat.',
     solicitudes_rep: `🛵 ¡Tienes ${solicitudesCount} repartidor(es) queriendo trabajar contigo! Revísalos con respeto y arma tu equipo.`,
     productos: '📦 Un catálogo con fotos claras y precios justos enamorará a tus clientes vecinos.',
     ventas: '📊 ¡Excelente trabajo! Cada venta bien atendida construye la reputación de tu negocio.',
     repartidores: '🤝 Cuidar y respetar a tus domiciliarios garantiza entregas rápidas y vecinos felices.',
     resenas: '⭐ Las opiniones de tus vecinos son oro: agradece las buenas y aprende de cada sugerencia.',
-    ajustes: '📱 Mantén al día tu Nequi, Daviplata y foto de fachada para dar confianza a tus clientes.'
+    ajustes: '📱 Mantén al día tu Nequi, Daviplata y el nombre del titular para dar total confianza al cliente.'
   }
 
   const totalTips = CONSEJOS_TENDERO_GENERALES.length + 1
@@ -169,43 +168,25 @@ function MascotaTendero({ contexto, nombreTienda, pedidosCount, solicitudesCount
           </defs>
 
           <ellipse cx="40" cy="74" rx="22" ry="4" fill="rgba(124, 45, 18, 0.22)" />
-
-          {/* Orejas */}
           <path d="M18 32L13 10L33 20Z" fill="#c2410c" stroke="#7c2d12" strokeWidth="2.4" strokeLinejoin="round" />
           <path d="M20 28L16.5 14.5L29 21Z" fill="url(#tenderoOrejaInt)" />
           <path d="M62 32L67 10L47 20Z" fill="#c2410c" stroke="#7c2d12" strokeWidth="2.4" strokeLinejoin="round" />
           <path d="M60 28L63.5 14.5L51 21Z" fill="url(#tenderoOrejaInt)" />
-
-          {/* Cabeza */}
           <ellipse cx="40" cy="41" rx="25" ry="21" fill="url(#tenderoPelajeGrad)" stroke="#7c2d12" strokeWidth="2.4" />
-
-          {/* Mechones de pelaje */}
           <path d="M15 39L10.5 41L15 44L11 47L16.5 49" stroke="#7c2d12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           <path d="M65 39L69.5 41L65 44L69 47L63.5 49" stroke="#7c2d12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-
-          {/* Visera de tendero */}
           <path d="M19 25C26 18 54 18 61 25L57 29C50 24.5 30 24.5 23 29Z" fill="#18181b" stroke="#ea580c" strokeWidth="1.5" />
           <rect x="29" y="20" width="22" height="4.5" rx="2.2" fill="#f59e0b" />
-
-          {/* Ojos expresivos */}
           <ellipse cx="29.5" cy="39" rx="3.7" ry="4" fill="#0f172a" />
           <ellipse cx="50.5" cy="39" rx="3.7" ry="4" fill="#0f172a" />
           <circle cx="30.8" cy="37.5" r="1.4" fill="#ffffff" />
           <circle cx="51.8" cy="37.5" r="1.4" fill="#ffffff" />
-
-          {/* Mejillas */}
           <ellipse cx="22" cy="45" rx="3.5" ry="1.9" fill="#fb7185" opacity="0.75" />
           <ellipse cx="58" cy="45" rx="3.5" ry="1.9" fill="#fb7185" opacity="0.75" />
-
-          {/* Hocico y sonrisa */}
           <ellipse cx="40" cy="49" rx="11" ry="7.2" fill="url(#tenderoHocicoGrad)" />
           <path d="M37.5 45H42.5L40 48Z" fill="#e11d48" />
           <path d="M34 50C36 52.5 38.8 52.5 40 49.5C41.2 52.5 44 52.5 46 50" stroke="#7c2d12" strokeWidth="2.1" strokeLinecap="round" />
-
-          {/* Bigotes */}
           <path d="M13 43H22M12 47.5H21.5M58 43H67M58.5 47.5H68" stroke="#7c2d12" strokeWidth="1.7" strokeLinecap="round" />
-
-          {/* Corbatín verde de comerciante */}
           <path d="M29 61L40 65.5L29 70V61Z" fill="#16a34a" stroke="#14532d" strokeWidth="1.8" strokeLinejoin="round" />
           <path d="M51 61L40 65.5L51 70V61Z" fill="#16a34a" stroke="#14532d" strokeWidth="1.8" strokeLinejoin="round" />
           <circle cx="40" cy="65.5" r="3" fill="#fbbf24" stroke="#7c2d12" strokeWidth="1.4" />
@@ -380,7 +361,6 @@ function verificarBloqueoDireccion(fechaUltimoCambio) {
 }
 
 export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesion }) {
-  // GPS continuo silencioso en segundo plano
   const { estadoGps, coords: coordsGps, precision, errorDetalle, reintentarGps } = useGpsObligatorio({
     perfilId: perfil.id,
     activo: true
@@ -392,6 +372,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [modalNuevaTienda, setModalNuevaTienda] = useState(false)
   const [nuevaNombre, setNuevaNombre] = useState('')
   const [nuevaDireccion, setNuevaDireccion] = useState('')
+  const [nuevaNequi, setNuevaNequi] = useState('')
+  const [nuevaTitularNequi, setNuevaTitularNequi] = useState('')
+  const [nuevaDaviplata, setNuevaDaviplata] = useState('')
+  const [nuevaTitularDaviplata, setNuevaTitularDaviplata] = useState('')
   const [nuevaGps, setNuevaGps] = useState({ lat: perfil.latitud, lon: perfil.longitud, capturado: false })
   const [nuevaFotoFile, setNuevaFotoFile] = useState(null)
   const [creandoTienda, setCreandoTienda] = useState(false)
@@ -428,7 +412,9 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [editFotoTiendaFile, setEditFotoTiendaFile] = useState(null)
   const [previewFachadaEdit, setPreviewFachadaEdit] = useState(null)
   const [nequi, setNequi] = useState('')
+  const [titularNequi, setTitularNequi] = useState('')
   const [daviplata, setDaviplata] = useState('')
+  const [titularDaviplata, setTitularDaviplata] = useState('')
   const [guardandoTienda, setGuardandoTienda] = useState(false)
 
   // Estados de catálogo, creación y edición
@@ -470,6 +456,21 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [todasResenas, setTodasResenas] = useState([])
   const [resenasVistasCount, setResenasVistasCount] = useState(0)
 
+  // CHAT PRE-COMPRA (Consultas de vecinos antes de comprar + creación rápida de producto/pedido)
+  const [mensajesPrecompra, setMensajesPrecompra] = useState([])
+  const [clientePrecompraSel, setClientePrecompraSel] = useState(null)
+  const [textoPrecompra, setTextoPrecompra] = useState('')
+  const [enviandoPrecompra, setEnviandoPrecompra] = useState(false)
+  const [subiendoFotoPrecompra, setSubiendoFotoPrecompra] = useState(false)
+  const [modalCrearDesdeChat, setModalCrearDesdeChat] = useState(false)
+  const [chatItemNombre, setChatItemNombre] = useState('')
+  const [chatItemPrecio, setChatItemPrecio] = useState('')
+  const [chatItemCantidad, setChatItemCantidad] = useState(1)
+  const [chatGuardarEnCatalogo, setChatGuardarEnCatalogo] = useState(true)
+  const [chatItemCategoria, setChatItemCategoria] = useState('General')
+  const [creandoItemChat, setCreandoItemChat] = useState(false)
+  const finChatPreRef = useRef(null)
+
   // Modales de reseñas y calificación obligatoria al entregar/cerrar pedido
   const [modalVerResenas, setModalVerResenas] = useState(null)
   const [pedidoPorCalificar, setPedidoPorCalificar] = useState(null)
@@ -486,10 +487,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const pedidosActivosRef = useRef([])
   const solicitudesPendientesIdsRef = useRef(null)
   const resenasCountRef = useRef(null)
+  const precompraCountRef = useRef(null)
 
   pedidosActivosRef.current = pedidosActivos
 
-  // Limpieza segura de ObjectURLs en memoria
   useEffect(() => {
     return () => {
       if (previewCrear && previewCrear.startsWith('blob:')) URL.revokeObjectURL(previewCrear)
@@ -508,7 +509,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     }
   }, [previewFachadaEdit])
 
-  // Refs para navegación con botón físico "Atrás" del celular
   const pestanaRef = useRef('pedidos')
   const menuAbiertoRef = useRef(false)
   const modalesRef = useRef({})
@@ -521,12 +521,14 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     modalVerResenas,
     editandoProd,
     mostrarFormCrear,
-    modalHistorialChats
+    modalHistorialChats,
+    modalCrearDesdeChat
   }
 
   useEffect(() => {
     const manejarAtrasCelular = () => {
       const m = modalesRef.current
+      if (m.modalCrearDesdeChat) { setModalCrearDesdeChat(false); return }
       if (m.pedidoACancelar) { setPedidoACancelar(null); return }
       if (m.modalHistorialChats) { setModalHistorialChats(false); setPedidoChatHistorialSel(null); return }
       if (m.modalNuevaTienda) { setModalNuevaTienda(false); return }
@@ -552,6 +554,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     if (window.history.state?.panel === 'tendero') {
       window.history.back()
     } else {
+      setModalCrearDesdeChat(false)
       setPedidoACancelar(null)
       setModalHistorialChats(false)
       setPedidoChatHistorialSel(null)
@@ -646,11 +649,15 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     setEditFotoTiendaFile(null)
     setPreviewFachadaEdit(null)
     setNequi(tiendaActiva.nequi || '')
+    setTitularNequi(tiendaActiva.titular_nequi || '')
     setDaviplata(tiendaActiva.daviplata || '')
+    setTitularDaviplata(tiendaActiva.titular_daviplata || '')
 
     firmaPedidosRef.current = null
     solicitudesPendientesIdsRef.current = null
     resenasCountRef.current = null
+    precompraCountRef.current = null
+    setClientePrecompraSel(null)
   }, [tiendaActiva?.id])
 
   useEffect(() => {
@@ -663,6 +670,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     cargarPedidos(tId)
     cargarHistorialVentas(tId)
     cargarResenas(tId)
+    cargarMensajesPrecompra(tId)
 
     const canal = supabase
       .channel(`tienda_ctrl_${tId}`)
@@ -690,15 +698,18 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       .on('postgres_changes', { event: '*', schema: 'public', table: 'resenas' }, () => {
         cargarResenas(tId)
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'mensajes_precompra', filter: `tienda_id=eq.${tId}` }, () => {
+        cargarMensajesPrecompra(tId)
+      })
       .subscribe()
 
-    // Intervalo de respaldo optimizado (15s) ya que Realtime cubre cambios instantáneos
     const intervalo = setInterval(() => {
       setAhoraTick(Date.now())
       cargarPedidos(tId)
       cargarRepartidoresOcupados()
       cargarSolicitudes(tId)
       cargarResenas(tId)
+      cargarMensajesPrecompra(tId)
     }, 15000)
 
     return () => {
@@ -706,6 +717,27 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       clearInterval(intervalo)
     }
   }, [tiendaActiva?.id])
+
+  async function cargarMensajesPrecompra(tId) {
+    const { data } = await supabase
+      .from('mensajes_precompra')
+      .select(`*, cliente:cliente_id(id, nombres, apellidos, direccion_texto, latitud, longitud)`)
+      .eq('tienda_id', tId)
+      .order('creado_en', { ascending: true })
+      .limit(200)
+
+    if (data) {
+      if (precompraCountRef.current !== null && data.length > precompraCountRef.current) {
+        const ultimo = data[data.length - 1]
+        if (ultimo && ultimo.emisor_id !== perfil.id) {
+          sonarAlertaNueva()
+          mostrarToast(`💬 Nueva consulta de ${ultimo.cliente?.nombres || 'un vecino'}`)
+        }
+      }
+      precompraCountRef.current = data.length
+      setMensajesPrecompra(data)
+    }
+  }
 
   async function cargarMisTiendas() {
     const { data } = await supabase
@@ -780,7 +812,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     if (data) {
       const mapaActual = {}
       data.forEach((p) => {
-        mapaActual[p.id] = `${p.estado}_${p.repartidor_id || 'sin'}_${p.estado_repartidor_tienda}_${p.costo_domicilio}_${p.ok_cliente}_${p.tiempo_preparacion_min || 0}`
+        mapaActual[p.id] = `${p.estado}_${p.repartidor_id || 'sin'}_${p.estado_repartidor_tienda}_${p.costo_domicilio}_${p.ok_cliente}_${p.tiempo_preparacion_min || 0}_${p.pago_confirmado}`
       })
 
       if (firmaPedidosRef.current !== null) {
@@ -890,6 +922,36 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       const totalActual = resenasTienda.filter((r) => r.estrellas_tienda).length
       setResenasVistasCount(totalActual)
     }
+  }
+
+  // CONFIRMAR PAGO DIGITAL (NEQUI / DAVIPLATA) ANTES DE PERMITIR REPARTIDOR
+  const confirmarPagoDigitalPedido = async (pedido) => {
+    if (!pedido) return
+    const metodoLabel = pedido.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'
+
+    setPedidosActivos((prev) =>
+      prev.map((p) => (p.id === pedido.id ? { ...p, pago_confirmado: true } : p))
+    )
+
+    const { error } = await supabase
+      .from('pedidos')
+      .update({ pago_confirmado: true })
+      .eq('id', pedido.id)
+
+    if (error) {
+      alert('No se pudo confirmar el pago: ' + error.message)
+      cargarPedidos(tiendaActiva.id)
+      return
+    }
+
+    await registrarEventoChat({
+      pedidoId: pedido.id,
+      perfil,
+      texto: `✅ La tienda confirmó la recepción del pago por ${metodoLabel}. Ahora se asignará un repartidor verificado.`
+    })
+
+    mostrarToast(`✅ Pago por ${metodoLabel} confirmado`)
+    cargarPedidos(tiendaActiva.id)
   }
 
   const establecerTiempoPreparacion = async (pedido, minutos) => {
@@ -1137,6 +1199,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           propietario_id: perfil.id,
           nombre_tienda: nuevaNombre.trim(),
           direccion_texto: nuevaDireccion.trim(),
+          nequi: nuevaNequi.trim() || null,
+          titular_nequi: nuevaTitularNequi.trim() || null,
+          daviplata: nuevaDaviplata.trim() || null,
+          titular_daviplata: nuevaTitularDaviplata.trim() || null,
           latitud: latFinal,
           longitud: lonFinal,
           foto_fachada_url: fotoUrl,
@@ -1151,6 +1217,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
       setNuevaNombre('')
       setNuevaDireccion('')
+      setNuevaNequi('')
+      setNuevaTitularNequi('')
+      setNuevaDaviplata('')
+      setNuevaTitularDaviplata('')
       setNuevaFotoFile(null)
       setNuevaGps({ lat: perfil.latitud, lon: perfil.longitud, capturado: false })
       setModalNuevaTienda(false)
@@ -1196,7 +1266,9 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         nombre_tienda: editNombreTienda.trim(),
         foto_fachada_url: fotoUrl,
         nequi: nequi.trim() || null,
-        daviplata: daviplata.trim() || null
+        titular_nequi: titularNequi.trim() || null,
+        daviplata: daviplata.trim() || null,
+        titular_daviplata: titularDaviplata.trim() || null
       }
 
       if (cambioDireccion) {
@@ -1220,7 +1292,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       mostrarToast(
         cambioDireccion
           ? '📍 Dirección y GPS actualizados y sincronizados'
-          : '✅ Datos de la tienda guardados'
+          : '✅ Datos y cuentas de pago guardados'
       )
     } catch (err) {
       alert('Error al guardar cambios: ' + err.message)
@@ -1253,7 +1325,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       const idEliminar = tiendaActiva.id
       const nombreEliminada = tiendaActiva.nombre_tienda
 
-      // 1. Verificar nuevamente que no tenga pedidos activos
       const { data: activosCheck } = await supabase
         .from('pedidos')
         .select('id')
@@ -1266,11 +1337,9 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         throw new Error('Esta tienda tiene pedidos activos en curso.')
       }
 
-      // 2. Eliminar dependencias directas para evitar conflictos de llaves foráneas
       await supabase.from('productos').delete().eq('tienda_id', idEliminar)
       await supabase.from('repartidores_autorizados').delete().eq('tienda_id', idEliminar)
 
-      // 3. Eliminar la tienda
       const { error } = await supabase
         .from('tiendas')
         .delete()
@@ -1293,6 +1362,11 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   }
 
   const responderRepartidorPedido = async (pedido, autorizar) => {
+    const esDigital = pedido.metodo_pago === 'nequi' || pedido.metodo_pago === 'daviplata'
+    if (autorizar && esDigital && !pedido.pago_confirmado) {
+      return alert('Debes confirmar primero que recibiste la transferencia en tu cuenta antes de aprobar un repartidor.')
+    }
+
     if (autorizar) {
       const ocupadoEnOtro = pedidosActivos.some((p) => p.id !== pedido.id && p.repartidor_id === pedido.repartidor_id)
       if (ocupadoEnOtro) {
@@ -1352,7 +1426,13 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     cargarRepartidoresOcupados()
   }
 
-  const asignarRepartidorManual = async (pedidoId) => {
+  const asignarRepartidorManual = async (pedido) => {
+    const esDigital = pedido.metodo_pago === 'nequi' || pedido.metodo_pago === 'daviplata'
+    if (esDigital && !pedido.pago_confirmado) {
+      return alert('Confirma primero que recibiste la transferencia en tu Nequi o Daviplata antes de asignar repartidor.')
+    }
+
+    const pedidoId = pedido.id
     const repId = seleccionRep[pedidoId]
     if (!repId) return alert('Selecciona un repartidor primero')
     if (repartidoresOcupadosIds.includes(repId)) {
@@ -1553,6 +1633,117 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     mostrarToast(nuevoEstado === 'aprobado' ? '✅ Repartidor verificado en tu equipo' : '🚫 Repartidor bloqueado')
   }
 
+  // FUNCIONES CHAT PRE-COMPRA (TENDERO <-> VECINO)
+  const enviarMensajePrecompra = async (e) => {
+    e.preventDefault()
+    if (!clientePrecompraSel || !textoPrecompra.trim() || enviandoPrecompra) return
+    setEnviandoPrecompra(true)
+    try {
+      const { error } = await supabase.from('mensajes_precompra').insert([{
+        tienda_id: tiendaActiva.id,
+        cliente_id: clientePrecompraSel.id,
+        emisor_id: perfil.id,
+        emisor_rol: 'tendero',
+        texto: textoPrecompra.trim()
+      }])
+      if (error) throw error
+      setTextoPrecompra('')
+      await cargarMensajesPrecompra(tiendaActiva.id)
+      setTimeout(() => finChatPreRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
+    } catch (err) {
+      alert('Error enviando mensaje: ' + err.message)
+    } finally {
+      setEnviandoPrecompra(false)
+    }
+  }
+
+  const subirFotoChatPrecompra = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !clientePrecompraSel) return
+    setSubiendoFotoPrecompra(true)
+    try {
+      const opt = await comprimirImagen(file, 800, 0.8)
+      const nombre = `precompra_${tiendaActiva.id}_${Date.now()}.jpg`
+      const { error: upErr } = await supabase.storage.from('productos').upload(nombre, opt)
+      if (upErr) throw upErr
+      const { data: urlData } = supabase.storage.from('productos').getPublicUrl(nombre)
+
+      await supabase.from('mensajes_precompra').insert([{
+        tienda_id: tiendaActiva.id,
+        cliente_id: clientePrecompraSel.id,
+        emisor_id: perfil.id,
+        emisor_rol: 'tendero',
+        texto: '📸 Foto enviada por la tienda',
+        imagen_url: urlData.publicUrl
+      }])
+      await cargarMensajesPrecompra(tiendaActiva.id)
+      setTimeout(() => finChatPreRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
+    } catch (err) {
+      alert('No se pudo subir la imagen: ' + err.message)
+    } finally {
+      setSubiendoFotoPrecompra(false)
+    }
+  }
+
+  const crearProductoYPedidoDesdeChat = async (e) => {
+    e.preventDefault()
+    if (!clientePrecompraSel || !chatItemNombre.trim() || !chatItemPrecio || creandoItemChat) return
+    setCreandoItemChat(true)
+    try {
+      const precioNum = Number(chatItemPrecio)
+      const cantNum = Math.max(1, Number(chatItemCantidad || 1))
+      let productoCreadoId = null
+
+      if (chatGuardarEnCatalogo) {
+        const { data: prodIns, error: errProd } = await supabase
+          .from('productos')
+          .insert([{
+            tienda_id: tiendaActiva.id,
+            nombre: chatItemNombre.trim(),
+            precio: precioNum,
+            categoria: chatItemCategoria,
+            disponible: true
+          }])
+          .select()
+          .single()
+        if (errProd) throw errProd
+        productoCreadoId = prodIns?.id || null
+        await cargarProductos(tiendaActiva.id)
+      }
+
+      const propuesta = {
+        producto_id: productoCreadoId,
+        nombre: chatItemNombre.trim(),
+        precio: precioNum,
+        cantidad: cantNum,
+        guardado_catalogo: chatGuardarEnCatalogo
+      }
+
+      const { error: errMsg } = await supabase.from('mensajes_precompra').insert([{
+        tienda_id: tiendaActiva.id,
+        cliente_id: clientePrecompraSel.id,
+        emisor_id: perfil.id,
+        emisor_rol: 'tendero',
+        texto: `🛍️ Producto/Pedido listo para ordenar: ${cantNum}x ${chatItemNombre.trim()} ($${(precioNum * cantNum).toLocaleString('es-CO')})`,
+        propuesta_pedido: propuesta
+      }])
+      if (errMsg) throw errMsg
+
+      setModalCrearDesdeChat(false)
+      setChatItemNombre('')
+      setChatItemPrecio('')
+      setChatItemCantidad(1)
+      await cargarMensajesPrecompra(tiendaActiva.id)
+      mostrarToast('✅ Producto enviado al chat del vecino para pagar')
+      setTimeout(() => finChatPreRef.current?.scrollIntoView({ behavior: 'smooth' }), 120)
+    } catch (err) {
+      alert('Error al crear producto/pedido: ' + err.message)
+    } finally {
+      setCreandoItemChat(false)
+    }
+  }
+
   const ventasFiltradas = historialVentas.filter((v) => {
     const fechaVenta = new Date(v.creado_en)
     const ahora = new Date()
@@ -1657,6 +1848,34 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       return coincideCat && coincideTexto
     })
 
+  // Agrupar conversaciones pre-compra por cliente
+  const conversacionesPrecompra = Object.values(
+    mensajesPrecompra.reduce((acc, m) => {
+      if (!m.cliente_id) return acc
+      if (!acc[m.cliente_id]) {
+        acc[m.cliente_id] = {
+          cliente: m.cliente || { id: m.cliente_id, nombres: 'Vecino', apellidos: '' },
+          mensajes: [],
+          ultimo: m
+        }
+      }
+      acc[m.cliente_id].mensajes.push(m)
+      acc[m.cliente_id].ultimo = m
+      return acc
+    }, {})
+  ).sort((a, b) => new Date(b.ultimo.creado_en) - new Date(a.ultimo.creado_en))
+
+  const consultasSinResponder = conversacionesPrecompra.filter(
+    (c) => c.ultimo?.emisor_rol === 'cliente'
+  ).length
+
+  const chatActivoObj = clientePrecompraSel
+    ? conversacionesPrecompra.find((c) => c.cliente.id === clientePrecompraSel.id) || {
+        cliente: clientePrecompraSel,
+        mensajes: []
+      }
+    : null
+
   const solicitudesPendientes = solicitudes.filter((s) => s.estado === 'pendiente')
   const repartidoresAprobados = solicitudes.filter((s) => s.estado === 'aprobado')
   const repartidoresDisponiblesLibres = repartidoresAprobados.filter(
@@ -1695,9 +1914,11 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     ? 'cerrada'
     : solicitudesPendientes.length > 0 && pestana === 'pedidos'
       ? 'solicitudes_rep'
-      : pestana === 'pedidos'
-        ? (pedidosActivos.length > 0 ? 'pedidos_activos' : 'sin_pedidos')
-        : pestana
+      : pestana === 'consultas'
+        ? 'consultas'
+        : pestana === 'pedidos'
+          ? (pedidosActivos.length > 0 ? 'pedidos_activos' : 'sin_pedidos')
+          : pestana
 
   const mostrarAvisoGpsSoloError =
     estadoGps === 'denegado' || estadoGps === 'error' || estadoGps === 'no_soportado'
@@ -1801,7 +2022,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       )}
 
       <div className="anim-card" style={st.card}>
-        {/* SELECTOR COMPACTO SI TIENE 2 O MÁS TIENDAS */}
         {misTiendas.length > 1 && (
           <div style={st.storeChipsScroll}>
             {misTiendas.map((t) => {
@@ -1821,7 +2041,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* ENCABEZADO LIMPIO + BOTÓN DE MENÚ (3 RAYITAS) CON GLOBO DE NOTIFICACIONES */}
+        {/* ENCABEZADO LIMPIO + BOTÓN DE MENÚ (3 RAYITAS) */}
         <div style={st.header}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1862,7 +2082,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               )}
             </button>
 
-            {/* MENÚ DESPLEGABLE DE 3 RAYITAS */}
             {menuAbierto && (
               <>
                 <div onClick={() => setMenuAbierto(false)} style={st.menuBackdrop} />
@@ -1934,7 +2153,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         </div>
 
-        {/* SOLO MOSTRAR AVISO DE GPS SI HAY ERROR O PERMISO DENEGADO */}
         {mostrarAvisoGpsSoloError && (
           <AvisoGpsObligatorio
             estadoGps={estadoGps}
@@ -1945,7 +2163,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           />
         )}
 
-        {/* MASCOTA VIRTUAL DEL TENDERO */}
         <MascotaTendero
           contexto={contextoMascota}
           nombreTienda={tiendaActiva.nombre_tienda}
@@ -1953,7 +2170,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           solicitudesCount={solicitudesPendientes.length}
         />
 
-        {/* ALERTA DIRECTA SI HAY REPARTIDOR PENDIENTE DE APROBAR */}
         {solicitudesPendientes.length > 0 && pestana !== 'repartidores' && (
           <div
             onClick={() => seleccionarSeccion('repartidores')}
@@ -1972,17 +2188,24 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* BARRA PRINCIPAL DE SOLO 2 PESTAÑAS ESENCIALES */}
+        {/* BARRA PRINCIPAL DE 3 PESTAÑAS: PEDIDOS, CONSULTAS PRE-COMPRA Y CATÁLOGO */}
         <div style={st.tabs}>
           <button onClick={() => seleccionarSeccion('pedidos')} style={pestana === 'pedidos' ? st.tabActive : st.tab}>
             <ShoppingBag size={14} /> Pedidos ({pedidosActivos.length})
+          </button>
+          <button onClick={() => seleccionarSeccion('consultas')} style={pestana === 'consultas' ? st.tabActive : st.tab}>
+            <MessageCircle size={14} /> Consultas
+            {consultasSinResponder > 0 && (
+              <span style={pestana === 'consultas' ? st.pillCountLight : st.pillCountAlert}>
+                {consultasSinResponder}
+              </span>
+            )}
           </button>
           <button onClick={() => seleccionarSeccion('productos')} style={pestana === 'productos' ? st.tabActive : st.tab}>
             <Package size={14} /> Catálogo ({productos.length})
           </button>
         </div>
 
-        {/* BANNER INDICADOR CUANDO ESTÁ EN UNA SECCIÓN DEL MENÚ */}
         {titulosSeccion[pestana] && (
           <div style={st.subSectionBar}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1994,6 +2217,103 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             <button type="button" onClick={regresarConFlecha} style={st.btnVolverPedidos}>
               <ArrowLeft size={13} /> Pedidos
             </button>
+          </div>
+        )}
+
+        {/* MODAL CREAR PRODUCTO / PEDIDO DESDE CHAT PRE-COMPRA */}
+        {modalCrearDesdeChat && clientePrecompraSel && (
+          <div style={st.modalOverlay}>
+            <form onSubmit={crearProductoYPedidoDesdeChat} className="anim-card" style={st.modalBox}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <div>
+                  <span style={st.badge}>CREAR DESDE EL CHAT</span>
+                  <h3 style={{ margin: '5px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                    Cotizar / Armar pedido para {clientePrecompraSel.nombres}
+                  </h3>
+                </div>
+                <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
+                  <X size={16} />
+                </button>
+              </div>
+
+              <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 10px', lineHeight: '1.4' }}>
+                Al enviarlo, al vecino le saldrá en el chat listo para elegir su método de pago (Efectivo, Nequi o Daviplata) y pedir domicilio.
+              </p>
+
+              <label style={st.fieldLabel}>Nombre del producto o encargo *</label>
+              <input
+                type="text"
+                placeholder="Ej: Cilantro fresco, Cable tipo C, Combo almuerzo..."
+                value={chatItemNombre}
+                onChange={(e) => setChatItemNombre(e.target.value)}
+                required
+                style={st.input}
+              />
+
+              <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                <div style={{ flex: 1.3 }}>
+                  <label style={st.fieldLabel}>Precio unitario ($) *</label>
+                  <input
+                    type="number"
+                    min="100"
+                    placeholder="Ej: 4500"
+                    value={chatItemPrecio}
+                    onChange={(e) => setChatItemPrecio(e.target.value)}
+                    required
+                    style={st.input}
+                  />
+                </div>
+                <div style={{ flex: 0.7 }}>
+                  <label style={st.fieldLabel}>Cantidad</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={chatItemCantidad}
+                    onChange={(e) => setChatItemCantidad(e.target.value)}
+                    required
+                    style={st.input}
+                  />
+                </div>
+              </div>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', fontSize: '12.5px', fontWeight: '700', color: '#1e293b', cursor: 'pointer', backgroundColor: '#fff7ed', padding: '9px 10px', borderRadius: '11px', border: '1px solid #fed7aa' }}>
+                <input
+                  type="checkbox"
+                  checked={chatGuardarEnCatalogo}
+                  onChange={(e) => setChatGuardarEnCatalogo(e.target.checked)}
+                />
+                <span>Guardar también este producto en mi catálogo</span>
+              </label>
+
+              {chatGuardarEnCatalogo && (
+                <div style={{ marginTop: '8px' }}>
+                  <label style={st.fieldLabel}>Categoría en catálogo</label>
+                  <select
+                    value={chatItemCategoria}
+                    onChange={(e) => setChatItemCategoria(e.target.value)}
+                    style={{ ...st.input, fontWeight: '600' }}
+                  >
+                    {CATEGORIAS_TIENDA.map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {chatItemPrecio > 0 && (
+                <div style={{ marginTop: '10px', padding: '8px 10px', borderRadius: '10px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', fontSize: '12.5px', fontWeight: '800', color: '#15803d', display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Total productos para el cliente:</span>
+                  <span>${(Number(chatItemPrecio) * Math.max(1, Number(chatItemCantidad || 1))).toLocaleString('es-CO')}</span>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: '8px', marginTop: '14px' }}>
+                <button type="button" onClick={regresarConFlecha} style={st.btnCancelarModal}>Cancelar</button>
+                <button type="submit" disabled={creandoItemChat} style={{ ...st.btnPrimary, flex: 1 }}>
+                  <Send size={15} /> {creandoItemChat ? 'Enviando...' : 'Enviar cobro al chat'}
+                </button>
+              </div>
+            </form>
           </div>
         )}
 
@@ -2110,7 +2430,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         {/* MODAL PARA AGREGAR UNA NUEVA TIENDA INDEPENDIENTE */}
         {modalNuevaTienda && (
           <div style={st.modalOverlay}>
-            <form onSubmit={crearNuevaTienda} className="anim-card" style={st.modalBox}>
+            <form onSubmit={crearNuevaTienda} className="anim-card" style={{ ...st.modalBox, maxHeight: '90vh', overflowY: 'auto' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                 <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>Agregar nueva tienda</h3>
                 <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
@@ -2121,7 +2441,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <input
                   type="text"
-                  placeholder="Nombre de la nueva tienda"
+                  placeholder="Nombre de la nueva tienda *"
                   value={nuevaNombre}
                   onChange={(e) => setNuevaNombre(e.target.value)}
                   required
@@ -2129,12 +2449,57 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 />
                 <input
                   type="text"
-                  placeholder="Dirección y barrio de esta tienda"
+                  placeholder="Dirección y barrio de esta tienda *"
                   value={nuevaDireccion}
                   onChange={(e) => setNuevaDireccion(e.target.value)}
                   required
                   style={st.input}
                 />
+
+                {/* BLOQUE OPCIONAL DE NEQUI Y DAVIPLATA CON TITULAR */}
+                <div style={st.pagosConfigBox}>
+                  <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#7c2d12', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <CreditCard size={14} color="#ea580c" /> Cuentas de pago digital (Opcionales)
+                  </div>
+                  <p style={{ margin: '4px 0 8px', fontSize: '11px', color: '#9a3412', lineHeight: '1.35' }}>
+                    ℹ️ Estos datos son opcionales. El cliente verá el número y el nombre del titular únicamente cuando elija pagar su orden por Nequi o Daviplata.
+                  </p>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '8px' }}>
+                    <input
+                      type="text"
+                      placeholder="📱 Número Nequi (Opcional)"
+                      value={nuevaNequi}
+                      onChange={(e) => setNuevaNequi(e.target.value)}
+                      style={st.input}
+                    />
+                    <input
+                      type="text"
+                      placeholder="Nombre a quien corresponde el Nequi (Ej: Carlos Pérez)"
+                      value={nuevaTitularNequi}
+                      onChange={(e) => setNuevaTitularNequi(e.target.value)}
+                      style={st.input}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <input
+                      type="text"
+                      placeholder="🔴 Número Daviplata (Opcional)"
+                      value={nuevaDaviplata}
+                      onChange={(e) => setNuevaDaviplata(e.target.value)}
+                      style={st.input}
+                    />
+                    <input
+                      type="text"
+                      placeholder="Nombre a quien corresponde el Daviplata (Ej: María Gómez)"
+                      value={nuevaTitularDaviplata}
+                      onChange={(e) => setNuevaTitularDaviplata(e.target.value)}
+                      style={st.input}
+                    />
+                  </div>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -2291,8 +2656,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               const minutosEsperando = ped.creado_en
                 ? Math.floor((ahoraTick - new Date(ped.creado_en).getTime()) / 60000)
                 : 0
-              const alertaEsperaRep = !ped.repartidor_id && ped.estado === 'buscando_repartidor' && minutosEsperando >= 3
               const esEfectivo = ped.metodo_pago?.startsWith('efectivo_total')
+              const esDigital = !esEfectivo
+              const pagoPendienteConfirmar = esDigital && !ped.pago_confirmado
+              const alertaEsperaRep = !pagoPendienteConfirmar && !ped.repartidor_id && ped.estado === 'buscando_repartidor' && minutosEsperando >= 3
               const billeteEfectivo = esEfectivo ? ped.metodo_pago.split(':')[1] : null
 
               const clienteMapa = ped.cliente || {
@@ -2316,8 +2683,41 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                         ⭐ Reseñas
                       </button>
                     </div>
-                    <span style={st.tagOk}>{ped.estado.replace('_', ' ').toUpperCase()}</span>
+                    <span style={pagoPendienteConfirmar ? st.tagPend : st.tagOk}>
+                      {pagoPendienteConfirmar ? 'ESPERANDO COMPROBANTE' : ped.estado.replace('_', ' ').toUpperCase()}
+                    </span>
                   </div>
+
+                  {/* BLOQUE VERIFICACIÓN DE TRANSFERENCIA NEQUI / DAVIPLATA */}
+                  {esDigital && (
+                    <div style={pagoPendienteConfirmar ? st.alertaPagoBox : st.pagoOkBox}>
+                      {pagoPendienteConfirmar ? (
+                        <>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: '800', color: '#92400e' }}>
+                            <CreditCard size={16} color="#d97706" />
+                            <span>
+                              Pago por {ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'} (${Number(ped.total_productos).toLocaleString('es-CO')}) pendiente de confirmar
+                            </span>
+                          </div>
+                          <p style={{ margin: '4px 0 8px', fontSize: '11.5px', color: '#78350f', lineHeight: '1.35' }}>
+                            Revisa la captura de transferencia en el chat de abajo y verifica en tu app antes de asignar un repartidor.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => confirmarPagoDigitalPedido(ped)}
+                            style={st.btnConfirmarPago}
+                          >
+                            <ShieldCheck size={16} /> Confirmar pago recibido y habilitar repartidor
+                          </button>
+                        </>
+                      ) : (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '800', color: '#15803d' }}>
+                          <ShieldCheck size={15} color="#16a34a" />
+                          <span>Transferencia {ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'} verificada por la tienda</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {alertaEsperaRep && (
                     <div style={st.alertaEsperaBox}>
@@ -2359,7 +2759,15 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     lngCliente={ped.longitud_entrega}
                   />
 
-                  {ped.repartidor && ped.estado_repartidor_tienda === 'pendiente_tienda' ? (
+                  {/* ASIGNACIÓN DE REPARTIDOR (BLOQUEADA SI PAGO DIGITAL NO CONFIRMADO) */}
+                  {pagoPendienteConfirmar ? (
+                    <div style={{ ...st.asignarBox, opacity: 0.75, backgroundColor: '#f8fafc', borderColor: '#cbd5e1' }}>
+                      <div style={{ fontSize: '12px', color: '#475569', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Lock size={14} color="#64748b" />
+                        <span>Confirma primero la transferencia en el botón amarillo de arriba para seleccionar repartidor verificado.</span>
+                      </div>
+                    </div>
+                  ) : ped.repartidor && ped.estado_repartidor_tienda === 'pendiente_tienda' ? (
                     <div style={st.alertaConfirmarRep}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                         <BellRing size={18} color="#ea580c" />
@@ -2438,7 +2846,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                               )
                             })}
                           </select>
-                          <button onClick={() => asignarRepartidorManual(ped.id)} style={st.btnAsignar}>
+                          <button onClick={() => asignarRepartidorManual(ped)} style={st.btnAsignar}>
                             <UserCheck size={14} /> Dar
                           </button>
                         </div>
@@ -2483,7 +2891,131 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* SECCIÓN: REPORTE DE VENTAS + CUADRE DE CAJA (DESDE EL MENÚ) */}
+        {/* SECCIÓN: CONSULTAS PRE-COMPRA (CHAT DIRECTO VECINO <-> TIENDA ANTES DE COMPRAR) */}
+        {pestana === 'consultas' && (
+          <div key="consultas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {!chatActivoObj ? (
+              <>
+                <div style={{ backgroundColor: '#fff7ed', border: '1px solid #fed7aa', padding: '10px 12px', borderRadius: '14px', fontSize: '12px', color: '#7c2d12', lineHeight: '1.4' }}>
+                  💬 Aquí llegan las preguntas de los vecinos sobre productos que buscan o que aún no están en tu catálogo. Entra a cualquier chat para responder y crearles un producto o pedido al instante.
+                </div>
+
+                {conversacionesPrecompra.length === 0 ? (
+                  <p style={{ textAlign: 'center', color: '#78716c', padding: '28px 16px', fontSize: '13.5px', backgroundColor: '#fffaf5', borderRadius: '14px', border: '1px dashed #fed7aa' }}>
+                    Aún no tienes consultas previas de clientes en {tiendaActiva.nombre_tienda}.
+                  </p>
+                ) : (
+                  conversacionesPrecompra.map((conv) => {
+                    const sinResponder = conv.ultimo?.emisor_rol === 'cliente'
+                    return (
+                      <div
+                        key={conv.cliente.id}
+                        onClick={() => {
+                          setClientePrecompraSel(conv.cliente)
+                          setTimeout(() => finChatPreRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
+                        }}
+                        style={sinResponder ? st.convCardUnread : st.convCard}
+                      >
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                            <strong style={{ fontSize: '14px', color: '#0f172a' }}>
+                              👤 {conv.cliente.nombres} {conv.cliente.apellidos}
+                            </strong>
+                            {sinResponder && <span style={st.badgeNotifItem}>Nuevo</span>}
+                          </div>
+                          <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {conv.ultimo?.emisor_rol === 'tendero' ? 'Tú: ' : ''}
+                            {conv.ultimo?.texto || '📷 Imagen'}
+                          </p>
+                        </div>
+                        <ChevronRight size={18} color="#ea580c" />
+                      </div>
+                    )
+                  })
+                )}
+              </>
+            ) : (
+              <div style={st.chatPreContainer}>
+                <div style={st.chatPreHeader}>
+                  <button
+                    type="button"
+                    onClick={() => setClientePrecompraSel(null)}
+                    style={st.btnVolverPedidos}
+                  >
+                    <ArrowLeft size={13} /> Chats
+                  </button>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <strong style={{ fontSize: '13.5px', color: '#0f172a', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {chatActivoObj.cliente.nombres} {chatActivoObj.cliente.apellidos}
+                    </strong>
+                    <span style={{ fontSize: '10.5px', color: '#64748b' }}>Consulta previa a compra</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      empujarHistorial('crear_desde_chat')
+                      setModalCrearDesdeChat(true)
+                    }}
+                    style={st.btnCrearPedidoChat}
+                  >
+                    <Plus size={13} /> Crear producto / pedido
+                  </button>
+                </div>
+
+                <div style={st.chatPreMessages}>
+                  {chatActivoObj.mensajes.map((m) => {
+                    const esMio = m.emisor_rol === 'tendero'
+                    return (
+                      <div key={m.id} style={esMio ? st.msgBubbleMine : st.msgBubbleOther}>
+                        {m.imagen_url && (
+                          <img
+                            src={m.imagen_url}
+                            alt="Adjunto"
+                            style={{ width: '100%', maxHeight: '170px', objectFit: 'cover', borderRadius: '10px', marginBottom: '5px' }}
+                          />
+                        )}
+                        {m.texto && <div style={{ fontSize: '13px', lineHeight: '1.35' }}>{m.texto}</div>}
+                        {m.propuesta_pedido && (
+                          <div style={st.propuestaCardMini}>
+                            <div style={{ fontWeight: '800', color: '#15803d', fontSize: '12px' }}>
+                              🧾 Orden enviada al vecino
+                            </div>
+                            <div style={{ fontSize: '12px', color: '#0f172a', marginTop: '2px' }}>
+                              {m.propuesta_pedido.cantidad}x <strong>{m.propuesta_pedido.nombre}</strong> — ${(Number(m.propuesta_pedido.precio) * Number(m.propuesta_pedido.cantidad)).toLocaleString('es-CO')}
+                            </div>
+                          </div>
+                        )}
+                        <div style={{ fontSize: '9.5px', opacity: 0.7, marginTop: '3px', textAlign: 'right' }}>
+                          {new Date(m.creado_en).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                      </div>
+                    )
+                  })}
+                  <div ref={finChatPreRef} />
+                </div>
+
+                <form onSubmit={enviarMensajePrecompra} style={st.chatPreForm}>
+                  <label style={st.btnAttachChat} title="Enviar foto del producto">
+                    <Camera size={16} color="#ea580c" />
+                    <input type="file" accept="image/*" onChange={subirFotoChatPrecompra} disabled={subiendoFotoPrecompra} style={{ display: 'none' }} />
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Responde al vecino..."
+                    value={textoPrecompra}
+                    onChange={(e) => setTextoPrecompra(e.target.value)}
+                    style={{ ...st.input, flex: 1, padding: '9px 11px' }}
+                  />
+                  <button type="submit" disabled={enviandoPrecompra || !textoPrecompra.trim()} style={st.btnSendChat}>
+                    <Send size={15} />
+                  </button>
+                </form>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* SECCIÓN: REPORTE DE VENTAS + CUADRE DE CAJA */}
         {pestana === 'ventas' && (
           <div key="ventas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={st.kpiBanner}>
@@ -2517,7 +3049,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               </div>
             </div>
 
-            {/* CUADRE RÁPIDO DE CAJA: EFECTIVO VS DIGITAL */}
             <div style={st.cajaBox}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: '900', color: '#7c2d12', marginBottom: '6px' }}>
                 <Wallet size={13} color="#ea580c" /> CUADRE DE CAJA POR MÉTODO
@@ -2732,7 +3263,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   </select>
                 </div>
 
-                {/* TOMAR FOTO CON CÁMARA O ELEGIR DE GALERÍA */}
                 <div style={st.photoActionsRow}>
                   <label style={st.btnCameraPick}>
                     <Camera size={16} color="#ffffff" />
@@ -2971,7 +3501,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* SECCIÓN: REPARTIDORES DE CONFIANZA (DESDE EL MENÚ) */}
+        {/* SECCIÓN: REPARTIDORES DE CONFIANZA */}
         {pestana === 'repartidores' && (
           <div key="repartidores" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <p style={{ fontSize: '13px', color: '#475569', margin: 0 }}>
@@ -3043,7 +3573,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* SECCIÓN: RESEÑAS 360° (DESDE EL MENÚ) */}
+        {/* SECCIÓN: RESEÑAS 360° */}
         {pestana === 'resenas' && (
           <div key="resenas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div style={{ backgroundColor: '#fffbeb', border: '1.5px solid #fde68a', padding: '14px', borderRadius: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -3084,7 +3614,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* SECCIÓN: PERFIL Y PAGOS DE ESTA TIENDA (DESDE EL MENÚ + CANDADO 30 DÍAS) */}
+        {/* SECCIÓN: PERFIL Y PAGOS DE ESTA TIENDA */}
         {pestana === 'ajustes' && (
           <div key="ajustes" className="anim-card">
             <form onSubmit={guardarDatosTiendaActiva} style={st.formBox}>
@@ -3133,14 +3663,37 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   : `Actualizar GPS tienda (${editGpsTienda.lat?.toFixed(4)}, ${editGpsTienda.lon?.toFixed(4)})`}
               </button>
 
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <div style={{ flex: 1 }}>
-                  <label style={st.fieldLabel}>📱 Número Nequi:</label>
-                  <input type="text" placeholder="Ej: 3101234567" value={nequi} onChange={(e) => setNequi(e.target.value)} style={st.input} />
+              {/* NEQUI Y DAVIPLATA OPCIONALES CON NOMBRE DEL TITULAR */}
+              <div style={st.pagosConfigBox}>
+                <div style={{ fontSize: '12px', fontWeight: '800', color: '#7c2d12', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                  <CreditCard size={14} color="#ea580c" /> Cuentas para transferencias (Opcionales)
                 </div>
-                <div style={{ flex: 1 }}>
-                  <label style={st.fieldLabel}>🔴 Número Daviplata:</label>
+                <p style={{ margin: '4px 0 8px', fontSize: '11px', color: '#9a3412', lineHeight: '1.35' }}>
+                  ℹ️ Estos números son opcionales (no obligatorios). El cliente los verá junto al nombre del titular únicamente cuando elija pagar su orden por Nequi o Daviplata.
+                </p>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
+                  <label style={st.fieldLabel}>📱 Número Nequi (Opcional):</label>
+                  <input type="text" placeholder="Ej: 3101234567" value={nequi} onChange={(e) => setNequi(e.target.value)} style={st.input} />
+                  <input
+                    type="text"
+                    placeholder="Nombre del titular de este Nequi (Ej: Carlos Pérez)"
+                    value={titularNequi}
+                    onChange={(e) => setTitularNequi(e.target.value)}
+                    style={st.input}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <label style={st.fieldLabel}>🔴 Número Daviplata (Opcional):</label>
                   <input type="text" placeholder="Ej: 3159876543" value={daviplata} onChange={(e) => setDaviplata(e.target.value)} style={st.input} />
+                  <input
+                    type="text"
+                    placeholder="Nombre del titular de este Daviplata (Ej: María Gómez)"
+                    value={titularDaviplata}
+                    onChange={(e) => setTitularDaviplata(e.target.value)}
+                    style={st.input}
+                  />
                 </div>
               </div>
 
@@ -3168,7 +3721,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               </button>
             </form>
 
-            {/* ZONA DE ELIMINAR TIENDA */}
             <div style={st.dangerZoneBox}>
               <div style={{ fontSize: '12px', fontWeight: '800', color: '#991b1b', marginBottom: '4px' }}>
                 Eliminar esta tienda
@@ -3211,6 +3763,26 @@ const st = {
   btnAbierta: { backgroundColor: '#dcfce7', color: '#15803d', border: '1.5px solid #16a34a', padding: '7px 11px', borderRadius: '14px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' },
   btnCerrada: { backgroundColor: '#fee2e2', color: '#b91c1c', border: '1.5px solid #ef4444', padding: '7px 11px', borderRadius: '14px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' },
 
+  pagosConfigBox: { backgroundColor: '#ffffff', border: '1.5px solid #fdba74', borderRadius: '13px', padding: '10px' },
+  alertaPagoBox: { backgroundColor: '#fef3c7', border: '1.5px solid #f59e0b', borderRadius: '12px', padding: '10px', marginTop: '8px' },
+  pagoOkBox: { backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '11px', padding: '7px 10px', marginTop: '8px' },
+  btnConfirmarPago: { width: '100%', padding: '10px', backgroundColor: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '10px', fontWeight: '800', fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 3px 10px rgba(22,163,74,0.28)' },
+
+  pillCountAlert: { backgroundColor: '#ef4444', color: '#ffffff', fontSize: '10px', fontWeight: '900', padding: '1px 6px', borderRadius: '999px' },
+  pillCountLight: { backgroundColor: '#ffffff', color: '#ea580c', fontSize: '10px', fontWeight: '900', padding: '1px 6px', borderRadius: '999px' },
+  convCard: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '11px 13px', borderRadius: '14px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', cursor: 'pointer' },
+  convCardUnread: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '11px 13px', borderRadius: '14px', border: '2px solid #f97316', backgroundColor: '#fff7ed', cursor: 'pointer' },
+  chatPreContainer: { border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#fffaf5', display: 'flex', flexDirection: 'column' },
+  chatPreHeader: { display: 'flex', alignItems: 'center', gap: '8px', padding: '9px 10px', backgroundColor: '#ffffff', borderBottom: '1px solid #fed7aa' },
+  btnCrearPedidoChat: { backgroundColor: '#16a34a', color: '#ffffff', border: 'none', padding: '6px 9px', borderRadius: '9px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' },
+  chatPreMessages: { padding: '10px', maxHeight: '290px', minHeight: '190px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '7px' },
+  msgBubbleMine: { alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: '#ea580c', color: '#ffffff', padding: '8px 11px', borderRadius: '14px 14px 3px 14px' },
+  msgBubbleOther: { alignSelf: 'flex-start', maxWidth: '82%', backgroundColor: '#ffffff', color: '#0f172a', padding: '8px 11px', borderRadius: '14px 14px 14px 3px', border: '1px solid #fed7aa' },
+  propuestaCardMini: { marginTop: '6px', backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '9px', padding: '6px 8px' },
+  chatPreForm: { display: 'flex', alignItems: 'center', gap: '6px', padding: '8px', backgroundColor: '#ffffff', borderTop: '1px solid #fed7aa' },
+  btnAttachChat: { width: '36px', height: '36px', borderRadius: '10px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
+  btnSendChat: { width: '36px', height: '36px', borderRadius: '10px', border: 'none', backgroundColor: '#ea580c', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
+
   histChipOn: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
   histChipOff: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
   btnMiniChatHist: { backgroundColor: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
@@ -3249,9 +3821,9 @@ const st = {
   menuItemActive: { width: '100%', padding: '9px 10px', border: 'none', backgroundColor: '#fff7ed', borderRadius: '10px', cursor: 'pointer', fontSize: '13px', fontWeight: '800', color: '#ea580c', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
   menuDivider: { height: '1px', backgroundColor: '#f1f5f9', margin: '4px 6px' },
 
-  tabs: { display: 'flex', gap: '6px', backgroundColor: '#fff7ed', padding: '4px', borderRadius: '14px', marginBottom: '14px', border: '1px solid #fed7aa' },
-  tab: { flex: 1, padding: '9px 8px', border: 'none', background: 'transparent', borderRadius: '10px', cursor: 'pointer', fontSize: '13px', fontWeight: '700', color: '#78716c', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
-  tabActive: { flex: 1, padding: '9px 8px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', borderRadius: '10px', cursor: 'pointer', fontSize: '13px', fontWeight: '800', color: '#ffffff', boxShadow: '0 3px 10px rgba(234,88,12,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  tabs: { display: 'flex', gap: '5px', backgroundColor: '#fff7ed', padding: '4px', borderRadius: '14px', marginBottom: '14px', border: '1px solid #fed7aa' },
+  tab: { flex: 1, padding: '9px 6px', border: 'none', background: 'transparent', borderRadius: '10px', cursor: 'pointer', fontSize: '12px', fontWeight: '700', color: '#78716c', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
+  tabActive: { flex: 1, padding: '9px 6px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', borderRadius: '10px', cursor: 'pointer', fontSize: '12px', fontWeight: '800', color: '#ffffff', boxShadow: '0 3px 10px rgba(234,88,12,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
 
   subSectionBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', padding: '8px 12px', borderRadius: '12px', marginBottom: '12px' },
   btnVolverPedidos: { backgroundColor: '#ffffff', color: '#ea580c', border: '1px solid #fed7aa', padding: '4px 9px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },

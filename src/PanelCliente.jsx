@@ -3,7 +3,8 @@ import { supabase } from './supabaseClient'
 import {
   ShoppingBag, Plus, Minus, CheckCircle, Clock, Sparkles, Star,
   ChevronRight, ShieldCheck, Search, LayoutGrid, List,
-  Package, MessageSquareText, X, Edit3, XCircle, Zap, DollarSign, Heart, Lock, ArrowLeft, History, Camera, MapPin
+  Package, MessageSquareText, X, Edit3, XCircle, Zap, DollarSign, Heart, Lock, ArrowLeft, History, Camera, MapPin,
+  MessageCircle, Send, CreditCard
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
@@ -25,6 +26,40 @@ const CONSEJOS_MASCOTA_GENERALES = [
   '¡Miau! Tócame si quieres otro consejo de buen vecino 🐱'
 ]
 
+async function comprimirImagen(archivo, maxAncho = 800, calidad = 0.8) {
+  if (!archivo || !archivo.type?.startsWith('image/')) return archivo
+  return new Promise((resolve) => {
+    const img = new Image()
+    const urlTemp = URL.createObjectURL(archivo)
+    img.onload = () => {
+      URL.revokeObjectURL(urlTemp)
+      let width = img.width
+      let height = img.height
+      if (width > maxAncho) {
+        height = Math.round((height * maxAncho) / width)
+        width = maxAncho
+      }
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const ctx = canvas.getContext('2d')
+      if (!ctx) { resolve(archivo); return }
+      ctx.drawImage(img, 0, 0, width, height)
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) { resolve(archivo); return }
+          const nombreBase = (archivo.name || 'imagen').replace(/\.[^/.]+$/, '')
+          resolve(new File([blob], `${nombreBase}.jpg`, { type: 'image/jpeg', lastModified: Date.now() }))
+        },
+        'image/jpeg',
+        calidad
+      )
+    }
+    img.onerror = () => { URL.revokeObjectURL(urlTemp); resolve(archivo) }
+    img.src = urlTemp
+  })
+}
+
 function MascotaVecina({ estadoContexto, nombreUsuario }) {
   const [indiceTip, setIndiceTip] = useState(0)
   const [minimizado, setMinimizado] = useState(false)
@@ -33,7 +68,7 @@ function MascotaVecina({ estadoContexto, nombreUsuario }) {
   const mensajesContextuales = {
     explorando: `¡Hola ${nombreUsuario || 'vecino'}! 🐾 Explora las tiendas de tu barrio a menos de 2 km y apoya el comercio local.`,
     visitando_barrio: '📍 Estás visitando otro barrio: puedes mirar las tiendas de esta zona, pero solo puedes pedir desde tu casa registrada.',
-    catalogo: '¡Miau! 🛒 Guarda tus productos favoritos con el ❤️ para pedir más rápido la próxima vez.',
+    catalogo: '¡Miau! 🛒 Guarda tus productos favoritos con el ❤️ o pregúntale directo a la tienda si buscas algo especial.',
     negociando: '🤝 Un trato justo y amable con el repartidor hace que tu pedido llegue volando.',
     en_camino: '🛵 ¡Tu domicilio va en camino! Quédate en tu casa registrada para recibir rápido.',
     calificando: '⭐ ¡Miau gracias! Tu calificación sincera ayuda a mejorar todo el barrio.'
@@ -281,7 +316,6 @@ function esTiendaNueva24h(fechaCreacion) {
   return horas >= 0 && horas <= 24
 }
 
-// Período de gracia de 24h desde creado_en para corregir error inicial; luego candado de 30 días
 function verificarBloqueoDireccion(fechaUltimoCambio, fechaCreacionCuenta) {
   if (!fechaUltimoCambio) {
     return { bloqueado: false, diasRestantes: 0, fechaDisponible: null, enPeriodoGracia: false }
@@ -314,27 +348,23 @@ function verificarBloqueoDireccion(fechaUltimoCambio, fechaCreacionCuenta) {
 }
 
 export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion }) {
-  // GPS continuo silencioso en segundo plano (actualiza lat_actual / lng_actual)
   const { estadoGps, coords: coordsGps, precision, errorDetalle, reintentarGps } = useGpsObligatorio({
     perfilId: perfil.id,
     activo: true
   })
 
-  // Casa oficial registrada (no cambia al caminar)
   const latCasa = Number(perfil.latitud)
   const lngCasa = Number(perfil.longitud)
   const tieneCasaRegistrada = Number.isFinite(latCasa) && Number.isFinite(lngCasa) && (latCasa !== 0 || lngCasa !== 0)
 
-  // GPS en tiempo real del celular
   const latGpsVivo = coordsGps?.lat ?? Number(perfil.lat_actual ?? latCasa)
   const lngGpsVivo = coordsGps?.lon ?? Number(perfil.lng_actual ?? lngCasa)
 
-  // Distancia entre donde está parado el cliente hoy y su Casa Registrada
   const distanciaDeCasaKm = tieneCasaRegistrada
     ? calcularDistanciaKm(latCasa, lngCasa, latGpsVivo, lngGpsVivo)
     : 0
-  const estaEnOtroBarrio = tieneCasaRegistrada && distanciaDeCasaKm > 0.35 // > 350m lejos de su casa
-  const estaFueraDeCasaParaPedir = tieneCasaRegistrada && distanciaDeCasaKm > 0.12 // > 120m lejos de su casa
+  const estaEnOtroBarrio = tieneCasaRegistrada && distanciaDeCasaKm > 0.35
+  const estaFueraDeCasaParaPedir = tieneCasaRegistrada && distanciaDeCasaKm > 0.12
 
   const ubicacionExploracionRef = useRef({ lat: latGpsVivo, lng: lngGpsVivo })
   ubicacionExploracionRef.current = { lat: latGpsVivo, lng: lngGpsVivo }
@@ -345,7 +375,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [ratingsRepartidores, setRatingsRepartidores] = useState({})
   const [todasResenas, setTodasResenas] = useState([])
 
-  // Favoritos
   const [tiendasFavIds, setTiendasFavIds] = useState(new Set())
   const [productosFavIds, setProductosFavIds] = useState(new Set())
   const [soloTiendasFav, setSoloTiendasFav] = useState(false)
@@ -359,6 +388,18 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [metodoPago, setMetodoPago] = useState('efectivo_total')
   const [pagoConEfectivo, setPagoConEfectivo] = useState('')
 
+  // CHAT PRE-COMPRA CON LA TIENDA (Antes de realizar el pedido)
+  const [modalChatPrecompra, setModalChatPrecompra] = useState(false)
+  const [mensajesPrecompra, setMensajesPrecompra] = useState([])
+  const [textoPrecompra, setTextoPrecompra] = useState('')
+  const [enviandoPrecompra, setEnviandoPrecompra] = useState(false)
+  const [subiendoFotoPrecompra, setSubiendoFotoPrecompra] = useState(false)
+  const [pagoPropuestaSel, setPagoPropuestaSel] = useState({}) // { [msgId]: 'efectivo_total' | 'nequi' | 'daviplata' }
+  const [billetePropuestaSel, setBilletePropuestaSel] = useState({}) // { [msgId]: '20000' }
+  const [confirmandoPropuestaId, setConfirmandoPropuestaId] = useState(null)
+  const finChatPrecompraRef = useRef(null)
+  const prevPrecompraLenRef = useRef(null)
+
   const [pedidoActivo, setPedidoActivo] = useState(null)
   const [contraofertaInput, setContraofertaInput] = useState(1000)
   const [pedidoPorCalificar, setPedidoPorCalificar] = useState(null)
@@ -367,26 +408,21 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [respondiendoTarifa, setRespondiendoTarifa] = useState(false)
   const [toastAviso, setToastAviso] = useState(null)
 
-  // Historial de pedidos
   const [modalHistorial, setModalHistorial] = useState(false)
   const [historialPedidos, setHistorialPedidos] = useState([])
   const [pedidoHistorialSel, setPedidoHistorialSel] = useState(null)
   const [cargandoHistorial, setCargandoHistorial] = useState(false)
 
-  // Modal cancelar pedido
   const [modalCancelarPedido, setModalCancelarPedido] = useState(false)
   const [motivoCancelacion, setMotivoCancelacion] = useState(MOTIVOS_CANCELACION_CLIENTE[0])
   const [cancelandoPedido, setCancelandoPedido] = useState(false)
 
-  // Modal de lectura de reseñas 360°
   const [modalResenas, setModalResenas] = useState(null)
 
-  // Filtros y vista del catálogo
   const [categoriaFiltro, setCategoriaFiltro] = useState('Todas')
   const [busquedaProd, setBusquedaProd] = useState('')
   const [vistaCuadricula, setVistaCuadricula] = useState(true)
 
-  // Calificación OBLIGATORIA al finalizar
   const [pasoCalificacion, setPasoCalificacion] = useState('domicilio')
   const [estrellasRep, setEstrellasRep] = useState(0)
   const [estrellasTienda, setEstrellasTienda] = useState(0)
@@ -401,12 +437,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const modalResenasRef = useRef(null)
   const modalCancelarRef = useRef(false)
   const modalHistorialRef = useRef(false)
+  const modalChatPrecompraRef = useRef(false)
 
   pedidoActivoRef.current = pedidoActivo
   tiendaSelRef.current = tiendaSel
   modalResenasRef.current = modalResenas
   modalCancelarRef.current = modalCancelarPedido
   modalHistorialRef.current = modalHistorial
+  modalChatPrecompraRef.current = modalChatPrecompra
 
   useEffect(() => {
     if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
@@ -414,9 +452,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }, [])
 
-  // Interceptar el botón físico/gesto "Atrás" del celular
   useEffect(() => {
     const manejarBotonAtrasCelular = () => {
+      if (modalChatPrecompraRef.current) {
+        setModalChatPrecompra(false)
+        return
+      }
       if (modalCancelarRef.current) {
         setModalCancelarPedido(false)
         return
@@ -450,6 +491,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     if (window.history.state?.panel === 'cliente') {
       window.history.back()
     } else {
+      setModalChatPrecompra(false)
       setModalCancelarPedido(false)
       setModalHistorial(false)
       setPedidoHistorialSel(null)
@@ -481,7 +523,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }
 
-  // Recalcular tiendas si el usuario actualizó su casa oficial
   useEffect(() => {
     const nuevaUbicacionPerfil = `${perfil.latitud}_${perfil.longitud}`
     if (prevUbicacionPerfilRef.current !== nuevaUbicacionPerfil) {
@@ -491,7 +532,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }, [perfil.latitud, perfil.longitud])
 
-  // Si el usuario viaja a otro barrio (> 200 m), mostrar tiendas de la zona que visita
   useEffect(() => {
     if (!coordsGps?.lat || !coordsGps?.lon) return
     const distDesplazamiento = calcularDistanciaKm(
@@ -506,7 +546,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }, [coordsGps?.lat, coordsGps?.lon])
 
-  // Suscripción principal estable
   useEffect(() => {
     cargarFavoritos()
     cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
@@ -540,7 +579,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       })
       .subscribe()
 
-    // Intervalo de respaldo optimizado a 15s (Realtime cubre eventos al instante)
     const intervalo = setInterval(() => {
       cargarPedidoActivo(true)
     }, 15000)
@@ -551,12 +589,61 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }, [perfil.id])
 
+  // Realtime para el chat pre-compra cuando el cliente tiene una tienda abierta
+  useEffect(() => {
+    if (!tiendaSel?.id) {
+      setMensajesPrecompra([])
+      prevPrecompraLenRef.current = null
+      return
+    }
+    const tId = tiendaSel.id
+    cargarMensajesPrecompraTienda(tId)
+
+    const canalPre = supabase
+      .channel(`precompra_cli_${tId}_${perfil.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'mensajes_precompra', filter: `tienda_id=eq.${tId}` },
+        () => cargarMensajesPrecompraTienda(tId)
+      )
+      .subscribe()
+
+    return () => supabase.removeChannel(canalPre)
+  }, [tiendaSel?.id, perfil.id])
+
+  async function cargarMensajesPrecompraTienda(tId) {
+    const { data } = await supabase
+      .from('mensajes_precompra')
+      .select('*')
+      .eq('tienda_id', tId)
+      .eq('cliente_id', perfil.id)
+      .order('creado_en', { ascending: true })
+      .limit(120)
+
+    if (data) {
+      if (prevPrecompraLenRef.current !== null && data.length > prevPrecompraLenRef.current) {
+        const ultimo = data[data.length - 1]
+        if (ultimo && ultimo.emisor_rol === 'tendero') {
+          sonarAlertaNueva()
+          if (!modalChatPrecompraRef.current) {
+            mostrarToast(`💬 ${tiendaSelRef.current?.nombre_tienda || 'La tienda'} te respondió`)
+          }
+        }
+      }
+      prevPrecompraLenRef.current = data.length
+      setMensajesPrecompra(data)
+      if (modalChatPrecompraRef.current) {
+        setTimeout(() => finChatPrecompraRef.current?.scrollIntoView({ behavior: 'smooth' }), 90)
+      }
+    }
+  }
+
   useEffect(() => {
     if (!pedidoActivo) {
       prevFirmaPedidoRef.current = null
       return
     }
-    const firma = `${pedidoActivo.repartidor_id}_${pedidoActivo.costo_domicilio}_${pedidoActivo.ok_tienda}_${pedidoActivo.ok_repartidor}_${pedidoActivo.ok_cliente}_${pedidoActivo.estado}`
+    const firma = `${pedidoActivo.repartidor_id}_${pedidoActivo.costo_domicilio}_${pedidoActivo.ok_tienda}_${pedidoActivo.ok_repartidor}_${pedidoActivo.ok_cliente}_${pedidoActivo.estado}_${pedidoActivo.pago_confirmado}`
     if (prevFirmaPedidoRef.current && prevFirmaPedidoRef.current !== firma) {
       if (pedidoActivo.ok_tienda && pedidoActivo.ok_repartidor && !pedidoActivo.ok_cliente) {
         sonarAlertaNueva()
@@ -564,6 +651,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       } else if (pedidoActivo.ok_tienda && pedidoActivo.ok_repartidor && pedidoActivo.ok_cliente) {
         sonarAlertaNueva()
         mostrarToast(`✅ ¡Tarifa acordada en $${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}!`)
+      } else if (pedidoActivo.pago_confirmado) {
+        sonarAlertaNueva()
+        mostrarToast('✅ La tienda confirmó tu transferencia')
       }
     }
     prevFirmaPedidoRef.current = firma
@@ -747,7 +837,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   async function cargarPedidoActivo(esPolling = false) {
     const { data } = await supabase
       .from('pedidos')
-      .select(`*, tienda:tienda_id(id, nombre_tienda, nequi, daviplata, direccion_texto, latitud, longitud), repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url)`)
+      .select(`*, tienda:tienda_id(id, nombre_tienda, nequi, titular_nequi, daviplata, titular_daviplata, direccion_texto, latitud, longitud), repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url)`)
       .eq('cliente_id', perfil.id)
       .neq('estado', 'entregado')
       .neq('estado', 'cancelado')
@@ -833,7 +923,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const tarifaBaseMinima = 1000
   const totalEstimado = totalProductos + tarifaBaseMinima
 
-  // Validar si esta tienda específica puede recibir pedido desde la casa oficial del cliente
   const distanciaTiendaDesdeCasa = tiendaSel && tieneCasaRegistrada
     ? calcularDistanciaKm(latCasa, lngCasa, tiendaSel.latitud, tiendaSel.longitud)
     : Infinity
@@ -845,6 +934,156 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       : estaFueraDeCasaParaPedir
         ? `Estás a ${Math.round(distanciaDeCasaKm * 1000)} m de tu casa registrada. Debes estar en tu domicilio para realizar un pedido.`
         : null
+
+  // ENVIAR MENSAJE O FOTO EN EL CHAT PRE-COMPRA
+  const enviarMensajePrecompra = async (e) => {
+    e.preventDefault()
+    if (!tiendaSel || !textoPrecompra.trim() || enviandoPrecompra) return
+    setEnviandoPrecompra(true)
+    try {
+      const { error } = await supabase.from('mensajes_precompra').insert([{
+        tienda_id: tiendaSel.id,
+        cliente_id: perfil.id,
+        emisor_id: perfil.id,
+        emisor_rol: 'cliente',
+        texto: textoPrecompra.trim()
+      }])
+      if (error) throw error
+      setTextoPrecompra('')
+      await cargarMensajesPrecompraTienda(tiendaSel.id)
+    } catch (err) {
+      alert('No se pudo enviar el mensaje: ' + err.message)
+    } finally {
+      setEnviandoPrecompra(false)
+    }
+  }
+
+  const subirFotoPrecompra = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !tiendaSel) return
+    setSubiendoFotoPrecompra(true)
+    try {
+      const opt = await comprimirImagen(file, 800, 0.8)
+      const nombre = `precompra_cli_${perfil.id}_${Date.now()}.jpg`
+      const { error: upErr } = await supabase.storage.from('productos').upload(nombre, opt)
+      if (upErr) throw upErr
+      const { data: urlData } = supabase.storage.from('productos').getPublicUrl(nombre)
+
+      await supabase.from('mensajes_precompra').insert([{
+        tienda_id: tiendaSel.id,
+        cliente_id: perfil.id,
+        emisor_id: perfil.id,
+        emisor_rol: 'cliente',
+        texto: '📸 Imagen enviada por el vecino',
+        imagen_url: urlData.publicUrl
+      }])
+      await cargarMensajesPrecompraTienda(tiendaSel.id)
+    } catch (err) {
+      alert('No se pudo subir la imagen: ' + err.message)
+    } finally {
+      setSubiendoFotoPrecompra(false)
+    }
+  }
+
+  // CONFIRMAR PEDIDO DIRECTAMENTE DESDE LA TARJETA ENVIADA EN EL CHAT PRE-COMPRA
+  const confirmarPedidoDesdePropuestaChat = async (mensajePropuesta) => {
+    if (!mensajePropuesta?.propuesta_pedido || !tiendaSel || confirmandoPropuestaId) return
+
+    if (motivoBloqueoPedido) {
+      return alert(motivoBloqueoPedido)
+    }
+
+    const prop = mensajePropuesta.propuesta_pedido
+    const cant = Math.max(1, Number(prop.cantidad || 1))
+    const precioUnit = Number(prop.precio || 0)
+    const subTotal = precioUnit * cant
+    const totalEst = subTotal + tarifaBaseMinima
+
+    const metodoElegido = pagoPropuestaSel[mensajePropuesta.id] || 'efectivo_total'
+    const billeteElegido = billetePropuestaSel[mensajePropuesta.id] || ''
+    const montoBillete = Number(billeteElegido)
+
+    if (metodoElegido === 'efectivo_total' && billeteElegido !== '' && montoBillete > 0 && montoBillete < totalEst) {
+      return alert(
+        `El billete con el que vas a pagar ($${montoBillete.toLocaleString('es-CO')}) es menor al total estimado ($${totalEst.toLocaleString('es-CO')}).`
+      )
+    }
+
+    const metodoPagoGuardar =
+      metodoElegido === 'efectivo_total'
+        ? (billeteElegido !== '' && montoBillete > 0 ? `efectivo_total:${montoBillete}` : 'efectivo_total:exacto')
+        : metodoElegido
+
+    setConfirmandoPropuestaId(mensajePropuesta.id)
+    try {
+      const { data: pedidoCreado, error } = await supabase
+        .from('pedidos')
+        .insert([{
+          cliente_id: perfil.id,
+          tienda_id: tiendaSel.id,
+          repartidor_id: null,
+          estado_repartidor_tienda: 'sin_postular',
+          items: [{ nombre: prop.nombre, precio: precioUnit, cantidad: cant }],
+          total_productos: subTotal,
+          costo_domicilio: tarifaBaseMinima,
+          metodo_pago: metodoPagoGuardar,
+          pago_confirmado: metodoElegido === 'efectivo_total',
+          ok_cliente: false,
+          ok_tienda: false,
+          ok_repartidor: false,
+          direccion_entrega: perfil.direccion_texto,
+          latitud_entrega: latCasa,
+          longitud_entrega: lngCasa,
+          estado: 'buscando_repartidor'
+        }])
+        .select('id')
+        .single()
+
+      if (error) throw error
+
+      if (pedidoCreado?.id) {
+        if (metodoElegido === 'efectivo_total') {
+          const textoReporte =
+            billeteElegido !== '' && montoBillete > 0
+              ? `💵 Pago en efectivo: el vecino ${perfil.nombres} pagará con $${montoBillete.toLocaleString('es-CO')}.`
+              : `💵 Pago en efectivo: el vecino ${perfil.nombres} pagará con monto exacto.`
+          await registrarEventoChat({ pedidoId: pedidoCreado.id, perfil, texto: textoReporte })
+        } else {
+          const nomMetodo = metodoElegido === 'daviplata' ? 'Daviplata' : 'Nequi'
+          await registrarEventoChat({
+            pedidoId: pedidoCreado.id,
+            perfil,
+            texto: `📱 El vecino ${perfil.nombres} eligió pagar $${subTotal.toLocaleString('es-CO')} por ${nomMetodo}. Sube aquí la captura de la transferencia para que la tienda la verifique.`
+          })
+        }
+      }
+
+      // Avisar en el chat pre-compra que la orden ya fue generada
+      await supabase.from('mensajes_precompra').insert([{
+        tienda_id: tiendaSel.id,
+        cliente_id: perfil.id,
+        emisor_id: perfil.id,
+        emisor_rol: 'cliente',
+        texto: `✅ ¡Orden confirmada! (${cant}x ${prop.nombre}) • Pago: ${
+          metodoElegido === 'efectivo_total' ? 'Efectivo' : metodoElegido === 'daviplata' ? 'Daviplata' : 'Nequi'
+        }`
+      }])
+
+      setModalChatPrecompra(false)
+      setTiendaSel(null)
+      mostrarToast(
+        metodoElegido === 'efectivo_total'
+          ? '🚀 Pedido enviado a la tienda'
+          : '📱 Pedido creado. Sube el comprobante en el chat del pedido'
+      )
+      await cargarPedidoActivo()
+    } catch (err) {
+      alert('Error al crear pedido desde el chat: ' + err.message)
+    } finally {
+      setConfirmandoPropuestaId(null)
+    }
+  }
 
   const confirmarPedido = async () => {
     if (itemsCarrito.length === 0 || enviando) return
@@ -878,11 +1117,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           total_productos: totalProductos,
           costo_domicilio: tarifaBaseMinima,
           metodo_pago: metodoPagoGuardar,
+          pago_confirmado: metodoPago === 'efectivo_total',
           ok_cliente: false,
           ok_tienda: false,
           ok_repartidor: false,
           direccion_entrega: perfil.direccion_texto,
-          // Se guarda SIEMPRE la coordenada oficial de la casa registrada
           latitud_entrega: latCasa,
           longitud_entrega: lngCasa,
           estado: 'buscando_repartidor'
@@ -892,22 +1131,35 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
       if (error) throw error
 
-      if (pedidoCreado?.id && metodoPago === 'efectivo_total') {
-        const textoReporteChat =
-          pagoConEfectivo !== '' && montoBillete > 0
-            ? `💵 Pago en efectivo: el vecino ${perfil.nombres} pagará con $${montoBillete.toLocaleString('es-CO')}.`
-            : `💵 Pago en efectivo: el vecino ${perfil.nombres} pagará con monto exacto.`
+      if (pedidoCreado?.id) {
+        if (metodoPago === 'efectivo_total') {
+          const textoReporteChat =
+            pagoConEfectivo !== '' && montoBillete > 0
+              ? `💵 Pago en efectivo: el vecino ${perfil.nombres} pagará con $${montoBillete.toLocaleString('es-CO')}.`
+              : `💵 Pago en efectivo: el vecino ${perfil.nombres} pagará con monto exacto.`
 
-        await registrarEventoChat({
-          pedidoId: pedidoCreado.id,
-          perfil,
-          texto: textoReporteChat
-        })
+          await registrarEventoChat({
+            pedidoId: pedidoCreado.id,
+            perfil,
+            texto: textoReporteChat
+          })
+        } else {
+          const nomMetodo = metodoPago === 'daviplata' ? 'Daviplata' : 'Nequi'
+          await registrarEventoChat({
+            pedidoId: pedidoCreado.id,
+            perfil,
+            texto: `📱 El vecino ${perfil.nombres} eligió pagar $${totalProductos.toLocaleString('es-CO')} por ${nomMetodo}. Sube aquí la captura de la transferencia para que la tienda confirme.`
+          })
+        }
       }
 
       setTiendaSel(null)
       setPagoConEfectivo('')
-      mostrarToast('🚀 Pedido enviado a la tienda')
+      mostrarToast(
+        metodoPago === 'efectivo_total'
+          ? '🚀 Pedido enviado a la tienda'
+          : '📱 Pedido enviado. Sube la captura en el chat para que la tienda confirme'
+      )
       await cargarPedidoActivo()
     } catch (err) {
       alert('Error al pedir: ' + err.message)
@@ -1207,6 +1459,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     pedidoActivo.estado !== 'entregado'
   )
 
+  const esDigitalActivo = Boolean(
+    pedidoActivo && (pedidoActivo.metodo_pago === 'nequi' || pedidoActivo.metodo_pago === 'daviplata')
+  )
+  const esperandoValidacionPagoTienda = Boolean(esDigitalActivo && !pedidoActivo.pago_confirmado)
+
   const infoEfectivoActivo = pedidoActivo?.metodo_pago?.startsWith('efectivo_total')
     ? pedidoActivo.metodo_pago.split(':')[1]
     : null
@@ -1326,6 +1583,186 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         </div>
       )}
 
+      {/* MODAL CHAT PRE-COMPRA CON LA TIENDA */}
+      {modalChatPrecompra && tiendaSel && (
+        <div style={st.modalOverlay}>
+          <div className="anim-card" style={{ ...st.modalBox, maxWidth: '440px', padding: '14px', display: 'flex', flexDirection: 'column', maxHeight: '88vh' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #fed7aa', paddingBottom: '8px', marginBottom: '8px' }}>
+              <div>
+                <span style={st.badge}>CONSULTA DIRECTA</span>
+                <h3 style={{ margin: '4px 0 0', fontSize: '15.5px', fontWeight: '800', color: '#0f172a' }}>
+                  Chat con {tiendaSel.nombre_tienda}
+                </h3>
+              </div>
+              <button type="button" onClick={regresarConFlecha} style={st.btnCloseModal}><X size={16} /></button>
+            </div>
+
+            <div style={{ fontSize: '11.5px', color: '#7c2d12', backgroundColor: '#fff7ed', padding: '7px 10px', borderRadius: '10px', border: '1px solid #fed7aa', marginBottom: '8px' }}>
+              💬 Pregunta por productos que no veas en el catálogo o pide una cotización. La tienda te puede enviar la orden lista aquí mismo.
+            </div>
+
+            <div style={st.precompraList}>
+              {mensajesPrecompra.length === 0 ? (
+                <p style={{ textAlign: 'center', color: '#94a3b8', fontSize: '12.5px', margin: 'auto 0', padding: '24px 10px' }}>
+                  Escribe tu consulta abajo (Ej: "¿Tienes cilantro fresco o cable tipo C?")
+                </p>
+              ) : (
+                mensajesPrecompra.map((m) => {
+                  const esMio = m.emisor_rol === 'cliente'
+                  const prop = m.propuesta_pedido
+                  const metodoProp = pagoPropuestaSel[m.id] || 'efectivo_total'
+                  const billeteProp = billetePropuestaSel[m.id] || ''
+                  const subTotalProp = prop ? Number(prop.precio || 0) * Math.max(1, Number(prop.cantidad || 1)) : 0
+                  const totalEstProp = subTotalProp + tarifaBaseMinima
+
+                  return (
+                    <div key={m.id} style={esMio ? st.preBubbleMine : st.preBubbleStore}>
+                      {m.imagen_url && (
+                        <img
+                          src={m.imagen_url}
+                          alt="Adjunto"
+                          style={{ width: '100%', maxHeight: '160px', objectFit: 'cover', borderRadius: '10px', marginBottom: '5px' }}
+                        />
+                      )}
+                      {m.texto && <div style={{ fontSize: '13px', lineHeight: '1.35' }}>{m.texto}</div>}
+
+                      {/* TARJETA INTERACTIVA DE PRODUCTO / COBRO ENVIADA POR EL TENDERO */}
+                      {prop && (
+                        <div style={st.propuestaClienteCard}>
+                          <div style={{ fontSize: '11px', fontWeight: '900', color: '#15803d', textTransform: 'uppercase' }}>
+                            🛍️ Producto listo para ordenar
+                          </div>
+                          <div style={{ fontSize: '14px', fontWeight: '900', color: '#0f172a', marginTop: '3px' }}>
+                            {prop.cantidad}x {prop.nombre}
+                          </div>
+                          <div style={{ fontSize: '13px', fontWeight: '800', color: '#ea580c', marginTop: '2px' }}>
+                            Productos: ${subTotalProp.toLocaleString('es-CO')} + Domi desde $1.000
+                          </div>
+
+                          <div style={{ marginTop: '8px' }}>
+                            <div style={{ fontSize: '11px', fontWeight: '800', color: '#334155', marginBottom: '4px' }}>
+                              Elige cómo deseas pagar:
+                            </div>
+                            <div style={{ display: 'flex', gap: '4px' }}>
+                              <button
+                                type="button"
+                                onClick={() => setPagoPropuestaSel({ ...pagoPropuestaSel, [m.id]: 'efectivo_total' })}
+                                style={metodoProp === 'efectivo_total' ? st.miniPayOn : st.miniPayOff}
+                              >
+                                💵 Efectivo
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPagoPropuestaSel({ ...pagoPropuestaSel, [m.id]: 'nequi' })}
+                                style={metodoProp === 'nequi' ? st.miniPayOn : st.miniPayOff}
+                              >
+                                📱 Nequi
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPagoPropuestaSel({ ...pagoPropuestaSel, [m.id]: 'daviplata' })}
+                                style={metodoProp === 'daviplata' ? st.miniPayOn : st.miniPayOff}
+                              >
+                                🔴 Daviplata
+                              </button>
+                            </div>
+                          </div>
+
+                          {metodoProp === 'efectivo_total' && (
+                            <div style={{ marginTop: '7px' }}>
+                              <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => setBilletePropuestaSel({ ...billetePropuestaSel, [m.id]: '' })}
+                                  style={billeteProp === '' ? st.domiPillOn : st.domiPillOff}
+                                >
+                                  Exacto
+                                </button>
+                                {[10000, 20000, 50000, 100000]
+                                  .filter((b) => b >= totalEstProp)
+                                  .map((b) => (
+                                    <button
+                                      key={b}
+                                      type="button"
+                                      onClick={() => setBilletePropuestaSel({ ...billetePropuestaSel, [m.id]: String(b) })}
+                                      style={Number(billeteProp) === b ? st.domiPillOn : st.domiPillOff}
+                                    >
+                                      ${b.toLocaleString('es-CO')}
+                                    </button>
+                                  ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {(metodoProp === 'nequi' || metodoProp === 'daviplata') && (
+                            <div style={{ marginTop: '7px', padding: '7px 8px', borderRadius: '8px', backgroundColor: '#fffbeb', border: '1px solid #fde68a', fontSize: '11px', color: '#92400e', lineHeight: '1.35' }}>
+                              {metodoProp === 'nequi' ? (
+                                <>
+                                  📱 <strong>Nequi tienda:</strong> {tiendaSel.nequi || 'Disponible al confirmar'}
+                                  {tiendaSel.titular_nequi && <> • Titular: <strong>{tiendaSel.titular_nequi}</strong></>}
+                                </>
+                              ) : (
+                                <>
+                                  🔴 <strong>Daviplata tienda:</strong> {tiendaSel.daviplata || 'Disponible al confirmar'}
+                                  {tiendaSel.titular_daviplata && <> • Titular: <strong>{tiendaSel.titular_daviplata}</strong></>}
+                                </>
+                              )}
+                              <div style={{ marginTop: '2px' }}>
+                                Al confirmar, sube la captura en el chat del pedido para asignar tu domiciliario.
+                              </div>
+                            </div>
+                          )}
+
+                          {motivoBloqueoPedido ? (
+                            <div style={{ ...st.btnPedirBloqueado, marginTop: '8px', padding: '9px', fontSize: '11.5px' }}>
+                              <Lock size={13} /> Solo disponible en tu barrio / casa
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => confirmarPedidoDesdePropuestaChat(m)}
+                              disabled={confirmandoPropuestaId === m.id}
+                              style={{ ...st.btnPedir, width: '100%', padding: '10px', fontSize: '12.5px', marginTop: '8px' }}
+                            >
+                              <ShoppingBag size={14} />{' '}
+                              {confirmandoPropuestaId === m.id
+                                ? 'Creando orden...'
+                                : `Confirmar y pedir ($${totalEstProp.toLocaleString('es-CO')})`}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      <div style={{ fontSize: '9.5px', opacity: 0.72, marginTop: '3px', textAlign: 'right' }}>
+                        {new Date(m.creado_en).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                    </div>
+                  )
+                })
+              )}
+              <div ref={finChatPrecompraRef} />
+            </div>
+
+            <form onSubmit={enviarMensajePrecompra} style={st.precompraForm}>
+              <label style={st.btnPreAttach} title="Enviar foto">
+                <Camera size={16} color="#ea580c" />
+                <input type="file" accept="image/*" onChange={subirFotoPrecompra} disabled={subiendoFotoPrecompra} style={{ display: 'none' }} />
+              </label>
+              <input
+                type="text"
+                placeholder="Escribe tu pregunta a la tienda..."
+                value={textoPrecompra}
+                onChange={(e) => setTextoPrecompra(e.target.value)}
+                style={{ ...st.input, marginTop: 0, flex: 1, padding: '9px 11px' }}
+              />
+              <button type="submit" disabled={enviandoPrecompra || !textoPrecompra.trim()} style={st.btnPreSend}>
+                <Send size={15} />
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
       <div className="anim-card" style={st.card}>
         <div style={st.header}>
           <div style={{ flex: 1, paddingRight: '8px' }}>
@@ -1381,7 +1818,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           </div>
         </div>
 
-        {/* SOLO MOSTRAR AVISO DE GPS SI HAY ERROR O PERMISO DENEGADO */}
         {mostrarAvisoGpsSoloError && (
           <AvisoGpsObligatorio
             estadoGps={estadoGps}
@@ -1392,7 +1828,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           />
         )}
 
-        {/* BANNER INFORMATIVO SI EL CLIENTE VIAJÓ A OTRO BARRIO */}
         {!pedidoActivo && estaEnOtroBarrio && (
           <div style={st.bannerOtroBarrio}>
             <MapPin size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
@@ -1402,7 +1837,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           </div>
         )}
 
-        {/* MASCOTA VIRTUAL ACOMPAÑANTE */}
         <MascotaVecina estadoContexto={contextoMascota} nombreUsuario={perfil.nombres} />
 
         {/* MODAL HISTORIAL DE CHATS Y EVIDENCIAS DE ENTREGA */}
@@ -1590,11 +2024,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: '12px', fontWeight: '600', opacity: 0.9 }}>Pedido en {pedidoActivo.tienda?.nombre_tienda}:</div>
                 <strong style={{ fontSize: '15px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>
-                  {!pedidoActivo.ok_tienda
-                    ? 'TIENDA ASIGNANDO REPARTIDOR'
-                    : !acuerdoListo
-                      ? 'NEGOCIANDO VALOR DE DOMICILIO'
-                      : pedidoActivo.estado.replace('_', ' ')}
+                  {esperandoValidacionPagoTienda
+                    ? 'VALIDANDO TRANSFERENCIA'
+                    : !pedidoActivo.ok_tienda
+                      ? 'TIENDA ASIGNANDO REPARTIDOR'
+                      : !acuerdoListo
+                        ? 'NEGOCIANDO VALOR DE DOMICILIO'
+                        : pedidoActivo.estado.replace('_', ' ')}
                 </strong>
               </div>
             </div>
@@ -1617,6 +2053,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </div>
 
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px', fontSize: '11px', fontWeight: '800' }}>
+                {esDigitalActivo && (
+                  <span style={pedidoActivo.pago_confirmado ? st.chipOk : st.chipWait}>
+                    {pedidoActivo.pago_confirmado ? '✅ Pago confirmado' : '⏳ Validando pago'}
+                  </span>
+                )}
                 <span style={pedidoActivo.ok_tienda ? st.chipOk : st.chipWait}>
                   {pedidoActivo.ok_tienda ? '✅ Tienda escogió repartidor' : '⏳ Tienda asignando'}
                 </span>
@@ -1723,7 +2164,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </div>
             ) : (
               <p style={{ fontSize: '13px', color: '#9a3412', backgroundColor: '#ffedd5', border: '1px solid #fed7aa', padding: '11px', borderRadius: '12px', margin: 0, fontWeight: '600' }}>
-                🔔 Pedido enviado. La tienda está escogiendo domiciliario libre en tu sector (2 km)...
+                {esperandoValidacionPagoTienda
+                  ? '📸 Sube en el chat de abajo la captura de tu transferencia. Apenas la tienda confirme el pago, asignará un domiciliario.'
+                  : '🔔 Pedido enviado. La tienda está escogiendo domiciliario libre en tu sector (2 km)...'}
               </p>
             )}
 
@@ -1755,16 +2198,36 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               )}
 
               {pedidoActivo.metodo_pago === 'nequi' && (
-                <div style={{ marginTop: '10px', padding: '10px', backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', fontSize: '12px', color: '#92400e' }}>
-                  Transfiere <strong>${Number(pedidoActivo.total_productos).toLocaleString('es-CO')}</strong> al <strong>Nequi</strong> de la tienda:{' '}
-                  <strong>{pedidoActivo.tienda?.nequi || 'Solicítalo en el chat'}</strong> y paga <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong> en efectivo al repartidor.
+                <div style={{ marginTop: '10px', padding: '10px', backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', fontSize: '12px', color: '#92400e', lineHeight: '1.45' }}>
+                  <div>
+                    📱 Transfiere <strong>${Number(pedidoActivo.total_productos).toLocaleString('es-CO')}</strong> al <strong>Nequi</strong> de la tienda:{' '}
+                    <strong>{pedidoActivo.tienda?.nequi || 'Solicítalo en el chat'}</strong>
+                  </div>
+                  {pedidoActivo.tienda?.titular_nequi && (
+                    <div>
+                      👤 Titular de la cuenta: <strong>{pedidoActivo.tienda.titular_nequi}</strong>
+                    </div>
+                  )}
+                  <div style={{ marginTop: '3px' }}>
+                    🛵 El domicilio (<strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong>) se paga en efectivo al repartidor al recibir.
+                  </div>
                 </div>
               )}
 
               {pedidoActivo.metodo_pago === 'daviplata' && (
-                <div style={{ marginTop: '10px', padding: '10px', backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', fontSize: '12px', color: '#991b1b' }}>
-                  Transfiere <strong>${Number(pedidoActivo.total_productos).toLocaleString('es-CO')}</strong> al <strong>Daviplata</strong> de la tienda:{' '}
-                  <strong>{pedidoActivo.tienda?.daviplata || 'Solicítalo en el chat'}</strong> y paga <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong> en efectivo al repartidor.
+                <div style={{ marginTop: '10px', padding: '10px', backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', fontSize: '12px', color: '#991b1b', lineHeight: '1.45' }}>
+                  <div>
+                    🔴 Transfiere <strong>${Number(pedidoActivo.total_productos).toLocaleString('es-CO')}</strong> al <strong>Daviplata</strong> de la tienda:{' '}
+                    <strong>{pedidoActivo.tienda?.daviplata || 'Solicítalo en el chat'}</strong>
+                  </div>
+                  {pedidoActivo.tienda?.titular_daviplata && (
+                    <div>
+                      👤 Titular de la cuenta: <strong>{pedidoActivo.tienda.titular_daviplata}</strong>
+                    </div>
+                  )}
+                  <div style={{ marginTop: '3px' }}>
+                    🛵 El domicilio (<strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong>) se paga en efectivo al repartidor al recibir.
+                  </div>
                 </div>
               )}
             </div>
@@ -1879,11 +2342,26 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         ) : !pedidoPorCalificar && tiendaSel && (
           /* CATÁLOGO DE LA TIENDA */
           <div className="anim-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
               <button onClick={regresarConFlecha} style={st.btnVolver}>
                 <ArrowLeft size={14} /> Tiendas
               </button>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    empujarHistorialVista('chat_precompra')
+                    setModalChatPrecompra(true)
+                    setTimeout(() => finChatPrecompraRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
+                  }}
+                  style={st.btnPreguntarTienda}
+                >
+                  <MessageCircle size={13} /> Preguntar a la tienda
+                  {mensajesPrecompra.length > 0 && (
+                    <span style={st.badgeMiniChatCount}>{mensajesPrecompra.length}</span>
+                  )}
+                </button>
+
                 <button
                   type="button"
                   onClick={(e) => toggleTiendaFavorita(e, tiendaSel.id)}
@@ -1894,7 +2372,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     fill={tiendasFavIds.has(tiendaSel.id) ? '#ef4444' : 'none'}
                     color={tiendasFavIds.has(tiendaSel.id) ? '#ef4444' : '#64748b'}
                   />
-                  {tiendasFavIds.has(tiendaSel.id) ? 'Favorita' : 'Guardar tienda'}
+                  {tiendasFavIds.has(tiendaSel.id) ? 'Favorita' : 'Guardar'}
                 </button>
                 <button onClick={(e) => abrirResenasTienda(e, tiendaSel)} style={st.btnLeerResenas}>
                   <Star size={12} fill="#f59e0b" color="#f59e0b" /> ({ratingsTiendas[tiendaSel.id]?.total || 0})
@@ -1960,12 +2438,26 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
             <div style={{ marginTop: '10px', marginBottom: '16px' }}>
               {productos.length === 0 ? (
-                <p style={{ color: '#94a3b8', textAlign: 'center', padding: '20px 0' }}>Esta tienda aún no tiene productos publicados.</p>
+                <div style={{ textAlign: 'center', padding: '20px 12px', backgroundColor: '#fff7ed', borderRadius: '14px', border: '1px dashed #fed7aa' }}>
+                  <p style={{ color: '#7c2d12', margin: '0 0 10px', fontSize: '13px' }}>
+                    Esta tienda aún no tiene productos publicados en catálogo.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      empujarHistorialVista('chat_precompra')
+                      setModalChatPrecompra(true)
+                    }}
+                    style={st.btnPreguntarTienda}
+                  >
+                    <MessageCircle size={14} /> Preguntarle a la tienda qué necesitas
+                  </button>
+                </div>
               ) : productosFiltrados.length === 0 ? (
                 <p style={{ color: '#78716c', textAlign: 'center', padding: '20px 12px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
                   {soloProductosFav
                     ? 'Aún no tienes productos favoritos en esta tienda. Toca el ❤️ en cualquier producto para guardarlo.'
-                    : 'No encontramos productos con ese filtro.'}
+                    : 'No encontramos productos con ese filtro. Puedes preguntarle directo a la tienda en el botón de arriba.'}
                 </p>
               ) : vistaCuadricula ? (
                 <div style={st.gridContainer}>
@@ -2099,6 +2591,44 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </div>
                 </div>
 
+                {metodoPago === 'nequi' && (
+                  <div style={st.digitalPreviewBox}>
+                    <div style={{ fontSize: '12px', fontWeight: '800', color: '#92400e', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <CreditCard size={14} color="#d97706" /> Datos Nequi de {tiendaSel.nombre_tienda}:
+                    </div>
+                    <div style={{ fontSize: '13px', color: '#0f172a', marginTop: '4px' }}>
+                      Número: <strong>{tiendaSel.nequi || 'Solicítalo en el chat al enviar'}</strong>
+                    </div>
+                    {tiendaSel.titular_nequi && (
+                      <div style={{ fontSize: '12.5px', color: '#334155', marginTop: '2px' }}>
+                        Titular: <strong>{tiendaSel.titular_nequi}</strong>
+                      </div>
+                    )}
+                    <div style={{ fontSize: '11px', color: '#78350f', marginTop: '5px' }}>
+                      Transfiere <strong>${totalProductos.toLocaleString('es-CO')}</strong> de productos y sube la captura en el chat del pedido. El domicilio se paga en efectivo al repartidor.
+                    </div>
+                  </div>
+                )}
+
+                {metodoPago === 'daviplata' && (
+                  <div style={{ ...st.digitalPreviewBox, backgroundColor: '#fef2f2', borderColor: '#fecaca' }}>
+                    <div style={{ fontSize: '12px', fontWeight: '800', color: '#991b1b', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <CreditCard size={14} color="#dc2626" /> Datos Daviplata de {tiendaSel.nombre_tienda}:
+                    </div>
+                    <div style={{ fontSize: '13px', color: '#0f172a', marginTop: '4px' }}>
+                      Número: <strong>{tiendaSel.daviplata || 'Solicítalo en el chat al enviar'}</strong>
+                    </div>
+                    {tiendaSel.titular_daviplata && (
+                      <div style={{ fontSize: '12.5px', color: '#334155', marginTop: '2px' }}>
+                        Titular: <strong>{tiendaSel.titular_daviplata}</strong>
+                      </div>
+                    )}
+                    <div style={{ fontSize: '11px', color: '#7f1d1d', marginTop: '5px' }}>
+                      Transfiere <strong>${totalProductos.toLocaleString('es-CO')}</strong> de productos y sube la captura en el chat del pedido. El domicilio se paga en efectivo al repartidor.
+                    </div>
+                  </div>
+                )}
+
                 {metodoPago === 'efectivo_total' && (
                   <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '12px', border: '1.5px solid #fed7aa' }}>
                     <label style={{ fontSize: '12px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '6px' }}>
@@ -2173,6 +2703,19 @@ const st = {
   btnHistorial: { backgroundColor: '#fff7ed', color: '#ea580c', border: '1.5px solid #fdba74', padding: '6px 10px', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', fontSize: '11.5px', display: 'inline-flex', alignItems: 'center', gap: '4px' },
   btnSalir: { backgroundColor: '#18181b', color: '#ffffff', border: 'none', padding: '7px 14px', borderRadius: '10px', fontWeight: '700', cursor: 'pointer', fontSize: '12px' },
   toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#18181b', color: '#ffffff', padding: '10px 16px', borderRadius: '999px', fontSize: '12px', fontWeight: '800', boxShadow: '0 10px 25px rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '92vw', textAlign: 'center' },
+
+  btnPreguntarTienda: { backgroundColor: '#18181b', color: '#fbbf24', border: '1.5px solid #f97316', padding: '6px 10px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' },
+  badgeMiniChatCount: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '10px', fontWeight: '900', padding: '1px 5px', borderRadius: '999px' },
+  precompraList: { flex: 1, minHeight: '220px', maxHeight: '340px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', padding: '6px 2px' },
+  preBubbleMine: { alignSelf: 'flex-end', maxWidth: '84%', backgroundColor: '#ea580c', color: '#ffffff', padding: '8px 11px', borderRadius: '14px 14px 3px 14px' },
+  preBubbleStore: { alignSelf: 'flex-start', maxWidth: '90%', backgroundColor: '#fffaf5', color: '#0f172a', padding: '9px 11px', borderRadius: '14px 14px 14px 3px', border: '1.5px solid #fed7aa' },
+  propuestaClienteCard: { marginTop: '7px', backgroundColor: '#ffffff', border: '1.5px solid #16a34a', borderRadius: '12px', padding: '10px' },
+  miniPayOn: { flex: 1, padding: '6px 4px', borderRadius: '8px', border: '1.5px solid #ea580c', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '11px', cursor: 'pointer' },
+  miniPayOff: { flex: 1, padding: '6px 4px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontWeight: '700', fontSize: '11px', cursor: 'pointer' },
+  precompraForm: { display: 'flex', alignItems: 'center', gap: '6px', borderTop: '1px solid #fed7aa', paddingTop: '8px', marginTop: '8px' },
+  btnPreAttach: { width: '36px', height: '36px', borderRadius: '10px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
+  btnPreSend: { width: '36px', height: '36px', borderRadius: '10px', border: 'none', backgroundColor: '#ea580c', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
+  digitalPreviewBox: { backgroundColor: '#fffbeb', border: '1.5px solid #fde68a', borderRadius: '12px', padding: '10px 12px' },
 
   bannerOtroBarrio: { backgroundColor: '#eff6ff', border: '1.5px solid #93c5fd', color: '#1e3a8a', padding: '10px 12px', borderRadius: '14px', fontSize: '12px', lineHeight: '1.4', display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '12px' },
   alertaRestriccionPedido: { backgroundColor: '#fef2f2', border: '1.5px solid #fecaca', color: '#991b1b', padding: '9px 11px', borderRadius: '12px', fontSize: '12px', fontWeight: '700', lineHeight: '1.35', display: 'flex', alignItems: 'flex-start', gap: '7px', marginBottom: '10px' },

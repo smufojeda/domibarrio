@@ -40,7 +40,7 @@ const CONSEJOS_REPARTIDOR_GENERALES = [
 ]
 
 /**
- * Comprime fotos de evidencia en cliente antes de subirlas para ahorrar datos y tiempo en ruta
+- Comprime fotos de evidencia en cliente antes de subirlas para ahorrar datos y tiempo en ruta
  */
 async function comprimirImagenEvidencia(archivo, maxAncho = 850, calidad = 0.78) {
   if (!archivo || !archivo.type?.startsWith('image/')) return archivo
@@ -699,6 +699,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         .is('repartidor_id', null)
         .neq('estado', 'entregado')
         .neq('estado', 'cancelado')
+        .or('metodo_pago.like.efectivo%,pago_confirmado.eq.true')
         .order('creado_en', { ascending: true })
 
       const listaLibres = Array.isArray(libres) ? libres : []
