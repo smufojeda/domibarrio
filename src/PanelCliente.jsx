@@ -8,7 +8,7 @@ import {
 import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
-import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio.jsx'
+import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
 
 const MOTIVOS_CANCELACION_CLIENTE = [
   'Me arrepentí / ya no lo necesito',
@@ -540,9 +540,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       })
       .subscribe()
 
+    // Intervalo de respaldo optimizado a 15s (Realtime cubre eventos al instante)
     const intervalo = setInterval(() => {
       cargarPedidoActivo(true)
-    }, 3500)
+    }, 15000)
 
     return () => {
       supabase.removeChannel(canal)
@@ -1147,7 +1148,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       setFotoEvidenciaCalificar(null)
       setComentarioResena('')
       mostrarToast('⭐ ¡Gracias por calificar tu domicilio y la tienda!')
-      cargarTiendasCercanas(latGpsVivo, lngGpsVivo)
+      cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
     } catch (err) {
       setErrorResena('Error al guardar reseña: ' + (err.message || 'Intenta de nuevo'))
     } finally {

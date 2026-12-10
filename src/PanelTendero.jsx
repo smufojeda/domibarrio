@@ -42,7 +42,7 @@ const CONSEJOS_TENDERO_GENERALES = [
 ]
 
 /**
- * Comprime y redimensiona imágenes en cliente antes de subirlas a Supabase Storage
+- Comprime y redimensiona imágenes en cliente antes de subirlas a Supabase Storage
  */
 async function comprimirImagen(archivo, maxAncho = 800, calidad = 0.8) {
   if (!archivo || !archivo.type?.startsWith('image/')) return archivo
@@ -396,6 +396,11 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [nuevaFotoFile, setNuevaFotoFile] = useState(null)
   const [creandoTienda, setCreandoTienda] = useState(false)
 
+  // Eliminar tienda
+  const [modalEliminarTienda, setModalEliminarTienda] = useState(false)
+  const [confirmacionTextoEliminar, setConfirmacionTextoEliminar] = useState('')
+  const [eliminandoTienda, setEliminandoTienda] = useState(false)
+
   // Menú de 3 rayitas y pestaña activa
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [pestana, setPestana] = useState('pedidos')
@@ -512,6 +517,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   modalesRef.current = {
     pedidoACancelar,
     modalNuevaTienda,
+    modalEliminarTienda,
     modalVerResenas,
     editandoProd,
     mostrarFormCrear,
@@ -524,6 +530,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       if (m.pedidoACancelar) { setPedidoACancelar(null); return }
       if (m.modalHistorialChats) { setModalHistorialChats(false); setPedidoChatHistorialSel(null); return }
       if (m.modalNuevaTienda) { setModalNuevaTienda(false); return }
+      if (m.modalEliminarTienda) { setModalEliminarTienda(false); setConfirmacionTextoEliminar(''); return }
       if (m.modalVerResenas) { setModalVerResenas(null); return }
       if (m.editandoProd) { setEditandoProd(null); return }
       if (m.mostrarFormCrear) { setMostrarFormCrear(false); return }
@@ -549,6 +556,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       setModalHistorialChats(false)
       setPedidoChatHistorialSel(null)
       setModalNuevaTienda(false)
+      setModalEliminarTienda(false)
+      setConfirmacionTextoEliminar('')
       setModalVerResenas(null)
       setEditandoProd(null)
       setMostrarFormCrear(false)
@@ -1217,6 +1226,69 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       alert('Error al guardar cambios: ' + err.message)
     } finally {
       setGuardandoTienda(false)
+    }
+  }
+
+  const abrirModalEliminarTienda = () => {
+    if (misTiendas.length <= 1) {
+      return alert('No puedes eliminar tu única tienda activa. Crea otra tienda primero si deseas reemplazarla.')
+    }
+    if (pedidosActivos.length > 0) {
+      return alert('No puedes eliminar esta tienda mientras tenga pedidos activos en curso. Finalízalos o cancélalos primero.')
+    }
+    setConfirmacionTextoEliminar('')
+    empujarHistorial('eliminar_tienda')
+    setModalEliminarTienda(true)
+  }
+
+  const eliminarTiendaActiva = async (e) => {
+    e.preventDefault()
+    if (!tiendaActiva || eliminandoTienda) return
+    if (confirmacionTextoEliminar.trim().toUpperCase() !== 'ELIMINAR') {
+      return alert('Escribe la palabra ELIMINAR para confirmar.')
+    }
+
+    setEliminandoTienda(true)
+    try {
+      const idEliminar = tiendaActiva.id
+      const nombreEliminada = tiendaActiva.nombre_tienda
+
+      // 1. Verificar nuevamente que no tenga pedidos activos
+      const { data: activosCheck } = await supabase
+        .from('pedidos')
+        .select('id')
+        .eq('tienda_id', idEliminar)
+        .neq('estado', 'entregado')
+        .neq('estado', 'cancelado')
+        .limit(1)
+
+      if (activosCheck && activosCheck.length > 0) {
+        throw new Error('Esta tienda tiene pedidos activos en curso.')
+      }
+
+      // 2. Eliminar dependencias directas para evitar conflictos de llaves foráneas
+      await supabase.from('productos').delete().eq('tienda_id', idEliminar)
+      await supabase.from('repartidores_autorizados').delete().eq('tienda_id', idEliminar)
+
+      // 3. Eliminar la tienda
+      const { error } = await supabase
+        .from('tiendas')
+        .delete()
+        .eq('id', idEliminar)
+        .eq('propietario_id', perfil.id)
+
+      if (error) throw error
+
+      setModalEliminarTienda(false)
+      setConfirmacionTextoEliminar('')
+      setPestana('pedidos')
+      await cargarMisTiendas()
+      if (onActualizarPerfil) await onActualizarPerfil()
+      mostrarToast(`🗑️ Tienda "${nombreEliminada}" eliminada`)
+    } catch (err) {
+      alert('No se pudo eliminar la tienda: ' + (err.message || 'Verifica si tiene historial asociado en la base de datos.'))
+    } finally {
+      setEliminandoTienda(false)
     }
   }
 
@@ -2091,6 +2163,73 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
                 <button type="submit" disabled={creandoTienda} style={st.btnPrimary}>
                   <Plus size={16} /> {creandoTienda ? 'Creando tienda...' : 'Crear y administrar tienda'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* MODAL CONFIRMAR ELIMINACIÓN DE TIENDA */}
+        {modalEliminarTienda && (
+          <div style={st.modalOverlay}>
+            <form onSubmit={eliminarTiendaActiva} className="anim-card" style={st.modalBox}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <div>
+                  <span style={{ ...st.badge, backgroundColor: '#fee2e2', color: '#b91c1c', borderColor: '#fecaca' }}>
+                    ZONA DE PELIGRO
+                  </span>
+                  <h3 style={{ margin: '6px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                    Eliminar "{tiendaActiva.nombre_tienda}"
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalEliminarTienda(false)
+                    setConfirmacionTextoEliminar('')
+                  }}
+                  style={st.btnCerrarMini}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <p style={{ fontSize: '12.5px', color: '#475569', margin: '0 0 10px', lineHeight: '1.45' }}>
+                Esta acción borrará permanentemente la tienda, su catálogo de productos y los repartidores vinculados. <strong>No se puede deshacer.</strong>
+              </p>
+
+              <label style={st.fieldLabel}>
+                Escribe <strong>ELIMINAR</strong> para confirmar:
+              </label>
+              <input
+                type="text"
+                placeholder="ELIMINAR"
+                value={confirmacionTextoEliminar}
+                onChange={(e) => setConfirmacionTextoEliminar(e.target.value)}
+                required
+                style={{ ...st.input, borderColor: '#fca5a5', textTransform: 'uppercase', fontWeight: '800' }}
+              />
+
+              <div style={{ display: 'flex', gap: '8px', marginTop: '14px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalEliminarTienda(false)
+                    setConfirmacionTextoEliminar('')
+                  }}
+                  style={st.btnCancelarModal}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={eliminandoTienda || confirmacionTextoEliminar.trim().toUpperCase() !== 'ELIMINAR'}
+                  style={{
+                    ...st.btnConfirmCancel,
+                    opacity: confirmacionTextoEliminar.trim().toUpperCase() === 'ELIMINAR' ? 1 : 0.5
+                  }}
+                >
+                  <Trash2 size={15} /> {eliminandoTienda ? 'Eliminando...' : 'Eliminar tienda'}
                 </button>
               </div>
             </form>
@@ -3028,6 +3167,30 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 <Save size={16} /> {guardandoTienda ? 'Guardando...' : 'Guardar Cambios de Tienda'}
               </button>
             </form>
+
+            {/* ZONA DE ELIMINAR TIENDA */}
+            <div style={st.dangerZoneBox}>
+              <div style={{ fontSize: '12px', fontWeight: '800', color: '#991b1b', marginBottom: '4px' }}>
+                Eliminar esta tienda
+              </div>
+              <p style={{ fontSize: '11.5px', color: '#7f1d1d', margin: '0 0 10px', lineHeight: '1.35' }}>
+                {misTiendas.length <= 1
+                  ? 'Debes tener al menos una tienda registrada. Agrega otra tienda antes de poder eliminar esta.'
+                  : 'Se eliminará esta sucursal y todo su catálogo de productos.'}
+              </p>
+              <button
+                type="button"
+                onClick={abrirModalEliminarTienda}
+                disabled={misTiendas.length <= 1}
+                style={{
+                  ...st.btnEliminarTienda,
+                  opacity: misTiendas.length <= 1 ? 0.5 : 1,
+                  cursor: misTiendas.length <= 1 ? 'not-allowed' : 'pointer'
+                }}
+              >
+                <Trash2 size={15} /> Eliminar "{tiendaActiva.nombre_tienda}"
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -3068,6 +3231,9 @@ const st = {
   motivoBtnOn: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' },
   motivoBtnOff: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer' },
   btnConfirmCancel: { flex: 1, padding: '12px', backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+
+  dangerZoneBox: { marginTop: '14px', padding: '14px', borderRadius: '16px', backgroundColor: '#fef2f2', border: '1.5px solid #fecaca' },
+  btnEliminarTienda: { width: '100%', padding: '11px', backgroundColor: '#ffffff', color: '#dc2626', border: '1.5px solid #f87171', borderRadius: '12px', fontWeight: '800', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
 
   btnMenu: { position: 'relative', width: '38px', height: '38px', borderRadius: '12px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#ea580c', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   btnMenuActive: { position: 'relative', width: '38px', height: '38px', borderRadius: '12px', border: '1.5px solid #18181b', backgroundColor: '#18181b', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110 },
