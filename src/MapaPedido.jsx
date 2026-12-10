@@ -12,14 +12,11 @@ const ESTILOS_MAPA_DOMIBARRIO = `
   70% { transform: scale(1.75); opacity: 0; }
   100% { transform: scale(1.75); opacity: 0; }
 }
-.domibarrio-marker-suave {
-  transition: transform 0.85s linear;
-}
 `
 
 function crearIconoPin(emoji, bgColor, conPulso = false) {
   return L.divIcon({
-    className: conPulso ? 'domibarrio-pin domibarrio-marker-suave' : 'domibarrio-pin',
+    className: 'domibarrio-pin',
     html: `
       <div style="position: relative; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
         ${conPulso ? `
@@ -87,6 +84,8 @@ export default function MapaPedido({
   const ultimaFirmaEncuadreRef = useRef('')
   const ultimaConsultaOsrmRef = useRef({ firma: '', timestamp: 0 })
   const desmontadoRef = useRef(false)
+  const posRepRef = useRef(null)
+  const usuarioManipuloMapaRef = useRef(false)
 
   const [posRepartidor, setPosRepartidor] = useState(null)
   const [expandido, setExpandido] = useState(false)
@@ -96,6 +95,8 @@ export default function MapaPedido({
     mins: null,
     esReal: false
   })
+
+  posRepRef.current = posRepartidor
 
   const latT = Number(tienda?.latitud)
   const lngT = Number(tienda?.longitud)
@@ -128,10 +129,17 @@ export default function MapaPedido({
         .maybeSingle()
 
       if (activo && data && Number.isFinite(Number(data.latitud)) && Number.isFinite(Number(data.longitud))) {
-        setPosRepartidor({
-          lat: Number(data.latitud),
-          lng: Number(data.longitud),
-          nombre: data.nombres || 'Repartidor'
+        const nuevaLat = Number(data.latitud)
+        const nuevaLng = Number(data.longitud)
+        setPosRepartidor((prev) => {
+          if (prev && prev.lat === nuevaLat && prev.lng === nuevaLng && prev.nombre === (data.nombres || 'Repartidor')) {
+            return prev
+          }
+          return {
+            lat: nuevaLat,
+            lng: nuevaLng,
+            nombre: data.nombres || 'Repartidor'
+          }
         })
       }
     }
@@ -146,10 +154,15 @@ export default function MapaPedido({
         (payload) => {
           const n = payload.new
           if (n && Number.isFinite(Number(n.latitud)) && Number.isFinite(Number(n.longitud))) {
-            setPosRepartidor({
-              lat: Number(n.latitud),
-              lng: Number(n.longitud),
-              nombre: n.nombres || 'Repartidor'
+            const nuevaLat = Number(n.latitud)
+            const nuevaLng = Number(n.longitud)
+            setPosRepartidor((prev) => {
+              if (prev && prev.lat === nuevaLat && prev.lng === nuevaLng) return prev
+              return {
+                lat: nuevaLat,
+                lng: nuevaLng,
+                nombre: n.nombres || 'Repartidor'
+              }
             })
           }
         }
@@ -218,14 +231,12 @@ export default function MapaPedido({
       return
     }
 
-    // Calcular respaldo directo inmediato
     let distDirecta = 0
     for (let i = 0; i < pts.length - 1; i++) {
       distDirecta += calcularDistanciaKm(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]) || 0
     }
     const minsDirecto = Math.max(2, Math.round((distDirecta / 22) * 60))
 
-    // Evitar saturar OSRM si el repartidor se movió menos de ~15m (4 decimales) y hace menos de 8s
     const firma = pts.map(([la, lo]) => `${la.toFixed(4)},${lo.toFixed(4)}`).join(';')
     const ahora = Date.now()
     if (
@@ -276,15 +287,24 @@ export default function MapaPedido({
     return () => controller.abort()
   }, [tramoActivo.waypoints])
 
-  // 4. Función para re-centrar todos los puntos visibles
-  const encuadrarMapa = useCallback((animar = true) => {
+  // 4. Función para re-centrar todos los puntos visibles (no cambia de referencia al moverse la moto)
+  const encuadrarMapa = useCallback((animar = true, forzar = false) => {
     const mapa = mapInstanceRef.current
     if (!mapa) return
+    if (!forzar && usuarioManipuloMapaRef.current) return
 
     const puntos = []
     if (tieneTienda) puntos.push([latT, lngT])
     if (tieneCliente) puntos.push([latC, lngC])
-    if (tieneRep) puntos.push([posRepartidor.lat, posRepartidor.lng])
+    const repActual = posRepRef.current
+    if (
+      repActual &&
+      Number.isFinite(repActual.lat) &&
+      Number.isFinite(repActual.lng) &&
+      (repActual.lat !== 0 || repActual.lng !== 0)
+    ) {
+      puntos.push([repActual.lat, repActual.lng])
+    }
 
     try {
       if (puntos.length === 1) {
@@ -294,7 +314,7 @@ export default function MapaPedido({
         mapa.fitBounds(bounds, { padding: [32, 32], maxZoom: 16, animate: animar })
       }
     } catch (e) {}
-  }, [tieneTienda, tieneCliente, tieneRep, latT, lngT, latC, lngC, posRepartidor])
+  }, [tieneTienda, tieneCliente, latT, lngT, latC, lngC])
 
   // 5. Inicializar mapa Leaflet
   useEffect(() => {
@@ -317,6 +337,11 @@ export default function MapaPedido({
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19
       }).addTo(mapa)
+
+      // Detectar cuando el usuario hace zoom o arrastra manualmente para no resetearle la vista
+      mapa.on('zoomstart dragstart', () => {
+        usuarioManipuloMapaRef.current = true
+      })
 
       routeLayerRef.current = L.layerGroup().addTo(mapa)
       staticLayerRef.current = L.layerGroup().addTo(mapa)
@@ -347,7 +372,7 @@ export default function MapaPedido({
     cliente?.nombres, cliente?.direccion_texto
   ])
 
-  // 7. Actualizar marcador del repartidor de forma fluida (sin recrearlo)
+  // 7. Actualizar marcador del repartidor de forma fluida (sin tocar zoom ni centro del mapa)
   useEffect(() => {
     const mapa = mapInstanceRef.current
     if (!mapa) return
@@ -380,14 +405,12 @@ export default function MapaPedido({
     layer.clearLayers()
 
     if (rutaVial.coords.length >= 2) {
-      // Borde blanco para resaltar sobre el mapa
       L.polyline(rutaVial.coords, {
         color: '#ffffff',
         weight: 7,
         opacity: 0.9
       }).addTo(layer)
 
-      // Línea principal naranja
       L.polyline(rutaVial.coords, {
         color: '#ea580c',
         weight: 4.5,
@@ -397,17 +420,17 @@ export default function MapaPedido({
     }
   }, [rutaVial])
 
-  // 9. Encuadre inicial automático cuando cambian entidades clave
+  // 9. Encuadre inicial automático solo al abrir o cambiar estado (si el usuario no hizo zoom manual)
   useEffect(() => {
     if (!mapInstanceRef.current) return
     const firmaEncuadre = `${tieneTienda ? `${latT.toFixed(4)},${lngT.toFixed(4)}` : 'noT'}|${tieneCliente ? `${latC.toFixed(4)},${lngC.toFixed(4)}` : 'noC'}|${tieneRep ? 'repOn' : 'repOff'}|${estadoPedido}`
     if (firmaEncuadre !== ultimaFirmaEncuadreRef.current) {
       ultimaFirmaEncuadreRef.current = firmaEncuadre
-      encuadrarMapa(false)
+      encuadrarMapa(false, false)
     }
   }, [tieneTienda, tieneCliente, tieneRep, latT, lngT, latC, lngC, estadoPedido, encuadrarMapa])
 
-  // 10. Recalcular tamaño del contenedor al expandir/contraer
+  // 10. Recalcular tamaño del contenedor al expandir/contraer sin perder el zoom actual
   useEffect(() => {
     const timerResize = setTimeout(() => {
       if (
@@ -420,7 +443,9 @@ export default function MapaPedido({
       }
       try {
         mapInstanceRef.current.invalidateSize({ pan: false })
-        encuadrarMapa(false)
+        if (!usuarioManipuloMapaRef.current) {
+          encuadrarMapa(false, false)
+        }
       } catch (e) {}
     }, 180)
 
@@ -499,7 +524,10 @@ export default function MapaPedido({
         <div style={st.floatingControls}>
           <button
             type="button"
-            onClick={() => encuadrarMapa(true)}
+            onClick={() => {
+              usuarioManipuloMapaRef.current = false
+              encuadrarMapa(true, true)
+            }}
             style={st.floatBtn}
             title="Centrar todos los puntos"
           >
