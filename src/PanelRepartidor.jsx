@@ -3,7 +3,7 @@ import { supabase } from './supabaseClient'
 import {
   Bike, Send, CheckCircle, Clock, Power, Navigation, PackageCheck,
   Hand, Star, ShieldAlert, DollarSign, XCircle, MessageSquare, Zap, X, ArrowLeft,
-  Camera, MapPin, Wallet, AlertTriangle, History
+  Camera, MapPin, Wallet, AlertTriangle, History, Sparkles, ChevronRight
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat, subirFotoEvidenciaChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
@@ -54,24 +54,30 @@ function MascotaRepartidor({ contexto, nombreRepartidor, libresCount }) {
     en_turno_libre: '🟢 Estás en turno y con GPS activo. Mantente cerca de tus tiendas aliadas para recibir alertas.'
   }
 
+  const totalTips = CONSEJOS_REPARTIDOR_GENERALES.length + 1
+
+  useEffect(() => {
+    setIndiceTip(0)
+  }, [contexto])
+
   useEffect(() => {
     const timer = setInterval(() => {
-      setIndiceTip((prev) => (prev + 1) % CONSEJOS_REPARTIDOR_GENERALES.length)
-    }, 14000)
+      setIndiceTip((prev) => (prev + 1) % totalTips)
+    }, 12000)
     return () => clearInterval(timer)
-  }, [])
+  }, [totalTips])
 
   const tocarMascota = () => {
     setMinimizado(false)
     setAnimando(true)
-    setIndiceTip((prev) => (prev + 1) % CONSEJOS_REPARTIDOR_GENERALES.length)
+    setIndiceTip((prev) => (prev + 1) % totalTips)
     setTimeout(() => setAnimando(false), 350)
   }
 
   const mensajeMostrar =
     indiceTip === 0 && mensajesContextuales[contexto]
       ? mensajesContextuales[contexto]
-      : CONSEJOS_REPARTIDOR_GENERALES[indiceTip]
+      : CONSEJOS_REPARTIDOR_GENERALES[(indiceTip - 1 + CONSEJOS_REPARTIDOR_GENERALES.length) % CONSEJOS_REPARTIDOR_GENERALES.length]
 
   return (
     <div style={stMascota.wrap}>
@@ -81,26 +87,60 @@ function MascotaRepartidor({ contexto, nombreRepartidor, libresCount }) {
         title="Toca a CapiRuta para otro consejo"
         style={{
           ...stMascota.avatarBtn,
-          transform: animando ? 'scale(1.12) rotate(-6deg)' : 'scale(1) rotate(0deg)'
+          transform: animando ? 'scale(1.1) rotate(-5deg)' : 'scale(1) rotate(0deg)'
         }}
       >
-        <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <ellipse cx="16" cy="24" rx="4.5" ry="6" transform="rotate(-20 16 24)" fill="#92400e" stroke="#451a03" strokeWidth="2" />
-          <ellipse cx="48" cy="24" rx="4.5" ry="6" transform="rotate(20 48 24)" fill="#92400e" stroke="#451a03" strokeWidth="2" />
-          <rect x="13" y="20" width="38" height="32" rx="16" fill="#b45309" stroke="#451a03" strokeWidth="2.4" />
-          <path d="M13 27C13 15 21 9 32 9C43 9 51 15 51 27H13Z" fill="#f97316" stroke="#7c2d12" strokeWidth="2.3" strokeLinejoin="round" />
-          <path d="M23 10H41L39 17H25L23 10Z" fill="#fbbf24" />
-          <path d="M15 24H49L46 30H18L15 24Z" fill="#18181b" opacity="0.88" />
-          <path d="M20 26H31" stroke="#38bdf8" strokeWidth="1.8" strokeLinecap="round" />
-          <circle cx="23" cy="35" r="2.6" fill="#0f172a" />
-          <circle cx="41" cy="35" r="2.6" fill="#0f172a" />
-          <circle cx="23.8" cy="34.2" r="0.9" fill="#ffffff" />
-          <circle cx="41.8" cy="34.2" r="0.9" fill="#ffffff" />
-          <ellipse cx="32" cy="42" rx="9.5" ry="6.5" fill="#d97706" stroke="#451a03" strokeWidth="1.8" />
-          <circle cx="28.5" cy="40" r="1.4" fill="#451a03" />
-          <circle cx="35.5" cy="40" r="1.4" fill="#451a03" />
-          <path d="M28 44.5C29.5 46.2 34.5 46.2 36 44.5" stroke="#451a03" strokeWidth="1.9" strokeLinecap="round" />
-          <path d="M20 52L32 58L44 52" fill="#16a34a" stroke="#14532d" strokeWidth="1.8" strokeLinejoin="round" />
+        <svg width="50" height="50" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="capiPelajeGrad" cx="42%" cy="35%" r="68%">
+              <stop offset="0%" stopColor="#d97706" />
+              <stop offset="60%" stopColor="#92400e" />
+              <stop offset="100%" stopColor="#451a03" />
+            </radialGradient>
+            <linearGradient id="capiCascoGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#fb923c" />
+              <stop offset="100%" stopColor="#ea580c" />
+            </linearGradient>
+            <linearGradient id="capiVisorGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#0f172a" />
+              <stop offset="50%" stopColor="#1e293b" />
+              <stop offset="100%" stopColor="#0f172a" />
+            </linearGradient>
+          </defs>
+
+          <ellipse cx="40" cy="74" rx="22" ry="4" fill="rgba(69, 26, 3, 0.22)" />
+
+          {/* Orejitas */}
+          <ellipse cx="19" cy="30" rx="5.5" ry="7.5" transform="rotate(-22 19 30)" fill="#78350f" stroke="#451a03" strokeWidth="2.2" />
+          <ellipse cx="61" cy="30" rx="5.5" ry="7.5" transform="rotate(22 61 30)" fill="#78350f" stroke="#451a03" strokeWidth="2.2" />
+
+          {/* Cabeza */}
+          <rect x="16" y="25" width="48" height="40" rx="20" fill="url(#capiPelajeGrad)" stroke="#451a03" strokeWidth="2.4" />
+
+          {/* Casco de repartidor */}
+          <path d="M16 33C16 17 26 10 40 10C54 10 64 17 64 33H16Z" fill="url(#capiCascoGrad)" stroke="#7c2d12" strokeWidth="2.4" strokeLinejoin="round" />
+          <path d="M29 11.5H51L48.5 19.5H31.5L29 11.5Z" fill="#fbbf24" />
+
+          {/* Visor aerodinámico con reflejo */}
+          <path d="M18 29.5H62L58.5 37H21.5L18 29.5Z" fill="url(#capiVisorGrad)" stroke="#fb923c" strokeWidth="1.2" />
+          <path d="M24 32.5H38" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" />
+          <path d="M42 32.5H47" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" />
+
+          {/* Ojos amables */}
+          <circle cx="28.5" cy="43.5" r="3" fill="#0f172a" />
+          <circle cx="51.5" cy="43.5" r="3" fill="#0f172a" />
+          <circle cx="29.5" cy="42.4" r="1.1" fill="#ffffff" />
+          <circle cx="52.5" cy="42.4" r="1.1" fill="#ffffff" />
+
+          {/* Hocico */}
+          <ellipse cx="40" cy="52" rx="12" ry="8" fill="#f59e0b" stroke="#451a03" strokeWidth="2" />
+          <circle cx="35.5" cy="49.5" r="1.6" fill="#451a03" />
+          <circle cx="44.5" cy="49.5" r="1.6" fill="#451a03" />
+          <path d="M35 55C37 57.2 43 57.2 45 55" stroke="#451a03" strokeWidth="2.1" strokeLinecap="round" />
+
+          {/* Pañoleta verde de ruta */}
+          <path d="M24 64L40 71.5L56 64" fill="#16a34a" stroke="#14532d" strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="40" cy="67.5" r="2.5" fill="#fbbf24" />
         </svg>
         <span style={stMascota.nombreTag}>CapiRuta</span>
       </button>
@@ -109,22 +149,34 @@ function MascotaRepartidor({ contexto, nombreRepartidor, libresCount }) {
         <div style={stMascota.bubble}>
           <div style={{ flex: 1 }}>
             <div style={stMascota.bubbleHeader}>
-              <span>🛵 Consejo de CapiRuta</span>
-              <button
-                type="button"
-                onClick={() => setMinimizado(true)}
-                style={stMascota.minBtn}
-                title="Ocultar globo"
-              >
-                —
-              </button>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <Sparkles size={11} color="#ea580c" /> CapiRuta
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <button
+                  type="button"
+                  onClick={tocarMascota}
+                  style={stMascota.nextTipBtn}
+                  title="Siguiente consejo"
+                >
+                  Tip {indiceTip + 1}/{totalTips} <ChevronRight size={11} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMinimizado(true)}
+                  style={stMascota.minBtn}
+                  title="Ocultar globo"
+                >
+                  —
+                </button>
+              </div>
             </div>
             <p style={stMascota.bubbleText}>{mensajeMostrar}</p>
           </div>
         </div>
       ) : (
         <button type="button" onClick={tocarMascota} style={stMascota.pillExpand}>
-          💬 Consejo de CapiRuta
+          💬 Consejo de CapiRuta ({totalTips})
         </button>
       )}
     </div>
@@ -137,26 +189,27 @@ const stMascota = {
     alignItems: 'center',
     gap: '10px',
     marginBottom: '12px',
-    backgroundColor: '#fffaf5',
-    padding: '8px 10px',
+    background: 'linear-gradient(135deg, #fffaf5 0%, #fff7ed 100%)',
+    padding: '9px 11px',
     borderRadius: '18px',
-    border: '1.5px solid #fed7aa'
+    border: '1.5px solid #fed7aa',
+    boxShadow: '0 4px 12px rgba(234, 88, 12, 0.08)'
   },
   avatarBtn: {
     position: 'relative',
-    width: '52px',
-    height: '52px',
-    borderRadius: '16px',
+    width: '56px',
+    height: '56px',
+    borderRadius: '18px',
     border: '2px solid #ea580c',
-    backgroundColor: '#ffedd5',
+    background: 'radial-gradient(circle at 30% 30%, #ffffff 0%, #ffedd5 100%)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     cursor: 'pointer',
     flexShrink: 0,
-    transition: 'transform 0.25s ease',
+    transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
     padding: 0,
-    boxShadow: '0 4px 10px rgba(234, 88, 12, 0.2)'
+    boxShadow: '0 6px 14px rgba(234, 88, 12, 0.22)'
   },
   nombreTag: {
     position: 'absolute',
@@ -165,16 +218,17 @@ const stMascota = {
     color: '#fbbf24',
     fontSize: '8.5px',
     fontWeight: '900',
-    padding: '1px 6px',
+    padding: '1.5px 6px',
     borderRadius: '999px',
-    letterSpacing: '0.3px'
+    letterSpacing: '0.3px',
+    border: '1px solid #ea580c'
   },
   bubble: {
     flex: 1,
     backgroundColor: '#ffffff',
     border: '1px solid #fde68a',
     borderRadius: '14px',
-    padding: '7px 10px',
+    padding: '8px 10px',
     boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
   },
   bubbleHeader: {
@@ -184,19 +238,32 @@ const stMascota = {
     fontSize: '10px',
     fontWeight: '800',
     color: '#c2410c',
-    marginBottom: '2px'
+    marginBottom: '3px'
   },
   bubbleText: {
     margin: 0,
     fontSize: '12px',
     fontWeight: '600',
     color: '#334155',
-    lineHeight: '1.35'
+    lineHeight: '1.38'
+  },
+  nextTipBtn: {
+    border: '1px solid #fed7aa',
+    backgroundColor: '#fff7ed',
+    color: '#ea580c',
+    borderRadius: '6px',
+    padding: '1px 5px',
+    fontSize: '9.5px',
+    fontWeight: '800',
+    cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '1px'
   },
   minBtn: {
     border: 'none',
-    backgroundColor: '#ffedd5',
-    color: '#9a3412',
+    backgroundColor: '#f1f5f9',
+    color: '#64748b',
     borderRadius: '6px',
     width: '18px',
     height: '18px',
@@ -207,14 +274,16 @@ const stMascota = {
     padding: 0
   },
   pillExpand: {
-    border: '1px dashed #fb923c',
+    border: '1.5px dashed #fb923c',
     backgroundColor: '#ffffff',
     color: '#c2410c',
     borderRadius: '12px',
-    padding: '7px 11px',
+    padding: '8px 12px',
     fontSize: '11.5px',
     fontWeight: '800',
-    cursor: 'pointer'
+    cursor: 'pointer',
+    flex: 1,
+    textAlign: 'left'
   }
 }
 
@@ -252,7 +321,7 @@ function abrirGoogleMaps(lat, lng, etiqueta = '') {
 export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   if (!perfil) return null
 
-  // GPS obligatorio en tiempo real (sincroniza perfil en vivo y bloquea si está apagado)
+  // GPS continuo silencioso en segundo plano (solo muestra aviso si falla o está denegado)
   const { estadoGps, coords: coordsGps, precision, errorDetalle, reintentarGps } = useGpsObligatorio({
     perfilId: perfil.id,
     activo: true
@@ -367,7 +436,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     cargarTodo()
 
     const canal = supabase
-      .channel(`rep_live_${perfil.id}_${Date.now()}`)
+      .channel(`rep_live_${perfil.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, () => {
         cargarPedidos()
       })
@@ -688,11 +757,13 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       return alert('Ya tienes un domicilio en curso. Debes entregarlo antes de tomar otro.')
     }
 
+    const costoInicial = Number(pedido.costo_domicilio || 1000)
+
     setPedidoActivo({
       ...pedido,
       repartidor_id: perfil.id,
       estado_repartidor_tienda: 'pendiente_tienda',
-      costo_domicilio: Number(pedido.costo_domicilio || 1000),
+      costo_domicilio: costoInicial,
       ok_repartidor: false,
       ok_cliente: false,
       ok_tienda: false
@@ -704,7 +775,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       .update({
         repartidor_id: perfil.id,
         estado_repartidor_tienda: 'pendiente_tienda',
-        costo_domicilio: Number(pedido.costo_domicilio || 1000),
+        costo_domicilio: costoInicial,
         ok_repartidor: false,
         ok_cliente: false,
         ok_tienda: false
@@ -713,6 +784,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       .is('repartidor_id', null)
 
     if (!error) {
+      await registrarEventoChat({
+        pedidoId: pedido.id,
+        perfil,
+        texto: `🛵 ${perfil.nombres} se postuló para hacer el domicilio (base $${costoInicial.toLocaleString('es-CO')}).`
+      })
       mostrarToast('📩 Postulación enviada a la tienda')
     }
     cargarPedidos()
@@ -722,6 +798,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     if (!pedidoActivo || enviandoOferta) return
     setEnviandoOferta(true)
 
+    const tarifaActual = Number(pedidoActivo.costo_domicilio || 1000)
     const clienteYaAcepto = Boolean(pedidoActivo.ok_cliente)
     const nuevoEstado = clienteYaAcepto ? 'aceptado' : 'negociando_domicilio'
 
@@ -732,7 +809,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     }))
     setMostrarInputNegociar(false)
 
-    await supabase
+    const { error } = await supabase
       .from('pedidos')
       .update({
         ok_repartidor: true,
@@ -740,6 +817,16 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         estado_repartidor_tienda: 'autorizado_tienda'
       })
       .eq('id', pedidoActivo.id)
+
+    if (!error) {
+      await registrarEventoChat({
+        pedidoId: pedidoActivo.id,
+        perfil,
+        texto: clienteYaAcepto
+          ? `✅ ${perfil.nombres} aceptó el domicilio por $${tarifaActual.toLocaleString('es-CO')}. ¡Trato cerrado!`
+          : `✅ ${perfil.nombres} aceptó la tarifa de $${tarifaActual.toLocaleString('es-CO')} por el domicilio.`
+      })
+    }
 
     setEnviandoOferta(false)
     cargarPedidos()
@@ -765,7 +852,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     setMostrarInputNegociar(false)
     setPrecioManual('')
 
-    await supabase
+    const { error } = await supabase
       .from('pedidos')
       .update({
         costo_domicilio: valor,
@@ -776,7 +863,15 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       })
       .eq('id', pedidoActivo.id)
 
-    mostrarToast(`💸 Oferta de $${valor.toLocaleString('es-CO')} enviada al vecino`)
+    if (!error) {
+      await registrarEventoChat({
+        pedidoId: pedidoActivo.id,
+        perfil,
+        texto: `💸 ${perfil.nombres} propone $${valor.toLocaleString('es-CO')} por el domicilio.`
+      })
+      mostrarToast(`💸 Oferta de $${valor.toLocaleString('es-CO')} enviada al vecino`)
+    }
+
     setEnviandoOferta(false)
     cargarPedidos()
   }
@@ -1127,6 +1222,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       : pedidosLibres.length > 0
         ? 'pedidos_libres'
         : 'en_turno_libre'
+
+  const mostrarAvisoGpsSoloError =
+    estadoGps === 'denegado' || estadoGps === 'error' || estadoGps === 'no_soportado'
 
   return (
     <div style={st.container}>
@@ -1560,14 +1658,16 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           </button>
         </div>
 
-        {/* GPS OBLIGATORIO EN TIEMPO REAL */}
-        <AvisoGpsObligatorio
-          estadoGps={estadoGps}
-          precision={precision}
-          errorDetalle={errorDetalle}
-          onReintentar={reintentarGps}
-          rolTexto="repartidor"
-        />
+        {/* SOLO MOSTRAR AVISO DE GPS SI HAY ERROR O PERMISO DENEGADO */}
+        {mostrarAvisoGpsSoloError && (
+          <AvisoGpsObligatorio
+            estadoGps={estadoGps}
+            precision={precision}
+            errorDetalle={errorDetalle}
+            onReintentar={reintentarGps}
+            rolTexto="repartidor"
+          />
+        )}
 
         {/* MASCOTA VIRTUAL DEL REPARTIDOR */}
         <MascotaRepartidor
@@ -1673,6 +1773,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               repartidorId={pedidoActivo.repartidor_id}
               latCliente={pedidoActivo.latitud_entrega}
               lngCliente={pedidoActivo.longitud_entrega}
+              estadoPedido={pedidoActivo.estado}
             />
 
             {/* BOTONES RÁPIDOS DE NAVEGACIÓN GOOGLE MAPS */}

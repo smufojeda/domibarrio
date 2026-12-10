@@ -5,7 +5,7 @@ import {
   Power, ShoppingBag, UserCheck, Star, BellRing, Edit3, Save, X,
   LayoutGrid, List, Search, Image as ImageIcon, BarChart3, Calendar,
   Download, TrendingUp, MapPin, Camera, Menu, LogOut, Lock, Zap, ArrowLeft,
-  Timer, Eye, EyeOff, Wallet, AlertTriangle, History
+  Timer, Eye, EyeOff, Wallet, AlertTriangle, History, Sparkles, ChevronRight
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
@@ -58,56 +58,100 @@ function MascotaTendero({ contexto, nombreTienda, pedidosCount, solicitudesCount
     ajustes: '📱 Mantén al día tu Nequi, Daviplata y foto de fachada para dar confianza a tus clientes.'
   }
 
+  const totalTips = CONSEJOS_TENDERO_GENERALES.length + 1
+
+  useEffect(() => {
+    setIndiceTip(0)
+  }, [contexto])
+
   useEffect(() => {
     const timer = setInterval(() => {
-      setIndiceTip((prev) => (prev + 1) % CONSEJOS_TENDERO_GENERALES.length)
-    }, 14000)
+      setIndiceTip((prev) => (prev + 1) % totalTips)
+    }, 12000)
     return () => clearInterval(timer)
-  }, [])
+  }, [totalTips])
 
   const tocarMascota = () => {
     setMinimizado(false)
     setAnimando(true)
-    setIndiceTip((prev) => (prev + 1) % CONSEJOS_TENDERO_GENERALES.length)
+    setIndiceTip((prev) => (prev + 1) % totalTips)
     setTimeout(() => setAnimando(false), 350)
   }
 
   const mensajeMostrar =
     indiceTip === 0 && mensajesContextuales[contexto]
       ? mensajesContextuales[contexto]
-      : CONSEJOS_TENDERO_GENERALES[indiceTip]
+      : CONSEJOS_TENDERO_GENERALES[(indiceTip - 1 + CONSEJOS_TENDERO_GENERALES.length) % CONSEJOS_TENDERO_GENERALES.length]
 
   return (
     <div style={stMascota.wrap}>
       <button
         type="button"
         onClick={tocarMascota}
-        title="Toca a Don Bigotes para otro consejo"
+        title="Toca a Don Bigotes para ver otro consejo"
         style={{
           ...stMascota.avatarBtn,
-          transform: animando ? 'scale(1.12) rotate(6deg)' : 'scale(1) rotate(0deg)'
+          transform: animando ? 'scale(1.1) rotate(5deg)' : 'scale(1) rotate(0deg)'
         }}
       >
-        <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M14 25L10 8L26 16Z" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.5" strokeLinejoin="round" />
-          <path d="M50 25L54 8L38 16Z" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.5" strokeLinejoin="round" />
-          <path d="M15 21L13 12L22 16Z" fill="#fed7aa" />
-          <path d="M49 21L51 12L42 16Z" fill="#fed7aa" />
-          <ellipse cx="32" cy="34" rx="22" ry="18" fill="#fb923c" stroke="#7c2d12" strokeWidth="2.5" />
-          <path d="M16 22C21 17 43 17 48 22L45 25C40 22 24 22 19 25Z" fill="#18181b" />
-          <rect x="24" y="18" width="16" height="4" rx="2" fill="#f59e0b" />
-          <circle cx="24" cy="33" r="3.1" fill="#0f172a" />
-          <circle cx="40" cy="33" r="3.1" fill="#0f172a" />
-          <circle cx="25" cy="31.8" r="1.1" fill="#ffffff" />
-          <circle cx="41" cy="31.8" r="1.1" fill="#ffffff" />
-          <ellipse cx="18" cy="38" rx="3" ry="1.7" fill="#fda4af" opacity="0.85" />
-          <ellipse cx="46" cy="38" rx="3" ry="1.7" fill="#fda4af" opacity="0.85" />
-          <path d="M30 38H34L32 40.5Z" fill="#be123c" />
-          <path d="M27 42C28.5 44 30.8 44 32 41.5C33.2 44 35.5 44 37 42" stroke="#7c2d12" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M12 36H18M11 40H18M46 36H52M46 40H53" stroke="#7c2d12" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M25 53L32 56L25 59V53Z" fill="#16a34a" stroke="#14532d" strokeWidth="1.5" strokeLinejoin="round" />
-          <path d="M39 53L32 56L39 59V53Z" fill="#16a34a" stroke="#14532d" strokeWidth="1.5" strokeLinejoin="round" />
-          <circle cx="32" cy="56" r="2.2" fill="#fbbf24" />
+        <svg width="50" height="50" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="tenderoPelajeGrad" cx="42%" cy="32%" r="68%">
+              <stop offset="0%" stopColor="#fdba74" />
+              <stop offset="55%" stopColor="#ea580c" />
+              <stop offset="100%" stopColor="#9a3412" />
+            </radialGradient>
+            <radialGradient id="tenderoHocicoGrad" cx="50%" cy="35%" r="65%">
+              <stop offset="0%" stopColor="#fff7ed" />
+              <stop offset="100%" stopColor="#fed7aa" />
+            </radialGradient>
+            <linearGradient id="tenderoOrejaInt" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#fda4af" />
+              <stop offset="100%" stopColor="#fed7aa" />
+            </linearGradient>
+          </defs>
+
+          <ellipse cx="40" cy="74" rx="22" ry="4" fill="rgba(124, 45, 18, 0.22)" />
+
+          {/* Orejas */}
+          <path d="M18 32L13 10L33 20Z" fill="#c2410c" stroke="#7c2d12" strokeWidth="2.4" strokeLinejoin="round" />
+          <path d="M20 28L16.5 14.5L29 21Z" fill="url(#tenderoOrejaInt)" />
+          <path d="M62 32L67 10L47 20Z" fill="#c2410c" stroke="#7c2d12" strokeWidth="2.4" strokeLinejoin="round" />
+          <path d="M60 28L63.5 14.5L51 21Z" fill="url(#tenderoOrejaInt)" />
+
+          {/* Cabeza */}
+          <ellipse cx="40" cy="41" rx="25" ry="21" fill="url(#tenderoPelajeGrad)" stroke="#7c2d12" strokeWidth="2.4" />
+
+          {/* Mechones de pelaje */}
+          <path d="M15 39L10.5 41L15 44L11 47L16.5 49" stroke="#7c2d12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M65 39L69.5 41L65 44L69 47L63.5 49" stroke="#7c2d12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+
+          {/* Visera de tendero */}
+          <path d="M19 25C26 18 54 18 61 25L57 29C50 24.5 30 24.5 23 29Z" fill="#18181b" stroke="#ea580c" strokeWidth="1.5" />
+          <rect x="29" y="20" width="22" height="4.5" rx="2.2" fill="#f59e0b" />
+
+          {/* Ojos expresivos */}
+          <ellipse cx="29.5" cy="39" rx="3.7" ry="4" fill="#0f172a" />
+          <ellipse cx="50.5" cy="39" rx="3.7" ry="4" fill="#0f172a" />
+          <circle cx="30.8" cy="37.5" r="1.4" fill="#ffffff" />
+          <circle cx="51.8" cy="37.5" r="1.4" fill="#ffffff" />
+
+          {/* Mejillas */}
+          <ellipse cx="22" cy="45" rx="3.5" ry="1.9" fill="#fb7185" opacity="0.75" />
+          <ellipse cx="58" cy="45" rx="3.5" ry="1.9" fill="#fb7185" opacity="0.75" />
+
+          {/* Hocico y sonrisa */}
+          <ellipse cx="40" cy="49" rx="11" ry="7.2" fill="url(#tenderoHocicoGrad)" />
+          <path d="M37.5 45H42.5L40 48Z" fill="#e11d48" />
+          <path d="M34 50C36 52.5 38.8 52.5 40 49.5C41.2 52.5 44 52.5 46 50" stroke="#7c2d12" strokeWidth="2.1" strokeLinecap="round" />
+
+          {/* Bigotes */}
+          <path d="M13 43H22M12 47.5H21.5M58 43H67M58.5 47.5H68" stroke="#7c2d12" strokeWidth="1.7" strokeLinecap="round" />
+
+          {/* Corbatín verde de comerciante */}
+          <path d="M29 61L40 65.5L29 70V61Z" fill="#16a34a" stroke="#14532d" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M51 61L40 65.5L51 70V61Z" fill="#16a34a" stroke="#14532d" strokeWidth="1.8" strokeLinejoin="round" />
+          <circle cx="40" cy="65.5" r="3" fill="#fbbf24" stroke="#7c2d12" strokeWidth="1.4" />
         </svg>
         <span style={stMascota.nombreTag}>Tendero</span>
       </button>
@@ -116,22 +160,34 @@ function MascotaTendero({ contexto, nombreTienda, pedidosCount, solicitudesCount
         <div style={stMascota.bubble}>
           <div style={{ flex: 1 }}>
             <div style={stMascota.bubbleHeader}>
-              <span>🏪 Consejo de Don Bigotes</span>
-              <button
-                type="button"
-                onClick={() => setMinimizado(true)}
-                style={stMascota.minBtn}
-                title="Ocultar globo"
-              >
-                —
-              </button>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <Sparkles size={11} color="#ea580c" /> Don Bigotes
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <button
+                  type="button"
+                  onClick={tocarMascota}
+                  style={stMascota.nextTipBtn}
+                  title="Siguiente consejo"
+                >
+                  Tip {indiceTip + 1}/{totalTips} <ChevronRight size={11} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMinimizado(true)}
+                  style={stMascota.minBtn}
+                  title="Ocultar globo"
+                >
+                  —
+                </button>
+              </div>
             </div>
             <p style={stMascota.bubbleText}>{mensajeMostrar}</p>
           </div>
         </div>
       ) : (
         <button type="button" onClick={tocarMascota} style={stMascota.pillExpand}>
-          💬 Consejo de Don Bigotes
+          💬 Consejo de Don Bigotes ({totalTips})
         </button>
       )}
     </div>
@@ -144,26 +200,27 @@ const stMascota = {
     alignItems: 'center',
     gap: '10px',
     marginBottom: '12px',
-    backgroundColor: '#fffaf5',
-    padding: '8px 10px',
+    background: 'linear-gradient(135deg, #fffaf5 0%, #fff7ed 100%)',
+    padding: '9px 11px',
     borderRadius: '18px',
-    border: '1.5px solid #fed7aa'
+    border: '1.5px solid #fed7aa',
+    boxShadow: '0 4px 12px rgba(234, 88, 12, 0.08)'
   },
   avatarBtn: {
     position: 'relative',
-    width: '52px',
-    height: '52px',
-    borderRadius: '16px',
+    width: '56px',
+    height: '56px',
+    borderRadius: '18px',
     border: '2px solid #ea580c',
-    backgroundColor: '#ffedd5',
+    background: 'radial-gradient(circle at 30% 30%, #ffffff 0%, #ffedd5 100%)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     cursor: 'pointer',
     flexShrink: 0,
-    transition: 'transform 0.25s ease',
+    transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
     padding: 0,
-    boxShadow: '0 4px 10px rgba(234, 88, 12, 0.2)'
+    boxShadow: '0 6px 14px rgba(234, 88, 12, 0.22)'
   },
   nombreTag: {
     position: 'absolute',
@@ -172,16 +229,17 @@ const stMascota = {
     color: '#fbbf24',
     fontSize: '8.5px',
     fontWeight: '900',
-    padding: '1px 6px',
+    padding: '1.5px 6px',
     borderRadius: '999px',
-    letterSpacing: '0.3px'
+    letterSpacing: '0.3px',
+    border: '1px solid #ea580c'
   },
   bubble: {
     flex: 1,
     backgroundColor: '#ffffff',
     border: '1px solid #fde68a',
     borderRadius: '14px',
-    padding: '7px 10px',
+    padding: '8px 10px',
     boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
   },
   bubbleHeader: {
@@ -191,19 +249,32 @@ const stMascota = {
     fontSize: '10px',
     fontWeight: '800',
     color: '#c2410c',
-    marginBottom: '2px'
+    marginBottom: '3px'
   },
   bubbleText: {
     margin: 0,
     fontSize: '12px',
     fontWeight: '600',
     color: '#334155',
-    lineHeight: '1.35'
+    lineHeight: '1.38'
+  },
+  nextTipBtn: {
+    border: '1px solid #fed7aa',
+    backgroundColor: '#fff7ed',
+    color: '#ea580c',
+    borderRadius: '6px',
+    padding: '1px 5px',
+    fontSize: '9.5px',
+    fontWeight: '800',
+    cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '1px'
   },
   minBtn: {
     border: 'none',
-    backgroundColor: '#ffedd5',
-    color: '#9a3412',
+    backgroundColor: '#f1f5f9',
+    color: '#64748b',
     borderRadius: '6px',
     width: '18px',
     height: '18px',
@@ -214,14 +285,16 @@ const stMascota = {
     padding: 0
   },
   pillExpand: {
-    border: '1px dashed #fb923c',
+    border: '1.5px dashed #fb923c',
     backgroundColor: '#ffffff',
     color: '#c2410c',
     borderRadius: '12px',
-    padding: '7px 11px',
+    padding: '8px 12px',
     fontSize: '11.5px',
     fontWeight: '800',
-    cursor: 'pointer'
+    cursor: 'pointer',
+    flex: 1,
+    textAlign: 'left'
   }
 }
 
@@ -250,7 +323,7 @@ function verificarBloqueoDireccion(fechaUltimoCambio) {
 }
 
 export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesion }) {
-  // GPS obligatorio en tiempo real para verificar ubicación del tendero y nuevas sedes
+  // GPS continuo silencioso en segundo plano
   const { estadoGps, coords: coordsGps, precision, errorDetalle, reintentarGps } = useGpsObligatorio({
     perfilId: perfil.id,
     activo: true
@@ -286,7 +359,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [pedidoChatHistorialSel, setPedidoChatHistorialSel] = useState(null)
   const [cargandoHistorialChats, setCargandoHistorialChats] = useState(false)
 
-  // Edición de datos de la tienda activa (dirección, GPS, foto, Nequi, Daviplata)
+  // Edición de datos de la tienda activa
   const [editNombreTienda, setEditNombreTienda] = useState('')
   const [editDirTienda, setEditDirTienda] = useState('')
   const [editGpsTienda, setEditGpsTienda] = useState({ lat: null, lon: null })
@@ -468,7 +541,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     cargarMisTiendas()
 
     const canalTiendas = supabase
-      .channel(`mis_tiendas_${perfil.id}_${Date.now()}`)
+      .channel(`mis_tiendas_${perfil.id}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'tiendas', filter: `propietario_id=eq.${perfil.id}` },
@@ -505,7 +578,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     cargarResenas(tId)
 
     const canal = supabase
-      .channel(`tienda_ctrl_${tId}_${Date.now()}`)
+      .channel(`tienda_ctrl_${tId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, (payload) => {
         if (payload.new?.tienda_id === tId && payload.new?.estado === 'entregado') {
           const previo = pedidosActivosRef.current.find((p) => p.id === payload.new.id)
@@ -538,7 +611,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       cargarRepartidoresOcupados()
       cargarSolicitudes(tId)
       cargarResenas(tId)
-    }, 2500)
+    }, 3000)
 
     return () => {
       supabase.removeChannel(canal)
@@ -1464,6 +1537,9 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         ? (pedidosActivos.length > 0 ? 'pedidos_activos' : 'sin_pedidos')
         : pestana
 
+  const mostrarAvisoGpsSoloError =
+    estadoGps === 'denegado' || estadoGps === 'error' || estadoGps === 'no_soportado'
+
   return (
     <div style={st.container}>
       {toastAviso && (
@@ -1472,7 +1548,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         </div>
       )}
 
-      {/* MODAL BLOQUEANTE OBLIGATORIO AL ENTREGAR / FINALIZAR PEDIDO (CON FOTO DE EVIDENCIA) */}
+      {/* MODAL BLOQUEANTE OBLIGATORIO AL ENTREGAR / FINALIZAR PEDIDO */}
       {pedidoPorCalificar && (
         <div style={st.modalOverlay}>
           {pasoCalif === 'cliente' ? (
@@ -1624,7 +1700,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               )}
             </button>
 
-            {/* MENÚ DESPLEGABLE DE 3 RAYITAS CON GLOBOS DE AVISO */}
+            {/* MENÚ DESPLEGABLE DE 3 RAYITAS */}
             {menuAbierto && (
               <>
                 <div onClick={() => setMenuAbierto(false)} style={st.menuBackdrop} />
@@ -1696,14 +1772,16 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         </div>
 
-        {/* GPS OBLIGATORIO EN TIEMPO REAL */}
-        <AvisoGpsObligatorio
-          estadoGps={estadoGps}
-          precision={precision}
-          errorDetalle={errorDetalle}
-          onReintentar={reintentarGps}
-          rolTexto="tienda / propietario"
-        />
+        {/* SOLO MOSTRAR AVISO DE GPS SI HAY ERROR O PERMISO DENEGADO */}
+        {mostrarAvisoGpsSoloError && (
+          <AvisoGpsObligatorio
+            estadoGps={estadoGps}
+            precision={precision}
+            errorDetalle={errorDetalle}
+            onReintentar={reintentarGps}
+            rolTexto="tienda / propietario"
+          />
+        )}
 
         {/* MASCOTA VIRTUAL DEL TENDERO */}
         <MascotaTendero
@@ -1732,7 +1810,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* BARRA PRINCIPAL DE SOLO 2 PESTAÑAS ESENCIALES (PEDIDOS Y CATÁLOGO) */}
+        {/* BARRA PRINCIPAL DE SOLO 2 PESTAÑAS ESENCIALES */}
         <div style={st.tabs}>
           <button onClick={() => seleccionarSeccion('pedidos')} style={pestana === 'pedidos' ? st.tabActive : st.tab}>
             <ShoppingBag size={14} /> Pedidos ({pedidosActivos.length})
