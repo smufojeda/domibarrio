@@ -9,6 +9,7 @@ import {
 import PanelCliente from './PanelCliente'
 import PanelTendero from './PanelTendero'
 import PanelRepartidor from './PanelRepartidor'
+import SimuladorPruebas from './Simuladorpruebas'
 
 const STORAGE_VISTA_KEY = 'domibarrio_vista_activa'
 const STORAGE_SONIDO_KEY = 'domibarrio_sonido_activo'
@@ -1857,6 +1858,8 @@ export default function App() {
             )
           )}
         </div>
+
+        <SimuladorPruebas perfil={perfil} />
       </div>
     )
   }
