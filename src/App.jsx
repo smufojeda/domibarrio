@@ -3,7 +3,8 @@ import { supabase } from './supabaseClient'
 import {
   Store, Bike, ShoppingBag, MapPin, Camera, Image as ImageIcon, LogIn, UserPlus,
   CheckCircle, Sparkles, Home, X, Save, Package, KeyRound, Mail,
-  ArrowLeft, ArrowRight, Volume2, VolumeX, RefreshCw, ShieldCheck, Navigation, ChevronRight
+  ArrowLeft, ArrowRight, Volume2, VolumeX, RefreshCw, ShieldCheck, Navigation, ChevronRight,
+  Menu
 } from 'lucide-react'
 import PanelCliente from './PanelCliente'
 import PanelTendero from './PanelTendero'
@@ -558,6 +559,10 @@ const stMascotaAuth = {
 }
 
 const ESTILOS_ANIMACION_BARRIO = `
+html, body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
 button, a, [role="button"] {
   transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
@@ -758,6 +763,7 @@ export default function App() {
   const [fotoTiendaFile, setFotoTiendaFile] = useState(null)
 
   const [modalCasa, setModalCasa] = useState(false)
+  const [menuNavAbierto, setMenuNavAbierto] = useState(false)
   const [editDirCasa, setEditDirCasa] = useState('')
   const [editGpsCasa, setEditGpsCasa] = useState({ lat: null, lon: null })
   const [editFotoCasa, setEditFotoCasa] = useState(null)
@@ -1055,6 +1061,7 @@ export default function App() {
 
   const cerrarSesion = async () => {
     reproducirEfectoUI('pop', !sonidoActivo)
+    setMenuNavAbierto(false)
     try {
       localStorage.removeItem(STORAGE_VISTA_KEY)
     } catch (e) {}
@@ -1497,7 +1504,7 @@ export default function App() {
 
   if (session && perfil) {
     return (
-      <div style={{ backgroundColor: '#f8fafc', minHeight: '100vh', position: 'relative' }}>
+      <div style={{ backgroundColor: '#f8fafc', minHeight: '100vh', position: 'relative', overflowX: 'hidden', width: '100%' }}>
         <FondoAnimadoBarrio intenso={false} />
 
         {cinematica && <CinematicaBienvenida info={cinematica} />}
@@ -1510,41 +1517,99 @@ export default function App() {
                 <Bike size={15} color="#ffffff" />
               </div>
               <div>
-                <div style={{ lineHeight: '1.1', fontSize: '15px', fontWeight: '900', color: '#ffffff' }}>
+                <div style={{ lineHeight: '1.1', fontSize: '14px', fontWeight: '900', color: '#ffffff' }}>
                   Domi<span style={{ color: '#fb923c' }}>Barrio</span>
                 </div>
                 <div style={styles.liveTagRow}>
                   <span style={styles.liveRadarDot} />
-                  <span>2 KM EN VIVO</span>
+                  <span>2 KM</span>
                 </div>
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-              <button
-                type="button"
-                onClick={alternarSonidoGlobal}
-                style={styles.btnSoundNav}
-                title={sonidoActivo ? 'Silenciar efectos' : 'Activar efectos'}
-              >
-                {sonidoActivo ? <Volume2 size={13} color="#fbbf24" /> : <VolumeX size={13} color="#71717a" />}
-              </button>
-
-              <button type="button" onClick={abrirModalCasa} style={styles.btnCasaNav} title="Editar dirección y foto de mi casa">
-                <Home size={13} /> Mi Casa
-              </button>
-
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', position: 'relative' }}>
               <div style={styles.switcherPill}>
-                <button type="button" onClick={() => cambiarVistaRol('cliente')} style={vistaActiva === 'cliente' ? styles.swBtnActive : styles.swBtn}>
-                  <ShoppingBag size={13} /> Pedir
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuNavAbierto(false)
+                    cambiarVistaRol('cliente')
+                  }}
+                  style={vistaActiva === 'cliente' ? styles.swBtnActive : styles.swBtn}
+                >
+                  <ShoppingBag size={12} /> Pedir
                 </button>
-                <button type="button" onClick={() => cambiarVistaRol('repartidor')} style={vistaActiva === 'repartidor' ? styles.swBtnActive : styles.swBtn}>
-                  <Bike size={13} /> Repartir
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuNavAbierto(false)
+                    cambiarVistaRol('repartidor')
+                  }}
+                  style={vistaActiva === 'repartidor' ? styles.swBtnActive : styles.swBtn}
+                >
+                  <Bike size={12} /> Repartir
                 </button>
-                <button type="button" onClick={() => cambiarVistaRol('tendero')} style={vistaActiva === 'tendero' ? styles.swBtnActive : styles.swBtn}>
-                  <Store size={13} /> Tienda
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuNavAbierto(false)
+                    cambiarVistaRol('tendero')
+                  }}
+                  style={vistaActiva === 'tendero' ? styles.swBtnActive : styles.swBtn}
+                >
+                  <Store size={12} /> Tienda
                 </button>
               </div>
+
+              {/* Botón de 3 líneas */}
+              <button
+                type="button"
+                onClick={() => {
+                  reproducirEfectoUI('pop', !sonidoActivo)
+                  setMenuNavAbierto((prev) => !prev)
+                }}
+                style={menuNavAbierto ? styles.btnMenuNavActive : styles.btnMenuNav}
+                title="Más opciones"
+              >
+                {menuNavAbierto ? <X size={16} color="#fb923c" /> : <Menu size={16} color="#ffffff" />}
+              </button>
+
+              {/* Menú desplegable */}
+              {menuNavAbierto && (
+                <>
+                  <div
+                    onClick={() => setMenuNavAbierto(false)}
+                    style={{ position: 'fixed', inset: 0, zIndex: 90 }}
+                  />
+                  <div style={styles.dropdownNav}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuNavAbierto(false)
+                        abrirModalCasa()
+                      }}
+                      style={styles.dropdownItem}
+                    >
+                      <Home size={15} color="#fbbf24" />
+                      <span>Mi Casa</span>
+                    </button>
+
+                    <div style={{ height: '1px', backgroundColor: '#374151', margin: '2px 0' }} />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        alternarSonidoGlobal()
+                        setMenuNavAbierto(false)
+                      }}
+                      style={styles.dropdownItem}
+                    >
+                      {sonidoActivo ? <Volume2 size={15} color="#4ade80" /> : <VolumeX size={15} color="#9ca3af" />}
+                      <span>{sonidoActivo ? 'Sonido: Activado' : 'Sonido: Silenciado'}</span>
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -1943,17 +2008,19 @@ const styles = {
   cinematicaBarraFondo: { width: '100%', height: '7px', backgroundColor: '#ffedd5', borderRadius: '999px', overflow: 'hidden' },
   cinematicaBarraRelleno: { height: '100%', background: 'linear-gradient(90deg, #f97316, #16a34a)', borderRadius: '999px', animation: 'cinematicaProgreso 2.25s linear forwards' },
 
-  navWrapper: { backgroundColor: '#111827', borderBottom: '2px solid #f97316', padding: '9px 12px', position: 'sticky', top: 0, zIndex: 50, boxShadow: '0 6px 20px rgba(17,24,39,0.22)' },
-  navContainer: { maxWidth: '480px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' },
-  brandMini: { display: 'flex', alignItems: 'center', gap: '7px' },
-  brandLogoBox: { width: '28px', height: '28px', borderRadius: '9px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(249,115,22,0.45)' },
-  liveTagRow: { display: 'flex', alignItems: 'center', gap: '4px', fontSize: '8.5px', fontWeight: '900', color: '#4ade80', letterSpacing: '0.4px' },
-  liveRadarDot: { width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', animation: 'pulsarRadar 1.6s ease-in-out infinite' },
-  btnSoundNav: { backgroundColor: '#1f2937', border: '1px solid #374151', width: '28px', height: '28px', borderRadius: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 },
-  btnCasaNav: { backgroundColor: '#1f2937', color: '#fbbf24', border: '1px solid #374151', padding: '6px 8px', borderRadius: '9px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
-  switcherPill: { display: 'flex', backgroundColor: '#1f2937', padding: '3px', borderRadius: '11px', gap: '2px', border: '1px solid #374151' },
-  swBtn: { padding: '5px 8px', border: 'none', background: 'transparent', color: '#9ca3af', borderRadius: '8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
-  swBtnActive: { padding: '5px 8px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', borderRadius: '8px', fontSize: '11px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', boxShadow: '0 3px 10px rgba(249,115,22,0.45)' },
+  navWrapper: { backgroundColor: '#111827', borderBottom: '2px solid #f97316', padding: '8px 10px', position: 'sticky', top: 0, zIndex: 50, boxShadow: '0 6px 20px rgba(17,24,39,0.22)', width: '100%', boxSizing: 'border-box' },
+  navContainer: { maxWidth: '480px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', boxSizing: 'border-box' },
+  brandMini: { display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 },
+  brandLogoBox: { width: '26px', height: '26px', borderRadius: '8px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(249,115,22,0.45)', flexShrink: 0 },
+  liveTagRow: { display: 'flex', alignItems: 'center', gap: '4px', fontSize: '8px', fontWeight: '900', color: '#4ade80', letterSpacing: '0.3px' },
+  liveRadarDot: { width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#22c55e', animation: 'pulsarRadar 1.6s ease-in-out infinite' },
+  switcherPill: { display: 'flex', backgroundColor: '#1f2937', padding: '3px', borderRadius: '10px', gap: '2px', border: '1px solid #374151' },
+  swBtn: { padding: '5px 7px', border: 'none', background: 'transparent', color: '#9ca3af', borderRadius: '7px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' },
+  swBtnActive: { padding: '5px 7px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', borderRadius: '7px', fontSize: '11px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px', boxShadow: '0 3px 10px rgba(249,115,22,0.45)', whiteSpace: 'nowrap' },
+  btnMenuNav: { backgroundColor: '#1f2937', border: '1px solid #374151', width: '30px', height: '30px', borderRadius: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
+  btnMenuNavActive: { backgroundColor: '#27272a', border: '1.5px solid #f97316', width: '30px', height: '30px', borderRadius: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
+  dropdownNav: { position: 'absolute', top: '38px', right: 0, backgroundColor: '#1f2937', border: '1.5px solid #374151', borderRadius: '14px', padding: '6px', minWidth: '175px', boxShadow: '0 14px 32px rgba(0,0,0,0.45)', zIndex: 100, display: 'flex', flexDirection: 'column', gap: '4px' },
+  dropdownItem: { width: '100%', background: 'transparent', border: 'none', color: '#f8fafc', padding: '9px 10px', borderRadius: '9px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', textAlign: 'left' },
 
   modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(4px)' },
   modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '420px', padding: '20px', borderRadius: '24px', border: '1.5px solid #fed7aa', boxShadow: '0 24px 50px rgba(0,0,0,0.28)' },
