@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from './supabaseClient'
-import { Send, Camera, X, Smile, CheckCheck, Sparkles, Lock, AlertTriangle } from 'lucide-react'
+import { Send, Camera, X, Smile, CheckCheck, Sparkles, Lock, AlertTriangle, Image as ImageIcon } from 'lucide-react'
 
 const EMOJIS_CHATS = [
   '👋', '😊', '🙏', '👍', '👌', '🛵', '🏪', '📦',
@@ -50,7 +50,6 @@ export async function registrarAlertaSeguridadChat({ pedidoId, clienteId, metros
   if (!pedidoId) return
   const textoAlerta = `🚨 ALERTA DE SEGURIDAD: El cliente se ha alejado a ${Math.round(metrosAlejados)} m de su dirección de entrega registrada.`
 
-  // Verificar si ya existe una alerta de seguridad reciente en este pedido para no hacer spam
   const { data: existentes } = await supabase
     .from('mensajes')
     .select('id, texto')
@@ -111,10 +110,12 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
   const [subiendoFoto, setSubiendoFoto] = useState(false)
   const [fotoAmpliada, setFotoAmpliada] = useState(null)
   const [mostrarEmojis, setMostrarEmojis] = useState(false)
+  const [mostrarMenuFoto, setMostrarMenuFoto] = useState(false)
 
   const listaRef = useRef(null)
   const prevCountRef = useRef(0)
-  const fileInputRef = useRef(null)
+  const camaraInputRef = useRef(null)
+  const galeriaInputRef = useRef(null)
   const inputTextoRef = useRef(null)
 
   useEffect(() => {
@@ -179,6 +180,8 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
 
   const manejarFoto = (e) => {
     const file = e.target.files?.[0]
+    e.target.value = ''
+    setMostrarMenuFoto(false)
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
@@ -205,7 +208,8 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
     }
     setFotoAdjunta(null)
     setPreviewFoto(null)
-    if (fileInputRef.current) fileInputRef.current.value = ''
+    if (camaraInputRef.current) camaraInputRef.current.value = ''
+    if (galeriaInputRef.current) galeriaInputRef.current.value = ''
   }
 
   const agregarEmoji = (emoji) => {
@@ -223,9 +227,11 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
 
     setTexto('')
     setMostrarEmojis(false)
+    setMostrarMenuFoto(false)
     setFotoAdjunta(null)
     setPreviewFoto(null)
-    if (fileInputRef.current) fileInputRef.current.value = ''
+    if (camaraInputRef.current) camaraInputRef.current.value = ''
+    if (galeriaInputRef.current) galeriaInputRef.current.value = ''
 
     const tempId = `temp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     setMensajes((prev) => [
@@ -461,6 +467,34 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
         </div>
       )}
 
+      {/* MENÚ PARA ESCOGER ENTRE TOMAR FOTO O GALERÍA */}
+      {!soloLectura && mostrarMenuFoto && (
+        <div style={st.photoMenuBar}>
+          <button
+            type="button"
+            onClick={() => camaraInputRef.current?.click()}
+            style={st.photoOptionCam}
+          >
+            <Camera size={15} /> Tomar foto
+          </button>
+          <button
+            type="button"
+            onClick={() => galeriaInputRef.current?.click()}
+            style={st.photoOptionGal}
+          >
+            <ImageIcon size={15} /> Galería
+          </button>
+          <button
+            type="button"
+            onClick={() => setMostrarMenuFoto(false)}
+            style={st.removeThumbBtn}
+            title="Cerrar"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       {/* VISTA PREVIA DE FOTO ADJUNTA */}
       {!soloLectura && previewFoto && (
         <div style={st.previewBar}>
@@ -478,17 +512,27 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
       {!soloLectura && (
         <form onSubmit={enviarMensaje} style={st.form}>
           <input
-            ref={fileInputRef}
+            ref={camaraInputRef}
             type="file"
             accept="image/*"
             capture="environment"
             onChange={manejarFoto}
             style={{ display: 'none' }}
           />
+          <input
+            ref={galeriaInputRef}
+            type="file"
+            accept="image/*"
+            onChange={manejarFoto}
+            style={{ display: 'none' }}
+          />
 
           <button
             type="button"
-            onClick={() => setMostrarEmojis((prev) => !prev)}
+            onClick={() => {
+              setMostrarMenuFoto(false)
+              setMostrarEmojis((prev) => !prev)
+            }}
             style={mostrarEmojis ? st.iconBtnActive : st.iconBtn}
             title="Elegir emoji"
           >
@@ -497,9 +541,12 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
 
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
-            style={st.iconBtn}
-            title="Tomar o elegir foto"
+            onClick={() => {
+              setMostrarEmojis(false)
+              setMostrarMenuFoto((prev) => !prev)
+            }}
+            style={mostrarMenuFoto ? st.iconBtnActive : st.iconBtn}
+            title="Tomar foto o elegir de galería"
           >
             <Camera size={17} />
           </button>
@@ -744,6 +791,44 @@ const st = {
     fontSize: '17px',
     cursor: 'pointer',
     boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+  },
+  photoMenuBar: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '7px',
+    padding: '7px 10px',
+    backgroundColor: '#fff7ed',
+    borderTop: '1px solid #fed7aa'
+  },
+  photoOptionCam: {
+    flex: 1,
+    padding: '8px 10px',
+    borderRadius: '10px',
+    border: 'none',
+    background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+    color: '#ffffff',
+    fontSize: '12px',
+    fontWeight: '800',
+    cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px'
+  },
+  photoOptionGal: {
+    flex: 1,
+    padding: '8px 10px',
+    borderRadius: '10px',
+    border: '1.5px solid #fdba74',
+    backgroundColor: '#ffffff',
+    color: '#c2410c',
+    fontSize: '12px',
+    fontWeight: '800',
+    cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px'
   },
   previewBar: {
     display: 'flex',

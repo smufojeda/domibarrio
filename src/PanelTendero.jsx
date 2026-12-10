@@ -6,7 +6,7 @@ import {
   LayoutGrid, List, Search, Image as ImageIcon, BarChart3, Calendar,
   Download, TrendingUp, MapPin, Camera, Menu, LogOut, Lock, Zap, ArrowLeft,
   Timer, Eye, EyeOff, Wallet, AlertTriangle, History, Sparkles, ChevronRight,
-  MessageCircle, Send, CreditCard, ShieldCheck
+  MessageCircle, Send, CreditCard, ShieldCheck, Ban, BellOff, Bell
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
@@ -105,7 +105,7 @@ function MascotaTendero({ contexto, nombreTienda, pedidosCount, solicitudesCount
     cerrada: `¡Miau! 🔴 "${nombreTienda}" está cerrada. Ábrela cuando estés listo para atender a tus vecinos.`,
     pedidos_activos: `🛒 Tienes ${pedidosCount} pedido(s) activo(s). Revisa pagos digitales antes de despachar y coordina con amabilidad.`,
     sin_pedidos: `🏪 Todo tranquilo en "${nombreTienda}". Mantén tu catálogo al día para recibir pedidos del barrio.`,
-    consultas: '💬 Responde rápido a tus vecinos: si no está en el catálogo, créales el producto o cobro directo desde el chat.',
+    consultas: '💬 Responde rápido a tus vecinos: puedes crearles productos, silenciar o bloquear chats si es necesario.',
     solicitudes_rep: `🛵 ¡Tienes ${solicitudesCount} repartidor(es) queriendo trabajar contigo! Revísalos con respeto y arma tu equipo.`,
     productos: '📦 Un catálogo con fotos claras y precios justos enamorará a tus clientes vecinos.',
     ventas: '📊 ¡Excelente trabajo! Cada venta bien atendida construye la reputación de tu negocio.',
@@ -456,12 +456,15 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [todasResenas, setTodasResenas] = useState([])
   const [resenasVistasCount, setResenasVistasCount] = useState(0)
 
-  // CHAT PRE-COMPRA (Consultas de vecinos antes de comprar + creación rápida de producto/pedido)
+  // CHAT PRE-COMPRA + BLOQUEO / SILENCIO / ELIMINAR CHAT
   const [mensajesPrecompra, setMensajesPrecompra] = useState([])
+  const [clientesRestringidos, setClientesRestringidos] = useState([])
   const [clientePrecompraSel, setClientePrecompraSel] = useState(null)
   const [textoPrecompra, setTextoPrecompra] = useState('')
   const [enviandoPrecompra, setEnviandoPrecompra] = useState(false)
   const [subiendoFotoPrecompra, setSubiendoFotoPrecompra] = useState(false)
+  const [eliminandoChatClienteId, setEliminandoChatClienteId] = useState(null)
+  const [procesandoRestriccion, setProcesandoRestriccion] = useState(false)
   const [modalCrearDesdeChat, setModalCrearDesdeChat] = useState(false)
   const [chatItemNombre, setChatItemNombre] = useState('')
   const [chatItemPrecio, setChatItemPrecio] = useState('')
@@ -488,8 +491,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const solicitudesPendientesIdsRef = useRef(null)
   const resenasCountRef = useRef(null)
   const precompraCountRef = useRef(null)
+  const clientesRestringidosRef = useRef([])
 
   pedidosActivosRef.current = pedidosActivos
+  clientesRestringidosRef.current = clientesRestringidos
 
   useEffect(() => {
     return () => {
@@ -670,6 +675,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     cargarPedidos(tId)
     cargarHistorialVentas(tId)
     cargarResenas(tId)
+    cargarClientesRestringidos(tId)
     cargarMensajesPrecompra(tId)
 
     const canal = supabase
@@ -698,6 +704,9 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       .on('postgres_changes', { event: '*', schema: 'public', table: 'resenas' }, () => {
         cargarResenas(tId)
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'clientes_bloqueados_tienda', filter: `tienda_id=eq.${tId}` }, () => {
+        cargarClientesRestringidos(tId)
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mensajes_precompra', filter: `tienda_id=eq.${tId}` }, () => {
         cargarMensajesPrecompra(tId)
       })
@@ -709,6 +718,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       cargarRepartidoresOcupados()
       cargarSolicitudes(tId)
       cargarResenas(tId)
+      cargarClientesRestringidos(tId)
       cargarMensajesPrecompra(tId)
     }, 15000)
 
@@ -717,6 +727,17 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       clearInterval(intervalo)
     }
   }, [tiendaActiva?.id])
+
+  async function cargarClientesRestringidos(tId) {
+    const { data } = await supabase
+      .from('clientes_bloqueados_tienda')
+      .select(`*, cliente:cliente_id(id, nombres, apellidos)`)
+      .eq('tienda_id', tId)
+
+    if (data) {
+      setClientesRestringidos(data)
+    }
+  }
 
   async function cargarMensajesPrecompra(tId) {
     const { data } = await supabase
@@ -730,8 +751,11 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       if (precompraCountRef.current !== null && data.length > precompraCountRef.current) {
         const ultimo = data[data.length - 1]
         if (ultimo && ultimo.emisor_id !== perfil.id) {
-          sonarAlertaNueva()
-          mostrarToast(`💬 Nueva consulta de ${ultimo.cliente?.nombres || 'un vecino'}`)
+          const rest = clientesRestringidosRef.current.find((r) => r.cliente_id === ultimo.cliente_id)
+          if (!rest?.bloqueado && !rest?.silenciado) {
+            sonarAlertaNueva()
+            mostrarToast(`💬 Nueva consulta de ${ultimo.cliente?.nombres || 'un vecino'}`)
+          }
         }
       }
       precompraCountRef.current = data.length
@@ -924,7 +948,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     }
   }
 
-  // CONFIRMAR PAGO DIGITAL (NEQUI / DAVIPLATA) ANTES DE PERMITIR REPARTIDOR
   const confirmarPagoDigitalPedido = async (pedido) => {
     if (!pedido) return
     const metodoLabel = pedido.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'
@@ -1633,10 +1656,123 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     mostrarToast(nuevoEstado === 'aprobado' ? '✅ Repartidor verificado en tu equipo' : '🚫 Repartidor bloqueado')
   }
 
-  // FUNCIONES CHAT PRE-COMPRA (TENDERO <-> VECINO)
+  // FUNCIONES DE GESTIÓN DEL CHAT PRE-COMPRA (ELIMINAR, SILENCIAR, BLOQUEAR)
+  const eliminarChatConCliente = async (clienteObj, e) => {
+    if (e) e.stopPropagation()
+    if (!clienteObj?.id || !tiendaActiva?.id) return
+    const ok = window.confirm(
+      `¿Eliminar todo el historial de chat con ${clienteObj.nombres} ${clienteObj.apellidos || ''}? Esta acción no se puede deshacer.`
+    )
+    if (!ok) return
+
+    setEliminandoChatClienteId(clienteObj.id)
+    try {
+      const { error } = await supabase
+        .from('mensajes_precompra')
+        .delete()
+        .eq('tienda_id', tiendaActiva.id)
+        .eq('cliente_id', clienteObj.id)
+
+      if (error) throw error
+
+      setMensajesPrecompra((prev) => prev.filter((m) => m.cliente_id !== clienteObj.id))
+      if (clientePrecompraSel?.id === clienteObj.id) {
+        setClientePrecompraSel(null)
+      }
+      mostrarToast('🗑️ Conversación eliminada')
+    } catch (err) {
+      alert('No se pudo eliminar el chat: ' + err.message)
+    } finally {
+      setEliminandoChatClienteId(null)
+    }
+  }
+
+  const alternarSilenciarCliente = async (clienteObj, e) => {
+    if (e) e.stopPropagation()
+    if (!clienteObj?.id || !tiendaActiva?.id || procesandoRestriccion) return
+
+    const actual = clientesRestringidos.find((r) => r.cliente_id === clienteObj.id)
+    const nuevoSilenciado = !actual?.silenciado
+    setProcesandoRestriccion(true)
+
+    try {
+      const { error } = await supabase
+        .from('clientes_bloqueados_tienda')
+        .upsert(
+          {
+            tienda_id: tiendaActiva.id,
+            cliente_id: clienteObj.id,
+            silenciado: nuevoSilenciado,
+            bloqueado: Boolean(actual?.bloqueado)
+          },
+          { onConflict: 'tienda_id,cliente_id' }
+        )
+
+      if (error) throw error
+      await cargarClientesRestringidos(tiendaActiva.id)
+      mostrarToast(
+        nuevoSilenciado
+          ? `🔕 Mensajes de ${clienteObj.nombres} silenciados`
+          : `🔔 Notificaciones de ${clienteObj.nombres} activadas`
+      )
+    } catch (err) {
+      alert('No se pudo actualizar el silencio: ' + err.message)
+    } finally {
+      setProcesandoRestriccion(false)
+    }
+  }
+
+  const alternarBloquearCliente = async (clienteObj, e) => {
+    if (e) e.stopPropagation()
+    if (!clienteObj?.id || !tiendaActiva?.id || procesandoRestriccion) return
+
+    const actual = clientesRestringidos.find((r) => r.cliente_id === clienteObj.id)
+    const nuevoBloqueado = !actual?.bloqueado
+
+    if (nuevoBloqueado) {
+      const confirmar = window.confirm(
+        `¿Bloquear a ${clienteObj.nombres} ${clienteObj.apellidos || ''}?\n\nNo podrá enviarte más mensajes a "${tiendaActiva.nombre_tienda}" hasta que lo desbloquees.`
+      )
+      if (!confirmar) return
+    }
+
+    setProcesandoRestriccion(true)
+    try {
+      const { error } = await supabase
+        .from('clientes_bloqueados_tienda')
+        .upsert(
+          {
+            tienda_id: tiendaActiva.id,
+            cliente_id: clienteObj.id,
+            bloqueado: nuevoBloqueado,
+            silenciado: nuevoBloqueado ? true : Boolean(actual?.silenciado)
+          },
+          { onConflict: 'tienda_id,cliente_id' }
+        )
+
+      if (error) throw error
+      await cargarClientesRestringidos(tiendaActiva.id)
+      mostrarToast(
+        nuevoBloqueado
+          ? `🚫 ${clienteObj.nombres} ha sido bloqueado`
+          : `✅ ${clienteObj.nombres} desbloqueado`
+      )
+    } catch (err) {
+      alert('No se pudo actualizar el bloqueo: ' + err.message)
+    } finally {
+      setProcesandoRestriccion(false)
+    }
+  }
+
   const enviarMensajePrecompra = async (e) => {
     e.preventDefault()
     if (!clientePrecompraSel || !textoPrecompra.trim() || enviandoPrecompra) return
+
+    const restActual = clientesRestringidos.find((r) => r.cliente_id === clientePrecompraSel.id)
+    if (restActual?.bloqueado) {
+      return alert('Este vecino está bloqueado. Desbloquéalo primero si deseas responderle.')
+    }
+
     setEnviandoPrecompra(true)
     try {
       const { error } = await supabase.from('mensajes_precompra').insert([{
@@ -1865,15 +2001,26 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     }, {})
   ).sort((a, b) => new Date(b.ultimo.creado_en) - new Date(a.ultimo.creado_en))
 
-  const consultasSinResponder = conversacionesPrecompra.filter(
-    (c) => c.ultimo?.emisor_rol === 'cliente'
-  ).length
+  // Solo contar como "Nuevo" los mensajes de vecinos que NO estén bloqueados ni silenciados
+  const consultasSinResponder = conversacionesPrecompra.filter((c) => {
+    const rest = clientesRestringidos.find((r) => r.cliente_id === c.cliente.id)
+    if (rest?.bloqueado || rest?.silenciado) return false
+    return c.ultimo?.emisor_rol === 'cliente'
+  }).length
+
+  const clientesSoloBloqueadosSinMensajes = clientesRestringidos.filter(
+    (r) => r.bloqueado && !conversacionesPrecompra.some((c) => c.cliente.id === r.cliente_id)
+  )
 
   const chatActivoObj = clientePrecompraSel
     ? conversacionesPrecompra.find((c) => c.cliente.id === clientePrecompraSel.id) || {
         cliente: clientePrecompraSel,
         mensajes: []
       }
+    : null
+
+  const restriccionChatActivo = chatActivoObj
+    ? clientesRestringidos.find((r) => r.cliente_id === chatActivoObj.cliente.id)
     : null
 
   const solicitudesPendientes = solicitudes.filter((s) => s.estado === 'pendiente')
@@ -2759,7 +2906,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     lngCliente={ped.longitud_entrega}
                   />
 
-                  {/* ASIGNACIÓN DE REPARTIDOR (BLOQUEADA SI PAGO DIGITAL NO CONFIRMADO) */}
+                  {/* ASIGNACIÓN DE REPARTIDOR */}
                   {pagoPendienteConfirmar ? (
                     <div style={{ ...st.asignarBox, opacity: 0.75, backgroundColor: '#f8fafc', borderColor: '#cbd5e1' }}>
                       <div style={{ fontSize: '12px', color: '#475569', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -2891,13 +3038,13 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
         )}
 
-        {/* SECCIÓN: CONSULTAS PRE-COMPRA (CHAT DIRECTO VECINO <-> TIENDA ANTES DE COMPRAR) */}
+        {/* SECCIÓN: CONSULTAS PRE-COMPRA (ELIMINAR, SILENCIAR Y BLOQUEAR CLIENTES) */}
         {pestana === 'consultas' && (
           <div key="consultas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {!chatActivoObj ? (
               <>
                 <div style={{ backgroundColor: '#fff7ed', border: '1px solid #fed7aa', padding: '10px 12px', borderRadius: '14px', fontSize: '12px', color: '#7c2d12', lineHeight: '1.4' }}>
-                  💬 Aquí llegan las preguntas de los vecinos sobre productos que buscan o que aún no están en tu catálogo. Entra a cualquier chat para responder y crearles un producto o pedido al instante.
+                  💬 Aquí llegan las consultas de los vecinos. Puedes responder, crearles pedidos, <strong>silenciar</strong> notificaciones, <strong>bloquear</strong> usuarios o <strong>eliminar</strong> chats.
                 </div>
 
                 {conversacionesPrecompra.length === 0 ? (
@@ -2906,7 +3053,11 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   </p>
                 ) : (
                   conversacionesPrecompra.map((conv) => {
-                    const sinResponder = conv.ultimo?.emisor_rol === 'cliente'
+                    const rest = clientesRestringidos.find((r) => r.cliente_id === conv.cliente.id)
+                    const estaBloqueado = Boolean(rest?.bloqueado)
+                    const estaSilenciado = Boolean(rest?.silenciado)
+                    const sinResponder = !estaBloqueado && !estaSilenciado && conv.ultimo?.emisor_rol === 'cliente'
+
                     return (
                       <div
                         key={conv.cliente.id}
@@ -2914,24 +3065,91 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                           setClientePrecompraSel(conv.cliente)
                           setTimeout(() => finChatPreRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
                         }}
-                        style={sinResponder ? st.convCardUnread : st.convCard}
+                        style={
+                          estaBloqueado
+                            ? st.convCardBlocked
+                            : sinResponder
+                              ? st.convCardUnread
+                              : st.convCard
+                        }
                       >
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                             <strong style={{ fontSize: '14px', color: '#0f172a' }}>
                               👤 {conv.cliente.nombres} {conv.cliente.apellidos}
                             </strong>
                             {sinResponder && <span style={st.badgeNotifItem}>Nuevo</span>}
+                            {estaBloqueado && <span style={st.badgeBlocked}>🚫 Bloqueado</span>}
+                            {!estaBloqueado && estaSilenciado && <span style={st.badgeMuted}>🔕 Silenciado</span>}
                           </div>
                           <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {conv.ultimo?.emisor_rol === 'tendero' ? 'Tú: ' : ''}
                             {conv.ultimo?.texto || '📷 Imagen'}
                           </p>
                         </div>
-                        <ChevronRight size={18} color="#ea580c" />
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            onClick={(e) => alternarSilenciarCliente(conv.cliente, e)}
+                            title={estaSilenciado ? 'Activar notificaciones' : 'Silenciar mensajes de este vecino'}
+                            style={estaSilenciado ? st.btnMiniChatMuted : st.btnMiniChatAction}
+                          >
+                            {estaSilenciado ? <BellOff size={13} /> : <Bell size={13} />}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => alternarBloquearCliente(conv.cliente, e)}
+                            title={estaBloqueado ? 'Desbloquear cliente' : 'Bloquear cliente para que no escriba más'}
+                            style={estaBloqueado ? st.btnMiniChatBlockedActive : st.btnMiniChatAction}
+                          >
+                            <Ban size={13} />
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={eliminandoChatClienteId === conv.cliente.id}
+                            onClick={(e) => eliminarChatConCliente(conv.cliente, e)}
+                            title="Eliminar esta conversación"
+                            style={st.btnMiniChatDelete}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+
+                          <ChevronRight size={17} color="#ea580c" />
+                        </div>
                       </div>
                     )
                   })
+                )}
+
+                {/* LISTA DE CLIENTES BLOQUEADOS CUYO CHAT FUE ELIMINADO (PARA PODER DESBLOQUEARLOS) */}
+                {clientesSoloBloqueadosSinMensajes.length > 0 && (
+                  <div style={st.blockedListBox}>
+                    <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#991b1b', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <Ban size={13} /> Clientes bloqueados ({clientesSoloBloqueadosSinMensajes.length})
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {clientesSoloBloqueadosSinMensajes.map((item) => {
+                        const cli = item.cliente || { id: item.cliente_id, nombres: 'Vecino', apellidos: '' }
+                        return (
+                          <div key={item.id} style={st.blockedRowItem}>
+                            <span style={{ fontSize: '12.5px', fontWeight: '700', color: '#1e293b' }}>
+                              👤 {cli.nombres} {cli.apellidos}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => alternarBloquearCliente(cli, e)}
+                              style={st.btnUnblockMini}
+                            >
+                              Desbloquear
+                            </button>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
                 )}
               </>
             ) : (
@@ -2948,7 +3166,13 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     <strong style={{ fontSize: '13.5px', color: '#0f172a', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {chatActivoObj.cliente.nombres} {chatActivoObj.cliente.apellidos}
                     </strong>
-                    <span style={{ fontSize: '10.5px', color: '#64748b' }}>Consulta previa a compra</span>
+                    <span style={{ fontSize: '10.5px', color: restriccionChatActivo?.bloqueado ? '#dc2626' : '#64748b', fontWeight: restriccionChatActivo?.bloqueado ? '800' : '500' }}>
+                      {restriccionChatActivo?.bloqueado
+                        ? '🚫 Cliente bloqueado'
+                        : restriccionChatActivo?.silenciado
+                          ? '🔕 Notificaciones silenciadas'
+                          : 'Consulta previa a compra'}
+                    </span>
                   </div>
                   <button
                     type="button"
@@ -2959,6 +3183,37 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     style={st.btnCrearPedidoChat}
                   >
                     <Plus size={13} /> Crear producto / pedido
+                  </button>
+                </div>
+
+                {/* BARRA DE ACCIONES DEL CHAT: SILENCIAR, BLOQUEAR Y ELIMINAR */}
+                <div style={st.chatModerationBar}>
+                  <button
+                    type="button"
+                    onClick={(e) => alternarSilenciarCliente(chatActivoObj.cliente, e)}
+                    style={restriccionChatActivo?.silenciado ? st.btnModMutedOn : st.btnModNeutral}
+                  >
+                    {restriccionChatActivo?.silenciado ? <BellOff size={12} /> : <Bell size={12} />}
+                    <span>{restriccionChatActivo?.silenciado ? 'Silenciado' : 'Silenciar'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => alternarBloquearCliente(chatActivoObj.cliente, e)}
+                    style={restriccionChatActivo?.bloqueado ? st.btnModBlockedOn : st.btnModWarn}
+                  >
+                    <Ban size={12} />
+                    <span>{restriccionChatActivo?.bloqueado ? 'Desbloquear' : 'Bloquear cliente'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={eliminandoChatClienteId === chatActivoObj.cliente.id}
+                    onClick={(e) => eliminarChatConCliente(chatActivoObj.cliente, e)}
+                    style={st.btnModDelete}
+                  >
+                    <Trash2 size={12} />
+                    <span>Eliminar chat</span>
                   </button>
                 </div>
 
@@ -2994,22 +3249,35 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   <div ref={finChatPreRef} />
                 </div>
 
-                <form onSubmit={enviarMensajePrecompra} style={st.chatPreForm}>
-                  <label style={st.btnAttachChat} title="Enviar foto del producto">
-                    <Camera size={16} color="#ea580c" />
-                    <input type="file" accept="image/*" onChange={subirFotoChatPrecompra} disabled={subiendoFotoPrecompra} style={{ display: 'none' }} />
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Responde al vecino..."
-                    value={textoPrecompra}
-                    onChange={(e) => setTextoPrecompra(e.target.value)}
-                    style={{ ...st.input, flex: 1, padding: '9px 11px' }}
-                  />
-                  <button type="submit" disabled={enviandoPrecompra || !textoPrecompra.trim()} style={st.btnSendChat}>
-                    <Send size={15} />
-                  </button>
-                </form>
+                {restriccionChatActivo?.bloqueado ? (
+                  <div style={st.blockedFooterNotice}>
+                    <span>🚫 Bloqueaste a este cliente. No puede enviarte mensajes.</span>
+                    <button
+                      type="button"
+                      onClick={(e) => alternarBloquearCliente(chatActivoObj.cliente, e)}
+                      style={st.btnUnblockMini}
+                    >
+                      Desbloquear
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={enviarMensajePrecompra} style={st.chatPreForm}>
+                    <label style={st.btnAttachChat} title="Enviar foto del producto">
+                      <Camera size={16} color="#ea580c" />
+                      <input type="file" accept="image/*" onChange={subirFotoChatPrecompra} disabled={subiendoFotoPrecompra} style={{ display: 'none' }} />
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Responde al vecino..."
+                      value={textoPrecompra}
+                      onChange={(e) => setTextoPrecompra(e.target.value)}
+                      style={{ ...st.input, flex: 1, padding: '9px 11px' }}
+                    />
+                    <button type="submit" disabled={enviandoPrecompra || !textoPrecompra.trim()} style={st.btnSendChat}>
+                      <Send size={15} />
+                    </button>
+                  </form>
+                )}
               </div>
             )}
           </div>
@@ -3772,8 +4040,27 @@ const st = {
   pillCountLight: { backgroundColor: '#ffffff', color: '#ea580c', fontSize: '10px', fontWeight: '900', padding: '1px 6px', borderRadius: '999px' },
   convCard: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '11px 13px', borderRadius: '14px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', cursor: 'pointer' },
   convCardUnread: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '11px 13px', borderRadius: '14px', border: '2px solid #f97316', backgroundColor: '#fff7ed', cursor: 'pointer' },
+  convCardBlocked: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '11px 13px', borderRadius: '14px', border: '1.5px solid #fecaca', backgroundColor: '#fef2f2', cursor: 'pointer', opacity: 0.88 },
+  badgeBlocked: { backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '10px', fontWeight: '800', padding: '2px 7px', borderRadius: '999px', border: '1px solid #fecaca' },
+  badgeMuted: { backgroundColor: '#f1f5f9', color: '#475569', fontSize: '10px', fontWeight: '800', padding: '2px 7px', borderRadius: '999px', border: '1px solid #cbd5e1' },
+  btnMiniChatAction: { width: '28px', height: '28px', borderRadius: '8px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc', color: '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  btnMiniChatMuted: { width: '28px', height: '28px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#e2e8f0', color: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  btnMiniChatBlockedActive: { width: '28px', height: '28px', borderRadius: '8px', border: '1px solid #fca5a5', backgroundColor: '#fee2e2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  btnMiniChatDelete: { width: '28px', height: '28px', borderRadius: '8px', border: '1px solid #fecaca', backgroundColor: '#fff5f5', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  blockedListBox: { marginTop: '6px', padding: '10px 12px', borderRadius: '14px', backgroundColor: '#fef2f2', border: '1px solid #fecaca' },
+  blockedRowItem: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#ffffff', padding: '7px 10px', borderRadius: '10px', border: '1px solid #fee2e2' },
+  btnUnblockMini: { backgroundColor: '#16a34a', color: '#ffffff', border: 'none', padding: '4px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
+
   chatPreContainer: { border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#fffaf5', display: 'flex', flexDirection: 'column' },
   chatPreHeader: { display: 'flex', alignItems: 'center', gap: '8px', padding: '9px 10px', backgroundColor: '#ffffff', borderBottom: '1px solid #fed7aa' },
+  chatModerationBar: { display: 'flex', gap: '6px', padding: '6px 10px', backgroundColor: '#fff7ed', borderBottom: '1px solid #fed7aa', flexWrap: 'wrap' },
+  btnModNeutral: { flex: 1, padding: '5px 8px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnModMutedOn: { flex: 1, padding: '5px 8px', borderRadius: '8px', border: '1px solid #94a3b8', backgroundColor: '#e2e8f0', color: '#0f172a', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnModWarn: { flex: 1, padding: '5px 8px', borderRadius: '8px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnModBlockedOn: { flex: 1, padding: '5px 8px', borderRadius: '8px', border: '1px solid #16a34a', backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnModDelete: { padding: '5px 9px', borderRadius: '8px', border: '1px solid #fecaca', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  blockedFooterNotice: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '10px 12px', backgroundColor: '#fef2f2', borderTop: '1px solid #fecaca', fontSize: '11.5px', fontWeight: '700', color: '#991b1b' },
+
   btnCrearPedidoChat: { backgroundColor: '#16a34a', color: '#ffffff', border: 'none', padding: '6px 9px', borderRadius: '9px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' },
   chatPreMessages: { padding: '10px', maxHeight: '290px', minHeight: '190px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '7px' },
   msgBubbleMine: { alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: '#ea580c', color: '#ffffff', padding: '8px 11px', borderRadius: '14px 14px 3px 14px' },

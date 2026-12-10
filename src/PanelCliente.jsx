@@ -2226,7 +2226,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     </div>
                   )}
                   <div style={{ marginTop: '3px' }}>
-                    🛵 El domicilio (<strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong>) se paga en efectivo al repartidor al recibir.
+                    🛵 El domicilio (<strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong>) se paga en efectivo al repartidor al recibir. (PENDIENTE POR NEGOCIAR!!)
                   </div>
                 </div>
               )}
