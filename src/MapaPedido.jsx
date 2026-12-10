@@ -146,8 +146,9 @@ export default function MapaPedido({
 
     cargarUbicacionRep()
 
+    const nombreCanal = `gps_rep_${repartidorId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     const canal = supabase
-      .channel(`gps_rep_${repartidorId}`)
+      .channel(nombreCanal)
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'perfiles', filter: `id=eq.${repartidorId}` },
@@ -338,7 +339,6 @@ export default function MapaPedido({
         maxZoom: 19
       }).addTo(mapa)
 
-      // Detectar cuando el usuario hace zoom o arrastra manualmente para no resetearle la vista
       mapa.on('zoomstart dragstart', () => {
         usuarioManipuloMapaRef.current = true
       })

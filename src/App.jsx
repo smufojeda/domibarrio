@@ -4,7 +4,7 @@ import {
   Store, Bike, ShoppingBag, MapPin, Camera, Image as ImageIcon, LogIn, UserPlus,
   CheckCircle, Sparkles, Home, X, Save, Package, KeyRound, Mail,
   ArrowLeft, ArrowRight, Volume2, VolumeX, RefreshCw, ShieldCheck, Navigation, ChevronRight,
-  Menu, Lock, Eye, EyeOff, Zap, Clock, Star, Flame
+  Menu, Lock, Eye, EyeOff, Zap, Clock, Star, Flame, Banknote, Smartphone
 } from 'lucide-react'
 import PanelCliente from './PanelCliente'
 import PanelTendero from './PanelTendero'
@@ -197,6 +197,116 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
 }
 
 // ============================================================================
+// SELECTOR DE MÉTODOS DE COBRO DEL REPARTIDOR (EFECTIVO / NEQUI / DAVIPLATA)
+// ============================================================================
+function SelectorMetodosCobroDomi({
+  aceptaEfectivo,
+  setAceptaEfectivo,
+  usaNequi,
+  setUsaNequi,
+  nequiNumero,
+  setNequiNumero,
+  usaDaviplata,
+  setUsaDaviplata,
+  daviplataNumero,
+  setDaviplataNumero,
+  sonidoActivo = true
+}) {
+  return (
+    <div style={styles.cobroDomiBox}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <label style={styles.label}>
+          <Banknote size={16} color="#16a34a" /> ¿Cómo te pueden pagar el domicilio?
+        </label>
+        <span style={{ fontSize: '10.5px', fontWeight: '800', color: '#64748b' }}>Elige 1 o más</span>
+      </div>
+
+      {/* Opción Efectivo */}
+      <button
+        type="button"
+        onClick={() => {
+          reproducirEfectoUI('pop', !sonidoActivo)
+          setAceptaEfectivo((prev) => !prev)
+        }}
+        style={aceptaEfectivo ? styles.metodoChipActiveGreen : styles.metodoChip}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Banknote size={17} color={aceptaEfectivo ? '#15803d' : '#64748b'} />
+          <span>Efectivo contra entrega</span>
+        </div>
+        <span style={aceptaEfectivo ? styles.badgeOn : styles.badgeOff}>
+          {aceptaEfectivo ? 'Activo' : 'Activar'}
+        </span>
+      </button>
+
+      {/* Opción Nequi */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <button
+          type="button"
+          onClick={() => {
+            reproducirEfectoUI('pop', !sonidoActivo)
+            setUsaNequi((prev) => !prev)
+          }}
+          style={usaNequi ? styles.metodoChipActivePurple : styles.metodoChip}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Smartphone size={17} color={usaNequi ? '#7e22ce' : '#64748b'} />
+            <span>Nequi</span>
+          </div>
+          <span style={usaNequi ? styles.badgeOnPurple : styles.badgeOff}>
+            {usaNequi ? 'Activo' : 'Activar'}
+          </span>
+        </button>
+
+        {usaNequi && (
+          <input
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            placeholder="Número Nequi del repartidor (Ej: 3001234567)"
+            value={nequiNumero}
+            onChange={(e) => setNequiNumero(e.target.value.replace(/\D/g, '').slice(0, 10))}
+            style={{ ...styles.input, borderColor: '#d8b4fe', backgroundColor: '#faf5ff' }}
+          />
+        )}
+      </div>
+
+      {/* Opción Daviplata */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <button
+          type="button"
+          onClick={() => {
+            reproducirEfectoUI('pop', !sonidoActivo)
+            setUsaDaviplata((prev) => !prev)
+          }}
+          style={usaDaviplata ? styles.metodoChipActiveRed : styles.metodoChip}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Smartphone size={17} color={usaDaviplata ? '#dc2626' : '#64748b'} />
+            <span>Daviplata</span>
+          </div>
+          <span style={usaDaviplata ? styles.badgeOnRed : styles.badgeOff}>
+            {usaDaviplata ? 'Activo' : 'Activar'}
+          </span>
+        </button>
+
+        {usaDaviplata && (
+          <input
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            placeholder="Número Daviplata del repartidor (Ej: 3101234567)"
+            value={daviplataNumero}
+            onChange={(e) => setDaviplataNumero(e.target.value.replace(/\D/g, '').slice(0, 10))}
+            style={{ ...styles.input, borderColor: '#fecaca', backgroundColor: '#fef2f2' }}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ============================================================================
 // SELECTOR DOBLE DE FOTO: CÁMARA INSTANTÁNEA O GALERÍA + VISTA PREVIA
 // ============================================================================
 function SelectorFotoFachada({ etiqueta, archivo, urlActual = '', onSeleccionar, sonidoActivo = true }) {
@@ -313,7 +423,7 @@ const BANCO_CONSEJOS_AUTH = {
   ],
   paso1_repartidor: [
     '🛵 Como Repartidor recibes alertas sonoras en vivo de pedidos listos para recoger cerca de ti.',
-    '💰 Tú propones la tarifa del envío y cobras directo al entregar, sin comisiones abusivas.',
+    '💳 Registra tu Nequi, Daviplata o Efectivo para que los vecinos te paguen el domicilio fácil.',
     '📍 Tu GPS en tiempo real te da prioridad en las tiendas más cercanas a tu ubicación.'
   ],
   paso1_tendero: [
@@ -788,6 +898,13 @@ export default function App() {
   const [gpsTienda, setGpsTienda] = useState({ lat: null, lon: null })
   const [fotoTiendaFile, setFotoTiendaFile] = useState(null)
 
+  // Métodos de cobro del repartidor (tanto en registro como al activar rol)
+  const [aceptaEfectivoDomi, setAceptaEfectivoDomi] = useState(true)
+  const [usaNequiDomi, setUsaNequiDomi] = useState(false)
+  const [nequiDomiNum, setNequiDomiNum] = useState('')
+  const [usaDaviplataDomi, setUsaDaviplataDomi] = useState(false)
+  const [daviplataDomiNum, setDaviplataDomiNum] = useState('')
+
   const [modalCasa, setModalCasa] = useState(false)
   const [menuNavAbierto, setMenuNavAbierto] = useState(false)
   const [editDirCasa, setEditDirCasa] = useState('')
@@ -811,6 +928,29 @@ export default function App() {
   vistaActivaRef.current = vistaActiva
   modoRef.current = modo
   pasoRegistroRef.current = pasoRegistro
+
+  const validarMetodosCobroDomi = () => {
+    const nequiLimpio = nequiDomiNum.replace(/\D/g, '')
+    const daviLimpio = daviplataDomiNum.replace(/\D/g, '')
+
+    if (!aceptaEfectivoDomi && !usaNequiDomi && !usaDaviplataDomi) {
+      return { ok: false, error: 'Activa al menos 1 método de pago para recibir domicilios (Efectivo, Nequi o Daviplata).' }
+    }
+    if (usaNequiDomi && nequiLimpio.length < 10) {
+      return { ok: false, error: 'Ingresa un número Nequi válido de 10 dígitos.' }
+    }
+    if (usaDaviplataDomi && daviLimpio.length < 10) {
+      return { ok: false, error: 'Ingresa un número Daviplata válido de 10 dígitos.' }
+    }
+    return {
+      ok: true,
+      payload: {
+        acepta_efectivo_domi: Boolean(aceptaEfectivoDomi),
+        nequi_domi: usaNequiDomi ? nequiLimpio : null,
+        daviplata_domi: usaDaviplataDomi ? daviLimpio : null
+      }
+    }
+  }
 
   useEffect(() => {
     const manejarClickGlobal = (e) => {
@@ -1178,13 +1318,27 @@ export default function App() {
     setCargando(true)
     try {
       if (rolAActivar === 'repartidor') {
-        const { error } = await supabase.from('perfiles').update({ es_repartidor: true }).eq('id', perfil.id)
+        const validacion = validarMetodosCobroDomi()
+        if (!validacion.ok) {
+          reproducirEfectoUI('error', !sonidoActivo)
+          setCargando(false)
+          return alert(validacion.error)
+        }
+
+        const { error } = await supabase
+          .from('perfiles')
+          .update({
+            es_repartidor: true,
+            ...validacion.payload
+          })
+          .eq('id', perfil.id)
         if (error) throw error
       }
 
       if (rolAActivar === 'tendero') {
         if (!nuevoNombreTienda.trim()) {
           reproducirEfectoUI('error', !sonidoActivo)
+          setCargando(false)
           return alert('Escribe el nombre de tu tienda')
         }
         let fotoUrl = perfil.foto_fachada_url || ''
@@ -1353,6 +1507,20 @@ export default function App() {
       return setMensaje({ tipo: 'error', texto: 'Las contraseñas no coinciden.' })
     }
 
+    let payloadCobroDomi = {
+      acepta_efectivo_domi: true,
+      nequi_domi: null,
+      daviplata_domi: null
+    }
+    if (rolRegistro === 'repartidor') {
+      const validacion = validarMetodosCobroDomi()
+      if (!validacion.ok) {
+        reproducirEfectoUI('error', !sonidoActivo)
+        return setMensaje({ tipo: 'error', texto: validacion.error })
+      }
+      payloadCobroDomi = validacion.payload
+    }
+
     let latFinal = gps.lat
     let lonFinal = gps.lon
     if (!latFinal || !lonFinal) {
@@ -1458,7 +1626,8 @@ export default function App() {
         gps_actualizado_en: ahoraIso,
         creado_en: ahoraIso,
         ultima_actualizacion_dir: ahoraIso,
-        foto_fachada_url: fotoPublicUrl
+        foto_fachada_url: fotoPublicUrl,
+        ...payloadCobroDomi
       }])
       if (dbError) throw dbError
 
@@ -1769,7 +1938,11 @@ export default function App() {
 
           {vistaActiva === 'repartidor' && (
             perfil.es_repartidor ? (
-              <PanelRepartidor perfil={{ ...perfil, rol: 'repartidor' }} onCerrarSesion={cerrarSesion} />
+              <PanelRepartidor
+                perfil={{ ...perfil, rol: 'repartidor' }}
+                onActualizarPerfil={() => cargarPerfil(perfil.id, false)}
+                onCerrarSesion={cerrarSesion}
+              />
             ) : (
               <div style={styles.container}>
                 <div style={styles.card}>
@@ -1778,11 +1951,31 @@ export default function App() {
                   </button>
                   <div style={styles.iconCircle}><Bike size={30} color="#ff441f" /></div>
                   <h2 style={{ textAlign: 'center', margin: '12px 0 6px', color: '#0f172a', fontWeight: '900' }}>Activar modo Repartidor</h2>
-                  <p style={{ fontSize: '14px', color: '#475569', textAlign: 'center', lineHeight: '1.5' }}>
-                    Usaremos tu cédula ({perfil.cedula}) y datos verificados para que recibas alertas de pedidos en tu barrio.
+                  <p style={{ fontSize: '13.5px', color: '#475569', textAlign: 'center', lineHeight: '1.45', marginBottom: '14px' }}>
+                    Usaremos tu cédula ({perfil.cedula}) y datos verificados. Configura cómo te pagarán los clientes:
                   </p>
-                  <button type="button" onClick={() => activarRolAdicional('repartidor')} disabled={cargando} style={styles.btnRappiPrimary}>
-                    Activar Perfil Repartidor
+
+                  <SelectorMetodosCobroDomi
+                    aceptaEfectivo={aceptaEfectivoDomi}
+                    setAceptaEfectivo={setAceptaEfectivoDomi}
+                    usaNequi={usaNequiDomi}
+                    setUsaNequi={setUsaNequiDomi}
+                    nequiNumero={nequiDomiNum}
+                    setNequiNumero={setNequiDomiNum}
+                    usaDaviplata={usaDaviplataDomi}
+                    setUsaDaviplata={setUsaDaviplataDomi}
+                    daviplataNumero={daviplataDomiNum}
+                    setDaviplataNumero={setDaviplataDomiNum}
+                    sonidoActivo={sonidoActivo}
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => activarRolAdicional('repartidor')}
+                    disabled={cargando}
+                    style={{ ...styles.btnRappiPrimary, marginTop: '14px' }}
+                  >
+                    {cargando ? 'Activando...' : 'Activar Perfil Repartidor'}
                   </button>
                 </div>
               </div>
@@ -1884,7 +2077,6 @@ export default function App() {
 
       {/* HERO BANNER SUPERIOR CORAL-NARANJA VIBRANTE */}
       <div style={styles.heroBanner}>
-        {/* Barra superior de marca y sonido */}
         <div style={styles.heroTopBar}>
           <div style={styles.heroBrandRow}>
             <div style={styles.heroLogoBadge}>
@@ -1905,7 +2097,6 @@ export default function App() {
           </button>
         </div>
 
-        {/* Stickers flotantes tipo App de Delivery */}
         <div style={{ ...styles.floatingFoodChip, top: '58px', left: '16px', animation: 'flotarEmoji 3.8s ease-in-out infinite' }}>
           🥖 Pan fresco
         </div>
@@ -1913,7 +2104,6 @@ export default function App() {
           🛒 Mercado
         </div>
 
-        {/* Titular de alto impacto */}
         <div style={styles.heroCenterCopy}>
           <div style={styles.heroExpressPill}>
             <Zap size={12} color="#ff441f" fill="#ff441f" />
@@ -1925,7 +2115,6 @@ export default function App() {
           </h1>
         </div>
 
-        {/* Pista animada mini en el Hero */}
         <div style={styles.heroTrack}>
           <div style={styles.heroTrackNode}>
             <Store size={14} color="#ff441f" />
@@ -1946,10 +2135,8 @@ export default function App() {
 
       {/* TARJETA INFERIOR ESTILO BOTTOM-SHEET REDONDEADA */}
       <div className="anim-card" style={styles.sheetCard}>
-        {/* Píldora visual de arrastre superior */}
         <div style={styles.sheetHandle} />
 
-        {/* Selector de modo estilo App moderna */}
         <div style={styles.rappiTabGroup}>
           <button
             type="button"
@@ -2033,7 +2220,6 @@ export default function App() {
               <ArrowRight size={18} />
             </button>
 
-            {/* Badges de confianza tipo Rappi */}
             <div style={styles.benefitsStrip}>
               <div style={styles.benefitItem}>
                 <Clock size={13} color="#ff441f" />
@@ -2109,7 +2295,7 @@ export default function App() {
 
             <div style={styles.rolDescBox}>
               {rolRegistro === 'cliente' && '🛒 Pide mercado, pan o lo que necesites en las tiendas de tu barrio con entrega directa.'}
-              {rolRegistro === 'repartidor' && '🛵 Recibe alertas de domicilios cercanos, negocia tu tarifa y gana dinero en tu sector.'}
+              {rolRegistro === 'repartidor' && '🛵 Recibe alertas de domicilios cercanos, configura tu Nequi/Daviplata/Efectivo y gana en tu sector.'}
               {rolRegistro === 'tendero' && '🏪 Publica tus productos gratis y recibe pedidos de vecinos a menos de 2 km.'}
             </div>
 
@@ -2181,6 +2367,22 @@ export default function App() {
               </button>
             </div>
 
+            {rolRegistro === 'repartidor' && (
+              <SelectorMetodosCobroDomi
+                aceptaEfectivo={aceptaEfectivoDomi}
+                setAceptaEfectivo={setAceptaEfectivoDomi}
+                usaNequi={usaNequiDomi}
+                setUsaNequi={setUsaNequiDomi}
+                nequiNumero={nequiDomiNum}
+                setNequiNumero={setNequiDomiNum}
+                usaDaviplata={usaDaviplataDomi}
+                setUsaDaviplata={setUsaDaviplataDomi}
+                daviplataNumero={daviplataDomiNum}
+                setDaviplataNumero={setDaviplataDomiNum}
+                sonidoActivo={sonidoActivo}
+              />
+            )}
+
             <input
               type="text"
               name="direccionTexto"
@@ -2217,7 +2419,6 @@ export default function App() {
 }
 
 const styles = {
-  // ESTRUCTURA HERO + BOTTOM SHEET ESTILO RAPPI
   authShell: {
     minHeight: '100vh',
     background: 'linear-gradient(160deg, #ff441f 0%, #ff6b35 55%, #f97316 100%)',
@@ -2367,7 +2568,6 @@ const styles = {
     boxShadow: '0 4px 10px rgba(0,0,0,0.25)'
   },
 
-  // TARJETA PRINCIPAL TIPO SHEET
   sheetCard: {
     width: '100%',
     maxWidth: '460px',
@@ -2429,7 +2629,6 @@ const styles = {
     boxShadow: '0 3px 10px rgba(15, 23, 42, 0.08)'
   },
 
-  // INPUTS CON ICONO Y BOTÓN PRINCIPAL ESTILO RAPPI
   fieldLabel: {
     display: 'block',
     fontSize: '12px',
@@ -2553,7 +2752,105 @@ const styles = {
     textDecoration: 'underline'
   },
 
-  // SELECTOR DE ROLES PASO 1
+  // MÉTODOS DE COBRO DEL REPARTIDOR
+  cobroDomiBox: {
+    border: '1.5px solid #e2e8f0',
+    backgroundColor: '#f8fafc',
+    borderRadius: '16px',
+    padding: '12px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px'
+  },
+  metodoChip: {
+    width: '100%',
+    padding: '10px 12px',
+    borderRadius: '12px',
+    border: '1.5px solid #e2e8f0',
+    backgroundColor: '#ffffff',
+    color: '#475569',
+    fontSize: '13px',
+    fontWeight: '800',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between'
+  },
+  metodoChipActiveGreen: {
+    width: '100%',
+    padding: '10px 12px',
+    borderRadius: '12px',
+    border: '1.5px solid #16a34a',
+    backgroundColor: '#f0fdf4',
+    color: '#15803d',
+    fontSize: '13px',
+    fontWeight: '900',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between'
+  },
+  metodoChipActivePurple: {
+    width: '100%',
+    padding: '10px 12px',
+    borderRadius: '12px',
+    border: '1.5px solid #9333ea',
+    backgroundColor: '#faf5ff',
+    color: '#7e22ce',
+    fontSize: '13px',
+    fontWeight: '900',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between'
+  },
+  metodoChipActiveRed: {
+    width: '100%',
+    padding: '10px 12px',
+    borderRadius: '12px',
+    border: '1.5px solid #dc2626',
+    backgroundColor: '#fef2f2',
+    color: '#b91c1c',
+    fontSize: '13px',
+    fontWeight: '900',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between'
+  },
+  badgeOn: {
+    backgroundColor: '#16a34a',
+    color: '#ffffff',
+    fontSize: '10.5px',
+    fontWeight: '900',
+    padding: '2px 8px',
+    borderRadius: '999px'
+  },
+  badgeOnPurple: {
+    backgroundColor: '#9333ea',
+    color: '#ffffff',
+    fontSize: '10.5px',
+    fontWeight: '900',
+    padding: '2px 8px',
+    borderRadius: '999px'
+  },
+  badgeOnRed: {
+    backgroundColor: '#dc2626',
+    color: '#ffffff',
+    fontSize: '10.5px',
+    fontWeight: '900',
+    padding: '2px 8px',
+    borderRadius: '999px'
+  },
+  badgeOff: {
+    backgroundColor: '#e2e8f0',
+    color: '#64748b',
+    fontSize: '10.5px',
+    fontWeight: '800',
+    padding: '2px 8px',
+    borderRadius: '999px'
+  },
+
   stepPill: { backgroundColor: '#fff1ee', color: '#ff441f', fontSize: '11px', fontWeight: '900', padding: '3px 10px', borderRadius: '999px' },
   rolGroup: { display: 'flex', gap: '9px', marginBottom: '2px' },
   rolBtn: { flex: 1, padding: '13px 8px', border: '1.5px solid #e2e8f0', borderRadius: '18px', background: '#f8fafc', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', fontWeight: '800', color: '#475569', fontSize: '13px' },
@@ -2570,7 +2867,6 @@ const styles = {
   btnVolverPaso1: { background: '#ffffff', color: '#ff441f', border: '1px solid #ffbdad', padding: '5px 10px', borderRadius: '9px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
   rolElegidoChip: { fontSize: '12px', fontWeight: '800', color: '#c2410c', display: 'inline-flex', alignItems: 'center', gap: '5px' },
 
-  // CINEMÁTICA DE BIENVENIDA
   cinematicaOverlay: { position: 'fixed', inset: 0, zIndex: 2000, background: 'linear-gradient(145deg, #ff441f 0%, #ff6b35 55%, #fbbf24 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' },
   cinematicaCard: { position: 'relative', zIndex: 2, width: '100%', maxWidth: '380px', backgroundColor: '#ffffff', borderRadius: '28px', padding: '26px 22px', textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.3)', border: '2px solid #ffd6cc', animation: 'cinematicaPop 0.45s ease forwards' },
   cinematicaBadge: { display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#fff1ee', color: '#ff441f', fontSize: '11px', fontWeight: '900', padding: '5px 12px', borderRadius: '999px' },
@@ -2583,7 +2879,6 @@ const styles = {
   cinematicaBarraFondo: { width: '100%', height: '7px', backgroundColor: '#ffe4de', borderRadius: '999px', overflow: 'hidden' },
   cinematicaBarraRelleno: { height: '100%', background: 'linear-gradient(90deg, #ff441f, #16a34a)', borderRadius: '999px', animation: 'cinematicaProgreso 2.25s linear forwards' },
 
-  // NAVEGACIÓN SUPERIOR DENTRO DE LA APP
   navWrapper: { backgroundColor: '#111827', borderBottom: '2px solid #ff441f', padding: '8px 10px', position: 'sticky', top: 0, zIndex: 50, boxShadow: '0 6px 20px rgba(17,24,39,0.22)', width: '100%', boxSizing: 'border-box' },
   navContainer: { maxWidth: '480px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', boxSizing: 'border-box' },
   brandMini: { display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 },
@@ -2598,7 +2893,6 @@ const styles = {
   dropdownNav: { position: 'absolute', top: '38px', right: 0, backgroundColor: '#1f2937', border: '1.5px solid #374151', borderRadius: '14px', padding: '6px', minWidth: '175px', boxShadow: '0 14px 32px rgba(0,0,0,0.45)', zIndex: 100, display: 'flex', flexDirection: 'column', gap: '4px' },
   dropdownItem: { width: '100%', background: 'transparent', border: 'none', color: '#f8fafc', padding: '9px 10px', borderRadius: '9px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', textAlign: 'left' },
 
-  // MODALES Y CONTENEDORES INTERNOS
   modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(4px)' },
   modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '420px', padding: '20px', borderRadius: '24px', border: '1.5px solid #ffd6cc', boxShadow: '0 24px 50px rgba(0,0,0,0.28)' },
   btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
