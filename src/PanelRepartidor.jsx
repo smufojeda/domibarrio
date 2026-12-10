@@ -39,6 +39,63 @@ const CONSEJOS_REPARTIDOR_GENERALES = [
   '¡Tócame para ver otro consejo de ruta, tiendas y atención al vecino! 🛵'
 ]
 
+/**
+ * Comprime fotos de evidencia en cliente antes de subirlas para ahorrar datos y tiempo en ruta
+ */
+async function comprimirImagenEvidencia(archivo, maxAncho = 850, calidad = 0.78) {
+  if (!archivo || !archivo.type?.startsWith('image/')) return archivo
+
+  return new Promise((resolve) => {
+    const img = new Image()
+    const urlTemp = URL.createObjectURL(archivo)
+
+    img.onload = () => {
+      URL.revokeObjectURL(urlTemp)
+      let width = img.width
+      let height = img.height
+
+      if (width > maxAncho) {
+        height = Math.round((height * maxAncho) / width)
+        width = maxAncho
+      }
+
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const ctx = canvas.getContext('2d')
+      if (!ctx) {
+        resolve(archivo)
+        return
+      }
+
+      ctx.drawImage(img, 0, 0, width, height)
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve(archivo)
+            return
+          }
+          const nombreBase = (archivo.name || 'evidencia').replace(/\.[^/.]+$/, '')
+          const comprimido = new File([blob], `${nombreBase}.jpg`, {
+            type: 'image/jpeg',
+            lastModified: Date.now()
+          })
+          resolve(comprimido)
+        },
+        'image/jpeg',
+        calidad
+      )
+    }
+
+    img.onerror = () => {
+      URL.revokeObjectURL(urlTemp)
+      resolve(archivo)
+    }
+
+    img.src = urlTemp
+  })
+}
+
 function MascotaRepartidor({ contexto, nombreRepartidor, libresCount }) {
   const [indiceTip, setIndiceTip] = useState(0)
   const [minimizado, setMinimizado] = useState(false)
@@ -383,6 +440,15 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const prevPedidoIdRef = useRef(null)
   const prevLibresCountRef = useRef(0)
 
+  // Limpieza de memoria para preview de foto de evidencia
+  useEffect(() => {
+    return () => {
+      if (previewEvidencia && previewEvidencia.startsWith('blob:')) {
+        URL.revokeObjectURL(previewEvidencia)
+      }
+    }
+  }, [previewEvidencia])
+
   // Refs para botón físico "Atrás" del celular
   const modalesRepRef = useRef({})
   modalesRepRef.current = {
@@ -402,7 +468,12 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   useEffect(() => {
     const manejarAtrasCelular = () => {
       const m = modalesRepRef.current
-      if (m.modalEvidencia) { setModalEvidencia(null); return }
+      if (m.modalEvidencia) {
+        setModalEvidencia(null)
+        setFotoEvidencia(null)
+        setPreviewEvidencia(null)
+        return
+      }
       if (m.modalHistorialChats) { setModalHistorialChats(false); setPedidoChatHistorialSel(null); return }
       if (m.modalCancelarDomi) { setModalCancelarDomi(false); return }
       if (m.modalVerResenas) { setModalVerResenas(null); return }
@@ -424,6 +495,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       window.history.back()
     } else {
       setModalEvidencia(null)
+      setFotoEvidencia(null)
+      setPreviewEvidencia(null)
       setModalHistorialChats(false)
       setPedidoChatHistorialSel(null)
       setModalCancelarDomi(false)
@@ -455,10 +528,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       })
       .subscribe()
 
+    // Intervalo de respaldo optimizado a 15s (Realtime cubre eventos al instante)
     const intervalo = setInterval(() => {
       cargarPedidos()
       cargarTodasResenas()
-    }, 2500)
+    }, 15000)
 
     return () => {
       supabase.removeChannel(canal)
@@ -973,6 +1047,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     if (!file) return
     setFotoEvidencia(file)
     setPreviewEvidencia(URL.createObjectURL(file))
+    e.target.value = ''
   }
 
   const confirmarEstadoConEvidencia = async (e) => {
@@ -987,7 +1062,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     try {
       let imagenUrl = null
       if (fotoEvidencia) {
-        imagenUrl = await subirFotoEvidenciaChat(fotoEvidencia, copiaPedido.id, perfil.id)
+        const fotoOptimizada = await comprimirImagenEvidencia(fotoEvidencia, 850, 0.78)
+        imagenUrl = await subirFotoEvidenciaChat(fotoOptimizada, copiaPedido.id, perfil.id)
       }
 
       if (fotoEvidencia || notaEvidencia.trim()) {

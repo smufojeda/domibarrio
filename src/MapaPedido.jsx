@@ -1,29 +1,54 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from './supabaseClient'
-import { Navigation, Store, Home, Bike } from 'lucide-react'
+import {
+  Navigation, Store, Home, Bike, Crosshair, Maximize2, Minimize2, ExternalLink
+} from 'lucide-react'
 
-function crearIconoPin(emoji, bgColor) {
+const ESTILOS_MAPA_DOMIBARRIO = `
+@keyframes pulsoRadarRepartidor {
+  0% { transform: scale(0.85); opacity: 0.85; }
+  70% { transform: scale(1.75); opacity: 0; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+.domibarrio-marker-suave {
+  transition: transform 0.85s linear;
+}
+`
+
+function crearIconoPin(emoji, bgColor, conPulso = false) {
   return L.divIcon({
-    className: 'domibarrio-pin',
+    className: conPulso ? 'domibarrio-pin domibarrio-marker-suave' : 'domibarrio-pin',
     html: `
-      <div style="
-        width: 34px;
-        height: 34px;
-        border-radius: 50%;
-        background: ${bgColor};
-        border: 2.5px solid #ffffff;
-        box-shadow: 0 4px 12px rgba(15,23,42,0.32);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 16px;
-        line-height: 1;
-      ">${emoji}</div>
+      <div style="position: relative; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
+        ${conPulso ? `
+          <div style="
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background: rgba(22, 163, 74, 0.45);
+            animation: pulsoRadarRepartidor 1.8s ease-out infinite;
+          "></div>
+        ` : ''}
+        <div style="
+          position: relative;
+          width: 34px;
+          height: 34px;
+          border-radius: 50%;
+          background: ${bgColor};
+          border: 2.5px solid #ffffff;
+          box-shadow: 0 4px 12px rgba(15,23,42,0.34);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 16px;
+          line-height: 1;
+        ">${emoji}</div>
+      </div>
     `,
-    iconSize: [34, 34],
-    iconAnchor: [17, 17]
+    iconSize: [36, 36],
+    iconAnchor: [18, 18]
   })
 }
 
@@ -56,11 +81,21 @@ export default function MapaPedido({
 }) {
   const mapContainerRef = useRef(null)
   const mapInstanceRef = useRef(null)
-  const markersLayerRef = useRef(null)
+  const staticLayerRef = useRef(null)
+  const routeLayerRef = useRef(null)
+  const repMarkerRef = useRef(null)
   const ultimaFirmaEncuadreRef = useRef('')
+  const ultimaConsultaOsrmRef = useRef({ firma: '', timestamp: 0 })
   const desmontadoRef = useRef(false)
 
   const [posRepartidor, setPosRepartidor] = useState(null)
+  const [expandido, setExpandido] = useState(false)
+  const [rutaVial, setRutaVial] = useState({
+    coords: [],
+    distanciaKm: null,
+    mins: null,
+    esReal: false
+  })
 
   const latT = Number(tienda?.latitud)
   const lngT = Number(tienda?.longitud)
@@ -76,7 +111,7 @@ export default function MapaPedido({
     (posRepartidor.lat !== 0 || posRepartidor.lng !== 0)
   )
 
-  // Escuchar ubicación en tiempo real del repartidor desde la tabla `perfiles`
+  // 1. Escuchar ubicación en tiempo real del repartidor
   useEffect(() => {
     if (!repartidorId) {
       setPosRepartidor(null)
@@ -121,7 +156,7 @@ export default function MapaPedido({
       )
       .subscribe()
 
-    const polling = setInterval(cargarUbicacionRep, 3000)
+    const polling = setInterval(cargarUbicacionRep, 3500)
 
     return () => {
       activo = false
@@ -130,28 +165,138 @@ export default function MapaPedido({
     }
   }, [repartidorId])
 
-  // Distancia y ETA aproximada del repartidor hacia su siguiente destino
-  const infoRutaRep = useMemo(() => {
-    if (!tieneRep) return null
-    const haciaCliente = estadoPedido === 'en_camino' || !tieneTienda
-    const destinoLat = haciaCliente ? latC : latT
-    const destinoLng = haciaCliente ? lngC : lngT
-    const tieneDestino = haciaCliente ? tieneCliente : tieneTienda
+  // 2. Determinar waypoints activos y destino para navegación externa
+  const tramoActivo = useMemo(() => {
+    const waypoints = []
+    let destinoNav = null
+    let etiquetaDestino = ''
 
-    if (!tieneDestino) return null
-
-    const distKm = calcularDistanciaKm(posRepartidor.lat, posRepartidor.lng, destinoLat, destinoLng)
-    if (distKm === null) return null
-
-    const mins = Math.max(2, Math.round((distKm / 22) * 60))
-    return {
-      etiquetaDestino: haciaCliente ? 'al cliente' : 'a la tienda',
-      distanciaTexto: formatearDistancia(distKm),
-      mins
+    if (tieneRep) {
+      const pRep = [posRepartidor.lat, posRepartidor.lng]
+      if (estadoPedido === 'en_camino') {
+        waypoints.push(pRep)
+        if (tieneCliente) {
+          waypoints.push([latC, lngC])
+          destinoNav = { lat: latC, lng: lngC }
+          etiquetaDestino = 'al cliente'
+        }
+      } else {
+        waypoints.push(pRep)
+        if (tieneTienda) {
+          waypoints.push([latT, lngT])
+          destinoNav = { lat: latT, lng: lngT }
+          etiquetaDestino = 'a la tienda'
+        }
+        if (tieneCliente) {
+          waypoints.push([latC, lngC])
+          if (!destinoNav) {
+            destinoNav = { lat: latC, lng: lngC }
+            etiquetaDestino = 'al cliente'
+          }
+        }
+      }
+    } else {
+      if (tieneTienda) waypoints.push([latT, lngT])
+      if (tieneCliente) {
+        waypoints.push([latC, lngC])
+        destinoNav = { lat: latC, lng: lngC }
+        etiquetaDestino = 'al cliente'
+      } else if (tieneTienda) {
+        destinoNav = { lat: latT, lng: lngT }
+        etiquetaDestino = 'a la tienda'
+      }
     }
+
+    return { waypoints, destinoNav, etiquetaDestino }
   }, [tieneRep, posRepartidor, estadoPedido, tieneTienda, tieneCliente, latT, lngT, latC, lngC])
 
-  // Inicializar mapa Leaflet y actualizar marcadores + ruta
+  // 3. Consultar ruta vial real en OSRM con respaldo automático
+  useEffect(() => {
+    const pts = tramoActivo.waypoints
+    if (pts.length < 2) {
+      setRutaVial({ coords: [], distanciaKm: null, mins: null, esReal: false })
+      return
+    }
+
+    // Calcular respaldo directo inmediato
+    let distDirecta = 0
+    for (let i = 0; i < pts.length - 1; i++) {
+      distDirecta += calcularDistanciaKm(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]) || 0
+    }
+    const minsDirecto = Math.max(2, Math.round((distDirecta / 22) * 60))
+
+    // Evitar saturar OSRM si el repartidor se movió menos de ~15m (4 decimales) y hace menos de 8s
+    const firma = pts.map(([la, lo]) => `${la.toFixed(4)},${lo.toFixed(4)}`).join(';')
+    const ahora = Date.now()
+    if (
+      firma === ultimaConsultaOsrmRef.current.firma &&
+      ahora - ultimaConsultaOsrmRef.current.timestamp < 8000
+    ) {
+      return
+    }
+    ultimaConsultaOsrmRef.current = { firma, timestamp: ahora }
+
+    const controller = new AbortController()
+    const coordsQuery = pts.map(([la, lo]) => `${lo},${la}`).join(';')
+    const url = `https://router.project-osrm.org/route/v1/driving/${coordsQuery}?overview=full&geometries=geojson`
+
+    fetch(url, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('OSRM error'))))
+      .then((json) => {
+        const ruta = json?.routes?.[0]
+        if (ruta?.geometry?.coordinates?.length >= 2) {
+          const leafletCoords = ruta.geometry.coordinates.map(([lon, lat]) => [lat, lon])
+          const km = ruta.distance / 1000
+          const mins = Math.max(2, Math.round(ruta.duration / 60))
+          setRutaVial({
+            coords: leafletCoords,
+            distanciaKm: km,
+            mins,
+            esReal: true
+          })
+        } else {
+          setRutaVial({
+            coords: pts,
+            distanciaKm: distDirecta,
+            mins: minsDirecto,
+            esReal: false
+          })
+        }
+      })
+      .catch((err) => {
+        if (err.name === 'AbortError') return
+        setRutaVial({
+          coords: pts,
+          distanciaKm: distDirecta,
+          mins: minsDirecto,
+          esReal: false
+        })
+      })
+
+    return () => controller.abort()
+  }, [tramoActivo.waypoints])
+
+  // 4. Función para re-centrar todos los puntos visibles
+  const encuadrarMapa = useCallback((animar = true) => {
+    const mapa = mapInstanceRef.current
+    if (!mapa) return
+
+    const puntos = []
+    if (tieneTienda) puntos.push([latT, lngT])
+    if (tieneCliente) puntos.push([latC, lngC])
+    if (tieneRep) puntos.push([posRepartidor.lat, posRepartidor.lng])
+
+    try {
+      if (puntos.length === 1) {
+        mapa.setView(puntos[0], 16, { animate: animar })
+      } else if (puntos.length > 1) {
+        const bounds = L.latLngBounds(puntos)
+        mapa.fitBounds(bounds, { padding: [32, 32], maxZoom: 16, animate: animar })
+      }
+    } catch (e) {}
+  }, [tieneTienda, tieneCliente, tieneRep, latT, lngT, latC, lngC, posRepartidor])
+
+  // 5. Inicializar mapa Leaflet
   useEffect(() => {
     desmontadoRef.current = false
     if (!mapContainerRef.current) return
@@ -173,74 +318,97 @@ export default function MapaPedido({
         maxZoom: 19
       }).addTo(mapa)
 
-      markersLayerRef.current = L.layerGroup().addTo(mapa)
+      routeLayerRef.current = L.layerGroup().addTo(mapa)
+      staticLayerRef.current = L.layerGroup().addTo(mapa)
       mapInstanceRef.current = mapa
     }
+  }, [tieneTienda, tieneCliente, tieneRep, latT, lngT, latC, lngC, posRepartidor])
 
-    const mapa = mapInstanceRef.current
-    const layer = markersLayerRef.current
-    if (!mapa || !layer) return
-
+  // 6. Dibujar pines fijos (Tienda y Casa)
+  useEffect(() => {
+    const layer = staticLayerRef.current
+    if (!layer) return
     layer.clearLayers()
 
-    const puntos = []
-    const rutaCoords = []
-
     if (tieneTienda) {
-      const pTienda = [latT, lngT]
-      puntos.push(pTienda)
-      L.marker(pTienda, { icon: crearIconoPin('🏪', '#ea580c') })
+      L.marker([latT, lngT], { icon: crearIconoPin('🏪', '#ea580c') })
         .bindPopup(`<b>${tienda?.nombre_tienda || 'Tienda'}</b><br/>${tienda?.direccion_texto || ''}`)
         .addTo(layer)
     }
 
-    if (tieneRep) {
-      const pRep = [posRepartidor.lat, posRepartidor.lng]
-      puntos.push(pRep)
-      if (estadoPedido === 'en_camino') {
-        rutaCoords.push(pRep)
-        if (tieneCliente) rutaCoords.push([latC, lngC])
-      } else {
-        if (tieneTienda) rutaCoords.push(pRep, [latT, lngT])
-        if (tieneCliente) rutaCoords.push([latC, lngC])
-      }
-      L.marker(pRep, { icon: crearIconoPin('🛵', '#16a34a') })
-        .bindPopup(`<b>Repartidor: ${posRepartidor.nombre}</b><br/>En ruta en vivo`)
-        .addTo(layer)
-    } else if (tieneTienda && tieneCliente) {
-      rutaCoords.push([latT, lngT], [latC, lngC])
-    }
-
     if (tieneCliente) {
-      const pCliente = [latC, lngC]
-      puntos.push(pCliente)
-      L.marker(pCliente, { icon: crearIconoPin('🏠', '#2563eb') })
+      L.marker([latC, lngC], { icon: crearIconoPin('🏠', '#2563eb') })
         .bindPopup(`<b>Entrega: ${cliente?.nombres || 'Vecino'}</b><br/>${cliente?.direccion_texto || ''}`)
         .addTo(layer)
     }
+  }, [
+    tieneTienda, tieneCliente, latT, lngT, latC, lngC,
+    tienda?.nombre_tienda, tienda?.direccion_texto,
+    cliente?.nombres, cliente?.direccion_texto
+  ])
 
-    if (rutaCoords.length >= 2) {
-      L.polyline(rutaCoords, {
+  // 7. Actualizar marcador del repartidor de forma fluida (sin recrearlo)
+  useEffect(() => {
+    const mapa = mapInstanceRef.current
+    if (!mapa) return
+
+    if (!tieneRep) {
+      if (repMarkerRef.current) {
+        repMarkerRef.current.remove()
+        repMarkerRef.current = null
+      }
+      return
+    }
+
+    const nuevaPos = [posRepartidor.lat, posRepartidor.lng]
+    if (!repMarkerRef.current) {
+      repMarkerRef.current = L.marker(nuevaPos, {
+        icon: crearIconoPin('🛵', '#16a34a', true),
+        zIndexOffset: 500
+      })
+        .bindPopup(`<b>Repartidor: ${posRepartidor.nombre}</b><br/>Transmitiendo GPS en vivo`)
+        .addTo(mapa)
+    } else {
+      repMarkerRef.current.setLatLng(nuevaPos)
+    }
+  }, [tieneRep, posRepartidor])
+
+  // 8. Dibujar polilínea de la ruta vial o respaldo
+  useEffect(() => {
+    const layer = routeLayerRef.current
+    if (!layer) return
+    layer.clearLayers()
+
+    if (rutaVial.coords.length >= 2) {
+      // Borde blanco para resaltar sobre el mapa
+      L.polyline(rutaVial.coords, {
+        color: '#ffffff',
+        weight: 7,
+        opacity: 0.9
+      }).addTo(layer)
+
+      // Línea principal naranja
+      L.polyline(rutaVial.coords, {
         color: '#ea580c',
-        weight: 4,
-        opacity: 0.85,
-        dashArray: '6, 8'
+        weight: 4.5,
+        opacity: 0.92,
+        dashArray: rutaVial.esReal ? null : '6, 8'
       }).addTo(layer)
     }
+  }, [rutaVial])
 
-    const firmaEncuadre = `${tieneTienda ? `${latT.toFixed(4)},${lngT.toFixed(4)}` : 'noT'}|${tieneCliente ? `${latC.toFixed(4)},${lngC.toFixed(4)}` : 'noC'}|${tieneRep ? 'repOn' : 'repOff'}`
+  // 9. Encuadre inicial automático cuando cambian entidades clave
+  useEffect(() => {
+    if (!mapInstanceRef.current) return
+    const firmaEncuadre = `${tieneTienda ? `${latT.toFixed(4)},${lngT.toFixed(4)}` : 'noT'}|${tieneCliente ? `${latC.toFixed(4)},${lngC.toFixed(4)}` : 'noC'}|${tieneRep ? 'repOn' : 'repOff'}|${estadoPedido}`
     if (firmaEncuadre !== ultimaFirmaEncuadreRef.current) {
       ultimaFirmaEncuadreRef.current = firmaEncuadre
-      try {
-        if (puntos.length === 1) {
-          mapa.setView(puntos[0], 16, { animate: false })
-        } else if (puntos.length > 1) {
-          const bounds = L.latLngBounds(puntos)
-          mapa.fitBounds(bounds, { padding: [28, 28], maxZoom: 16, animate: false })
-        }
-      } catch (e) {}
+      encuadrarMapa(false)
     }
+  }, [tieneTienda, tieneCliente, tieneRep, latT, lngT, latC, lngC, estadoPedido, encuadrarMapa])
 
+  // 10. Recalcular tamaño del contenedor al expandir/contraer
+  useEffect(() => {
     const timerResize = setTimeout(() => {
       if (
         desmontadoRef.current ||
@@ -252,39 +420,29 @@ export default function MapaPedido({
       }
       try {
         mapInstanceRef.current.invalidateSize({ pan: false })
+        encuadrarMapa(false)
       } catch (e) {}
     }, 180)
 
-    return () => {
-      clearTimeout(timerResize)
-    }
-  }, [
-    tieneTienda,
-    tieneCliente,
-    tieneRep,
-    latT,
-    lngT,
-    latC,
-    lngC,
-    posRepartidor,
-    estadoPedido,
-    tienda?.nombre_tienda,
-    tienda?.direccion_texto,
-    cliente?.nombres,
-    cliente?.direccion_texto
-  ])
+    return () => clearTimeout(timerResize)
+  }, [expandido, encuadrarMapa])
 
-  // Limpiar instancia al desmontar
+  // 11. Limpieza al desmontar
   useEffect(() => {
     return () => {
       desmontadoRef.current = true
+      if (repMarkerRef.current) {
+        repMarkerRef.current.remove()
+        repMarkerRef.current = null
+      }
       if (mapInstanceRef.current) {
         try {
           mapInstanceRef.current.stop()
           mapInstanceRef.current.remove()
         } catch (e) {}
         mapInstanceRef.current = null
-        markersLayerRef.current = null
+        staticLayerRef.current = null
+        routeLayerRef.current = null
       }
     }
   }, [])
@@ -293,17 +451,25 @@ export default function MapaPedido({
     return null
   }
 
+  const distanciaTexto = formatearDistancia(rutaVial.distanciaKm)
+  const urlGoogleMaps = tramoActivo.destinoNav
+    ? `https://www.google.com/maps/dir/?api=1&destination=${tramoActivo.destinoNav.lat},${tramoActivo.destinoNav.lng}&travelmode=driving`
+    : null
+
   return (
     <div style={st.wrapper}>
+      <style>{ESTILOS_MAPA_DOMIBARRIO}</style>
+
       <div style={st.topBar}>
         <span style={st.title}>
-          <Navigation size={13} color="#ea580c" /> Mapa del Pedido en Vivo
-          {infoRutaRep && (
+          <Navigation size={13} color="#ea580c" /> Ruta en Vivo
+          {distanciaTexto && rutaVial.mins && (
             <span style={st.etaBadge}>
-              {infoRutaRep.distanciaTexto} {infoRutaRep.etiquetaDestino} • ~{infoRutaRep.mins} min
+              {distanciaTexto} {tramoActivo.etiquetaDestino} • ~{rutaVial.mins} min
             </span>
           )}
         </span>
+
         <div style={st.legend}>
           {tieneTienda && (
             <span style={st.legItem}>
@@ -312,7 +478,7 @@ export default function MapaPedido({
           )}
           {repartidorId && (
             <span style={st.legItem}>
-              <Bike size={11} color="#16a34a" /> {tieneRep ? 'GPS Activo' : 'Conectando...'}
+              <Bike size={11} color="#16a34a" /> {tieneRep ? 'GPS Activo' : 'Esperando...'}
             </span>
           )}
           {tieneCliente && (
@@ -323,7 +489,45 @@ export default function MapaPedido({
         </div>
       </div>
 
-      <div ref={mapContainerRef} style={st.mapBox} />
+      <div style={{ position: 'relative' }}>
+        <div
+          ref={mapContainerRef}
+          style={{ ...st.mapBox, height: expandido ? '340px' : '195px' }}
+        />
+
+        {/* Botones flotantes sobre el mapa */}
+        <div style={st.floatingControls}>
+          <button
+            type="button"
+            onClick={() => encuadrarMapa(true)}
+            style={st.floatBtn}
+            title="Centrar todos los puntos"
+          >
+            <Crosshair size={14} color="#0f172a" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setExpandido((prev) => !prev)}
+            style={st.floatBtn}
+            title={expandido ? 'Reducir mapa' : 'Ampliar mapa'}
+          >
+            {expandido ? <Minimize2 size={14} color="#0f172a" /> : <Maximize2 size={14} color="#0f172a" />}
+          </button>
+
+          {urlGoogleMaps && (
+            <a
+              href={urlGoogleMaps}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={st.navExternalBtn}
+              title="Abrir navegación giro a giro en Google Maps"
+            >
+              <ExternalLink size={12} /> Ir con Maps
+            </a>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -379,7 +583,43 @@ const st = {
   },
   mapBox: {
     width: '100%',
-    height: '185px',
+    transition: 'height 0.22s ease',
     zIndex: 1
+  },
+  floatingControls: {
+    position: 'absolute',
+    bottom: '10px',
+    right: '10px',
+    zIndex: 500,
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px'
+  },
+  floatBtn: {
+    width: '32px',
+    height: '32px',
+    borderRadius: '10px',
+    backgroundColor: '#ffffff',
+    border: '1.5px solid #e2e8f0',
+    boxShadow: '0 3px 10px rgba(15,23,42,0.18)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    padding: 0
+  },
+  navExternalBtn: {
+    height: '32px',
+    padding: '0 10px',
+    borderRadius: '10px',
+    background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+    color: '#ffffff',
+    fontSize: '11px',
+    fontWeight: '800',
+    textDecoration: 'none',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    boxShadow: '0 3px 10px rgba(37,99,235,0.35)'
   }
 }

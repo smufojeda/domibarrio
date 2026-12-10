@@ -41,6 +41,63 @@ const CONSEJOS_TENDERO_GENERALES = [
   '¡Miau! Tócame para ver otro consejo de atención al vecino y repartidores 🐱'
 ]
 
+/**
+ * Comprime y redimensiona imágenes en cliente antes de subirlas a Supabase Storage
+ */
+async function comprimirImagen(archivo, maxAncho = 800, calidad = 0.8) {
+  if (!archivo || !archivo.type?.startsWith('image/')) return archivo
+
+  return new Promise((resolve) => {
+    const img = new Image()
+    const urlTemp = URL.createObjectURL(archivo)
+
+    img.onload = () => {
+      URL.revokeObjectURL(urlTemp)
+      let width = img.width
+      let height = img.height
+
+      if (width > maxAncho) {
+        height = Math.round((height * maxAncho) / width)
+        width = maxAncho
+      }
+
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const ctx = canvas.getContext('2d')
+      if (!ctx) {
+        resolve(archivo)
+        return
+      }
+
+      ctx.drawImage(img, 0, 0, width, height)
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve(archivo)
+            return
+          }
+          const nombreBase = (archivo.name || 'imagen').replace(/\.[^/.]+$/, '')
+          const comprimido = new File([blob], `${nombreBase}.jpg`, {
+            type: 'image/jpeg',
+            lastModified: Date.now()
+          })
+          resolve(comprimido)
+        },
+        'image/jpeg',
+        calidad
+      )
+    }
+
+    img.onerror = () => {
+      URL.revokeObjectURL(urlTemp)
+      resolve(archivo)
+    }
+
+    img.src = urlTemp
+  })
+}
+
 function MascotaTendero({ contexto, nombreTienda, pedidosCount, solicitudesCount }) {
   const [indiceTip, setIndiceTip] = useState(0)
   const [minimizado, setMinimizado] = useState(false)
@@ -364,6 +421,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [editDirTienda, setEditDirTienda] = useState('')
   const [editGpsTienda, setEditGpsTienda] = useState({ lat: null, lon: null })
   const [editFotoTiendaFile, setEditFotoTiendaFile] = useState(null)
+  const [previewFachadaEdit, setPreviewFachadaEdit] = useState(null)
   const [nequi, setNequi] = useState('')
   const [daviplata, setDaviplata] = useState('')
   const [guardandoTienda, setGuardandoTienda] = useState(false)
@@ -425,6 +483,25 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const resenasCountRef = useRef(null)
 
   pedidosActivosRef.current = pedidosActivos
+
+  // Limpieza segura de ObjectURLs en memoria
+  useEffect(() => {
+    return () => {
+      if (previewCrear && previewCrear.startsWith('blob:')) URL.revokeObjectURL(previewCrear)
+    }
+  }, [previewCrear])
+
+  useEffect(() => {
+    return () => {
+      if (editPreview && editPreview.startsWith('blob:')) URL.revokeObjectURL(editPreview)
+    }
+  }, [editPreview])
+
+  useEffect(() => {
+    return () => {
+      if (previewFachadaEdit && previewFachadaEdit.startsWith('blob:')) URL.revokeObjectURL(previewFachadaEdit)
+    }
+  }, [previewFachadaEdit])
 
   // Refs para navegación con botón físico "Atrás" del celular
   const pestanaRef = useRef('pedidos')
@@ -558,6 +635,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     setEditDirTienda(tiendaActiva.direccion_texto || '')
     setEditGpsTienda({ lat: tiendaActiva.latitud, lon: tiendaActiva.longitud })
     setEditFotoTiendaFile(null)
+    setPreviewFachadaEdit(null)
     setNequi(tiendaActiva.nequi || '')
     setDaviplata(tiendaActiva.daviplata || '')
 
@@ -605,13 +683,14 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       })
       .subscribe()
 
+    // Intervalo de respaldo optimizado (15s) ya que Realtime cubre cambios instantáneos
     const intervalo = setInterval(() => {
       setAhoraTick(Date.now())
       cargarPedidos(tId)
       cargarRepartidoresOcupados()
       cargarSolicitudes(tId)
       cargarResenas(tId)
-    }, 3000)
+    }, 15000)
 
     return () => {
       supabase.removeChannel(canal)
@@ -1024,9 +1103,9 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   }
 
   const subirFachadaTienda = async (archivo) => {
-    const ext = archivo.name.split('.').pop() || 'jpg'
-    const nombreArchivo = `tienda_${perfil.id}_${Date.now()}.${ext}`
-    const { error: upErr } = await supabase.storage.from('fachadas').upload(nombreArchivo, archivo)
+    const archivoOptimizado = await comprimirImagen(archivo, 900, 0.8)
+    const nombreArchivo = `tienda_${perfil.id}_${Date.now()}.jpg`
+    const { error: upErr } = await supabase.storage.from('fachadas').upload(nombreArchivo, archivoOptimizado)
     if (upErr) throw upErr
     const { data: urlData } = supabase.storage.from('fachadas').getPublicUrl(nombreArchivo)
     return urlData.publicUrl
@@ -1076,6 +1155,12 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     }
   }
 
+  const manejarSeleccionFachadaEditar = (e) => {
+    const file = e.target.files?.[0] || null
+    setEditFotoTiendaFile(file)
+    setPreviewFachadaEdit(file ? URL.createObjectURL(file) : null)
+  }
+
   const guardarDatosTiendaActiva = async (e) => {
     e.preventDefault()
     if (!tiendaActiva || guardandoTienda) return
@@ -1120,6 +1205,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       if (error) throw error
 
       setEditFotoTiendaFile(null)
+      setPreviewFachadaEdit(null)
       await cargarMisTiendas()
       if (onActualizarPerfil) await onActualizarPerfil()
       mostrarToast(
@@ -1273,9 +1359,9 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   }
 
   const subirImagenProducto = async (archivo) => {
-    const ext = (archivo.name && archivo.name.includes('.')) ? archivo.name.split('.').pop() : 'jpg'
-    const nombreArchivo = `${tiendaActiva.id}_${Date.now()}.${ext}`
-    const { error: upErr } = await supabase.storage.from('productos').upload(nombreArchivo, archivo)
+    const archivoOptimizado = await comprimirImagen(archivo, 720, 0.8)
+    const nombreArchivo = `${tiendaActiva.id}_${Date.now()}.jpg`
+    const { error: upErr } = await supabase.storage.from('productos').upload(nombreArchivo, archivoOptimizado)
     if (upErr) throw upErr
     const { data: urlData } = supabase.storage.from('productos').getPublicUrl(nombreArchivo)
     return urlData.publicUrl
@@ -1450,13 +1536,15 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     }, {})
   ).sort((a, b) => b.dineroTotal - a.dineroTotal)
 
+  const escaparCeldaCSV = (valor) => `"${String(valor ?? '').replace(/"/g, '""')}"`
+
   const exportarVentasCSV = () => {
     if (ventasFiltradas.length === 0) return alert('No hay ventas para exportar en este filtro.')
     const filas = [
       ['Fecha y Hora', 'Cliente', 'Direccion', 'Repartidor', 'Metodo Pago', 'Detalle Productos', 'Valor Productos', 'Costo Domicilio', 'Total General']
     ]
     ventasFiltradas.forEach((v) => {
-      const fechaFmt = new Date(v.creado_en).toLocaleString('es-CO').replace(',', '')
+      const fechaFmt = new Date(v.creado_en).toLocaleString('es-CO')
       const clienteFmt = `${v.cliente?.nombres || ''} ${v.cliente?.apellidos || ''}`.trim()
       const repFmt = v.repartidor ? `${v.repartidor.nombres} ${v.repartidor.apellidos}` : 'Sin repartidor'
       const metodoFmt = v.metodo_pago?.startsWith('efectivo_total') ? 'Efectivo' : v.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'
@@ -1466,24 +1554,26 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       filas.push([
         fechaFmt,
         clienteFmt,
-        (v.direccion_entrega || '').replace(/,/g, ' '),
+        v.direccion_entrega || '',
         repFmt,
         metodoFmt,
-        detalleFmt.replace(/,/g, ' '),
+        detalleFmt,
         valProd,
         valDomi,
         valProd + valDomi
       ])
     })
 
-    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + filas.map((e) => e.join(',')).join('\n')
-    const encodedUri = encodeURI(csvContent)
+    const csvTexto = '\uFEFF' + filas.map((fila) => fila.map(escaparCeldaCSV).join(',')).join('\n')
+    const blob = new Blob([csvTexto], { type: 'text/csv;charset=utf-8;' })
+    const urlDescarga = URL.createObjectURL(blob)
     const link = document.createElement('a')
-    link.setAttribute('href', encodedUri)
+    link.href = urlDescarga
     link.setAttribute('download', `ventas_${tiendaActiva.nombre_tienda.replace(/\s+/g, '_')}_${filtroPeriodoVentas}.csv`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
+    URL.revokeObjectURL(urlDescarga)
   }
 
   const categoriasDisponibles = ['Todas', ...new Set(productos.map((p) => p.categoria || 'General'))]
@@ -2918,16 +3008,16 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               <label style={st.uploadLabel}>
                 <Camera size={16} color="#ea580c" />
                 <span>{editFotoTiendaFile ? editFotoTiendaFile.name : 'Cambiar foto de fachada de esta tienda'}</span>
-                <input type="file" accept="image/*" onChange={(e) => setEditFotoTiendaFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
+                <input type="file" accept="image/*" onChange={manejarSeleccionFachadaEditar} style={{ display: 'none' }} />
               </label>
 
-              {(editFotoTiendaFile || tiendaActiva.foto_fachada_url) && (
+              {(previewFachadaEdit || tiendaActiva.foto_fachada_url) && (
                 <div>
                   <span style={{ display: 'block', fontSize: '10px', fontWeight: '700', color: '#64748b', marginBottom: '4px' }}>
                     Vista previa de fachada actual:
                   </span>
                   <img
-                    src={editFotoTiendaFile ? URL.createObjectURL(editFotoTiendaFile) : tiendaActiva.foto_fachada_url}
+                    src={previewFachadaEdit || tiendaActiva.foto_fachada_url}
                     alt="Fachada tienda"
                     style={{ width: '100%', height: '140px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' }}
                   />

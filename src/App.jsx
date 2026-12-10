@@ -4,7 +4,7 @@ import {
   Store, Bike, ShoppingBag, MapPin, Camera, Image as ImageIcon, LogIn, UserPlus,
   CheckCircle, Sparkles, Home, X, Save, Package, KeyRound, Mail,
   ArrowLeft, ArrowRight, Volume2, VolumeX, RefreshCw, ShieldCheck, Navigation, ChevronRight,
-  Menu
+  Menu, Lock
 } from 'lucide-react'
 import PanelCliente from './PanelCliente'
 import PanelTendero from './PanelTendero'
@@ -12,6 +12,51 @@ import PanelRepartidor from './PanelRepartidor'
 
 const STORAGE_VISTA_KEY = 'domibarrio_vista_activa'
 const STORAGE_SONIDO_KEY = 'domibarrio_sonido_activo'
+
+function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
+  if (![lat1, lon1, lat2, lon2].every((v) => typeof v === 'number' && Number.isFinite(v))) {
+    return null
+  }
+  const R = 6371000
+  const dLat = (lat2 - lat1) * Math.PI / 180
+  const dLon = (lon2 - lon1) * Math.PI / 180
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2)
+  return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)))
+}
+
+function verificarBloqueoDireccionApp(fechaUltimoCambio, fechaCreacionCuenta) {
+  if (!fechaUltimoCambio) {
+    return { bloqueado: false, diasRestantes: 0, fechaDisponible: null, enPeriodoGracia: false }
+  }
+
+  const ahora = Date.now()
+  if (fechaCreacionCuenta) {
+    const horasDesdeRegistro = (ahora - new Date(fechaCreacionCuenta).getTime()) / (1000 * 60 * 60)
+    if (horasDesdeRegistro >= 0 && horasDesdeRegistro <= 24) {
+      return { bloqueado: false, diasRestantes: 0, fechaDisponible: null, enPeriodoGracia: true }
+    }
+  }
+
+  const ultimo = new Date(fechaUltimoCambio).getTime()
+  const ms30Dias = 30 * 24 * 60 * 60 * 1000
+  const diferencia = ahora - ultimo
+
+  if (diferencia >= ms30Dias) {
+    return { bloqueado: false, diasRestantes: 0, fechaDisponible: null, enPeriodoGracia: false }
+  }
+
+  const diasRestantes = Math.ceil((ms30Dias - diferencia) / (24 * 60 * 60 * 1000))
+  const fechaDisponible = new Date(ultimo + ms30Dias).toLocaleDateString('es-CO', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  })
+
+  return { bloqueado: true, diasRestantes, fechaDisponible, enPeriodoGracia: false }
+}
 
 // ============================================================================
 // MOTOR DE EFECTOS DE SONIDO SINTETIZADOS PROFESIONAL (Web Audio API)
@@ -39,7 +84,6 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
     const ahora = ctx.currentTime
 
     if (tipo === 'tap') {
-      // Micro-clic táctil sutil tipo app móvil nativa
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
       osc.type = 'sine'
@@ -52,7 +96,6 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
       osc.start(ahora)
       osc.stop(ahora + 0.04)
     } else if (tipo === 'pop') {
-      // Burbuja cristalina al cambiar pestaña o seleccionar tarjeta
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
       osc.type = 'sine'
@@ -65,7 +108,6 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
       osc.start(ahora)
       osc.stop(ahora + 0.095)
     } else if (tipo === 'avanzar') {
-      // Acorde ascendente dinámico al continuar
       [440, 660].forEach((freq, i) => {
         const osc = ctx.createOscillator()
         const gain = ctx.createGain()
@@ -81,7 +123,6 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
         osc.stop(t + 0.13)
       })
     } else if (tipo === 'gps') {
-      // Radar sonar de ubicación fijada
       [740, 1110].forEach((freq, idx) => {
         const osc = ctx.createOscillator()
         const gain = ctx.createGain()
@@ -96,7 +137,6 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
         osc.stop(t + 0.16)
       })
     } else if (tipo === 'camara') {
-      // Obturador suave de cámara
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
       osc.type = 'square'
@@ -109,7 +149,6 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
       osc.start(ahora)
       osc.stop(ahora + 0.055)
     } else if (tipo === 'exito') {
-      // Confirmación positiva
       [587.33, 880].forEach((freq, idx) => {
         const osc = ctx.createOscillator()
         const gain = ctx.createGain()
@@ -124,7 +163,6 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
         osc.stop(t + 0.22)
       })
     } else if (tipo === 'error') {
-      // Alerta suave descendente
       [320, 240].forEach((freq, idx) => {
         const osc = ctx.createOscillator()
         const gain = ctx.createGain()
@@ -139,7 +177,6 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
         osc.stop(t + 0.16)
       })
     } else if (tipo === 'cinematica') {
-      // Fanfarria triunfal de bienvenida
       const notas = [523.25, 659.25, 783.99, 1046.5]
       notas.forEach((freq, idx) => {
         const osc = ctx.createOscillator()
@@ -265,7 +302,7 @@ function SelectorFotoFachada({ etiqueta, archivo, urlActual = '', onSeleccionar,
 const BANCO_CONSEJOS_AUTH = {
   login: [
     '👋 ¡Qué alegría verte de nuevo! Ingresa tu correo y clave para conectarte con tu barrio al instante.',
-    '⚡ Al iniciar sesión actualizamos tu GPS automáticamente para mostrarte las tiendas abiertas cerca de ti.',
+    '⚡ Al iniciar sesión sincronizamos tu GPS en tiempo real sin alterar la dirección oficial de tu casa.',
     '🔄 Recuerda que dentro de la app puedes alternar arriba entre Pedir, Repartir o manejar tu Tienda.'
   ],
   paso1_cliente: [
@@ -284,7 +321,7 @@ const BANCO_CONSEJOS_AUTH = {
     '🤝 Coordina entregas con repartidores aliados de confianza en el chat integrado de cada pedido.'
   ],
   paso2: [
-    '📍 Ya capturamos tu ubicación GPS automáticamente para ubicarte con precisión en el mapa.',
+    '📍 Capturamos tu ubicación GPS exacta para fijar tu casa o tienda oficial en el mapa.',
     '📷 Puedes tomar una foto instantánea de tu fachada o elegir una de tu galería para facilitar las entregas.',
     '🛡️ Tus datos están protegidos y te permiten usar los 3 modos de DomiBarrio con una sola cuenta.'
   ],
@@ -331,7 +368,6 @@ function MascotaAuth({ contexto, sonidoActivo }) {
           transform: animando ? 'scale(1.1) rotate(-5deg)' : 'scale(1) rotate(0deg)'
         }}
       >
-        {/* Ilustración SVG profesional con pelaje texturizado, gradientes y sombreado */}
         <svg width="52" height="52" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <radialGradient id="capiPelajeBase" cx="42%" cy="35%" r="65%">
@@ -355,14 +391,10 @@ function MascotaAuth({ contexto, sonidoActivo }) {
             </linearGradient>
           </defs>
 
-          {/* Sombra suave bajo el personaje */}
           <ellipse cx="40" cy="73" rx="22" ry="4.5" fill="rgba(124, 45, 18, 0.22)" />
-
-          {/* Pañoleta / Cuello de repartidor con pliegues */}
           <path d="M22 61L40 71L58 61L52 55H28L22 61Z" fill="#ea580c" stroke="#5c2109" strokeWidth="2.2" strokeLinejoin="round" />
           <path d="M33 60L40 67L47 60" stroke="#fed7aa" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
 
-          {/* Orejas peludas con interior sombreado */}
           <g>
             <ellipse cx="19" cy="28" rx="6" ry="8" transform="rotate(-24 19 28)" fill="#8c4a19" stroke="#451a03" strokeWidth="2.2" />
             <ellipse cx="19.5" cy="28.5" rx="3" ry="4.5" transform="rotate(-24 19.5 28.5)" fill="#592b0c" />
@@ -370,26 +402,20 @@ function MascotaAuth({ contexto, sonidoActivo }) {
             <ellipse cx="60.5" cy="28.5" rx="3" ry="4.5" transform="rotate(24 60.5 28.5)" fill="#592b0c" />
           </g>
 
-          {/* Cabeza principal con contorno orgánico */}
           <rect x="15" y="21" width="50" height="42" rx="21" fill="url(#capiPelajeBase)" stroke="#451a03" strokeWidth="2.4" />
 
-          {/* Textura de pelaje definido (mechones en mejillas, frente y sien) */}
           <path d="M18 39L14.5 41L18.5 43.5L15 46L19.5 47.5" stroke="#5c2c0c" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           <path d="M62 39L65.5 41L61.5 43.5L65 46L60.5 47.5" stroke="#5c2c0c" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           <path d="M27 31C28.5 30 30.5 30 32 31" stroke="#6b3410" strokeWidth="1.6" strokeLinecap="round" />
           <path d="M48 31C49.5 30 51.5 30 53 31" stroke="#6b3410" strokeWidth="1.6" strokeLinecap="round" />
           <path d="M22 52L24.5 54M58 52L55.5 54M30 58L31.5 60M50 58L48.5 60" stroke="#6b3410" strokeWidth="1.5" strokeLinecap="round" />
 
-          {/* Gorra profesional DomiBarrio */}
           <path d="M18 25C18 14.5 27.5 10 40 10C52.5 10 62 14.5 62 25H18Z" fill="url(#capiGorraGrad)" stroke="#5c2109" strokeWidth="2.3" />
           <path d="M31 11.5C30 16 29.5 20 29.5 25M49 11.5C50 16 50.5 20 50.5 25" stroke="#9a3412" strokeWidth="1.4" />
-          {/* Emblema circular en la gorra */}
           <circle cx="40" cy="17.5" r="4.3" fill="#ffffff" stroke="#7c2d12" strokeWidth="1.4" />
           <circle cx="40" cy="17.5" r="2" fill="#f97316" />
-          {/* Visera curva con brillo */}
           <path d="M15 24.5H65L60.5 29.2H19.5L15 24.5Z" fill="url(#capiViseraGrad)" stroke="#5c2109" strokeWidth="1.9" strokeLinejoin="round" />
 
-          {/* Ojos expresivos con doble brillo */}
           <ellipse cx="28.5" cy="37.5" rx="3.3" ry="3.7" fill="#0f172a" />
           <ellipse cx="51.5" cy="37.5" rx="3.3" ry="3.7" fill="#0f172a" />
           <circle cx="29.6" cy="36.2" r="1.2" fill="#ffffff" />
@@ -397,16 +423,12 @@ function MascotaAuth({ contexto, sonidoActivo }) {
           <circle cx="52.6" cy="36.2" r="1.2" fill="#ffffff" />
           <circle cx="50.7" cy="38.6" r="0.6" fill="#ffffff" opacity="0.8" />
 
-          {/* Rubor cálido en mejillas */}
           <ellipse cx="22.5" cy="43" rx="3.4" ry="1.8" fill="#fb7185" opacity="0.5" />
           <ellipse cx="57.5" cy="43" rx="3.4" ry="1.8" fill="#fb7185" opacity="0.5" />
 
-          {/* Hocico voluminoso con textura */}
           <ellipse cx="40" cy="48" rx="12.5" ry="8.8" fill="url(#capiHocicoGrad)" stroke="#451a03" strokeWidth="2" />
-          {/* Fosas nasales */}
           <ellipse cx="35.3" cy="44.8" rx="1.8" ry="1.3" transform="rotate(-15 35.3 44.8)" fill="#3b1604" />
           <ellipse cx="44.7" cy="44.8" rx="1.8" ry="1.3" transform="rotate(15 44.7 44.8)" fill="#3b1604" />
-          {/* Línea central y sonrisa amable */}
           <path d="M40 47.5V51.2" stroke="#451a03" strokeWidth="1.8" strokeLinecap="round" />
           <path d="M34.5 51.5C36.5 53.8 43.5 53.8 45.5 51.5" stroke="#451a03" strokeWidth="2" strokeLinecap="round" />
         </svg>
@@ -663,9 +685,6 @@ function FondoAnimadoBarrio({ intenso = false }) {
   )
 }
 
-// ============================================================================
-// PANTALLA CINEMÁTICA DE BIENVENIDA AL COMPLETAR REGISTRO O LOGIN
-// ============================================================================
 function CinematicaBienvenida({ info }) {
   const rolTexto =
     info.rol === 'tendero' ? 'Tu Tienda Lista en el Barrio' :
@@ -732,7 +751,6 @@ export default function App() {
     return 'cliente'
   })
 
-  // Estado persistente de sonido global
   const [sonidoActivo, setSonidoActivo] = useState(() => {
     try {
       const guardado = localStorage.getItem(STORAGE_SONIDO_KEY)
@@ -786,7 +804,6 @@ export default function App() {
   modoRef.current = modo
   pasoRegistroRef.current = pasoRegistro
 
-  // Feedback táctil sonoro automático en cada clic de botón en toda la aplicación
   useEffect(() => {
     const manejarClickGlobal = (e) => {
       if (!sonidoActivo) return
@@ -817,6 +834,7 @@ export default function App() {
     } catch (e) {}
   }
 
+  // SOLO actualiza lat_actual / lng_actual (GPS en vivo), NUNCA sobrescribe la casa oficial (latitud / longitud)
   const sincronizarGpsAlEntrar = useCallback((userId) => {
     if (!userId || typeof navigator === 'undefined' || !navigator.geolocation) return
     navigator.geolocation.getCurrentPosition(
@@ -830,12 +848,17 @@ export default function App() {
           lon,
           estado: `Ubicación capturada (${lat.toFixed(4)}, ${lon.toFixed(4)})`
         }))
+        const ahoraIso = new Date().toISOString()
         const { error } = await supabase
           .from('perfiles')
-          .update({ latitud: lat, longitud: lon })
+          .update({
+            lat_actual: lat,
+            lng_actual: lon,
+            gps_actualizado_en: ahoraIso
+          })
           .eq('id', userId)
         if (!error) {
-          setPerfil((prev) => (prev ? { ...prev, latitud: lat, longitud: lon } : prev))
+          setPerfil((prev) => (prev ? { ...prev, lat_actual: lat, lng_actual: lon, gps_actualizado_en: ahoraIso } : prev))
         }
       },
       () => {},
@@ -1162,6 +1185,8 @@ export default function App() {
           fotoUrl = await subirFachada(perfil.id, fotoTiendaFile)
         }
 
+        const ahoraIso = new Date().toISOString()
+
         const { error: tiendaErr } = await supabase.from('tiendas').insert([{
           propietario_id: perfil.id,
           nombre_tienda: nuevoNombreTienda.trim(),
@@ -1170,7 +1195,8 @@ export default function App() {
           longitud: gpsTienda.lon || perfil.longitud,
           foto_fachada_url: fotoUrl,
           tienda_abierta: true,
-          creada_en: new Date().toISOString()
+          creada_en: ahoraIso,
+          ultima_actualizacion_dir: ahoraIso
         }])
         if (tiendaErr) throw tiendaErr
 
@@ -1178,7 +1204,7 @@ export default function App() {
           es_tendero: true,
           tienda_abierta: true,
           nombre_tienda: nuevoNombreTienda.trim(),
-          tienda_creada_en: new Date().toISOString()
+          tienda_creada_en: ahoraIso
         }).eq('id', perfil.id)
         if (perfErr) throw perfErr
       }
@@ -1194,7 +1220,19 @@ export default function App() {
     }
   }
 
+  const bloqueoCasa = perfil
+    ? verificarBloqueoDireccionApp(perfil.ultima_actualizacion_dir, perfil.creado_en)
+    : { bloqueado: false, diasRestantes: 0, fechaDisponible: null, enPeriodoGracia: false }
+
   const abrirModalCasa = () => {
+    if (!perfil) return
+    if (bloqueoCasa.bloqueado) {
+      reproducirEfectoUI('error', !sonidoActivo)
+      return alert(
+        `Por seguridad, solo puedes cambiar la dirección de tu casa 1 vez cada 30 días. Podrás modificarla nuevamente el ${bloqueoCasa.fechaDisponible} (faltan ${bloqueoCasa.diasRestantes} días).`
+      )
+    }
+
     reproducirEfectoUI('pop', !sonidoActivo)
     try {
       window.history.pushState({ modalApp: 'casa', vistaApp: vistaActiva }, '')
@@ -1232,18 +1270,55 @@ export default function App() {
 
   const guardarDatosCasa = async (e) => {
     e.preventDefault()
+    if (bloqueoCasa.bloqueado) {
+      return alert(`Tu dirección está bloqueada hasta el ${bloqueoCasa.fechaDisponible}.`)
+    }
+    if (!editGpsCasa.lat || !editGpsCasa.lon) {
+      return alert('Primero captura tu GPS actual en la puerta de tu casa.')
+    }
+
     setGuardandoCasa(true)
     try {
+      // Verificar que el usuario esté físicamente en el lugar que está fijando (<= 200 m)
+      if (navigator.geolocation) {
+        const posActual = await new Promise((resolve) => {
+          navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), {
+            enableHighAccuracy: true,
+            timeout: 7000
+          })
+        })
+        if (posActual?.coords) {
+          const distMetros = calcularDistanciaMetros(
+            posActual.coords.latitude,
+            posActual.coords.longitude,
+            editGpsCasa.lat,
+            editGpsCasa.lon
+          )
+          if (distMetros !== null && distMetros > 200) {
+            setGuardandoCasa(false)
+            reproducirEfectoUI('error', !sonidoActivo)
+            return alert(
+              `Por seguridad debes estar físicamente en tu casa para fijarla como dirección oficial (estás a ${Math.round(distMetros)} m del punto seleccionado).`
+            )
+          }
+        }
+      }
+
       let nuevaFotoUrl = perfil.foto_fachada_url || ''
       if (editFotoCasa) {
         nuevaFotoUrl = await subirFachada(perfil.id, editFotoCasa)
       }
 
+      const ahoraIso = new Date().toISOString()
+
       const { error } = await supabase.from('perfiles').update({
         direccion_texto: editDirCasa.trim(),
         latitud: editGpsCasa.lat,
         longitud: editGpsCasa.lon,
-        foto_fachada_url: nuevaFotoUrl
+        lat_actual: editGpsCasa.lat,
+        lng_actual: editGpsCasa.lon,
+        foto_fachada_url: nuevaFotoUrl,
+        ultima_actualizacion_dir: ahoraIso
       }).eq('id', perfil.id)
 
       if (error) throw error
@@ -1372,6 +1447,11 @@ export default function App() {
         direccion_texto: form.direccionTexto.trim(),
         latitud: latFinal,
         longitud: lonFinal,
+        lat_actual: latFinal,
+        lng_actual: lonFinal,
+        gps_actualizado_en: ahoraIso,
+        creado_en: ahoraIso,
+        ultima_actualizacion_dir: ahoraIso,
         foto_fachada_url: fotoPublicUrl
       }])
       if (dbError) throw dbError
@@ -1385,7 +1465,8 @@ export default function App() {
           longitud: lonFinal,
           foto_fachada_url: fotoPublicUrl,
           tienda_abierta: true,
-          creada_en: ahoraIso
+          creada_en: ahoraIso,
+          ultima_actualizacion_dir: ahoraIso
         }])
       }
 
@@ -1486,7 +1567,6 @@ export default function App() {
     )
   }
 
-  // Pantalla de transición mientras carga el perfil
   if (session && cargandoPerfil && !perfil) {
     return (
       <div style={styles.authBg}>
@@ -1561,7 +1641,6 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Botón de 3 líneas */}
               <button
                 type="button"
                 onClick={() => {
@@ -1574,7 +1653,6 @@ export default function App() {
                 {menuNavAbierto ? <X size={16} color="#fb923c" /> : <Menu size={16} color="#ffffff" />}
               </button>
 
-              {/* Menú desplegable */}
               {menuNavAbierto && (
                 <>
                   <div
@@ -1590,8 +1668,17 @@ export default function App() {
                       }}
                       style={styles.dropdownItem}
                     >
-                      <Home size={15} color="#fbbf24" />
-                      <span>Mi Casa</span>
+                      {bloqueoCasa.bloqueado ? (
+                        <>
+                          <Lock size={15} color="#9ca3af" />
+                          <span style={{ color: '#9ca3af' }}>Mi Casa ({bloqueoCasa.diasRestantes}d)</span>
+                        </>
+                      ) : (
+                        <>
+                          <Home size={15} color="#fbbf24" />
+                          <span>Mi Casa</span>
+                        </>
+                      )}
                     </button>
 
                     <div style={{ height: '1px', backgroundColor: '#374151', margin: '2px 0' }} />
@@ -1626,6 +1713,12 @@ export default function App() {
                   <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '900', color: '#0f172a' }}>Dirección y fachada de mi casa</h3>
                 </div>
                 <button type="button" onClick={cerrarModalCasaConHistorial} style={styles.btnCloseModal}><X size={16} /></button>
+              </div>
+
+              <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', padding: '8px 10px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', marginBottom: '10px' }}>
+                {bloqueoCasa.enPeriodoGracia
+                  ? '⏳ Estás en tu período de gracia de 24h tras el registro. Después de guardar, la dirección quedará fija por 30 días.'
+                  : '🔒 Por seguridad, solo puedes cambiar la dirección de tu casa 1 vez cada 30 días y debes estar físicamente en ella.'}
               </div>
 
               <label style={styles.label}>Dirección de entrega (casa / barrio):</label>
@@ -1785,7 +1878,6 @@ export default function App() {
           {sonidoActivo ? <Volume2 size={15} color="#ea580c" /> : <VolumeX size={15} color="#94a3b8" />}
         </button>
 
-        {/* CABECERA ESTILO APP DE DOMICILIOS */}
         <div style={{ textAlign: 'center', marginBottom: '16px' }}>
           <span className="float-pill" style={styles.heroPill}>
             🛵 Entregas ultrarrápidas • Radio 2 km

@@ -3,7 +3,7 @@ import { supabase } from './supabaseClient'
 import {
   ShoppingBag, Plus, Minus, CheckCircle, Clock, Sparkles, Star,
   ChevronRight, ShieldCheck, Search, LayoutGrid, List,
-  Package, MessageSquareText, X, Edit3, XCircle, Zap, DollarSign, Heart, Lock, ArrowLeft, History, Camera
+  Package, MessageSquareText, X, Edit3, XCircle, Zap, DollarSign, Heart, Lock, ArrowLeft, History, Camera, MapPin
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
@@ -32,9 +32,10 @@ function MascotaVecina({ estadoContexto, nombreUsuario }) {
 
   const mensajesContextuales = {
     explorando: `¡Hola ${nombreUsuario || 'vecino'}! 🐾 Explora las tiendas de tu barrio a menos de 2 km y apoya el comercio local.`,
+    visitando_barrio: '📍 Estás visitando otro barrio: puedes mirar las tiendas de esta zona, pero solo puedes pedir desde tu casa registrada.',
     catalogo: '¡Miau! 🛒 Guarda tus productos favoritos con el ❤️ para pedir más rápido la próxima vez.',
     negociando: '🤝 Un trato justo y amable con el repartidor hace que tu pedido llegue volando.',
-    en_camino: '🛵 ¡Tu domicilio va en camino! Ten listo el pago o recibe con una sonrisa.',
+    en_camino: '🛵 ¡Tu domicilio va en camino! Quédate en tu casa registrada para recibir rápido.',
     calificando: '⭐ ¡Miau gracias! Tu calificación sincera ayuda a mejorar todo el barrio.'
   }
 
@@ -92,45 +93,27 @@ function MascotaVecina({ estadoContexto, nombreUsuario }) {
           </defs>
 
           <ellipse cx="40" cy="73" rx="22" ry="4.5" fill="rgba(154, 52, 18, 0.2)" />
-
-          {/* Pañoleta naranja */}
           <path d="M23 61L40 70L57 61L51 55H29L23 61Z" fill="#18181b" stroke="#ea580c" strokeWidth="2" strokeLinejoin="round" />
           <circle cx="40" cy="63" r="2.5" fill="#fbbf24" />
-
-          {/* Orejas definidas */}
           <path d="M18 33L13 11L33 21Z" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.4" strokeLinejoin="round" />
           <path d="M20 29L16.5 15.5L29 22Z" fill="url(#michiOrejaInt)" />
           <path d="M62 33L67 11L47 21Z" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.4" strokeLinejoin="round" />
           <path d="M60 29L63.5 15.5L51 22Z" fill="url(#michiOrejaInt)" />
-
-          {/* Cabeza con pelaje definido */}
           <ellipse cx="40" cy="43" rx="26" ry="22" fill="url(#michiPelajeGrad)" stroke="#7c2d12" strokeWidth="2.4" />
-
-          {/* Mechones laterales de pelaje */}
           <path d="M15 41L10.5 43L15 46L11 49L16.5 51" stroke="#7c2d12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           <path d="M65 41L69.5 43L65 46L69 49L63.5 51" stroke="#7c2d12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-
-          {/* Rayas atigradas en frente */}
           <path d="M40 22V29M34 23.5L35.5 29M46 23.5L44.5 29" stroke="#7c2d12" strokeWidth="2.2" strokeLinecap="round" />
-
-          {/* Ojos expresivos con doble brillo */}
           <ellipse cx="29.5" cy="40" rx="3.8" ry="4.2" fill="#0f172a" />
           <ellipse cx="50.5" cy="40" rx="3.8" ry="4.2" fill="#0f172a" />
           <circle cx="30.8" cy="38.5" r="1.4" fill="#ffffff" />
           <circle cx="28.6" cy="41.2" r="0.7" fill="#ffffff" />
           <circle cx="51.8" cy="38.5" r="1.4" fill="#ffffff" />
           <circle cx="49.6" cy="41.2" r="0.7" fill="#ffffff" />
-
-          {/* Mejillas sonrojadas */}
           <ellipse cx="22" cy="46" rx="3.6" ry="2" fill="#fb7185" opacity="0.75" />
           <ellipse cx="58" cy="46" rx="3.6" ry="2" fill="#fb7185" opacity="0.75" />
-
-          {/* Hocico crema */}
           <ellipse cx="40" cy="50.5" rx="11" ry="7.5" fill="url(#michiHocicoGrad)" />
           <path d="M37.5 46.5H42.5L40 49.5Z" fill="#e11d48" />
           <path d="M34 51.5C36 54 38.8 54 40 51C41.2 54 44 54 46 51.5" stroke="#7c2d12" strokeWidth="2.1" strokeLinecap="round" />
-
-          {/* Bigotes */}
           <path d="M13 44H22M12 48.5H21.5M58 44H67M58.5 48.5H68" stroke="#7c2d12" strokeWidth="1.7" strokeLinecap="round" />
         </svg>
         <span style={stMascota.nombreTag}>Michi</span>
@@ -279,6 +262,9 @@ const stMascota = {
 }
 
 function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
+  if (![lat1, lon1, lat2, lon2].every((v) => typeof v === 'number' && Number.isFinite(v))) {
+    return Infinity
+  }
   const R = 6371
   const dLat = (lat2 - lat1) * Math.PI / 180
   const dLon = (lon2 - lon1) * Math.PI / 180
@@ -295,18 +281,26 @@ function esTiendaNueva24h(fechaCreacion) {
   return horas >= 0 && horas <= 24
 }
 
-function verificarBloqueoDireccion(fechaUltimoCambio) {
+// Período de gracia de 24h desde creado_en para corregir error inicial; luego candado de 30 días
+function verificarBloqueoDireccion(fechaUltimoCambio, fechaCreacionCuenta) {
   if (!fechaUltimoCambio) {
-    return { bloqueado: false, diasRestantes: 0, fechaDisponible: null }
+    return { bloqueado: false, diasRestantes: 0, fechaDisponible: null, enPeriodoGracia: false }
+  }
+
+  const ahora = Date.now()
+  if (fechaCreacionCuenta) {
+    const horasDesdeRegistro = (ahora - new Date(fechaCreacionCuenta).getTime()) / (1000 * 60 * 60)
+    if (horasDesdeRegistro >= 0 && horasDesdeRegistro <= 24) {
+      return { bloqueado: false, diasRestantes: 0, fechaDisponible: null, enPeriodoGracia: true }
+    }
   }
 
   const ultimo = new Date(fechaUltimoCambio).getTime()
-  const ahora = Date.now()
   const ms30Dias = 30 * 24 * 60 * 60 * 1000
   const diferencia = ahora - ultimo
 
   if (diferencia >= ms30Dias) {
-    return { bloqueado: false, diasRestantes: 0, fechaDisponible: null }
+    return { bloqueado: false, diasRestantes: 0, fechaDisponible: null, enPeriodoGracia: false }
   }
 
   const diasRestantes = Math.ceil((ms30Dias - diferencia) / (24 * 60 * 60 * 1000))
@@ -316,23 +310,35 @@ function verificarBloqueoDireccion(fechaUltimoCambio) {
     year: 'numeric'
   })
 
-  return { bloqueado: true, diasRestantes, fechaDisponible }
+  return { bloqueado: true, diasRestantes, fechaDisponible, enPeriodoGracia: false }
 }
 
 export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion }) {
-  // GPS continuo silencioso en segundo plano
+  // GPS continuo silencioso en segundo plano (actualiza lat_actual / lng_actual)
   const { estadoGps, coords: coordsGps, precision, errorDetalle, reintentarGps } = useGpsObligatorio({
     perfilId: perfil.id,
     activo: true
   })
 
-  const latEfectiva = coordsGps?.lat ?? perfil.latitud
-  const lngEfectiva = coordsGps?.lon ?? perfil.longitud
+  // Casa oficial registrada (no cambia al caminar)
+  const latCasa = Number(perfil.latitud)
+  const lngCasa = Number(perfil.longitud)
+  const tieneCasaRegistrada = Number.isFinite(latCasa) && Number.isFinite(lngCasa) && (latCasa !== 0 || lngCasa !== 0)
 
-  // Referencia estable para no reiniciar efectos ni sacar al usuario de una tienda al moverse unos metros
-  const ubicacionActualRef = useRef({ lat: latEfectiva, lng: lngEfectiva })
-  ubicacionActualRef.current = { lat: latEfectiva, lng: lngEfectiva }
-  const ultimaCargaTiendasGpsRef = useRef({ lat: latEfectiva, lng: lngEfectiva })
+  // GPS en tiempo real del celular
+  const latGpsVivo = coordsGps?.lat ?? Number(perfil.lat_actual ?? latCasa)
+  const lngGpsVivo = coordsGps?.lon ?? Number(perfil.lng_actual ?? lngCasa)
+
+  // Distancia entre donde está parado el cliente hoy y su Casa Registrada
+  const distanciaDeCasaKm = tieneCasaRegistrada
+    ? calcularDistanciaKm(latCasa, lngCasa, latGpsVivo, lngGpsVivo)
+    : 0
+  const estaEnOtroBarrio = tieneCasaRegistrada && distanciaDeCasaKm > 0.35 // > 350m lejos de su casa
+  const estaFueraDeCasaParaPedir = tieneCasaRegistrada && distanciaDeCasaKm > 0.12 // > 120m lejos de su casa
+
+  const ubicacionExploracionRef = useRef({ lat: latGpsVivo, lng: lngGpsVivo })
+  ubicacionExploracionRef.current = { lat: latGpsVivo, lng: lngGpsVivo }
+  const ultimaCargaTiendasGpsRef = useRef({ lat: latGpsVivo, lng: lngGpsVivo })
 
   const [tiendas, setTiendas] = useState([])
   const [ratingsTiendas, setRatingsTiendas] = useState({})
@@ -475,7 +481,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }
 
-  // Solo recalcula tiendas si el usuario cambió manualmente la dirección de su casa desde "Mi Casa"
+  // Recalcular tiendas si el usuario actualizó su casa oficial
   useEffect(() => {
     const nuevaUbicacionPerfil = `${perfil.latitud}_${perfil.longitud}`
     if (prevUbicacionPerfilRef.current !== nuevaUbicacionPerfil) {
@@ -485,7 +491,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }, [perfil.latitud, perfil.longitud])
 
-  // Si el GPS real se mueve más de 150 metros, actualiza la lista de tiendas en segundo plano SIN cerrar la tienda abierta
+  // Si el usuario viaja a otro barrio (> 200 m), mostrar tiendas de la zona que visita
   useEffect(() => {
     if (!coordsGps?.lat || !coordsGps?.lon) return
     const distDesplazamiento = calcularDistanciaKm(
@@ -494,25 +500,25 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       coordsGps.lat,
       coordsGps.lon
     )
-    if (distDesplazamiento >= 0.15) {
+    if (distDesplazamiento >= 0.2) {
       ultimaCargaTiendasGpsRef.current = { lat: coordsGps.lat, lng: coordsGps.lon }
       cargarTiendasCercanas(coordsGps.lat, coordsGps.lon)
     }
   }, [coordsGps?.lat, coordsGps?.lon])
 
-  // Suscripción principal estable (solo depende de perfil.id, nunca saca al usuario de la tienda)
+  // Suscripción principal estable
   useEffect(() => {
     cargarFavoritos()
-    cargarTiendasCercanas(ubicacionActualRef.current.lat, ubicacionActualRef.current.lng)
+    cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
     cargarPedidoActivo()
 
     const canal = supabase
       .channel(`cliente_realtime_${perfil.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tiendas' }, () => {
-        cargarTiendasCercanas(ubicacionActualRef.current.lat, ubicacionActualRef.current.lng)
+        cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'resenas' }, () => {
-        cargarTiendasCercanas(ubicacionActualRef.current.lat, ubicacionActualRef.current.lng)
+        cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'productos' }, () => {
         if (tiendaSelRef.current?.id) {
@@ -544,7 +550,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }, [perfil.id])
 
-  // Notificaciones instantáneas cuando el repartidor propone precio o acepta
   useEffect(() => {
     if (!pedidoActivo) {
       prevFirmaPedidoRef.current = null
@@ -588,12 +593,18 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     setCargandoHistorial(false)
   }
 
-  const bloqueoDir = verificarBloqueoDireccion(perfil.ultima_actualizacion_dir)
+  const bloqueoDir = verificarBloqueoDireccion(
+    perfil.ultima_actualizacion_dir,
+    perfil.creado_en
+  )
 
   const manejarClickCambiarDireccion = () => {
+    if (pedidoActivo) {
+      return alert('No puedes cambiar la dirección de tu casa mientras tienes un pedido activo en curso.')
+    }
     if (bloqueoDir.bloqueado) {
       return alert(
-        `Por seguridad, solo puedes cambiar la dirección de tu casa cada 30 días. Podrás modificarla nuevamente el ${bloqueoDir.fechaDisponible} (faltan ${bloqueoDir.diasRestantes} días).`
+        `Por seguridad, solo puedes cambiar la dirección de tu casa 1 vez cada 30 días. Podrás modificarla nuevamente el ${bloqueoDir.fechaDisponible} (faltan ${bloqueoDir.diasRestantes} días).`
       )
     }
     if (onAbrirEditarCasa) onAbrirEditarCasa()
@@ -664,7 +675,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }
 
-  async function cargarTiendasCercanas(latBase = ubicacionActualRef.current.lat, lngBase = ubicacionActualRef.current.lng) {
+  async function cargarTiendasCercanas(
+    latExploracion = ubicacionExploracionRef.current.lat,
+    lngExploracion = ubicacionExploracionRef.current.lng
+  ) {
     const [{ data: tiendasData }, { data: resenasData }] = await Promise.all([
       supabase.from('tiendas').select('*').eq('tienda_abierta', true),
       supabase
@@ -698,12 +712,19 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         .map((t) => {
           const rat = mapaTiendas[t.id]
           const promedioEstrellas = rat && rat.total > 0 ? rat.suma / rat.total : 0
+          const distDesdeGps = calcularDistanciaKm(latExploracion, lngExploracion, t.latitud, t.longitud)
+          const distDesdeCasa = tieneCasaRegistrada
+            ? calcularDistanciaKm(latCasa, lngCasa, t.latitud, t.longitud)
+            : distDesdeGps
+
           return {
             ...t,
             esNueva: esTiendaNueva24h(t.creada_en),
             promedioEstrellas,
             totalResenas: rat?.total || 0,
-            distancia: calcularDistanciaKm(latBase, lngBase, t.latitud, t.longitud)
+            distancia: distDesdeGps,
+            distanciaDesdeCasa: distDesdeCasa,
+            habilitadaParaPedir: distDesdeCasa <= 2.0
           }
         })
         .filter((t) => t.distancia <= 2.0)
@@ -811,20 +832,24 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const tarifaBaseMinima = 1000
   const totalEstimado = totalProductos + tarifaBaseMinima
 
+  // Validar si esta tienda específica puede recibir pedido desde la casa oficial del cliente
+  const distanciaTiendaDesdeCasa = tiendaSel && tieneCasaRegistrada
+    ? calcularDistanciaKm(latCasa, lngCasa, tiendaSel.latitud, tiendaSel.longitud)
+    : Infinity
+  const tiendaPerteneceAlBarrioDelCliente = distanciaTiendaDesdeCasa <= 2.0
+  const motivoBloqueoPedido = !tieneCasaRegistrada
+    ? 'Debes registrar la dirección de tu casa antes de pedir.'
+    : !tiendaPerteneceAlBarrioDelCliente
+      ? `Esta tienda está a ${distanciaTiendaDesdeCasa.toFixed(1)} km de tu casa registrada. Puedes ver su catálogo por estar en la zona, pero solo puedes pedir en tiendas de tu barrio (≤ 2 km de tu casa).`
+      : estaFueraDeCasaParaPedir
+        ? `Estás a ${Math.round(distanciaDeCasaKm * 1000)} m de tu casa registrada. Debes estar en tu domicilio para realizar un pedido.`
+        : null
+
   const confirmarPedido = async () => {
     if (itemsCarrito.length === 0 || enviando) return
 
-    const distanciaActual = calcularDistanciaKm(
-      latEfectiva,
-      lngEfectiva,
-      tiendaSel.latitud,
-      tiendaSel.longitud
-    )
-    if (distanciaActual > 2.0) {
-      setTiendaSel(null)
-      setCarrito({})
-      await cargarTiendasCercanas(latEfectiva, lngEfectiva)
-      return alert('Esta tienda ya no está dentro de tu radio de 2 km. Selecciona una tienda de tu barrio actual.')
+    if (motivoBloqueoPedido) {
+      return alert(motivoBloqueoPedido)
     }
 
     const montoBillete = Number(pagoConEfectivo)
@@ -856,8 +881,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           ok_tienda: false,
           ok_repartidor: false,
           direccion_entrega: perfil.direccion_texto,
-          latitud_entrega: latEfectiva,
-          longitud_entrega: lngEfectiva,
+          // Se guarda SIEMPRE la coordenada oficial de la casa registrada
+          latitud_entrega: latCasa,
+          longitud_entrega: lngCasa,
           estado: 'buscando_repartidor'
         }])
         .select('id')
@@ -1121,7 +1147,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       setFotoEvidenciaCalificar(null)
       setComentarioResena('')
       mostrarToast('⭐ ¡Gracias por calificar tu domicilio y la tienda!')
-      cargarTiendasCercanas(latEfectiva, lngEfectiva)
+      cargarTiendasCercanas(latGpsVivo, lngGpsVivo)
     } catch (err) {
       setErrorResena('Error al guardar reseña: ' + (err.message || 'Intenta de nuevo'))
     } finally {
@@ -1188,9 +1214,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     ? 'calificando'
     : pedidoActivo
       ? (!acuerdoListo ? 'negociando' : 'en_camino')
-      : tiendaSel
-        ? 'catalogo'
-        : 'explorando'
+      : estaEnOtroBarrio
+        ? 'visitando_barrio'
+        : tiendaSel
+          ? 'catalogo'
+          : 'explorando'
 
   const mostrarAvisoGpsSoloError =
     estadoGps === 'denegado' || estadoGps === 'error' || estadoGps === 'no_soportado'
@@ -1313,7 +1341,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             </div>
             <h2 style={{ margin: '6px 0 2px', fontSize: '21px', fontWeight: '800', color: '#0f172a' }}>Hola, {perfil.nombres}</h2>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-              <small style={{ color: '#64748b', fontWeight: '500' }}>{perfil.direccion_texto}</small>
+              <small style={{ color: '#64748b', fontWeight: '500' }}>🏠 {perfil.direccion_texto}</small>
               {onAbrirEditarCasa && (
                 <button
                   type="button"
@@ -1322,12 +1350,18 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   title={
                     bloqueoDir.bloqueado
                       ? `Podrás cambiar tu dirección nuevamente el ${bloqueoDir.fechaDisponible}`
-                      : 'Cambiar dirección de tu casa (1 vez cada 30 días)'
+                      : bloqueoDir.enPeriodoGracia
+                        ? 'Período de gracia inicial (24h) para corregir tu dirección'
+                        : 'Cambiar dirección de tu casa (1 vez cada 30 días)'
                   }
                 >
                   {bloqueoDir.bloqueado ? (
                     <>
-                      <Lock size={10} /> Dirección bloqueada ({bloqueoDir.diasRestantes}d)
+                      <Lock size={10} /> Bloqueada ({bloqueoDir.diasRestantes}d)
+                    </>
+                  ) : bloqueoDir.enPeriodoGracia ? (
+                    <>
+                      <Edit3 size={11} /> Corregir dirección (Gracia 24h)
                     </>
                   ) : (
                     <>
@@ -1355,6 +1389,16 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             onReintentar={reintentarGps}
             rolTexto="cliente / vecino"
           />
+        )}
+
+        {/* BANNER INFORMATIVO SI EL CLIENTE VIAJÓ A OTRO BARRIO */}
+        {!pedidoActivo && estaEnOtroBarrio && (
+          <div style={st.bannerOtroBarrio}>
+            <MapPin size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
+            <div>
+              <strong>Estás explorando otro barrio ({distanciaDeCasaKm.toFixed(1)} km de tu casa).</strong> Puedes ver las tiendas abiertas de esta zona, pero <strong>no puedes realizar pedidos</strong> porque tu casa registrada pertenece a otro sector.
+            </div>
+          </div>
         )}
 
         {/* MASCOTA VIRTUAL ACOMPAÑANTE */}
@@ -1555,11 +1599,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             </div>
 
             <MapaPedido
+              pedidoId={pedidoActivo.id}
+              usuarioActualId={perfil.id}
               tienda={pedidoActivo.tienda}
-              cliente={{ ...perfil, latitud: latEfectiva, longitud: lngEfectiva }}
+              cliente={perfil}
+              clienteId={perfil.id}
               repartidorId={pedidoActivo.repartidor_id}
-              latCliente={latEfectiva}
-              lngCliente={lngEfectiva}
+              latCliente={pedidoActivo.latitud_entrega ?? latCasa}
+              lngCliente={pedidoActivo.longitud_entrega ?? lngCasa}
+              estadoPedido={pedidoActivo.estado}
             />
 
             <div style={acuerdoListo ? st.acuerdoOkBox : st.acuerdoPendBox}>
@@ -1740,7 +1788,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '10px 0 12px', gap: '8px', flexWrap: 'wrap' }}>
               <h4 style={{ margin: 0, fontSize: '15px', color: '#1e293b', fontWeight: '800' }}>
-                Tiendas abiertas (2 km)
+                {estaEnOtroBarrio ? 'Tiendas en esta zona (Solo vista)' : 'Tiendas abiertas (2 km)'}
               </h4>
               <div style={{ display: 'flex', gap: '5px' }}>
                 <button
@@ -1787,6 +1835,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         <strong style={{ fontSize: '15px', color: '#0f172a' }}>{t.nombre_tienda}</strong>
                         {t.esNueva && (
                           <span className="float-pill" style={st.newBadge}><Sparkles size={11} /> NUEVA TIENDA</span>
+                        )}
+                        {!t.habilitadaParaPedir && (
+                          <span style={st.soloVistaBadge}>Solo vista (otro barrio)</span>
                         )}
                       </div>
                       <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{t.direccion_texto}</div>
@@ -1851,6 +1902,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             </div>
 
             <h3 style={{ margin: '10px 0 10px', fontSize: '19px', fontWeight: '800', color: '#0f172a' }}>{tiendaSel.nombre_tienda}</h3>
+
+            {motivoBloqueoPedido && (
+              <div style={st.alertaRestriccionPedido}>
+                <Lock size={15} style={{ flexShrink: 0, marginTop: '1px' }} />
+                <span>{motivoBloqueoPedido}</span>
+              </div>
+            )}
 
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
               <div style={st.searchWrapper}>
@@ -2085,9 +2143,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   🛵 Domicilio base desde <strong>$1.000</strong>. Cuando la tienda asigne domiciliario, acuerdas el valor final directamente con él.
                 </div>
 
-                <button onClick={confirmarPedido} disabled={enviando} style={st.btnPedir}>
-                  <ShoppingBag size={18} /> {enviando ? 'Enviando...' : `Enviar Pedido ($${totalEstimado.toLocaleString('es-CO')})`}
-                </button>
+                {motivoBloqueoPedido ? (
+                  <div style={st.btnPedirBloqueado}>
+                    <Lock size={15} /> No disponible fuera de tu casa / barrio
+                  </div>
+                ) : (
+                  <button onClick={confirmarPedido} disabled={enviando} style={st.btnPedir}>
+                    <ShoppingBag size={18} /> {enviando ? 'Enviando...' : `Enviar Pedido ($${totalEstimado.toLocaleString('es-CO')})`}
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -2108,6 +2172,11 @@ const st = {
   btnHistorial: { backgroundColor: '#fff7ed', color: '#ea580c', border: '1.5px solid #fdba74', padding: '6px 10px', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', fontSize: '11.5px', display: 'inline-flex', alignItems: 'center', gap: '4px' },
   btnSalir: { backgroundColor: '#18181b', color: '#ffffff', border: 'none', padding: '7px 14px', borderRadius: '10px', fontWeight: '700', cursor: 'pointer', fontSize: '12px' },
   toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#18181b', color: '#ffffff', padding: '10px 16px', borderRadius: '999px', fontSize: '12px', fontWeight: '800', boxShadow: '0 10px 25px rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '92vw', textAlign: 'center' },
+
+  bannerOtroBarrio: { backgroundColor: '#eff6ff', border: '1.5px solid #93c5fd', color: '#1e3a8a', padding: '10px 12px', borderRadius: '14px', fontSize: '12px', lineHeight: '1.4', display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '12px' },
+  alertaRestriccionPedido: { backgroundColor: '#fef2f2', border: '1.5px solid #fecaca', color: '#991b1b', padding: '9px 11px', borderRadius: '12px', fontSize: '12px', fontWeight: '700', lineHeight: '1.35', display: 'flex', alignItems: 'flex-start', gap: '7px', marginBottom: '10px' },
+  soloVistaBadge: { backgroundColor: '#e2e8f0', color: '#475569', fontSize: '10px', fontWeight: '800', padding: '2px 7px', borderRadius: '999px' },
+  btnPedirBloqueado: { padding: '13px', backgroundColor: '#e2e8f0', color: '#64748b', borderRadius: '14px', fontWeight: '800', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', textAlign: 'center' },
 
   histChipOn: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
   histChipOff: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },

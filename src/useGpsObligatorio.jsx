@@ -2,10 +2,28 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { supabase } from './supabaseClient'
 import { MapPin, RefreshCw, AlertTriangle, Navigation } from 'lucide-react'
 
+function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
+  if (![lat1, lon1, lat2, lon2].every((v) => typeof v === 'number' && Number.isFinite(v))) {
+    return Infinity
+  }
+  const R = 6371000
+  const dLat = ((lat2 - lat1) * Math.PI) / 180
+  const dLon = ((lon2 - lon1) * Math.PI) / 180
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2)
+  return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)))
+}
+
 export function useGpsObligatorio({
   perfilId,
   activo = true,
-  intervaloSyncMs = 4000
+  intervaloSyncMs = 3500,
+  distanciaMinimaSyncMetros = 6,
+  precisionMaximaMetros = 120
 }) {
   const [estadoGps, setEstadoGps] = useState('buscando') // 'buscando' | 'activo' | 'denegado' | 'error'
   const [coords, setCoords] = useState(null)
@@ -14,10 +32,15 @@ export function useGpsObligatorio({
   const [intentoTrigger, setIntentoTrigger] = useState(0)
 
   const ultimoSyncRef = useRef(0)
+  const ultimaCoordSyncRef = useRef(null)
+  const tieneLecturaInicialRef = useRef(false)
 
   const reintentarGps = useCallback(() => {
     setEstadoGps('buscando')
     setErrorDetalle('')
+    ultimoSyncRef.current = 0
+    ultimaCoordSyncRef.current = null
+    tieneLecturaInicialRef.current = false
     setIntentoTrigger((prev) => prev + 1)
   }, [])
 
@@ -43,21 +66,58 @@ export function useGpsObligatorio({
 
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return
 
+      const precisionActual = Number.isFinite(acc) ? Math.round(acc) : null
+
+      // Ignorar saltos bruscos de antena si ya tenemos señal inicial fijada
+      if (
+        tieneLecturaInicialRef.current &&
+        precisionActual !== null &&
+        precisionActual > precisionMaximaMetros
+      ) {
+        setPrecision(precisionActual)
+        return
+      }
+
+      tieneLecturaInicialRef.current = true
       setCoords({ lat, lon })
-      setPrecision(Number.isFinite(acc) ? Math.round(acc) : null)
+      setPrecision(precisionActual)
       setEstadoGps('activo')
       setErrorDetalle('')
 
+      if (!perfilId) return
+
       const ahora = Date.now()
-      if (perfilId && ahora - ultimoSyncRef.current >= intervaloSyncMs) {
+      const tiempoTranscurrido = ahora - ultimoSyncRef.current
+      const distanciaMovida = ultimaCoordSyncRef.current
+        ? calcularDistanciaMetros(
+            ultimaCoordSyncRef.current.lat,
+            ultimaCoordSyncRef.current.lon,
+            lat,
+            lon
+          )
+        : Infinity
+
+      const esPrimeraSync = ultimaCoordSyncRef.current === null
+      const superoUmbral =
+        tiempoTranscurrido >= intervaloSyncMs && distanciaMovida >= distanciaMinimaSyncMetros
+
+      if (esPrimeraSync || superoUmbral) {
         ultimoSyncRef.current = ahora
+        ultimaCoordSyncRef.current = { lat, lon }
+
+        // Actualiza SOLO la ubicación en vivo (lat_actual / lng_actual),
+        // dejando intacta la dirección oficial registrada (latitud / longitud)
         const { error } = await supabase
           .from('perfiles')
-          .update({ latitud: lat, longitud: lon })
+          .update({
+            lat_actual: lat,
+            lng_actual: lon,
+            ubicacion_actualizada_en: new Date().toISOString()
+          })
           .eq('id', perfilId)
 
         if (error) {
-          console.warn('Error sincronizando coordenadas GPS:', error.message)
+          console.warn('Error sincronizando GPS en vivo:', error.message)
         }
       }
     }
@@ -70,31 +130,48 @@ export function useGpsObligatorio({
       } else if (err.code === 2) {
         setEstadoGps('error')
         setErrorDetalle('No se pudo detectar tu ubicación. Verifica que el GPS del celular esté encendido.')
-      } else {
+      } else if (!tieneLecturaInicialRef.current) {
         setEstadoGps('error')
         setErrorDetalle('Señal GPS débil o tiempo de espera agotado. Intenta nuevamente.')
       }
     }
 
-    // Lectura rápida inicial para desbloquear lo antes posible
     navigator.geolocation.getCurrentPosition(manejarPosicion, manejarError, {
       enableHighAccuracy: true,
       maximumAge: 3000,
       timeout: 12000
     })
 
-    // Seguimiento continuo en tiempo real
     const watchId = navigator.geolocation.watchPosition(manejarPosicion, manejarError, {
       enableHighAccuracy: true,
-      maximumAge: 2500,
+      maximumAge: 2000,
       timeout: 12000
     })
+
+    const manejarVisibilidad = () => {
+      if (document.visibilityState === 'visible' && !cancelado) {
+        navigator.geolocation.getCurrentPosition(manejarPosicion, () => {}, {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: 8000
+        })
+      }
+    }
+    document.addEventListener('visibilitychange', manejarVisibilidad)
 
     return () => {
       cancelado = true
       navigator.geolocation.clearWatch(watchId)
+      document.removeEventListener('visibilitychange', manejarVisibilidad)
     }
-  }, [activo, perfilId, intervaloSyncMs, intentoTrigger])
+  }, [
+    activo,
+    perfilId,
+    intervaloSyncMs,
+    distanciaMinimaSyncMetros,
+    precisionMaximaMetros,
+    intentoTrigger
+  ])
 
   return {
     estadoGps,
@@ -112,24 +189,41 @@ export function AvisoGpsObligatorio({
   onReintentar,
   rolTexto = 'usuario'
 }) {
-  // Cuando el GPS está activo, muestra solo una barra compacta no intrusiva
   if (estadoGps === 'activo') {
+    const senalDebil = typeof precision === 'number' && precision > 80
     return (
-      <div style={stGps.pillActivo}>
+      <div
+        style={{
+          ...stGps.pillActivo,
+          backgroundColor: senalDebil ? '#fffbeb' : '#f0fdf4',
+          borderColor: senalDebil ? '#fde68a' : '#86efac',
+          color: senalDebil ? '#b45309' : '#15803d'
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Navigation size={13} color="#16a34a" />
+          <Navigation size={13} color={senalDebil ? '#d97706' : '#16a34a'} />
           <span>
-            GPS activo en tiempo real {precision ? `(±${precision} m)` : ''}
+            {senalDebil
+              ? `GPS activo • señal débil (±${precision} m)`
+              : `GPS activo en tiempo real ${precision ? `(±${precision} m)` : ''}`}
           </span>
         </div>
-        <button type="button" onClick={onReintentar} style={stGps.btnMiniRefresh} title="Actualizar GPS">
+        <button
+          type="button"
+          onClick={onReintentar}
+          style={{
+            ...stGps.btnMiniRefresh,
+            backgroundColor: senalDebil ? '#fef3c7' : '#dcfce7',
+            color: senalDebil ? '#b45309' : '#15803d'
+          }}
+          title="Actualizar GPS"
+        >
           <RefreshCw size={12} />
         </button>
       </div>
     )
   }
 
-  // Mientras busca señal inicial, muestra banner informativo
   if (estadoGps === 'buscando') {
     return (
       <div style={stGps.bannerBuscando}>
@@ -144,7 +238,6 @@ export function AvisoGpsObligatorio({
     )
   }
 
-  // Si está denegado o con error, bloquea la pantalla hasta que active el GPS
   return (
     <div style={stGps.overlay}>
       <div className="anim-card" style={stGps.modalBox}>

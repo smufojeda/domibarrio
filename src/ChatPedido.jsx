@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from './supabaseClient'
-import { Send, Camera, X, Smile, CheckCheck, Sparkles, Lock } from 'lucide-react'
+import { Send, Camera, X, Smile, CheckCheck, Sparkles, Lock, AlertTriangle } from 'lucide-react'
 
 const EMOJIS_CHATS = [
   '👋', '😊', '🙏', '👍', '👌', '🛵', '🏪', '📦',
@@ -44,6 +44,34 @@ export async function registrarEventoChat({ pedidoId, perfil, texto, imagenUrl =
       texto: texto || '📷 Foto enviada'
     }])
   }
+}
+
+export async function registrarAlertaSeguridadChat({ pedidoId, clienteId, metrosAlejados }) {
+  if (!pedidoId) return
+  const textoAlerta = `🚨 ALERTA DE SEGURIDAD: El cliente se ha alejado a ${Math.round(metrosAlejados)} m de su dirección de entrega registrada.`
+
+  // Verificar si ya existe una alerta de seguridad reciente en este pedido para no hacer spam
+  const { data: existentes } = await supabase
+    .from('mensajes')
+    .select('id, texto')
+    .eq('pedido_id', pedidoId)
+    .ilike('texto', '🚨 ALERTA DE SEGURIDAD:%')
+    .limit(1)
+
+  if (existentes && existentes.length > 0) return
+
+  await supabase.from('mensajes').insert([{
+    pedido_id: pedidoId,
+    remitente_id: clienteId || null,
+    remitente_nombre: 'Sistema Anti-Fraude',
+    remitente_rol: 'alerta_seguridad',
+    texto: textoAlerta
+  }])
+}
+
+function esMensajeAlertaSeguridad(m) {
+  if (m.remitente_rol === 'alerta_seguridad') return true
+  return (m.texto || '').trim().startsWith('🚨')
 }
 
 function esMensajeNegociacion(m) {
@@ -325,6 +353,22 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
         {mensajes.map((m) => {
           const hora = formatearHora(m.creado_en)
 
+          if (esMensajeAlertaSeguridad(m)) {
+            return (
+              <div key={m.id} style={st.msgAlertaSeguridad}>
+                <div style={st.systemTopRow}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#991b1b' }}>
+                    <AlertTriangle size={12} /> {m.remitente_nombre || 'Alerta de Ubicación'}
+                  </span>
+                  {hora && <span>{hora}</span>}
+                </div>
+                <div style={{ fontWeight: '900', fontSize: '12.5px', lineHeight: '1.35' }}>
+                  {m.texto}
+                </div>
+              </div>
+            )
+          }
+
           if (esMensajeNegociacion(m)) {
             const esCierre = (m.texto || '').includes('Trato cerrado') || (m.texto || '').includes('aceptó')
             return (
@@ -430,7 +474,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
         </div>
       )}
 
-      {/* BARRA DE ESCRITURA (OCULTA EN HISTORIAL SOLO LECTURA) */}
+      {/* BARRA DE ESCRITURA */}
       {!soloLectura && (
         <form onSubmit={enviarMensaje} style={st.form}>
           <input
@@ -626,6 +670,22 @@ const st = {
     fontWeight: '800',
     opacity: 0.78,
     textTransform: 'uppercase'
+  },
+  msgAlertaSeguridad: {
+    alignSelf: 'center',
+    backgroundColor: '#fee2e2',
+    color: '#7f1d1d',
+    padding: '9px 12px',
+    borderRadius: '14px',
+    width: '94%',
+    fontSize: '12px',
+    border: '1.5px solid #f87171',
+    textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '4px',
+    boxShadow: '0 3px 10px rgba(220, 38, 38, 0.16)'
   },
   msgNegocio: {
     alignSelf: 'center',
