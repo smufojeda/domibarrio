@@ -644,13 +644,18 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   }, [tiendaSel?.id, perfil.id])
 
   async function cargarMensajesPrecompraTienda(tId) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('mensajes_precompra')
       .select('*')
       .eq('tienda_id', tId)
       .eq('cliente_id', perfil.id)
       .order('creado_en', { ascending: true })
       .limit(120)
+
+    if (error) {
+      console.error('Error cargando mensajes_precompra:', error)
+      return
+    }
 
     if (data) {
       if (prevPrecompraLenRef.current !== null && data.length > prevPrecompraLenRef.current) {
@@ -672,7 +677,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   // Cargar negociación previa activa antes de crear el pedido
   async function cargarSolicitudNegociacionActiva(esPolling = false) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('solicitudes_domicilio')
       .select(`
         *,
@@ -684,6 +689,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .order('creado_en', { ascending: false })
       .limit(1)
       .maybeSingle()
+
+    if (error) {
+      console.error('Error cargando solicitudes_domicilio:', error)
+      return
+    }
 
     setSolicitudNegociacion(data || null)
     if (data && !esPolling) {
@@ -744,7 +754,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     setPedidoHistorialSel(null)
     setCargandoHistorial(true)
 
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('pedidos')
       .select(`*, tienda:tienda_id(nombre_tienda), repartidor:repartidor_id(nombres, apellidos)`)
       .eq('cliente_id', perfil.id)
@@ -752,6 +762,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .order('creado_en', { ascending: false })
       .limit(20)
 
+    if (error) console.error('Error cargando historial:', error)
     const lista = data || []
     setHistorialPedidos(lista)
     if (lista.length > 0) setPedidoHistorialSel(lista[0])
@@ -909,7 +920,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   }
 
   async function cargarPedidoActivo(esPolling = false) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('pedidos')
       .select(`*, tienda:tienda_id(id, nombre_tienda, nequi, titular_nequi, daviplata, titular_daviplata, direccion_texto, latitud, longitud), repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url)`)
       .eq('cliente_id', perfil.id)
@@ -918,6 +929,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .order('creado_en', { ascending: false })
       .limit(1)
       .maybeSingle()
+
+    if (error) {
+      console.error('Error cargando pedidoActivo:', error)
+      return
+    }
 
     if (!data && pedidoActivoRef.current) {
       const { data: recienCerrado } = await supabase
@@ -996,7 +1012,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   const itemsCarrito = Object.values(carrito)
   const totalProductos = itemsCarrito.reduce((acc, item) => acc + item.precio * item.cantidad, 0)
-  const tarifaBaseMinima = 1000
   const ofertaDomiActual = Math.min(15000, Math.max(1000, Number(ofertaInicialDomi) || 1000))
   const totalEstimado = totalProductos + ofertaDomiActual
 
@@ -1077,7 +1092,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       return alert(motivoBloqueoPedido)
     }
 
-    const ofertaLimpia = Math.min(15000, Math.max(1000, Number(ofertaDomicilio) || 1000))
+    const ofertaLimpia = Math.min(15000, Math.max(1000, Number(ofertaDomi) || 1000))
     const totalEst = subTotal + ofertaLimpia
     const montoBillete = Number(billeteEfectivo)
 
@@ -1096,7 +1111,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     if (mensajePropuestaId) setConfirmandoPropuestaId(mensajePropuestaId)
 
     try {
-      // Cancelar cualquier solicitud previa huérfana del mismo cliente
       await supabase
         .from('solicitudes_domicilio')
         .update({ estado: 'cancelada' })
@@ -1162,7 +1176,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       metodoProductos: metodoPago,
       billeteEfectivo: pagoConEfectivo,
       metodoDomicilio: metodoPagoDomi,
-      ofertaDomicilio: ofertaDomiActual
+      ofertaDomi: ofertaDomiActual
     })
   }
 
@@ -1179,7 +1193,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       metodoProductos: pagoPropuestaSel[mensajePropuesta.id] || 'efectivo_total',
       billeteEfectivo: billetePropuestaSel[mensajePropuesta.id] || '',
       metodoDomicilio: pagoDomiPropuestaSel[mensajePropuesta.id] || 'efectivo',
-      ofertaDomicilio: ofertaDomiPropuestaSel[mensajePropuesta.id] || 1000,
+      ofertaDomi: ofertaDomiPropuestaSel[mensajePropuesta.id] || 1000,
       mensajePropuestaId: mensajePropuesta.id
     })
   }
@@ -1808,7 +1822,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       )}
                       {m.texto && <div style={{ fontSize: '13px', lineHeight: '1.35' }}>{m.texto}</div>}
 
-                      {/* TARJETA INTERACTIVA DE PRODUCTO / COBRO ENVIADA POR EL TENDERO */}
                       {prop && (
                         <div style={st.propuestaClienteCard}>
                           <div style={{ fontSize: '11px', fontWeight: '900', color: '#15803d', textTransform: 'uppercase' }}>
@@ -3114,7 +3127,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </div>
                 )}
 
-                {/* NUEVO: CONFIGURACIÓN PREVIA DE PAGO Y TARIFA PARA EL DOMICILIARIO */}
                 <div style={{ backgroundColor: '#ffffff', padding: '11px 12px', borderRadius: '12px', border: '1.5px solid #f97316' }}>
                   <label style={{ fontSize: '12.5px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '6px' }}>
                     2. 🛵 ¿Cómo pagarás el domicilio al repartidor?
