@@ -31,59 +31,107 @@ function MascotaVecina({ estadoContexto, nombreUsuario }) {
   const [animando, setAnimando] = useState(false)
 
   const mensajesContextuales = {
-    explorando: `¡Hola ${nombreUsuario || 'vecino'}! 🐾 Recuerda ser amable con tus vecinos y apoyar las tiendas del barrio.`,
+    explorando: `¡Hola ${nombreUsuario || 'vecino'}! 🐾 Explora las tiendas de tu barrio a menos de 2 km y apoya el comercio local.`,
     catalogo: '¡Miau! 🛒 Guarda tus productos favoritos con el ❤️ para pedir más rápido la próxima vez.',
     negociando: '🤝 Un trato justo y amable con el repartidor hace que tu pedido llegue volando.',
     en_camino: '🛵 ¡Tu domicilio va en camino! Ten listo el pago o recibe con una sonrisa.',
     calificando: '⭐ ¡Miau gracias! Tu calificación sincera ayuda a mejorar todo el barrio.'
   }
 
+  const totalTips = CONSEJOS_MASCOTA_GENERALES.length + 1
+
+  useEffect(() => {
+    setIndiceTip(0)
+  }, [estadoContexto])
+
   useEffect(() => {
     const timer = setInterval(() => {
-      setIndiceTip((prev) => (prev + 1) % CONSEJOS_MASCOTA_GENERALES.length)
-    }, 14000)
+      setIndiceTip((prev) => (prev + 1) % totalTips)
+    }, 12000)
     return () => clearInterval(timer)
-  }, [])
+  }, [totalTips])
 
   const tocarMascota = () => {
     setMinimizado(false)
     setAnimando(true)
-    setIndiceTip((prev) => (prev + 1) % CONSEJOS_MASCOTA_GENERALES.length)
+    setIndiceTip((prev) => (prev + 1) % totalTips)
     setTimeout(() => setAnimando(false), 350)
   }
 
   const mensajeMostrar =
     indiceTip === 0 && mensajesContextuales[estadoContexto]
       ? mensajesContextuales[estadoContexto]
-      : CONSEJOS_MASCOTA_GENERALES[indiceTip]
+      : CONSEJOS_MASCOTA_GENERALES[(indiceTip - 1 + CONSEJOS_MASCOTA_GENERALES.length) % CONSEJOS_MASCOTA_GENERALES.length]
 
   return (
     <div style={stMascota.wrap}>
       <button
         type="button"
         onClick={tocarMascota}
-        title="Toca a Michi para otro consejo"
+        title="Toca a Michi para ver otro consejo"
         style={{
           ...stMascota.avatarBtn,
-          transform: animando ? 'scale(1.12) rotate(-6deg)' : 'scale(1) rotate(0deg)'
+          transform: animando ? 'scale(1.1) rotate(-5deg)' : 'scale(1) rotate(0deg)'
         }}
       >
-        <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M14 26L10 9L26 17Z" fill="#f97316" stroke="#9a3412" strokeWidth="2.5" strokeLinejoin="round" />
-          <path d="M50 26L54 9L38 17Z" fill="#f97316" stroke="#9a3412" strokeWidth="2.5" strokeLinejoin="round" />
-          <path d="M15 22L13 13L22 17Z" fill="#fed7aa" />
-          <path d="M49 22L51 13L42 17Z" fill="#fed7aa" />
-          <ellipse cx="32" cy="36" rx="22" ry="19" fill="#fb923c" stroke="#9a3412" strokeWidth="2.5" />
-          <path d="M32 18V24M27 19L28 24M37 19L36 24" stroke="#9a3412" strokeWidth="2.2" strokeLinecap="round" />
-          <circle cx="24" cy="34" r="3.2" fill="#0f172a" />
-          <circle cx="40" cy="34" r="3.2" fill="#0f172a" />
-          <circle cx="25" cy="32.8" r="1.1" fill="#ffffff" />
-          <circle cx="41" cy="32.8" r="1.1" fill="#ffffff" />
-          <ellipse cx="18" cy="39" rx="3" ry="1.8" fill="#fda4af" opacity="0.85" />
-          <ellipse cx="46" cy="39" rx="3" ry="1.8" fill="#fda4af" opacity="0.85" />
-          <path d="M30 39H34L32 41.5Z" fill="#be123c" />
-          <path d="M27 43C28.5 45 30.8 45 32 42.5C33.2 45 35.5 45 37 43" stroke="#7c2d12" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M12 37H18M11 41H18M46 37H52M46 41H53" stroke="#7c2d12" strokeWidth="1.8" strokeLinecap="round" />
+        <svg width="50" height="50" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="michiPelajeGrad" cx="42%" cy="32%" r="68%">
+              <stop offset="0%" stopColor="#fdba74" />
+              <stop offset="55%" stopColor="#f97316" />
+              <stop offset="100%" stopColor="#c2410c" />
+            </radialGradient>
+            <radialGradient id="michiHocicoGrad" cx="50%" cy="35%" r="65%">
+              <stop offset="0%" stopColor="#fff7ed" />
+              <stop offset="100%" stopColor="#fed7aa" />
+            </radialGradient>
+            <linearGradient id="michiOrejaInt" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#fda4af" />
+              <stop offset="100%" stopColor="#fed7aa" />
+            </linearGradient>
+          </defs>
+
+          <ellipse cx="40" cy="73" rx="22" ry="4.5" fill="rgba(154, 52, 18, 0.2)" />
+
+          {/* Pañoleta naranja */}
+          <path d="M23 61L40 70L57 61L51 55H29L23 61Z" fill="#18181b" stroke="#ea580c" strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="40" cy="63" r="2.5" fill="#fbbf24" />
+
+          {/* Orejas definidas */}
+          <path d="M18 33L13 11L33 21Z" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.4" strokeLinejoin="round" />
+          <path d="M20 29L16.5 15.5L29 22Z" fill="url(#michiOrejaInt)" />
+          <path d="M62 33L67 11L47 21Z" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.4" strokeLinejoin="round" />
+          <path d="M60 29L63.5 15.5L51 22Z" fill="url(#michiOrejaInt)" />
+
+          {/* Cabeza con pelaje definido */}
+          <ellipse cx="40" cy="43" rx="26" ry="22" fill="url(#michiPelajeGrad)" stroke="#7c2d12" strokeWidth="2.4" />
+
+          {/* Mechones laterales de pelaje */}
+          <path d="M15 41L10.5 43L15 46L11 49L16.5 51" stroke="#7c2d12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M65 41L69.5 43L65 46L69 49L63.5 51" stroke="#7c2d12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+
+          {/* Rayas atigradas en frente */}
+          <path d="M40 22V29M34 23.5L35.5 29M46 23.5L44.5 29" stroke="#7c2d12" strokeWidth="2.2" strokeLinecap="round" />
+
+          {/* Ojos expresivos con doble brillo */}
+          <ellipse cx="29.5" cy="40" rx="3.8" ry="4.2" fill="#0f172a" />
+          <ellipse cx="50.5" cy="40" rx="3.8" ry="4.2" fill="#0f172a" />
+          <circle cx="30.8" cy="38.5" r="1.4" fill="#ffffff" />
+          <circle cx="28.6" cy="41.2" r="0.7" fill="#ffffff" />
+          <circle cx="51.8" cy="38.5" r="1.4" fill="#ffffff" />
+          <circle cx="49.6" cy="41.2" r="0.7" fill="#ffffff" />
+
+          {/* Mejillas sonrojadas */}
+          <ellipse cx="22" cy="46" rx="3.6" ry="2" fill="#fb7185" opacity="0.75" />
+          <ellipse cx="58" cy="46" rx="3.6" ry="2" fill="#fb7185" opacity="0.75" />
+
+          {/* Hocico crema */}
+          <ellipse cx="40" cy="50.5" rx="11" ry="7.5" fill="url(#michiHocicoGrad)" />
+          <path d="M37.5 46.5H42.5L40 49.5Z" fill="#e11d48" />
+          <path d="M34 51.5C36 54 38.8 54 40 51C41.2 54 44 54 46 51.5" stroke="#7c2d12" strokeWidth="2.1" strokeLinecap="round" />
+
+          {/* Bigotes */}
+          <path d="M13 44H22M12 48.5H21.5M58 44H67M58.5 48.5H68" stroke="#7c2d12" strokeWidth="1.7" strokeLinecap="round" />
         </svg>
         <span style={stMascota.nombreTag}>Michi</span>
       </button>
@@ -92,22 +140,34 @@ function MascotaVecina({ estadoContexto, nombreUsuario }) {
         <div style={stMascota.bubble}>
           <div style={{ flex: 1 }}>
             <div style={stMascota.bubbleHeader}>
-              <span>🐾 Consejo de Michi</span>
-              <button
-                type="button"
-                onClick={() => setMinimizado(true)}
-                style={stMascota.minBtn}
-                title="Ocultar globo"
-              >
-                —
-              </button>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <Sparkles size={11} color="#ea580c" /> Consejo de Michi
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <button
+                  type="button"
+                  onClick={tocarMascota}
+                  style={stMascota.nextTipBtn}
+                  title="Siguiente consejo"
+                >
+                  Tip {indiceTip + 1}/{totalTips} <ChevronRight size={11} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMinimizado(true)}
+                  style={stMascota.minBtn}
+                  title="Ocultar globo"
+                >
+                  —
+                </button>
+              </div>
             </div>
             <p style={stMascota.bubbleText}>{mensajeMostrar}</p>
           </div>
         </div>
       ) : (
         <button type="button" onClick={tocarMascota} style={stMascota.pillExpand}>
-          💬 Ver consejo de Michi
+          💬 Ver consejo de Michi ({totalTips})
         </button>
       )}
     </div>
@@ -120,44 +180,46 @@ const stMascota = {
     alignItems: 'center',
     gap: '10px',
     marginBottom: '14px',
-    backgroundColor: '#fffaf5',
-    padding: '8px 10px',
+    background: 'linear-gradient(135deg, #fffaf5 0%, #fff7ed 100%)',
+    padding: '9px 11px',
     borderRadius: '18px',
-    border: '1.5px solid #fed7aa'
+    border: '1.5px solid #fed7aa',
+    boxShadow: '0 4px 12px rgba(249, 115, 22, 0.08)'
   },
   avatarBtn: {
     position: 'relative',
-    width: '52px',
-    height: '52px',
-    borderRadius: '16px',
+    width: '56px',
+    height: '56px',
+    borderRadius: '18px',
     border: '2px solid #f97316',
-    backgroundColor: '#ffedd5',
+    background: 'radial-gradient(circle at 30% 30%, #ffffff 0%, #ffedd5 100%)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     cursor: 'pointer',
     flexShrink: 0,
-    transition: 'transform 0.25s ease',
+    transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
     padding: 0,
-    boxShadow: '0 4px 10px rgba(249, 115, 22, 0.2)'
+    boxShadow: '0 6px 14px rgba(249, 115, 22, 0.22)'
   },
   nombreTag: {
     position: 'absolute',
     bottom: '-6px',
     backgroundColor: '#18181b',
     color: '#fbbf24',
-    fontSize: '9px',
+    fontSize: '8.5px',
     fontWeight: '900',
-    padding: '1px 6px',
+    padding: '1.5px 6px',
     borderRadius: '999px',
-    letterSpacing: '0.3px'
+    letterSpacing: '0.3px',
+    border: '1px solid #f97316'
   },
   bubble: {
     flex: 1,
     backgroundColor: '#ffffff',
     border: '1px solid #fde68a',
     borderRadius: '14px',
-    padding: '7px 10px',
+    padding: '8px 10px',
     boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
   },
   bubbleHeader: {
@@ -167,19 +229,32 @@ const stMascota = {
     fontSize: '10px',
     fontWeight: '800',
     color: '#c2410c',
-    marginBottom: '2px'
+    marginBottom: '3px'
   },
   bubbleText: {
     margin: 0,
     fontSize: '12px',
     fontWeight: '600',
     color: '#334155',
-    lineHeight: '1.35'
+    lineHeight: '1.38'
+  },
+  nextTipBtn: {
+    border: '1px solid #fed7aa',
+    backgroundColor: '#fff7ed',
+    color: '#ea580c',
+    borderRadius: '6px',
+    padding: '1px 5px',
+    fontSize: '9.5px',
+    fontWeight: '800',
+    cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '1px'
   },
   minBtn: {
     border: 'none',
-    backgroundColor: '#ffedd5',
-    color: '#9a3412',
+    backgroundColor: '#f1f5f9',
+    color: '#64748b',
     borderRadius: '6px',
     width: '18px',
     height: '18px',
@@ -190,14 +265,16 @@ const stMascota = {
     padding: 0
   },
   pillExpand: {
-    border: '1px dashed #fb923c',
+    border: '1.5px dashed #fb923c',
     backgroundColor: '#ffffff',
     color: '#c2410c',
     borderRadius: '12px',
-    padding: '7px 11px',
+    padding: '8px 12px',
     fontSize: '11.5px',
     fontWeight: '800',
-    cursor: 'pointer'
+    cursor: 'pointer',
+    flex: 1,
+    textAlign: 'left'
   }
 }
 
@@ -243,7 +320,7 @@ function verificarBloqueoDireccion(fechaUltimoCambio) {
 }
 
 export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion }) {
-  // GPS obligatorio continuo en movimiento
+  // GPS continuo silencioso en segundo plano
   const { estadoGps, coords: coordsGps, precision, errorDetalle, reintentarGps } = useGpsObligatorio({
     perfilId: perfil.id,
     activo: true
@@ -252,12 +329,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const latEfectiva = coordsGps?.lat ?? perfil.latitud
   const lngEfectiva = coordsGps?.lon ?? perfil.longitud
 
+  // Referencia estable para no reiniciar efectos ni sacar al usuario de una tienda al moverse unos metros
+  const ubicacionActualRef = useRef({ lat: latEfectiva, lng: lngEfectiva })
+  ubicacionActualRef.current = { lat: latEfectiva, lng: lngEfectiva }
+  const ultimaCargaTiendasGpsRef = useRef({ lat: latEfectiva, lng: lngEfectiva })
+
   const [tiendas, setTiendas] = useState([])
   const [ratingsTiendas, setRatingsTiendas] = useState({})
   const [ratingsRepartidores, setRatingsRepartidores] = useState({})
   const [todasResenas, setTodasResenas] = useState([])
 
-  // Favoritos (Sets con los IDs marcados)
+  // Favoritos
   const [tiendasFavIds, setTiendasFavIds] = useState(new Set())
   const [productosFavIds, setProductosFavIds] = useState(new Set())
   const [soloTiendasFav, setSoloTiendasFav] = useState(false)
@@ -267,7 +349,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [productos, setProductos] = useState([])
   const [carrito, setCarrito] = useState({})
 
-  // Métodos de pago: 'efectivo_total' | 'nequi' | 'daviplata'
+  // Métodos de pago
   const [metodoPago, setMetodoPago] = useState('efectivo_total')
   const [pagoConEfectivo, setPagoConEfectivo] = useState('')
 
@@ -279,7 +361,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [respondiendoTarifa, setRespondiendoTarifa] = useState(false)
   const [toastAviso, setToastAviso] = useState(null)
 
-  // Historial de pedidos, chats y evidencias fotográficas
+  // Historial de pedidos
   const [modalHistorial, setModalHistorial] = useState(false)
   const [historialPedidos, setHistorialPedidos] = useState([])
   const [pedidoHistorialSel, setPedidoHistorialSel] = useState(null)
@@ -308,7 +390,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   const prevFirmaPedidoRef = useRef(null)
   const pedidoActivoRef = useRef(null)
-  const prevUbicacionRef = useRef(`${perfil.latitud}_${perfil.longitud}`)
+  const prevUbicacionPerfilRef = useRef(`${perfil.latitud}_${perfil.longitud}`)
   const tiendaSelRef = useRef(null)
   const modalResenasRef = useRef(null)
   const modalCancelarRef = useRef(false)
@@ -393,29 +475,49 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }
 
-  // Sincronización automática cuando cambia la dirección configurada de casa
+  // Solo recalcula tiendas si el usuario cambió manualmente la dirección de su casa desde "Mi Casa"
   useEffect(() => {
-    const nuevaUbicacion = `${perfil.latitud}_${perfil.longitud}`
-    if (prevUbicacionRef.current !== nuevaUbicacion) {
-      prevUbicacionRef.current = nuevaUbicacion
-      setTiendaSel(null)
-      setCarrito({})
-      cargarTiendasCercanas()
-      mostrarToast('📍 Ubicación actualizada: mostrando tiendas y repartidores de tu nuevo sector')
+    const nuevaUbicacionPerfil = `${perfil.latitud}_${perfil.longitud}`
+    if (prevUbicacionPerfilRef.current !== nuevaUbicacionPerfil) {
+      prevUbicacionPerfilRef.current = nuevaUbicacionPerfil
+      ultimaCargaTiendasGpsRef.current = { lat: perfil.latitud, lng: perfil.longitud }
+      cargarTiendasCercanas(perfil.latitud, perfil.longitud)
     }
-  }, [perfil.latitud, perfil.longitud, perfil.direccion_texto])
+  }, [perfil.latitud, perfil.longitud])
 
+  // Si el GPS real se mueve más de 150 metros, actualiza la lista de tiendas en segundo plano SIN cerrar la tienda abierta
+  useEffect(() => {
+    if (!coordsGps?.lat || !coordsGps?.lon) return
+    const distDesplazamiento = calcularDistanciaKm(
+      ultimaCargaTiendasGpsRef.current.lat,
+      ultimaCargaTiendasGpsRef.current.lng,
+      coordsGps.lat,
+      coordsGps.lon
+    )
+    if (distDesplazamiento >= 0.15) {
+      ultimaCargaTiendasGpsRef.current = { lat: coordsGps.lat, lng: coordsGps.lon }
+      cargarTiendasCercanas(coordsGps.lat, coordsGps.lon)
+    }
+  }, [coordsGps?.lat, coordsGps?.lon])
+
+  // Suscripción principal estable (solo depende de perfil.id, nunca saca al usuario de la tienda)
   useEffect(() => {
     cargarFavoritos()
-    cargarTiendasCercanas()
+    cargarTiendasCercanas(ubicacionActualRef.current.lat, ubicacionActualRef.current.lng)
     cargarPedidoActivo()
 
     const canal = supabase
-      .channel(`cliente_realtime_${perfil.id}_${Date.now()}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tiendas' }, () => cargarTiendasCercanas())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'resenas' }, () => cargarTiendasCercanas())
+      .channel(`cliente_realtime_${perfil.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tiendas' }, () => {
+        cargarTiendasCercanas(ubicacionActualRef.current.lat, ubicacionActualRef.current.lng)
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'resenas' }, () => {
+        cargarTiendasCercanas(ubicacionActualRef.current.lat, ubicacionActualRef.current.lng)
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'productos' }, () => {
-        if (tiendaSel) recargarProductosTienda(tiendaSel.id)
+        if (tiendaSelRef.current?.id) {
+          recargarProductosTienda(tiendaSelRef.current.id)
+        }
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `cliente_id=eq.${perfil.id}` }, (payload) => {
         if (payload.new?.estado === 'entregado' && pedidoActivoRef.current) {
@@ -434,13 +536,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
     const intervalo = setInterval(() => {
       cargarPedidoActivo(true)
-    }, 2500)
+    }, 3500)
 
     return () => {
       supabase.removeChannel(canal)
       clearInterval(intervalo)
     }
-  }, [perfil.id, latEfectiva, lngEfectiva, tiendaSel?.id])
+  }, [perfil.id])
 
   // Notificaciones instantáneas cuando el repartidor propone precio o acepta
   useEffect(() => {
@@ -562,7 +664,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }
 
-  async function cargarTiendasCercanas() {
+  async function cargarTiendasCercanas(latBase = ubicacionActualRef.current.lat, lngBase = ubicacionActualRef.current.lng) {
     const [{ data: tiendasData }, { data: resenasData }] = await Promise.all([
       supabase.from('tiendas').select('*').eq('tienda_abierta', true),
       supabase
@@ -601,7 +703,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             esNueva: esTiendaNueva24h(t.creada_en),
             promedioEstrellas,
             totalResenas: rat?.total || 0,
-            distancia: calcularDistanciaKm(latEfectiva, lngEfectiva, t.latitud, t.longitud)
+            distancia: calcularDistanciaKm(latBase, lngBase, t.latitud, t.longitud)
           }
         })
         .filter((t) => t.distancia <= 2.0)
@@ -721,7 +823,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     if (distanciaActual > 2.0) {
       setTiendaSel(null)
       setCarrito({})
-      await cargarTiendasCercanas()
+      await cargarTiendasCercanas(latEfectiva, lngEfectiva)
       return alert('Esta tienda ya no está dentro de tu radio de 2 km. Selecciona una tienda de tu barrio actual.')
     }
 
@@ -1019,7 +1121,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       setFotoEvidenciaCalificar(null)
       setComentarioResena('')
       mostrarToast('⭐ ¡Gracias por calificar tu domicilio y la tienda!')
-      cargarTiendasCercanas()
+      cargarTiendasCercanas(latEfectiva, lngEfectiva)
     } catch (err) {
       setErrorResena('Error al guardar reseña: ' + (err.message || 'Intenta de nuevo'))
     } finally {
@@ -1090,6 +1192,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         ? 'catalogo'
         : 'explorando'
 
+  const mostrarAvisoGpsSoloError =
+    estadoGps === 'denegado' || estadoGps === 'error' || estadoGps === 'no_soportado'
+
   return (
     <div style={st.container}>
       {toastAviso && (
@@ -1098,7 +1203,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         </div>
       )}
 
-      {/* MODAL BLOQUEANTE OBLIGATORIO AL ENTREGAR PEDIDO (CON FOTO DE EVIDENCIA) */}
+      {/* MODAL BLOQUEANTE OBLIGATORIO AL ENTREGAR PEDIDO */}
       {pedidoPorCalificar && (
         <div style={st.modalOverlay}>
           {pasoCalificacion === 'domicilio' && pedidoPorCalificar.repartidor_id ? (
@@ -1241,14 +1346,16 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           </div>
         </div>
 
-        {/* GPS OBLIGATORIO CONTINUO EN MOVIMIENTO */}
-        <AvisoGpsObligatorio
-          estadoGps={estadoGps}
-          precision={precision}
-          errorDetalle={errorDetalle}
-          onReintentar={reintentarGps}
-          rolTexto="cliente / vecino"
-        />
+        {/* SOLO MOSTRAR AVISO DE GPS SI HAY ERROR O PERMISO DENEGADO */}
+        {mostrarAvisoGpsSoloError && (
+          <AvisoGpsObligatorio
+            estadoGps={estadoGps}
+            precision={precision}
+            errorDetalle={errorDetalle}
+            onReintentar={reintentarGps}
+            rolTexto="cliente / vecino"
+          />
+        )}
 
         {/* MASCOTA VIRTUAL ACOMPAÑANTE */}
         <MascotaVecina estadoContexto={contextoMascota} nombreUsuario={perfil.nombres} />
