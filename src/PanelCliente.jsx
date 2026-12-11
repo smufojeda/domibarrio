@@ -98,7 +98,7 @@ function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
 const ESTILOS_DINAMICOS_CLIENTE = `
 @keyframes michiFloat {
   0%, 100% { transform: translateY(0px) rotate(0deg); }
-  50% { transform: translateY(-3.5px) rotate(1.2deg); }
+  50% { transform: translateY(-3px) rotate(1.2deg); }
 }
 @keyframes michiEarLeft {
   0%, 88%, 100% { transform: rotate(0deg); }
@@ -113,7 +113,7 @@ const ESTILOS_DINAMICOS_CLIENTE = `
 @keyframes michiJump {
   0% { transform: scale(1) translateY(0) rotate(0deg); }
   30% { transform: scale(1.16, 0.88) translateY(3px) rotate(-4deg); }
-  65% { transform: scale(0.94, 1.12) translateY(-8px) rotate(5deg); }
+  65% { transform: scale(0.94, 1.12) translateY(-7px) rotate(5deg); }
   100% { transform: scale(1) translateY(0) rotate(0deg); }
 }
 @keyframes pulseRing {
@@ -133,8 +133,8 @@ const ESTILOS_DINAMICOS_CLIENTE = `
 }
 .domi-store-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.08);
-  border-color: #fb923c !important;
+  box-shadow: 0 12px 24px rgba(234, 88, 12, 0.12);
+  border-color: #f97316 !important;
 }
 .domi-store-card:active {
   transform: scale(0.985);
@@ -209,22 +209,21 @@ function formatearMetodoDomi(metodo) {
 }
 
 /* ============================================================================
-   MASCOTA INTERACTIVA MICHI (PARPADEO, OREJAS MÓVILES, SALTO Y VOZ)
+   MASCOTA INTERACTIVA MICHI (COMPACTA Y CON ACENTO NARANJA)
 ============================================================================ */
 function MascotaVecina({ estadoContexto, nombreUsuario, silenciado }) {
   const [indiceTip, setIndiceTip] = useState(0)
-  const [minimizado, setMinimizado] = useState(false)
   const [saltando, setSaltando] = useState(false)
   const [parpadeando, setParpadeando] = useState(false)
   const [burbujaMiau, setBurbujaMiau] = useState(false)
 
   const mensajesContextuales = {
-    explorando: `¡Hola ${nombreUsuario || 'vecino'}! 🐾 Explora las tiendas de tu barrio a menos de 2 km y apoya el comercio local.`,
-    visitando_barrio: '📍 Estás visitando otro barrio: puedes mirar las tiendas de esta zona, pero solo puedes pedir desde tu casa registrada.',
-    catalogo: '¡Miau! 🛒 Envía tu orden primero; cuando la tienda asigne domiciliario verás los datos de transferencia.',
-    negociando: '🏪 La tienda ya recibió tu orden. Acuerda el valor del envío y revisa los datos de pago desbloqueados.',
-    en_camino: '🛵 ¡Tu domicilio va en camino! Quédate en tu casa registrada para recibir rápido.',
-    calificando: '⭐ ¡Miau gracias! Tu calificación sincera ayuda a mejorar todo el barrio.'
+    explorando: `¡Hola ${nombreUsuario || 'vecino'}! 🐾 Pide en tiendas de tu barrio a menos de 2 km.`,
+    visitando_barrio: '📍 Estás en otro barrio: solo vista (pide desde tu casa registrada).',
+    catalogo: '🛒 Envía tu orden primero; verás Nequi/Daviplata al asignar domiciliario.',
+    negociando: '🏪 Orden recibida. Acuerda el envío y revisa los datos de pago.',
+    en_camino: '🛵 ¡Tu domicilio va en camino! Quédate atento en tu casa.',
+    calificando: '⭐ ¡Gracias! Tu calificación ayuda a mejorar todo el barrio.'
   }
 
   const totalTips = CONSEJOS_MASCOTA_GENERALES.length + 1
@@ -240,7 +239,6 @@ function MascotaVecina({ estadoContexto, nombreUsuario, silenciado }) {
     return () => clearInterval(timer)
   }, [totalTips])
 
-  // Parpadeo natural aleatorio del gato
   useEffect(() => {
     let timeoutParpadeo
     const programarParpadeo = () => {
@@ -256,13 +254,12 @@ function MascotaVecina({ estadoContexto, nombreUsuario, silenciado }) {
   }, [])
 
   const tocarMascota = () => {
-    setMinimizado(false)
     setSaltando(true)
     setBurbujaMiau(true)
     reproducirEfectoUI('miau', silenciado)
     setIndiceTip((prev) => (prev + 1) % totalTips)
     setTimeout(() => setSaltando(false), 500)
-    setTimeout(() => setBurbujaMiau(false), 1100)
+    setTimeout(() => setBurbujaMiau(false), 950)
   }
 
   const mensajeMostrar =
@@ -271,17 +268,11 @@ function MascotaVecina({ estadoContexto, nombreUsuario, silenciado }) {
       : CONSEJOS_MASCOTA_GENERALES[(indiceTip - 1 + CONSEJOS_MASCOTA_GENERALES.length) % CONSEJOS_MASCOTA_GENERALES.length]
 
   return (
-    <div style={stMascota.wrap}>
-      <button
-        type="button"
-        onClick={tocarMascota}
-        title="Toca a Michi para saludarlo y ver otro consejo"
-        className={saltando ? 'michi-jump' : 'michi-idle'}
-        style={stMascota.avatarBtn}
-      >
-        {burbujaMiau && <span style={stMascota.miauBadge}>¡Miau! 💛</span>}
+    <div style={stMascota.wrap} onClick={tocarMascota} title="Toca a Michi para otro consejo">
+      <div className={saltando ? 'michi-jump' : 'michi-idle'} style={stMascota.avatarBtn}>
+        {burbujaMiau && <span style={stMascota.miauBadge}>¡Miau! 🧡</span>}
 
-        <svg width="54" height="54" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg width="42" height="42" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <radialGradient id="michiPelajeGrad" cx="42%" cy="32%" r="68%">
               <stop offset="0%" stopColor="#fdba74" />
@@ -298,108 +289,51 @@ function MascotaVecina({ estadoContexto, nombreUsuario, silenciado }) {
             </linearGradient>
           </defs>
 
-          <ellipse cx="40" cy="74" rx="22" ry="4" fill="rgba(15, 23, 42, 0.16)" />
-
-          {/* Pañoleta corporativa Dark Navy */}
-          <path d="M22 61L40 71L58 61L51 55H29L22 61Z" fill="#0f172a" stroke="#f97316" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M22 61L40 71L58 61L51 55H29L22 61Z" fill="#0f172a" stroke="#f97316" strokeWidth="2.5" strokeLinejoin="round" />
           <circle cx="40" cy="63.5" r="2.8" fill="#fbbf24" />
 
-          {/* Orejas animadas */}
           <g className="michi-ear-l">
-            <path d="M18 33L12 10L33 21Z" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.3" strokeLinejoin="round" />
+            <path d="M18 33L12 10L33 21Z" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.5" strokeLinejoin="round" />
             <path d="M20 29L16 14.5L29 22Z" fill="url(#michiOrejaInt)" />
           </g>
           <g className="michi-ear-r">
-            <path d="M62 33L68 10L47 21Z" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.3" strokeLinejoin="round" />
+            <path d="M62 33L68 10L47 21Z" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.5" strokeLinejoin="round" />
             <path d="M60 29L64 14.5L51 22Z" fill="url(#michiOrejaInt)" />
           </g>
 
-          {/* Cabeza */}
-          <ellipse cx="40" cy="43" rx="26" ry="22" fill="url(#michiPelajeGrad)" stroke="#7c2d12" strokeWidth="2.3" />
+          <ellipse cx="40" cy="43" rx="26" ry="22" fill="url(#michiPelajeGrad)" stroke="#7c2d12" strokeWidth="2.5" />
+          <path d="M40 22V29M34 23.5L35.5 29M46 23.5L44.5 29" stroke="#7c2d12" strokeWidth="2.3" strokeLinecap="round" />
 
-          {/* Pelitos laterales */}
-          <path d="M15 41L10.5 43L15 46L11 49L16.5 51" stroke="#7c2d12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M65 41L69.5 43L65 46L69 49L63.5 51" stroke="#7c2d12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-
-          {/* Rayitas de la frente */}
-          <path d="M40 22V29M34 23.5L35.5 29M46 23.5L44.5 29" stroke="#7c2d12" strokeWidth="2.2" strokeLinecap="round" />
-
-          {/* Ojos expresivos (parpadeo + sonrisa al saltar) */}
           {saltando ? (
             <>
-              <path d="M25.5 40.5C27.2 37.5 31.8 37.5 33.5 40.5" stroke="#0f172a" strokeWidth="2.6" strokeLinecap="round" />
-              <path d="M46.5 40.5C48.2 37.5 52.8 37.5 54.5 40.5" stroke="#0f172a" strokeWidth="2.6" strokeLinecap="round" />
+              <path d="M25.5 40.5C27.2 37.5 31.8 37.5 33.5 40.5" stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
+              <path d="M46.5 40.5C48.2 37.5 52.8 37.5 54.5 40.5" stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
             </>
           ) : parpadeando ? (
             <>
-              <path d="M25.5 40.5H33.5" stroke="#0f172a" strokeWidth="2.5" strokeLinecap="round" />
-              <path d="M46.5 40.5H54.5" stroke="#0f172a" strokeWidth="2.5" strokeLinecap="round" />
+              <path d="M25.5 40.5H33.5" stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
+              <path d="M46.5 40.5H54.5" stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
             </>
           ) : (
             <>
-              <ellipse cx="29.5" cy="40" rx="3.9" ry="4.4" fill="#0f172a" />
-              <ellipse cx="50.5" cy="40" rx="3.9" ry="4.4" fill="#0f172a" />
-              <circle cx="30.9" cy="38.4" r="1.5" fill="#ffffff" />
-              <circle cx="28.6" cy="41.2" r="0.7" fill="#ffffff" />
-              <circle cx="51.9" cy="38.4" r="1.5" fill="#ffffff" />
-              <circle cx="49.6" cy="41.2" r="0.7" fill="#ffffff" />
+              <ellipse cx="29.5" cy="40" rx="4.2" ry="4.6" fill="#0f172a" />
+              <ellipse cx="50.5" cy="40" rx="4.2" ry="4.6" fill="#0f172a" />
+              <circle cx="31" cy="38.2" r="1.6" fill="#ffffff" />
+              <circle cx="52" cy="38.2" r="1.6" fill="#ffffff" />
             </>
           )}
 
-          {/* Mejillas */}
           <ellipse cx="21.5" cy="46.2" rx="3.8" ry="2.1" fill="#fb7185" opacity="0.8" />
           <ellipse cx="58.5" cy="46.2" rx="3.8" ry="2.1" fill="#fb7185" opacity="0.8" />
 
-          {/* Hocico y boca */}
           <ellipse cx="40" cy="50.5" rx="11.2" ry="7.6" fill="url(#michiHocicoGrad)" />
           <path d="M37.5 46.5H42.5L40 49.5Z" fill="#e11d48" />
-          {saltando ? (
-            <path d="M35.5 51.5C37 55.5 43 55.5 44.5 51.5Z" fill="#f43f5e" stroke="#7c2d12" strokeWidth="1.6" />
-          ) : (
-            <path d="M34 51.5C36 54 38.8 54 40 51C41.2 54 44 54 46 51.5" stroke="#7c2d12" strokeWidth="2.1" strokeLinecap="round" />
-          )}
-
-          {/* Bigotes */}
-          <path d="M13 44H22M12 48.5H21.5M58 44H67M58.5 48.5H68" stroke="#7c2d12" strokeWidth="1.7" strokeLinecap="round" />
+          <path d="M34 51.5C36 54 38.8 54 40 51C41.2 54 44 54 46 51.5" stroke="#7c2d12" strokeWidth="2.3" strokeLinecap="round" />
+          <path d="M13 44H22M12 48.5H21.5M58 44H67M58.5 48.5H68" stroke="#7c2d12" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
-        <span style={stMascota.nombreTag}>Michi</span>
-      </button>
+      </div>
 
-      {!minimizado ? (
-        <div style={stMascota.bubble}>
-          <div style={{ flex: 1 }}>
-            <div style={stMascota.bubbleHeader}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Sparkles size={11} color="#f97316" /> Asistente Michi
-              </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <button
-                  type="button"
-                  onClick={tocarMascota}
-                  className="domi-btn-press"
-                  style={stMascota.nextTipBtn}
-                  title="Siguiente consejo"
-                >
-                  Tip {indiceTip + 1}/{totalTips} <ChevronRight size={11} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMinimizado(true)}
-                  style={stMascota.minBtn}
-                  title="Ocultar globo"
-                >
-                  —
-                </button>
-              </div>
-            </div>
-            <p style={stMascota.bubbleText}>{mensajeMostrar}</p>
-          </div>
-        </div>
-      ) : (
-        <button type="button" onClick={tocarMascota} className="domi-btn-press" style={stMascota.pillExpand}>
-          💬 Toca a Michi para ver consejos ({totalTips})
-        </button>
-      )}
+      <p style={stMascota.bubbleText}>{mensajeMostrar}</p>
     </div>
   )
 }
@@ -408,117 +342,49 @@ const stMascota = {
   wrap: {
     display: 'flex',
     alignItems: 'center',
-    gap: '12px',
-    marginBottom: '16px',
-    background: 'linear-gradient(135deg, #fff7ed 0%, #ffffff 100%)',
-    padding: '10px 12px',
-    borderRadius: '20px',
-    border: '1.5px solid #fed7aa',
-    boxShadow: '0 8px 20px rgba(15, 23, 42, 0.04)'
+    gap: '10px',
+    marginBottom: '14px',
+    background: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)',
+    padding: '8px 12px',
+    borderRadius: '16px',
+    border: '1.5px solid #fdba74',
+    cursor: 'pointer',
+    boxShadow: '0 4px 12px rgba(249, 115, 22, 0.08)'
   },
   avatarBtn: {
     position: 'relative',
-    width: '60px',
-    height: '60px',
-    borderRadius: '20px',
+    width: '44px',
+    height: '44px',
+    borderRadius: '14px',
     border: '2px solid #f97316',
-    background: 'radial-gradient(circle at 30% 30%, #ffffff 0%, #ffedd5 100%)',
+    backgroundColor: '#ffffff',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    cursor: 'pointer',
     flexShrink: 0,
-    padding: 0,
-    boxShadow: '0 8px 18px rgba(249, 115, 22, 0.24)'
+    boxShadow: '0 4px 10px rgba(249, 115, 22, 0.2)'
   },
   miauBadge: {
     position: 'absolute',
-    top: '-14px',
+    top: '-13px',
     left: '50%',
     transform: 'translateX(-50%)',
-    backgroundColor: '#0f172a',
-    color: '#fbbf24',
-    fontSize: '9.5px',
-    fontWeight: '900',
-    padding: '2px 7px',
-    borderRadius: '999px',
-    whiteSpace: 'nowrap',
-    boxShadow: '0 4px 10px rgba(0,0,0,0.2)',
-    zIndex: 5
-  },
-  nombreTag: {
-    position: 'absolute',
-    bottom: '-7px',
-    backgroundColor: '#0f172a',
-    color: '#fbbf24',
-    fontSize: '8.5px',
+    backgroundColor: '#ea580c',
+    color: '#ffffff',
+    fontSize: '9px',
     fontWeight: '900',
     padding: '1.5px 7px',
     borderRadius: '999px',
-    letterSpacing: '0.4px',
-    border: '1px solid #f97316'
-  },
-  bubble: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-    border: '1px solid #e2e8f0',
-    borderRadius: '15px',
-    padding: '9px 11px',
-    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)'
-  },
-  bubbleHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    fontSize: '10.5px',
-    fontWeight: '800',
-    color: '#ea580c',
-    marginBottom: '3px'
+    whiteSpace: 'nowrap',
+    boxShadow: '0 3px 8px rgba(234, 88, 12, 0.35)'
   },
   bubbleText: {
     margin: 0,
     fontSize: '12px',
-    fontWeight: '600',
-    color: '#334155',
-    lineHeight: '1.4'
-  },
-  nextTipBtn: {
-    border: '1px solid #fed7aa',
-    backgroundColor: '#fff7ed',
-    color: '#ea580c',
-    borderRadius: '7px',
-    padding: '2px 6px',
-    fontSize: '9.5px',
-    fontWeight: '800',
-    cursor: 'pointer',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '1px'
-  },
-  minBtn: {
-    border: 'none',
-    backgroundColor: '#f1f5f9',
-    color: '#64748b',
-    borderRadius: '7px',
-    width: '19px',
-    height: '19px',
-    fontSize: '11px',
-    fontWeight: '900',
-    cursor: 'pointer',
-    lineHeight: '1',
-    padding: 0
-  },
-  pillExpand: {
-    border: '1.5px dashed #fb923c',
-    backgroundColor: '#ffffff',
-    color: '#c2410c',
-    borderRadius: '14px',
-    padding: '9px 12px',
-    fontSize: '12px',
-    fontWeight: '800',
-    cursor: 'pointer',
-    flex: 1,
-    textAlign: 'left'
+    fontWeight: '700',
+    color: '#7c2d12',
+    lineHeight: '1.35',
+    flex: 1
   }
 }
 
@@ -1736,8 +1602,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </p>
 
               {fotoEvidenciaCalificar && (
-                <div style={{ marginBottom: '10px', backgroundColor: '#ffffff', padding: '8px', borderRadius: '12px', border: '1px solid #fde68a', textAlign: 'center' }}>
-                  <div style={{ fontSize: '11px', fontWeight: '800', color: '#92400e', marginBottom: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                <div style={{ marginBottom: '10px', backgroundColor: '#ffffff', padding: '8px', borderRadius: '12px', border: '1px solid #fed7aa', textAlign: 'center' }}>
+                  <div style={{ fontSize: '11px', fontWeight: '800', color: '#c2410c', marginBottom: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
                     <Camera size={12} /> Evidencia fotográfica de entrega:
                   </div>
                   <img src={fotoEvidenciaCalificar} alt="Evidencia de entrega" style={{ width: '100%', maxHeight: '130px', objectFit: 'cover', borderRadius: '9px' }} />
@@ -1822,7 +1688,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       {modalChatPrecompra && tiendaSel && (
         <div style={st.modalOverlay}>
           <div className="domi-card-anim" style={{ ...st.modalBox, maxWidth: '440px', padding: '14px', display: 'flex', flexDirection: 'column', maxHeight: '88vh' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px', marginBottom: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #fed7aa', paddingBottom: '8px', marginBottom: '8px' }}>
               <div>
                 <span style={st.badge}>CONSULTA DIRECTA</span>
                 <h3 style={{ margin: '4px 0 0', fontSize: '15.5px', fontWeight: '800', color: '#0f172a' }}>
@@ -1865,7 +1731,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
                       {prop && (
                         <div style={st.propuestaClienteCard}>
-                          <div style={{ fontSize: '11px', fontWeight: '900', color: '#15803d', textTransform: 'uppercase' }}>
+                          <div style={{ fontSize: '11px', fontWeight: '900', color: '#ea580c', textTransform: 'uppercase' }}>
                             🛍️ Producto listo para ordenar
                           </div>
                           <div style={{ fontSize: '14px', fontWeight: '900', color: '#0f172a', marginTop: '3px' }}>
@@ -2011,75 +1877,69 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       )}
 
       <div className="domi-card-anim" style={st.card}>
-        {/* CABECERA LIGERA ESTILO APP DE DOMICILIOS */}
+        {/* CABECERA LIMPIA, NARANJA Y ESPACIADA */}
         <div style={st.heroHeader}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+            {/* Dirección principal amplia y clicable */}
+            <div
+              onClick={onAbrirEditarCasa ? manejarClickCambiarDireccion : undefined}
+              style={{ flex: 1, minWidth: 0, cursor: onAbrirEditarCasa ? 'pointer' : 'default' }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <span style={st.heroEyebrow}>Entregar en</span>
-                <button
-                  type="button"
-                  onClick={abrirMisResenasCliente}
-                  className="domi-btn-press"
-                  style={st.heroStarBtn}
-                  title="Ver las reseñas que tiendas y repartidores han dejado sobre ti"
-                >
-                  <Star size={11} fill="#f59e0b" color="#f59e0b" /> {promedioCliente || 'Nuevo'} ({misResenasComoCliente.length})
-                </button>
+                {onAbrirEditarCasa && (
+                  <span style={bloqueoDir.bloqueado ? st.heroDirLocked : st.heroDirEdit}>
+                    {bloqueoDir.bloqueado ? `🔒 ${bloqueoDir.diasRestantes}d` : 'Editar'}
+                  </span>
+                )}
               </div>
 
               <div style={st.addressRow}>
-                <MapPin size={15} color="#f97316" style={{ flexShrink: 0 }} />
+                <MapPin size={15} color="#ffffff" style={{ flexShrink: 0 }} />
                 <span style={st.addressText}>{perfil.direccion_texto}</span>
-                {onAbrirEditarCasa && (
-                  <button
-                    type="button"
-                    onClick={manejarClickCambiarDireccion}
-                    style={bloqueoDir.bloqueado ? st.heroDirLocked : st.heroDirEdit}
-                  >
-                    {bloqueoDir.bloqueado ? (
-                      <>
-                        <Lock size={10} /> {bloqueoDir.diasRestantes}d
-                      </>
-                    ) : bloqueoDir.enPeriodoGracia ? (
-                      <>
-                        <Edit3 size={10} /> Corregir
-                      </>
-                    ) : (
-                      <>
-                        <Edit3 size={10} /> Cambiar
-                      </>
-                    )}
-                  </button>
-                )}
               </div>
             </div>
 
+            {/* Acciones compactas a la derecha */}
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={abrirMisResenasCliente}
+                className="domi-btn-press"
+                style={st.heroStarBtn}
+                title="Tu reputación como vecino"
+              >
+                <Star size={11} fill="#fbbf24" color="#fbbf24" /> {promedioCliente || '5.0'}
+              </button>
+
               <button
                 type="button"
                 onClick={() => setSilenciado((s) => !s)}
                 className="domi-btn-press"
                 style={st.heroIconBtn}
-                title={silenciado ? 'Activar efectos de sonido' : 'Silenciar efectos'}
+                title={silenciado ? 'Activar sonido' : 'Silenciar'}
               >
-                {silenciado ? <VolumeX size={15} color="#94a3b8" /> : <Volume2 size={15} color="#f97316" />}
+                {silenciado ? <VolumeX size={14} color="#fed7aa" /> : <Volume2 size={14} color="#ffffff" />}
               </button>
-              <button type="button" onClick={abrirHistorialChats} className="domi-btn-press" style={st.heroHistBtn} title="Historial de pedidos">
-                <History size={15} />
+
+              <button
+                type="button"
+                onClick={abrirHistorialChats}
+                className="domi-btn-press"
+                style={st.heroIconBtn}
+                title="Historial de pedidos"
+              >
+                <History size={14} color="#ffffff" />
               </button>
+
               <button onClick={onCerrarSesion} className="domi-btn-press" style={st.heroSalirBtn}>
                 Salir
               </button>
             </div>
           </div>
-
-          <div style={st.greetingLine}>
-            Hola, <strong>{perfil.nombres}</strong> 👋 ¿Qué se te antoja hoy en tu barrio?
-          </div>
         </div>
 
-        <div style={{ padding: '16px 18px 20px' }}>
+        <div style={{ padding: '14px 18px 20px' }}>
           {mostrarAvisoGpsSoloError && (
             <AvisoGpsObligatorio
               estadoGps={estadoGps}
@@ -2146,7 +2006,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
                     {pedidoHistorialSel && (
                       <div style={{ marginTop: '8px' }}>
-                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '10px', fontSize: '12px' }}>
+                        <div style={{ backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '12px', padding: '10px', fontSize: '12px' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '800', color: '#0f172a' }}>
                             <span>🏪 {pedidoHistorialSel.tienda?.nombre_tienda}</span>
                             <span style={{ color: pedidoHistorialSel.estado === 'entregado' ? '#16a34a' : '#dc2626' }}>
@@ -2283,10 +2143,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             <div className="domi-card-anim" style={st.pedidoBox}>
               <div style={st.estadoBanner}>
                 <div style={st.estadoIconWrap}>
-                  <Clock size={20} color="#0f172a" />
+                  <Clock size={20} color="#ffffff" />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: '11.5px', fontWeight: '600', color: '#cbd5e1' }}>Pedido en {pedidoActivo.tienda?.nombre_tienda}:</div>
+                  <div style={{ fontSize: '11.5px', fontWeight: '700', color: '#fed7aa' }}>Pedido en {pedidoActivo.tienda?.nombre_tienda}:</div>
                   <strong style={{ fontSize: '14.5px', textTransform: 'uppercase', letterSpacing: '0.4px', color: '#ffffff' }}>
                     {!pedidoActivo.repartidor_id
                       ? 'TIENDA ASIGNANDO DOMICILIARIO'
@@ -2347,14 +2207,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 </div>
 
                 {esperandoPropuestaRepartidor && (
-                  <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: '700', color: '#92400e' }}>
+                  <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: '700', color: '#9a3412' }}>
                     🛵 La tienda ya asignó a tu domiciliario. En segundos confirmará o propondrá el valor del envío.
                   </div>
                 )}
 
                 {repartidorPropusoTarifa && (
-                  <div style={{ marginTop: '10px', padding: '12px', backgroundColor: '#ffffff', borderRadius: '14px', border: '1.5px solid #f59e0b', boxShadow: '0 4px 12px rgba(245,158,11,0.12)' }}>
-                    <div style={{ fontSize: '13px', fontWeight: '800', color: '#92400e', marginBottom: '8px' }}>
+                  <div style={{ marginTop: '10px', padding: '12px', backgroundColor: '#ffffff', borderRadius: '14px', border: '1.5px solid #f97316', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.14)' }}>
+                    <div style={{ fontSize: '13px', fontWeight: '800', color: '#9a3412', marginBottom: '8px' }}>
                       🛵 Tu domiciliario propone cobrar <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong> por el envío:
                     </div>
 
@@ -2406,7 +2266,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 )}
 
                 {pedidoActivo.repartidor_id && pedidoActivo.ok_cliente && !pedidoActivo.ok_repartidor && (
-                  <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: '700', color: '#92400e', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: '700', color: '#9a3412', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     <span>⏳ Oferta actual de domicilio: <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong>. Esperando respuesta del repartidor...</span>
                     <button type="button" onClick={rechazarOfertaRepartidor} style={st.btnCancelarBusquedaMini}>
                       Pedir otro repartidor
@@ -2439,7 +2299,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </div>
                 </div>
               ) : (
-                <p style={{ fontSize: '13px', color: '#9a3412', backgroundColor: '#ffedd5', border: '1px solid #fed7aa', padding: '11px', borderRadius: '12px', margin: 0, fontWeight: '600' }}>
+                <p style={{ fontSize: '13px', color: '#9a3412', backgroundColor: '#ffedd5', border: '1px solid #fdba74', padding: '11px', borderRadius: '12px', margin: 0, fontWeight: '600' }}>
                   🏪 Tu orden ya llegó a <strong>{pedidoActivo.tienda?.nombre_tienda}</strong>. La tienda está revisando tu preferencia de pago de envío ({formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}) para asignarte un domiciliario compatible...
                 </p>
               )}
@@ -2452,7 +2312,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     <span style={{ fontWeight: '600' }}>${(it.precio * it.cantidad).toLocaleString('es-CO')}</span>
                   </div>
                 ))}
-                <hr style={{ border: 'none', borderTop: '1px solid #e2e8f0', margin: '10px 0' }} />
+                <hr style={{ border: 'none', borderTop: '1px solid #fed7aa', margin: '10px 0' }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569' }}>
                   <span>Domicilio barrio ({formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}):</span>
                   <span>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</span>
@@ -2463,8 +2323,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 </div>
 
                 {!cuentasDesbloqueadas ? (
-                  <div style={{ marginTop: '10px', padding: '11px', backgroundColor: '#f8fafc', border: '1.5px dashed #cbd5e1', borderRadius: '10px', fontSize: '12px', color: '#475569', lineHeight: '1.45' }}>
-                    <div style={{ fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                  <div style={{ marginTop: '10px', padding: '11px', backgroundColor: '#fff7ed', border: '1.5px dashed #fdba74', borderRadius: '10px', fontSize: '12px', color: '#7c2d12', lineHeight: '1.45' }}>
+                    <div style={{ fontWeight: '800', color: '#9a3412', display: 'flex', alignItems: 'center', gap: '5px' }}>
                       <Lock size={14} color="#ea580c" /> Datos de Nequi y Daviplata bloqueados
                     </div>
                     <div style={{ marginTop: '4px' }}>
@@ -2518,7 +2378,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     )}
 
                     {(pedidoActivo.metodo_pago === 'nequi' || (pedidoActivo.domicilio_pagado_a_tienda && pedidoActivo.metodo_pago !== 'daviplata')) && (
-                      <div style={{ padding: '10px', backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', fontSize: '12px', color: '#92400e', lineHeight: '1.45' }}>
+                      <div style={{ padding: '10px', backgroundColor: '#fff7ed', border: '1px solid #fdba74', borderRadius: '10px', fontSize: '12px', color: '#9a3412', lineHeight: '1.45' }}>
                         <div>
                           📱 <strong>Tienda (Nequi):</strong> Transfiere <strong>${montoTransferirTienda.toLocaleString('es-CO')}</strong>{' '}
                           {pedidoActivo.domicilio_pagado_a_tienda ? '(Productos + Domicilio)' : '(Productos)'} al{' '}
@@ -2618,13 +2478,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     onClick={() => { reproducirEfectoUI('tap', silenciado); setSoloTiendasFav(true) }}
                     style={soloTiendasFav ? st.favFilterHeartOn : st.favFilterOff}
                   >
-                    <Heart size={12} fill={soloTiendasFav ? '#ffffff' : '#ef4444'} color={soloTiendasFav ? '#ffffff' : '#ef4444'} /> Favoritas ({tiendas.filter((t) => tiendasFavIds.has(t.id)).length})
+                    <Heart size={12} fill={soloTiendasFav ? '#ffffff' : '#ea580c'} color={soloTiendasFav ? '#ffffff' : '#ea580c'} /> Favoritas ({tiendas.filter((t) => tiendasFavIds.has(t.id)).length})
                   </button>
                 </div>
               </div>
 
               {tiendasVisibles.length === 0 && (
-                <p style={{ textAlign: 'center', color: '#64748b', padding: '28px 16px', fontSize: '14px', backgroundColor: '#f8fafc', borderRadius: '16px', border: '1.5px dashed #cbd5e1' }}>
+                <p style={{ textAlign: 'center', color: '#7c2d12', padding: '28px 16px', fontSize: '14px', backgroundColor: '#fff7ed', borderRadius: '16px', border: '1.5px dashed #fdba74' }}>
                   {soloTiendasFav
                     ? 'Aún no has marcado tiendas favoritas. Toca el corazón ❤️ en cualquier tienda para guardarla aquí.'
                     : 'No hay tiendas abiertas en un radio de 2 km aún.'}
@@ -2646,7 +2506,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       {t.foto_fachada_url ? (
                         <img src={t.foto_fachada_url} alt={t.nombre_tienda} style={st.tiendaImg} />
                       ) : (
-                        <div style={{ ...st.tiendaImg, background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: '20px', color: '#fbbf24' }}>
+                        <div style={{ ...st.tiendaImg, background: 'linear-gradient(135deg, #f97316 0%, #c2410c 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: '20px', color: '#ffffff' }}>
                           {t.nombre_tienda?.charAt(0)}
                         </div>
                       )}
@@ -2662,7 +2522,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         </div>
                         <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{t.direccion_texto}</div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', fontSize: '12px', flexWrap: 'wrap' }}>
-                          <span style={{ color: '#ea580c', fontWeight: '800', backgroundColor: '#fff7ed', padding: '2px 7px', borderRadius: '6px' }}>
+                          <span style={{ color: '#c2410c', fontWeight: '800', backgroundColor: '#ffedd5', padding: '2px 7px', borderRadius: '6px' }}>
                             📍 {t.distancia < 1 ? `${(t.distancia * 1000).toFixed(0)} m` : `${t.distancia.toFixed(1)} km`}
                           </span>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontWeight: '800', color: '#d97706' }}>
@@ -2689,7 +2549,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           <Heart size={16} fill={esFav ? '#ef4444' : 'none'} color={esFav ? '#ef4444' : '#94a3b8'} />
                         </button>
                         <div style={st.chevronCircle}>
-                          <ChevronRight size={17} color="#0f172a" />
+                          <ChevronRight size={17} color="#ea580c" />
                         </div>
                       </div>
                     </div>
@@ -2759,7 +2619,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
               <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                 <div style={st.searchWrapper}>
-                  <Search size={15} color="#94a3b8" />
+                  <Search size={15} color="#ea580c" />
                   <input
                     type="text"
                     placeholder="Buscar producto..."
@@ -2811,8 +2671,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
               <div style={{ marginTop: '12px', marginBottom: '16px' }}>
                 {productos.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '20px 12px', backgroundColor: '#f8fafc', borderRadius: '14px', border: '1.5px dashed #cbd5e1' }}>
-                    <p style={{ color: '#475569', margin: '0 0 10px', fontSize: '13px' }}>
+                  <div style={{ textAlign: 'center', padding: '20px 12px', backgroundColor: '#fff7ed', borderRadius: '14px', border: '1.5px dashed #fdba74' }}>
+                    <p style={{ color: '#7c2d12', margin: '0 0 10px', fontSize: '13px' }}>
                       Esta tienda aún no tiene productos publicados en catálogo.
                     </p>
                     <button
@@ -2827,7 +2687,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     </button>
                   </div>
                 ) : productosFiltrados.length === 0 ? (
-                  <p style={{ color: '#64748b', textAlign: 'center', padding: '20px 12px', fontSize: '13px', backgroundColor: '#f8fafc', borderRadius: '14px' }}>
+                  <p style={{ color: '#64748b', textAlign: 'center', padding: '20px 12px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
                     {soloProductosFav
                       ? 'Aún no tienes productos favoritos en esta tienda. Toca el ❤️ en cualquier producto para guardarlo.'
                       : 'No encontramos productos con ese filtro. Puedes preguntarle directo a la tienda en el botón de arriba.'}
@@ -2843,7 +2703,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             {p.foto_url ? (
                               <img src={p.foto_url} alt={p.nombre} style={st.gridImg} />
                             ) : (
-                              <div style={st.gridPlaceholder}><Package size={26} color="#94a3b8" /></div>
+                              <div style={st.gridPlaceholder}><Package size={26} color="#fb923c" /></div>
                             )}
                             <span style={st.gridCatBadge}>{p.categoria || 'General'}</span>
 
@@ -2894,8 +2754,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           {p.foto_url ? (
                             <img src={p.foto_url} alt={p.nombre} style={st.prodImg} />
                           ) : (
-                            <div style={{ ...st.prodImg, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8fafc', flexShrink: 0 }}>
-                              <Package size={20} color="#94a3b8" />
+                            <div style={{ ...st.prodImg, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff7ed', flexShrink: 0 }}>
+                              <Package size={20} color="#fb923c" />
                             </div>
                           )}
                           <div style={{ flex: 1, minWidth: 0 }}>
@@ -2931,7 +2791,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               {itemsCarrito.length > 0 && (
                 <div className="domi-card-anim" style={st.checkoutBox}>
                   <div>
-                    <label style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a', display: 'block', marginBottom: '6px' }}>
+                    <label style={{ fontSize: '13px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '6px' }}>
                       1. Método de pago de productos (para la tienda):
                     </label>
                     <div style={{ display: 'flex', gap: '6px' }}>
@@ -2969,17 +2829,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
                   {(metodoPago === 'nequi' || metodoPago === 'daviplata') && (
                     <div style={st.digitalPreviewBox}>
-                      <div style={{ fontSize: '12px', fontWeight: '800', color: '#92400e', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <Lock size={14} color="#d97706" /> Nequi y Daviplata se desbloquean con domiciliario
+                      <div style={{ fontSize: '12px', fontWeight: '800', color: '#9a3412', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                        <Lock size={14} color="#ea580c" /> Nequi y Daviplata se desbloquean con domiciliario
                       </div>
-                      <div style={{ fontSize: '11.5px', color: '#78350f', marginTop: '4px', lineHeight: '1.4' }}>
+                      <div style={{ fontSize: '11.5px', color: '#7c2d12', marginTop: '4px', lineHeight: '1.4' }}>
                         Primero creas tu orden; cuando <strong>{tiendaSel.nombre_tienda}</strong> asigne al domiciliario según tu preferencia de pago, verás los datos de <strong>{metodoPago === 'nequi' ? 'Nequi' : 'Daviplata'}</strong> para transferir y cargar los comprobantes.
                       </div>
                     </div>
                   )}
 
                   {metodoPago === 'efectivo_total' && (
-                    <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '12px', border: '1.5px solid #e2e8f0' }}>
+                    <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '12px', border: '1.5px solid #fed7aa' }}>
                       <label style={{ fontSize: '12px', fontWeight: '800', color: '#0f172a', display: 'block', marginBottom: '6px' }}>
                         💵 ¿Con cuánto vas a pagar en efectivo?:
                       </label>
@@ -3004,7 +2864,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             </button>
                           ))}
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#f8fafc', border: '1.5px solid #cbd5e1', borderRadius: '10px', padding: '0 10px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '10px', padding: '0 10px' }}>
                         <DollarSign size={14} color="#ea580c" />
                         <input
                           type="number"
@@ -3065,7 +2925,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     </div>
                   </div>
 
-                  <div style={{ fontSize: '12px', color: '#334155', backgroundColor: '#f1f5f9', padding: '9px 11px', borderRadius: '10px', fontWeight: '600' }}>
+                  <div style={{ fontSize: '12px', color: '#7c2d12', backgroundColor: '#ffedd5', padding: '9px 11px', borderRadius: '10px', fontWeight: '600', border: '1px solid #fed7aa' }}>
                     🏪 Primero se crea la orden en <strong>{tiendaSel.nombre_tienda}</strong>; cuando la tienda asigne domiciliario verás Nequi/Daviplata y podrás cargar los comprobantes.
                   </div>
 
@@ -3089,231 +2949,195 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 }
 
 const st = {
-  container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', padding: '14px', backgroundColor: '#f1f5f9' },
-  card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '480px', borderRadius: '26px', boxShadow: '0 18px 42px rgba(15, 23, 42, 0.1)', border: '1px solid #e2e8f0', height: 'fit-content', overflow: 'hidden' },
+  container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', padding: '14px', backgroundColor: '#fff7ed' },
+  card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '480px', borderRadius: '26px', boxShadow: '0 18px 42px rgba(234, 88, 12, 0.14)', border: '1.5px solid #fed7aa', height: 'fit-content', overflow: 'hidden' },
 
-  /* Cabecera Ligera Estilo App */
+  /* Cabecera Naranja Vibrante y Espaciada */
   heroHeader: {
-    background: 'linear-gradient(180deg, #fff7ed 0%, #ffffff 100%)',
-    padding: '16px 18px 12px',
-    borderBottom: '1px solid #f1f5f9'
+    background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+    padding: '15px 18px 14px',
+    color: '#ffffff'
   },
   heroEyebrow: {
-    fontSize: '11px',
+    fontSize: '10.5px',
     fontWeight: '800',
-    color: '#ea580c',
+    color: '#ffedd5',
     textTransform: 'uppercase',
     letterSpacing: '0.5px'
   },
   heroStarBtn: {
-    backgroundColor: '#fef3c7',
-    color: '#b45309',
-    padding: '2px 8px',
-    borderRadius: '999px',
-    fontSize: '10.5px',
+    backgroundColor: 'rgba(15, 23, 42, 0.28)',
+    color: '#ffffff',
+    padding: '5px 8px',
+    borderRadius: '9px',
+    fontSize: '11px',
     fontWeight: '800',
     display: 'inline-flex',
     alignItems: 'center',
     gap: '3px',
-    border: '1px solid #fde68a',
+    border: '1px solid rgba(255, 255, 255, 0.25)',
     cursor: 'pointer'
   },
   addressRow: {
     display: 'flex',
     alignItems: 'center',
     gap: '5px',
-    marginTop: '4px'
+    marginTop: '3px'
   },
   addressText: {
-    fontSize: '14px',
+    fontSize: '14.5px',
     fontWeight: '900',
-    color: '#0f172a',
+    color: '#ffffff',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    maxWidth: '215px'
+    whiteSpace: 'nowrap'
   },
   heroIconBtn: {
-    backgroundColor: '#ffffff',
-    border: '1.5px solid #e2e8f0',
-    width: '32px',
-    height: '32px',
-    borderRadius: '10px',
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    border: '1px solid rgba(255, 255, 255, 0.28)',
+    width: '30px',
+    height: '30px',
+    borderRadius: '9px',
     cursor: 'pointer',
     display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    color: '#475569'
-  },
-  heroHistBtn: {
-    backgroundColor: '#ffffff',
-    color: '#0f172a',
-    border: '1.5px solid #e2e8f0',
-    width: '32px',
-    height: '32px',
-    borderRadius: '10px',
-    fontWeight: '800',
-    cursor: 'pointer',
-    display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center'
   },
   heroSalirBtn: {
-    backgroundColor: '#fee2e2',
-    color: '#dc2626',
+    backgroundColor: '#ffffff',
+    color: '#ea580c',
     border: 'none',
-    padding: '7px 11px',
-    borderRadius: '10px',
-    fontWeight: '800',
+    padding: '6px 11px',
+    borderRadius: '9px',
+    fontWeight: '900',
     cursor: 'pointer',
-    fontSize: '11.5px'
+    fontSize: '11px',
+    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.12)'
   },
   heroDirEdit: {
-    backgroundColor: '#ffedd5',
-    color: '#c2410c',
-    border: 'none',
-    padding: '3px 8px',
-    borderRadius: '8px',
+    color: '#ffffff',
     fontSize: '10.5px',
     fontWeight: '800',
-    cursor: 'pointer',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '3px',
-    flexShrink: 0
+    textDecoration: 'underline',
+    opacity: 0.92
   },
   heroDirLocked: {
-    backgroundColor: '#f1f5f9',
-    color: '#94a3b8',
-    border: 'none',
-    padding: '3px 8px',
-    borderRadius: '8px',
-    fontSize: '10.5px',
-    fontWeight: '700',
-    cursor: 'not-allowed',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '3px',
-    flexShrink: 0
-  },
-  greetingLine: {
-    marginTop: '10px',
-    fontSize: '13px',
-    color: '#475569',
-    fontWeight: '500'
+    color: '#fed7aa',
+    fontSize: '10px',
+    fontWeight: '700'
   },
 
-  badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 11px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', border: '1px solid #fed7aa' },
-  toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#0f172a', color: '#ffffff', padding: '10px 18px', borderRadius: '999px', fontSize: '12.5px', fontWeight: '800', boxShadow: '0 12px 28px rgba(15, 23, 42, 0.35)', border: '1px solid #f97316', display: 'flex', alignItems: 'center', gap: '7px', maxWidth: '92vw', textAlign: 'center' },
+  badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 11px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', border: '1px solid #fdba74' },
+  toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#0f172a', color: '#ffffff', padding: '10px 18px', borderRadius: '999px', fontSize: '12.5px', fontWeight: '800', boxShadow: '0 12px 28px rgba(15, 23, 42, 0.35)', border: '1.5px solid #f97316', display: 'flex', alignItems: 'center', gap: '7px', maxWidth: '92vw', textAlign: 'center' },
 
-  btnPreguntarTienda: { backgroundColor: '#0f172a', color: '#fbbf24', border: '1.5px solid #f97316', padding: '6px 10px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' },
-  badgeMiniChatCount: { backgroundColor: '#f97316', color: '#ffffff', fontSize: '10px', fontWeight: '900', padding: '1px 5px', borderRadius: '999px' },
+  btnPreguntarTienda: { backgroundColor: '#f97316', color: '#ffffff', border: 'none', padding: '6px 11px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', boxShadow: '0 3px 10px rgba(249, 115, 22, 0.25)' },
+  badgeMiniChatCount: { backgroundColor: '#0f172a', color: '#fbbf24', fontSize: '10px', fontWeight: '900', padding: '1px 5px', borderRadius: '999px' },
   precompraList: { flex: 1, minHeight: '220px', maxHeight: '340px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', padding: '6px 2px' },
   preBubbleMine: { alignSelf: 'flex-end', maxWidth: '84%', backgroundColor: '#f97316', color: '#ffffff', padding: '8px 11px', borderRadius: '14px 14px 3px 14px' },
-  preBubbleStore: { alignSelf: 'flex-start', maxWidth: '90%', backgroundColor: '#f8fafc', color: '#0f172a', padding: '9px 11px', borderRadius: '14px 14px 14px 3px', border: '1.5px solid #cbd5e1' },
-  propuestaClienteCard: { marginTop: '7px', backgroundColor: '#ffffff', border: '1.5px solid #16a34a', borderRadius: '12px', padding: '10px' },
+  preBubbleStore: { alignSelf: 'flex-start', maxWidth: '90%', backgroundColor: '#fff7ed', color: '#0f172a', padding: '9px 11px', borderRadius: '14px 14px 14px 3px', border: '1.5px solid #fdba74' },
+  propuestaClienteCard: { marginTop: '7px', backgroundColor: '#ffffff', border: '1.5px solid #f97316', borderRadius: '12px', padding: '10px' },
   miniPayOn: { flex: 1, padding: '6px 4px', borderRadius: '8px', border: '1.5px solid #f97316', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '11px', cursor: 'pointer' },
   miniPayOff: { flex: 1, padding: '6px 4px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontWeight: '700', fontSize: '11px', cursor: 'pointer' },
-  precompraForm: { display: 'flex', alignItems: 'center', gap: '6px', borderTop: '1px solid #e2e8f0', paddingTop: '8px', marginTop: '8px' },
-  btnPreAttach: { width: '36px', height: '36px', borderRadius: '10px', border: '1.5px solid #cbd5e1', backgroundColor: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
-  btnPreSend: { width: '36px', height: '36px', borderRadius: '10px', border: 'none', backgroundColor: '#f97316', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
-  digitalPreviewBox: { backgroundColor: '#fffbeb', border: '1.5px solid #fde68a', borderRadius: '12px', padding: '10px 12px' },
+  precompraForm: { display: 'flex', alignItems: 'center', gap: '6px', borderTop: '1px solid #fed7aa', paddingTop: '8px', marginTop: '8px' },
+  btnPreAttach: { width: '36px', height: '36px', borderRadius: '10px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
+  btnPreSend: { width: '36px', height: '36px', borderRadius: '10px', border: 'none', backgroundColor: '#ea580c', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
+  digitalPreviewBox: { backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '12px', padding: '10px 12px' },
 
   modalidadDomiOn: { flex: 1, padding: '8px 6px', borderRadius: '9px', border: '2px solid #16a34a', backgroundColor: '#dcfce7', color: '#14532d', fontWeight: '800', fontSize: '11px', cursor: 'pointer', lineHeight: '1.25' },
   modalidadDomiOff: { flex: 1, padding: '8px 6px', borderRadius: '9px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontWeight: '700', fontSize: '11px', cursor: 'pointer', lineHeight: '1.25' },
 
-  bannerOtroBarrio: { backgroundColor: '#eff6ff', border: '1.5px solid #93c5fd', color: '#1e3a8a', padding: '10px 12px', borderRadius: '14px', fontSize: '12px', lineHeight: '1.4', display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '12px' },
+  bannerOtroBarrio: { backgroundColor: '#fff7ed', border: '1.5px solid #fb923c', color: '#7c2d12', padding: '10px 12px', borderRadius: '14px', fontSize: '12px', lineHeight: '1.4', display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '12px' },
   alertaRestriccionPedido: { backgroundColor: '#fef2f2', border: '1.5px solid #fecaca', color: '#991b1b', padding: '9px 11px', borderRadius: '12px', fontSize: '12px', fontWeight: '700', lineHeight: '1.35', display: 'flex', alignItems: 'flex-start', gap: '7px', marginBottom: '10px' },
-  soloVistaBadge: { backgroundColor: '#e2e8f0', color: '#475569', fontSize: '10px', fontWeight: '800', padding: '2px 7px', borderRadius: '999px' },
+  soloVistaBadge: { backgroundColor: '#ffedd5', color: '#9a3412', fontSize: '10px', fontWeight: '800', padding: '2px 7px', borderRadius: '999px' },
   btnPedirBloqueado: { padding: '13px', backgroundColor: '#e2e8f0', color: '#64748b', borderRadius: '14px', fontWeight: '800', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', textAlign: 'center' },
 
   histChipOn: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #f97316', backgroundColor: '#f97316', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
-  histChipOff: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#f8fafc', color: '#334155', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
+  histChipOff: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
 
   btnCancelarPedidoFull: { width: '100%', padding: '11px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: '4px' },
   motivoBtnOn: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' },
   motivoBtnOff: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer' },
   btnConfirmCancel: { flex: 1, padding: '12px', backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
 
-  favFilterOn: { padding: '5px 11px', borderRadius: '10px', border: '1.5px solid #0f172a', backgroundColor: '#0f172a', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
-  favFilterHeartOn: { padding: '5px 11px', borderRadius: '10px', border: '1.5px solid #ef4444', backgroundColor: '#ef4444', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
-  favFilterOff: { padding: '5px 11px', borderRadius: '10px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  favFilterOn: { padding: '5px 11px', borderRadius: '10px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
+  favFilterHeartOn: { padding: '5px 11px', borderRadius: '10px', border: '1.5px solid #f97316', backgroundColor: '#f97316', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  favFilterOff: { padding: '5px 11px', borderRadius: '10px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#9a3412', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
   heartBtnOn: { width: '32px', height: '32px', borderRadius: '10px', border: '1.5px solid #fecaca', backgroundColor: '#fef2f2', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  heartBtnOff: { width: '32px', height: '32px', borderRadius: '10px', border: '1.5px solid #e2e8f0', backgroundColor: '#f8fafc', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  chevronCircle: { width: '28px', height: '28px', borderRadius: '50%', backgroundColor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  heartBtnOff: { width: '32px', height: '32px', borderRadius: '10px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  chevronCircle: { width: '28px', height: '28px', borderRadius: '50%', backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   heartPillOn: { backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', padding: '5px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
-  heartPillOff: { backgroundColor: '#f8fafc', color: '#475569', border: '1.5px solid #e2e8f0', padding: '5px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
-  favProdFilterOn: { border: '1.5px solid #ef4444', backgroundColor: '#ef4444', padding: '8px 10px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  favProdFilterOff: { border: '1.5px solid #fecaca', backgroundColor: '#fef2f2', padding: '8px 10px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  gridFavBtn: { position: 'absolute', bottom: '6px', right: '6px', width: '28px', height: '28px', borderRadius: '50%', border: '1px solid #fecaca', backgroundColor: 'rgba(255,255,255,0.95)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.12)' },
+  heartPillOff: { backgroundColor: '#fff7ed', color: '#9a3412', border: '1.5px solid #fed7aa', padding: '5px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  favProdFilterOn: { border: '1.5px solid #f97316', backgroundColor: '#f97316', padding: '8px 10px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  favProdFilterOff: { border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', padding: '8px 10px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  gridFavBtn: { position: 'absolute', bottom: '6px', right: '6px', width: '28px', height: '28px', borderRadius: '50%', border: '1px solid #fed7aa', backgroundColor: 'rgba(255,255,255,0.95)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.12)' },
 
-  tiendaCard: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', border: '1.5px solid #e2e8f0', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#ffffff', boxShadow: '0 4px 12px rgba(15, 23, 42, 0.03)' },
-  tiendaCardNueva: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', border: '1.5px solid #fed7aa', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#ffffff', boxShadow: '0 6px 18px rgba(249, 115, 22, 0.08)' },
+  tiendaCard: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', border: '1.5px solid #fed7aa', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#ffffff', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.05)' },
+  tiendaCardNueva: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', border: '2px solid #f97316', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#fffaf5', boxShadow: '0 6px 18px rgba(249, 115, 22, 0.12)' },
   newBadge: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '9.5px', fontWeight: '900', padding: '2px 8px', borderRadius: '20px', display: 'inline-flex', alignItems: 'center', gap: '3px' },
-  tiendaImg: { width: '62px', height: '62px', objectFit: 'cover', borderRadius: '14px', border: '1px solid #e2e8f0', flexShrink: 0 },
-  btnLeerResenas: { backgroundColor: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', padding: '2px 7px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
-  btnVerResenasMini: { backgroundColor: '#ffffff', color: '#b45309', border: '1px solid #fde68a', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
-  btnVolver: { background: '#f8fafc', border: '1.5px solid #cbd5e1', color: '#0f172a', fontWeight: '800', cursor: 'pointer', padding: '6px 12px', borderRadius: '10px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
-  cartCounterPill: { backgroundColor: '#0f172a', color: '#fbbf24', fontSize: '11.5px', fontWeight: '800', padding: '4px 10px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
+  tiendaImg: { width: '62px', height: '62px', objectFit: 'cover', borderRadius: '14px', border: '1.5px solid #fed7aa', flexShrink: 0 },
+  btnLeerResenas: { backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fdba74', padding: '2px 7px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  btnVerResenasMini: { backgroundColor: '#ffffff', color: '#c2410c', border: '1px solid #fdba74', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
+  btnVolver: { background: '#fff7ed', border: '1.5px solid #fdba74', color: '#9a3412', fontWeight: '800', cursor: 'pointer', padding: '6px 12px', borderRadius: '10px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
+  cartCounterPill: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11.5px', fontWeight: '800', padding: '4px 10px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
 
   modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1100, backdropFilter: 'blur(4px)' },
-  modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '420px', padding: '20px', borderRadius: '22px', border: '1.5px solid #e2e8f0', boxShadow: '0 24px 48px rgba(0,0,0,0.28)' },
-  resenaModalBox: { backgroundColor: '#fffbeb', width: '100%', maxWidth: '400px', padding: '20px', borderRadius: '22px', border: '2.5px solid #f59e0b', boxShadow: '0 24px 50px rgba(0,0,0,0.35)' },
+  modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '420px', padding: '20px', borderRadius: '22px', border: '1.5px solid #fed7aa', boxShadow: '0 24px 48px rgba(0,0,0,0.28)' },
+  resenaModalBox: { backgroundColor: '#fff7ed', width: '100%', maxWidth: '400px', padding: '20px', borderRadius: '22px', border: '2.5px solid #f97316', boxShadow: '0 24px 50px rgba(0,0,0,0.35)' },
   obligatorioTag: { display: 'inline-block', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '900', padding: '4px 11px', borderRadius: '999px' },
   errorResenaBox: { marginTop: '8px', padding: '7px 10px', borderRadius: '10px', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '11.5px', fontWeight: '800' },
   btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  reviewItem: { padding: '10px 12px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px' },
+  reviewItem: { padding: '10px 12px', backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '12px' },
 
-  searchWrapper: { flex: 1, display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#f8fafc', border: '1.5px solid #e2e8f0', borderRadius: '12px', padding: '0 10px' },
+  searchWrapper: { flex: 1, display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '12px', padding: '0 10px' },
   searchInput: { width: '100%', border: 'none', background: 'transparent', padding: '9px 0', fontSize: '13px', outline: 'none', color: '#0f172a' },
-  viewToggle: { display: 'flex', backgroundColor: '#f1f5f9', padding: '3px', borderRadius: '10px', border: '1px solid #e2e8f0' },
-  viewBtn: { border: 'none', background: 'transparent', color: '#64748b', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
-  viewBtnActive: { border: 'none', backgroundColor: '#0f172a', color: '#ffffff', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
+  viewToggle: { display: 'flex', backgroundColor: '#fff7ed', padding: '3px', borderRadius: '10px', border: '1px solid #fdba74' },
+  viewBtn: { border: 'none', background: 'transparent', color: '#9a3412', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
+  viewBtnActive: { border: 'none', backgroundColor: '#ea580c', color: '#ffffff', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
   catScroll: { display: 'flex', gap: '6px', overflowX: 'auto', padding: '10px 0 2px', scrollbarWidth: 'none' },
-  catChip: { whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '20px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
-  catChipActive: { whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '20px', border: '1.5px solid #f97316', backgroundColor: '#f97316', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
+  catChip: { whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '20px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
+  catChipActive: { whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '20px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
 
   gridContainer: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' },
-  gridCard: { border: '1.5px solid #e2e8f0', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column' },
-  gridCardSelected: { border: '2px solid #f97316', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#fffaf5', display: 'flex', flexDirection: 'column', boxShadow: '0 6px 16px rgba(249, 115, 22, 0.14)' },
-  gridImgWrapper: { position: 'relative', width: '100%', height: '105px', backgroundColor: '#f8fafc' },
+  gridCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column' },
+  gridCardSelected: { border: '2px solid #ea580c', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#fff7ed', display: 'flex', flexDirection: 'column', boxShadow: '0 6px 16px rgba(234, 88, 12, 0.16)' },
+  gridImgWrapper: { position: 'relative', width: '100%', height: '105px', backgroundColor: '#fff7ed' },
   gridImg: { width: '100%', height: '100%', objectFit: 'cover' },
   gridPlaceholder: { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  gridCatBadge: { position: 'absolute', top: '6px', left: '6px', backgroundColor: 'rgba(15, 23, 42, 0.82)', color: '#ffffff', fontSize: '10px', fontWeight: '700', padding: '2px 7px', borderRadius: '8px' },
-  gridQtyBadge: { position: 'absolute', top: '6px', right: '6px', backgroundColor: '#f97316', color: '#ffffff', fontSize: '11px', fontWeight: '900', minWidth: '22px', height: '22px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.2)' },
+  gridCatBadge: { position: 'absolute', top: '6px', left: '6px', backgroundColor: 'rgba(154, 52, 18, 0.88)', color: '#ffffff', fontSize: '10px', fontWeight: '700', padding: '2px 7px', borderRadius: '8px' },
+  gridQtyBadge: { position: 'absolute', top: '6px', right: '6px', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11px', fontWeight: '900', minWidth: '22px', height: '22px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.2)' },
   gridTitle: { fontSize: '13px', fontWeight: '800', color: '#0f172a', lineHeight: '1.25' },
   gridPrice: { color: '#ea580c', fontWeight: '900', fontSize: '14.5px', marginTop: '3px' },
   btnAgregarFull: { width: '100%', padding: '7px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
-  btnCantGrid: { flex: 1, height: '30px', borderRadius: '9px', border: '1.5px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#0f172a', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnCantGrid: { flex: 1, height: '30px', borderRadius: '9px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', color: '#9a3412', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   btnCantAddGrid: { flex: 1, height: '30px', borderRadius: '9px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
 
-  prodRow: { display: 'flex', alignItems: 'center', gap: '12px', padding: '10px', border: '1.5px solid #e2e8f0', borderRadius: '16px', backgroundColor: '#ffffff' },
-  prodImg: { width: '52px', height: '52px', objectFit: 'cover', borderRadius: '12px', border: '1px solid #e2e8f0', flexShrink: 0 },
-  miniCatTag: { display: 'inline-block', fontSize: '10px', fontWeight: '700', color: '#0f172a', backgroundColor: '#f1f5f9', padding: '1px 7px', borderRadius: '6px', marginBottom: '2px' },
-  btnCant: { width: '32px', height: '32px', borderRadius: '10px', border: '1.5px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#0f172a', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  prodRow: { display: 'flex', alignItems: 'center', gap: '12px', padding: '10px', border: '1.5px solid #fed7aa', borderRadius: '16px', backgroundColor: '#ffffff' },
+  prodImg: { width: '52px', height: '52px', objectFit: 'cover', borderRadius: '12px', border: '1px solid #fed7aa', flexShrink: 0 },
+  miniCatTag: { display: 'inline-block', fontSize: '10px', fontWeight: '700', color: '#9a3412', backgroundColor: '#ffedd5', padding: '1px 7px', borderRadius: '6px', marginBottom: '2px' },
+  btnCant: { width: '32px', height: '32px', borderRadius: '10px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', color: '#9a3412', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   btnCantAdd: { width: '32px', height: '32px', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
 
-  checkoutBox: { backgroundColor: '#f8fafc', padding: '14px', borderRadius: '18px', border: '1.5px solid #cbd5e1', display: 'flex', flexDirection: 'column', gap: '12px' },
-  domiPillOn: { padding: '6px 9px', borderRadius: '8px', border: '1.5px solid #f97316', backgroundColor: '#f97316', color: '#ffffff', fontWeight: '800', fontSize: '11px', cursor: 'pointer' },
-  domiPillOff: { padding: '6px 9px', borderRadius: '8px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#334155', fontWeight: '700', fontSize: '11px', cursor: 'pointer' },
-  pagoBtnOn: { flex: 1, padding: '10px 6px', borderRadius: '11px', border: '2px solid #f97316', backgroundColor: '#fff7ed', color: '#7c2d12', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
-  pagoBtnOff: { flex: 1, padding: '10px 6px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontWeight: '700', fontSize: '12px', cursor: 'pointer' },
-  btnContraoferta: { backgroundColor: '#0f172a', color: '#fbbf24', border: 'none', padding: '9px 12px', borderRadius: '10px', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
+  checkoutBox: { backgroundColor: '#fff7ed', padding: '14px', borderRadius: '18px', border: '1.5px solid #fdba74', display: 'flex', flexDirection: 'column', gap: '12px' },
+  domiPillOn: { padding: '6px 9px', borderRadius: '8px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontWeight: '800', fontSize: '11px', cursor: 'pointer' },
+  domiPillOff: { padding: '6px 9px', borderRadius: '8px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '11px', cursor: 'pointer' },
+  pagoBtnOn: { flex: 1, padding: '10px 6px', borderRadius: '11px', border: '2px solid #ea580c', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
+  pagoBtnOff: { flex: 1, padding: '10px 6px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '12px', cursor: 'pointer' },
+  btnContraoferta: { backgroundColor: '#ea580c', color: '#ffffff', border: 'none', padding: '9px 12px', borderRadius: '10px', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
   btnRechazarDomi: { backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', padding: '9px 10px', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   btnCancelarBusquedaMini: { backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', padding: '4px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
-  acuerdoPendBox: { backgroundColor: '#fffbeb', border: '1.5px solid #f59e0b', color: '#78350f', padding: '12px', borderRadius: '14px' },
+  acuerdoPendBox: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', color: '#7c2d12', padding: '12px', borderRadius: '14px' },
   acuerdoOkBox: { backgroundColor: '#f0fdf4', border: '1.5px solid #10b981', color: '#14532d', padding: '12px', borderRadius: '14px' },
   chipOk: { backgroundColor: '#dcfce7', color: '#15803d', padding: '3px 8px', borderRadius: '8px', border: '1px solid #86efac' },
-  chipWait: { backgroundColor: '#ffffff', color: '#b45309', padding: '3px 8px', borderRadius: '8px', border: '1px solid #fcd34d' },
-  btnPedir: { flex: 1, padding: '14px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '900', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 8px 20px rgba(234, 88, 12, 0.32)' },
+  chipWait: { backgroundColor: '#ffffff', color: '#c2410c', padding: '3px 8px', borderRadius: '8px', border: '1px solid #fdba74' },
+  btnPedir: { flex: 1, padding: '14px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '900', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 8px 20px rgba(234, 88, 12, 0.35)' },
   btnOmitir: { padding: '12px 16px', backgroundColor: '#f1f5f9', color: '#64748b', border: 'none', borderRadius: '12px', fontWeight: '700', cursor: 'pointer' },
-  starBtnOn: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1.5px solid #f59e0b', backgroundColor: '#fef3c7', color: '#92400e', fontWeight: '800', cursor: 'pointer', fontSize: '12px' },
-  starBtnSelected: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '2px solid #d97706', backgroundColor: '#fde68a', color: '#78350f', fontWeight: '900', cursor: 'pointer', fontSize: '12px' },
-  starBtnOff: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '12px' },
-  input: { width: '100%', padding: '11px 13px', borderRadius: '12px', border: '1.5px solid #cbd5e1', fontSize: '13px', backgroundColor: '#ffffff', marginTop: '6px', boxSizing: 'border-box' },
+  starBtnOn: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1.5px solid #f97316', backgroundColor: '#ffedd5', color: '#9a3412', fontWeight: '800', cursor: 'pointer', fontSize: '12px' },
+  starBtnSelected: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '2px solid #ea580c', backgroundColor: '#fdba74', color: '#7c2d12', fontWeight: '900', cursor: 'pointer', fontSize: '12px' },
+  starBtnOff: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '12px' },
+  input: { width: '100%', padding: '11px 13px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '13px', backgroundColor: '#ffffff', marginTop: '6px', boxSizing: 'border-box' },
   pedidoBox: { display: 'flex', flexDirection: 'column', gap: '10px' },
-  estadoBanner: { background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', color: '#fbbf24', padding: '14px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '12px', border: '1.5px solid #f97316', boxShadow: '0 8px 20px rgba(15, 23, 42, 0.16)' },
-  estadoIconWrap: { width: '38px', height: '38px', borderRadius: '12px', backgroundColor: '#fbbf24', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  estadoBanner: { background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', color: '#ffffff', padding: '14px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '12px', border: '1.5px solid #fdba74', boxShadow: '0 8px 20px rgba(234, 88, 12, 0.25)' },
+  estadoIconWrap: { width: '38px', height: '38px', borderRadius: '12px', backgroundColor: 'rgba(255, 255, 255, 0.22)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   repInfo: { backgroundColor: '#f0fdf4', border: '1.5px solid #86efac', padding: '11px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', color: '#14532d' },
-  resumenBox: { border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', padding: '14px', borderRadius: '16px', boxShadow: '0 4px 12px rgba(15, 23, 42, 0.03)' }
+  resumenBox: { border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', padding: '14px', borderRadius: '16px', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.06)' }
 }

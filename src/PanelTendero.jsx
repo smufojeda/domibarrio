@@ -150,7 +150,7 @@ function MascotaTendero({ contexto, nombreTienda, pedidosCount, solicitudesCount
           transform: animando ? 'scale(1.1) rotate(5deg)' : 'scale(1) rotate(0deg)'
         }}
       >
-        <svg width="50" height="50" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg width="46" height="46" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <radialGradient id="tenderoPelajeGrad" cx="42%" cy="32%" r="68%">
               <stop offset="0%" stopColor="#fdba74" />
@@ -237,19 +237,19 @@ const stMascota = {
     display: 'flex',
     alignItems: 'center',
     gap: '10px',
-    marginBottom: '12px',
-    background: 'linear-gradient(135deg, #fffaf5 0%, #fff7ed 100%)',
-    padding: '9px 11px',
-    borderRadius: '18px',
-    border: '1.5px solid #fed7aa',
-    boxShadow: '0 4px 12px rgba(234, 88, 12, 0.08)'
+    marginBottom: '14px',
+    background: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)',
+    padding: '10px 12px',
+    borderRadius: '20px',
+    border: '1.5px solid #fdba74',
+    boxShadow: '0 4px 14px rgba(234, 88, 12, 0.1)'
   },
   avatarBtn: {
     position: 'relative',
-    width: '56px',
-    height: '56px',
+    width: '54px',
+    height: '54px',
     borderRadius: '18px',
-    border: '2px solid #ea580c',
+    border: '2px solid #f97316',
     background: 'radial-gradient(circle at 30% 30%, #ffffff 0%, #ffedd5 100%)',
     display: 'flex',
     alignItems: 'center',
@@ -258,33 +258,33 @@ const stMascota = {
     flexShrink: 0,
     transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
     padding: 0,
-    boxShadow: '0 6px 14px rgba(234, 88, 12, 0.22)'
+    boxShadow: '0 6px 14px rgba(234, 88, 12, 0.24)'
   },
   nombreTag: {
     position: 'absolute',
     bottom: '-6px',
-    backgroundColor: '#18181b',
-    color: '#fbbf24',
+    backgroundColor: '#ea580c',
+    color: '#ffffff',
     fontSize: '8.5px',
     fontWeight: '900',
-    padding: '1.5px 6px',
+    padding: '1.5px 7px',
     borderRadius: '999px',
     letterSpacing: '0.3px',
-    border: '1px solid #ea580c'
+    border: '1.5px solid #ffffff'
   },
   bubble: {
     flex: 1,
     backgroundColor: '#ffffff',
-    border: '1px solid #fde68a',
+    border: '1px solid #fed7aa',
     borderRadius: '14px',
-    padding: '8px 10px',
-    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
+    padding: '8px 11px',
+    boxShadow: '0 2px 6px rgba(234, 88, 12, 0.05)'
   },
   bubbleHeader: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    fontSize: '10px',
+    fontSize: '10.5px',
     fontWeight: '800',
     color: '#c2410c',
     marginBottom: '3px'
@@ -301,7 +301,7 @@ const stMascota = {
     backgroundColor: '#fff7ed',
     color: '#ea580c',
     borderRadius: '6px',
-    padding: '1px 5px',
+    padding: '1px 6px',
     fontSize: '9.5px',
     fontWeight: '800',
     cursor: 'pointer',
@@ -311,8 +311,8 @@ const stMascota = {
   },
   minBtn: {
     border: 'none',
-    backgroundColor: '#f1f5f9',
-    color: '#64748b',
+    backgroundColor: '#ffedd5',
+    color: '#9a3412',
     borderRadius: '6px',
     width: '18px',
     height: '18px',
@@ -323,7 +323,7 @@ const stMascota = {
     padding: 0
   },
   pillExpand: {
-    border: '1.5px dashed #fb923c',
+    border: '1.5px dashed #f97316',
     backgroundColor: '#ffffff',
     color: '#c2410c',
     borderRadius: '12px',
@@ -385,7 +385,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [confirmacionTextoEliminar, setConfirmacionTextoEliminar] = useState('')
   const [eliminandoTienda, setEliminandoTienda] = useState(false)
 
-  // Menú de 3 rayitas y pestaña activa
+  // Menú y pestaña activa
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [pestana, setPestana] = useState('pedidos')
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
@@ -1388,7 +1388,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     }
   }
 
-  // Ahora la tienda asigna / autoriza al repartidor PRIMERO para que el cliente desbloquee Nequi/Daviplata
   const responderRepartidorPedido = async (pedido, autorizar) => {
     if (autorizar) {
       const ocupadoEnOtro = pedidosActivos.some((p) => p.id !== pedido.id && p.repartidor_id === pedido.repartidor_id)
@@ -2036,7 +2035,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     return (
       <div style={st.container}>
         <div className="anim-card" style={st.card}>
-          <p style={{ textAlign: 'center', color: '#64748b' }}>Cargando tus tiendas...</p>
+          <p style={{ textAlign: 'center', color: '#9a3412', fontWeight: '700' }}>Cargando tus tiendas...</p>
         </div>
       </div>
     )
@@ -2069,7 +2068,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     <div style={st.container}>
       {toastAviso && (
         <div className="anim-card" style={st.toastFloat}>
-          <Zap size={15} color="#fbbf24" /> {toastAviso}
+          <Zap size={15} color="#fde047" /> {toastAviso}
         </div>
       )}
 
@@ -2091,8 +2090,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               </p>
 
               {fotoEvidenciaCalificar && (
-                <div style={{ marginBottom: '10px', backgroundColor: '#ffffff', padding: '8px', borderRadius: '12px', border: '1px solid #fde68a', textAlign: 'center' }}>
-                  <div style={{ fontSize: '11px', fontWeight: '800', color: '#92400e', marginBottom: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                <div style={{ marginBottom: '10px', backgroundColor: '#ffffff', padding: '8px', borderRadius: '12px', border: '1px solid #fdba74', textAlign: 'center' }}>
+                  <div style={{ fontSize: '11px', fontWeight: '800', color: '#c2410c', marginBottom: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
                     <Camera size={12} /> Evidencia fotográfica de entrega:
                   </div>
                   <img src={fotoEvidenciaCalificar} alt="Evidencia entrega" style={{ width: '100%', maxHeight: '130px', objectFit: 'cover', borderRadius: '9px' }} />
@@ -2164,1888 +2163,1972 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       )}
 
       <div className="anim-card" style={st.card}>
-        {misTiendas.length > 1 && (
-          <div style={st.storeChipsScroll}>
-            {misTiendas.map((t) => {
-              const sel = t.id === tiendaActiva.id
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTiendaActiva(t)}
-                  style={sel ? st.storeChipActive : st.storeChip}
-                >
-                  <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: t.tienda_abierta ? '#22c55e' : '#ef4444' }} />
-                  {t.nombre_tienda}
-                </button>
-              )
-            })}
-          </div>
-        )}
-
-        {/* ENCABEZADO LIMPIO + BOTÓN DE MENÚ (3 RAYITAS) */}
-        <div style={st.header}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <h2 style={{ margin: 0, fontSize: '20px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {tiendaActiva.nombre_tienda}
-              </h2>
-              <button
-                type="button"
-                onClick={() => seleccionarSeccion('resenas')}
-                style={st.starPillBtn}
-                title="Ver reseñas"
-              >
-                <Star size={11} fill="#f59e0b" color="#f59e0b" /> {promedioEstrellas || 'Nueva'}
-              </button>
-            </div>
-            <small style={{ color: '#64748b', fontWeight: '500', display: 'block', marginTop: '2px' }}>
-              {tiendaActiva.direccion_texto}
-            </small>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', position: 'relative' }}>
-            <button onClick={toggleTiendaAbierta} disabled={cambiandoEstado} style={abierta ? st.btnAbierta : st.btnCerrada}>
-              <Power size={13} /> {abierta ? 'Abierta' : 'Cerrada'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!menuAbierto) empujarHistorial('menu')
-                setMenuAbierto((v) => !v)
-              }}
-              style={menuAbierto ? st.btnMenuActive : st.btnMenu}
-              title="Más opciones de la tienda"
-            >
-              {menuAbierto ? <X size={18} /> : <Menu size={18} />}
-              {totalNotificacionesMenu > 0 && (
-                <span style={st.badgeNotifMenu}>{totalNotificacionesMenu}</span>
-              )}
-            </button>
-
-            {menuAbierto && (
-              <>
-                <div onClick={() => setMenuAbierto(false)} style={st.menuBackdrop} />
-                <div className="anim-card" style={st.menuDropdown}>
-                  <div style={st.menuHeader}>Opciones de {tiendaActiva.nombre_tienda}</div>
-
-                  <button type="button" onClick={() => seleccionarSeccion('ventas')} style={pestana === 'ventas' ? st.menuItemActive : st.menuItem}>
-                    <BarChart3 size={15} color="#ea580c" />
-                    <span style={{ flex: 1 }}>Reporte de Ventas</span>
-                  </button>
-
-                  <button type="button" onClick={() => abrirHistorialChatsTienda()} style={st.menuItem}>
-                    <History size={15} color="#ea580c" />
-                    <span style={{ flex: 1 }}>Historial de Chats y Fotos</span>
-                  </button>
-
-                  <button type="button" onClick={() => seleccionarSeccion('repartidores')} style={pestana === 'repartidores' ? st.menuItemActive : st.menuItem}>
-                    <Users size={15} color="#16a34a" />
-                    <span style={{ flex: 1 }}>
-                      Equipo Repartidores ({repartidoresDisponiblesLibres.length} libres)
-                    </span>
-                    {solicitudesPendientes.length > 0 && (
-                      <span style={st.badgeNotifItem}>{solicitudesPendientes.length}</span>
-                    )}
-                  </button>
-
-                  <button type="button" onClick={() => seleccionarSeccion('resenas')} style={pestana === 'resenas' ? st.menuItemActive : st.menuItem}>
-                    <Star size={15} color="#f59e0b" />
-                    <span style={{ flex: 1 }}>Reseñas ({resenasConEstrellasTienda.length})</span>
-                    {nuevasResenasSinLeer > 0 && (
-                      <span style={st.badgeNotifItem}>{nuevasResenasSinLeer}</span>
-                    )}
-                  </button>
-
-                  <button type="button" onClick={() => seleccionarSeccion('ajustes')} style={pestana === 'ajustes' ? st.menuItemActive : st.menuItem}>
-                    <Store size={15} color="#0284c7" />
-                    <span style={{ flex: 1 }}>Perfil, Nequi y Daviplata</span>
-                  </button>
-
-                  <div style={st.menuDivider} />
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuAbierto(false)
-                      empujarHistorial('nueva_tienda')
-                      setModalNuevaTienda(true)
-                    }}
-                    style={st.menuItem}
-                  >
-                    <Plus size={15} color="#ea580c" />
-                    <span>Agregar otra tienda</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuAbierto(false)
-                      onCerrarSesion()
-                    }}
-                    style={{ ...st.menuItem, color: '#dc2626' }}
-                  >
-                    <LogOut size={15} color="#dc2626" />
-                    <span>Cerrar sesión</span>
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-
-        {mostrarAvisoGpsSoloError && (
-          <AvisoGpsObligatorio
-            estadoGps={estadoGps}
-            precision={precision}
-            errorDetalle={errorDetalle}
-            onReintentar={reintentarGps}
-            rolTexto="tienda / propietario"
-          />
-        )}
-
-        <MascotaTendero
-          contexto={contextoMascota}
-          nombreTienda={tiendaActiva.nombre_tienda}
-          pedidosCount={pedidosActivos.length}
-          solicitudesCount={solicitudesPendientes.length}
-        />
-
-        {solicitudesPendientes.length > 0 && pestana !== 'repartidores' && (
-          <div
-            onClick={() => seleccionarSeccion('repartidores')}
-            className="anim-card"
-            style={st.bannerSolicitudRep}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <BellRing size={16} color="#ea580c" />
-              <span style={{ fontSize: '12px', fontWeight: '800', color: '#7c2d12' }}>
-                {solicitudesPendientes.length === 1
-                  ? '1 repartidor nuevo quiere trabajar con tu tienda'
-                  : `${solicitudesPendientes.length} repartidores nuevos quieren trabajar contigo`}
-              </span>
-            </div>
-            <span style={st.badgeNotifInline}>Revisar →</span>
-          </div>
-        )}
-
-        {/* BARRA PRINCIPAL DE 3 PESTAÑAS: PEDIDOS, CONSULTAS PRE-COMPRA Y CATÁLOGO */}
-        <div style={st.tabs}>
-          <button onClick={() => seleccionarSeccion('pedidos')} style={pestana === 'pedidos' ? st.tabActive : st.tab}>
-            <ShoppingBag size={14} /> Pedidos ({pedidosActivos.length})
-          </button>
-          <button onClick={() => seleccionarSeccion('consultas')} style={pestana === 'consultas' ? st.tabActive : st.tab}>
-            <MessageCircle size={14} /> Consultas
-            {consultasSinResponder > 0 && (
-              <span style={pestana === 'consultas' ? st.pillCountLight : st.pillCountAlert}>
-                {consultasSinResponder}
-              </span>
-            )}
-          </button>
-          <button onClick={() => seleccionarSeccion('productos')} style={pestana === 'productos' ? st.tabActive : st.tab}>
-            <Package size={14} /> Catálogo ({productos.length})
-          </button>
-        </div>
-
-        {titulosSeccion[pestana] && (
-          <div style={st.subSectionBar}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a' }}>{titulosSeccion[pestana]}</span>
-              {pestana === 'repartidores' && solicitudesPendientes.length > 0 && (
-                <span style={st.badgeNotifItem}>{solicitudesPendientes.length} nueva(s)</span>
-              )}
-            </div>
-            <button type="button" onClick={regresarConFlecha} style={st.btnVolverPedidos}>
-              <ArrowLeft size={13} /> Pedidos
-            </button>
-          </div>
-        )}
-
-        {/* MODAL CREAR PRODUCTO / PEDIDO DESDE CHAT PRE-COMPRA */}
-        {modalCrearDesdeChat && clientePrecompraSel && (
-          <div style={st.modalOverlay}>
-            <form onSubmit={crearProductoYPedidoDesdeChat} className="anim-card" style={st.modalBox}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <div>
-                  <span style={st.badge}>CREAR DESDE EL CHAT</span>
-                  <h3 style={{ margin: '5px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
-                    Cotizar / Armar pedido para {clientePrecompraSel.nombres}
-                  </h3>
-                </div>
-                <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
-                  <X size={16} />
-                </button>
-              </div>
-
-              <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 10px', lineHeight: '1.4' }}>
-                Al enviarlo, al vecino le saldrá en el chat listo para elegir su método de pago (Efectivo, Nequi o Daviplata) y pedir domicilio.
-              </p>
-
-              <label style={st.fieldLabel}>Nombre del producto o encargo *</label>
-              <input
-                type="text"
-                placeholder="Ej: Cilantro fresco, Cable tipo C, Combo almuerzo..."
-                value={chatItemNombre}
-                onChange={(e) => setChatItemNombre(e.target.value)}
-                required
-                style={st.input}
-              />
-
-              <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-                <div style={{ flex: 1.3 }}>
-                  <label style={st.fieldLabel}>Precio unitario ($) *</label>
-                  <input
-                    type="number"
-                    min="100"
-                    placeholder="Ej: 4500"
-                    value={chatItemPrecio}
-                    onChange={(e) => setChatItemPrecio(e.target.value)}
-                    required
-                    style={st.input}
-                  />
-                </div>
-                <div style={{ flex: 0.7 }}>
-                  <label style={st.fieldLabel}>Cantidad</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={chatItemCantidad}
-                    onChange={(e) => setChatItemCantidad(e.target.value)}
-                    required
-                    style={st.input}
-                  />
-                </div>
-              </div>
-
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', fontSize: '12.5px', fontWeight: '700', color: '#1e293b', cursor: 'pointer', backgroundColor: '#fff7ed', padding: '9px 10px', borderRadius: '11px', border: '1px solid #fed7aa' }}>
-                <input
-                  type="checkbox"
-                  checked={chatGuardarEnCatalogo}
-                  onChange={(e) => setChatGuardarEnCatalogo(e.target.checked)}
-                />
-                <span>Guardar también este producto en mi catálogo</span>
-              </label>
-
-              {chatGuardarEnCatalogo && (
-                <div style={{ marginTop: '8px' }}>
-                  <label style={st.fieldLabel}>Categoría en catálogo</label>
-                  <select
-                    value={chatItemCategoria}
-                    onChange={(e) => setChatItemCategoria(e.target.value)}
-                    style={{ ...st.input, fontWeight: '600' }}
-                  >
-                    {CATEGORIAS_TIENDA.map((cat) => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {chatItemPrecio > 0 && (
-                <div style={{ marginTop: '10px', padding: '8px 10px', borderRadius: '10px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', fontSize: '12.5px', fontWeight: '800', color: '#15803d', display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Total productos para el cliente:</span>
-                  <span>${(Number(chatItemPrecio) * Math.max(1, Number(chatItemCantidad || 1))).toLocaleString('es-CO')}</span>
-                </div>
-              )}
-
-              <div style={{ display: 'flex', gap: '8px', marginTop: '14px' }}>
-                <button type="button" onClick={regresarConFlecha} style={st.btnCancelarModal}>Cancelar</button>
-                <button type="submit" disabled={creandoItemChat} style={{ ...st.btnPrimary, flex: 1 }}>
-                  <Send size={15} /> {creandoItemChat ? 'Enviando...' : 'Enviar cobro al chat'}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {/* MODAL HISTORIAL DE CHATS Y EVIDENCIAS FOTOGRÁFICAS DE ENTREGA */}
-        {modalHistorialChats && (
-          <div style={st.modalOverlay}>
-            <div className="anim-card" style={{ ...st.modalBox, maxWidth: '450px', maxHeight: '88vh', overflowY: 'auto' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <div>
-                  <span style={st.badge}>HISTORIAL • CHATS Y EVIDENCIAS</span>
-                  <h3 style={{ margin: '5px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
-                    {tiendaActiva.nombre_tienda}
-                  </h3>
-                </div>
-                <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}><X size={16} /></button>
-              </div>
-
-              {cargandoHistorialChats ? (
-                <p style={{ textAlign: 'center', color: '#64748b', fontSize: '13px', padding: '20px 0' }}>Cargando historial...</p>
-              ) : historialChatsPedidos.length === 0 ? (
-                <p style={{ textAlign: 'center', color: '#64748b', fontSize: '13px', padding: '20px 0' }}>
-                  Aún no hay pedidos entregados o cancelados en esta tienda.
-                </p>
-              ) : (
-                <>
-                  <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '8px' }}>
-                    {historialChatsPedidos.map((h) => {
-                      const sel = pedidoChatHistorialSel?.id === h.id
-                      return (
-                        <button
-                          key={h.id}
-                          type="button"
-                          onClick={() => setPedidoChatHistorialSel(h)}
-                          style={sel ? st.histChipOn : st.histChipOff}
-                        >
-                          <div style={{ fontWeight: '800', fontSize: '11.5px' }}>
-                            {h.cliente?.nombres || 'Vecino'}
-                          </div>
-                          <div style={{ fontSize: '10px', opacity: 0.85 }}>
-                            {new Date(h.creado_en).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })} • {h.estado === 'entregado' ? '✅' : '❌'}
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
-
-                  {pedidoChatHistorialSel && (
-                    <div style={{ marginTop: '8px' }}>
-                      <div style={{ backgroundColor: '#fffaf5', border: '1px solid #fed7aa', borderRadius: '12px', padding: '10px', fontSize: '12px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '800', color: '#0f172a' }}>
-                          <span>👤 {pedidoChatHistorialSel.cliente?.nombres} {pedidoChatHistorialSel.cliente?.apellidos}</span>
-                          <span style={{ color: pedidoChatHistorialSel.estado === 'entregado' ? '#16a34a' : '#dc2626' }}>
-                            {pedidoChatHistorialSel.estado.toUpperCase()}
-                          </span>
-                        </div>
-                        <div style={{ color: '#475569', marginTop: '3px' }}>
-                          🛵 Repartidor: <strong>{pedidoChatHistorialSel.repartidor ? `${pedidoChatHistorialSel.repartidor.nombres} ${pedidoChatHistorialSel.repartidor.apellidos}` : 'Sin asignar'}</strong>
-                        </div>
-                        <div style={{ color: '#ea580c', fontWeight: '800', marginTop: '3px' }}>
-                          Venta tienda: ${Number(pedidoChatHistorialSel.total_productos || 0).toLocaleString('es-CO')}
-                        </div>
-                      </div>
-
-                      <ChatPedido pedidoId={pedidoChatHistorialSel.id} perfil={perfil} soloLectura={true} />
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* MODAL CANCELAR PEDIDO (TENDERO) */}
-        {pedidoACancelar && (
-          <div style={st.modalOverlay}>
-            <form onSubmit={cancelarPedidoTendero} className="anim-card" style={st.modalBox}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <div>
-                  <span style={{ ...st.badge, backgroundColor: '#fee2e2', color: '#b91c1c', borderColor: '#fecaca' }}>CANCELAR PEDIDO</span>
-                  <h3 style={{ margin: '6px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
-                    Pedido de {pedidoACancelar.cliente?.nombres}
-                  </h3>
-                </div>
-                <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}><X size={16} /></button>
-              </div>
-
-              <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 10px' }}>
-                Selecciona el motivo de cancelación para notificar al vecino y al repartidor:
-              </p>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '12px' }}>
-                {MOTIVOS_CANCELACION_TENDERO.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMotivoCancelacion(m)}
-                    style={motivoCancelacion === m ? st.motivoBtnOn : st.motivoBtnOff}
-                  >
-                    {motivoCancelacion === m ? '● ' : '○ '} {m}
-                  </button>
-                ))}
-              </div>
-
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button type="button" onClick={regresarConFlecha} style={st.btnCancelarModal}>Volver</button>
-                <button type="submit" disabled={cancelandoPedido} style={st.btnConfirmCancel}>
-                  <XCircle size={15} /> {cancelandoPedido ? 'Cancelando...' : 'Sí, cancelar pedido'}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {/* MODAL PARA AGREGAR UNA NUEVA TIENDA INDEPENDIENTE */}
-        {modalNuevaTienda && (
-          <div style={st.modalOverlay}>
-            <form onSubmit={crearNuevaTienda} className="anim-card" style={{ ...st.modalBox, maxHeight: '90vh', overflowY: 'auto' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>Agregar nueva tienda</h3>
-                <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
-                  <X size={16} />
-                </button>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <input
-                  type="text"
-                  placeholder="Nombre de la nueva tienda *"
-                  value={nuevaNombre}
-                  onChange={(e) => setNuevaNombre(e.target.value)}
-                  required
-                  style={st.input}
-                />
-                <input
-                  type="text"
-                  placeholder="Dirección y barrio de esta tienda *"
-                  value={nuevaDireccion}
-                  onChange={(e) => setNuevaDireccion(e.target.value)}
-                  required
-                  style={st.input}
-                />
-
-                {/* BLOQUE OPCIONAL DE NEQUI Y DAVIPLATA CON TITULAR */}
-                <div style={st.pagosConfigBox}>
-                  <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#7c2d12', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <CreditCard size={14} color="#ea580c" /> Cuentas de pago digital (Opcionales)
-                  </div>
-                  <p style={{ margin: '4px 0 8px', fontSize: '11px', color: '#9a3412', lineHeight: '1.35' }}>
-                    ℹ️ Estos datos son opcionales. El cliente verá el número y el nombre del titular únicamente cuando elija pagar su orden por Nequi o Daviplata y se asigne repartidor.
-                  </p>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '8px' }}>
-                    <input
-                      type="text"
-                      placeholder="📱 Número Nequi (Opcional)"
-                      value={nuevaNequi}
-                      onChange={(e) => setNuevaNequi(e.target.value)}
-                      style={st.input}
-                    />
-                    <input
-                      type="text"
-                      placeholder="Nombre a quien corresponde el Nequi (Ej: Carlos Pérez)"
-                      value={nuevaTitularNequi}
-                      onChange={(e) => setNuevaTitularNequi(e.target.value)}
-                      style={st.input}
-                    />
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <input
-                      type="text"
-                      placeholder="🔴 Número Daviplata (Opcional)"
-                      value={nuevaDaviplata}
-                      onChange={(e) => setNuevaDaviplata(e.target.value)}
-                      style={st.input}
-                    />
-                    <input
-                      type="text"
-                      placeholder="Nombre a quien corresponde el Daviplata (Ej: María Gómez)"
-                      value={nuevaTitularDaviplata}
-                      onChange={(e) => setNuevaTitularDaviplata(e.target.value)}
-                      style={st.input}
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (coordsGps?.lat && coordsGps?.lon) {
-                      setNuevaGps({ lat: coordsGps.lat, lon: coordsGps.lon, capturado: true })
-                    } else {
-                      navigator.geolocation?.getCurrentPosition((pos) =>
-                        setNuevaGps({ lat: pos.coords.latitude, lon: pos.coords.longitude, capturado: true })
-                      )
-                    }
-                  }}
-                  style={nuevaGps.capturado || coordsGps ? st.btnGpsOkMini : st.btnGpsMini}
-                >
-                  <MapPin size={15} />{' '}
-                  {nuevaGps.capturado
-                    ? `GPS capturado (${nuevaGps.lat?.toFixed(4)}, ${nuevaGps.lon?.toFixed(4)})`
-                    : coordsGps
-                      ? `Usar GPS actual (${coordsGps.lat?.toFixed(4)}, ${coordsGps.lon?.toFixed(4)})`
-                      : 'Capturar GPS de esta tienda'}
-                </button>
-                <label style={st.uploadLabel}>
-                  <Camera size={16} color="#ea580c" />
-                  <span>{nuevaFotoFile ? nuevaFotoFile.name : 'Foto fachada de esta tienda'}</span>
-                  <input type="file" accept="image/*" onChange={(e) => setNuevaFotoFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
-                </label>
-
-                <button type="submit" disabled={creandoTienda} style={st.btnPrimary}>
-                  <Plus size={16} /> {creandoTienda ? 'Creando tienda...' : 'Crear y administrar tienda'}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {/* MODAL CONFIRMAR ELIMINACIÓN DE TIENDA */}
-        {modalEliminarTienda && (
-          <div style={st.modalOverlay}>
-            <form onSubmit={eliminarTiendaActiva} className="anim-card" style={st.modalBox}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <div>
-                  <span style={{ ...st.badge, backgroundColor: '#fee2e2', color: '#b91c1c', borderColor: '#fecaca' }}>
-                    ZONA DE PELIGRO
-                  </span>
-                  <h3 style={{ margin: '6px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
-                    Eliminar "{tiendaActiva.nombre_tienda}"
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setModalEliminarTienda(false)
-                    setConfirmacionTextoEliminar('')
-                  }}
-                  style={st.btnCerrarMini}
-                >
-                  <X size={16} />
-                </button>
-              </div>
-
-              <p style={{ fontSize: '12.5px', color: '#475569', margin: '0 0 10px', lineHeight: '1.45' }}>
-                Esta acción borrará permanentemente la tienda, su catálogo de productos y los repartidores vinculados. <strong>No se puede deshacer.</strong>
-              </p>
-
-              <label style={st.fieldLabel}>
-                Escribe <strong>ELIMINAR</strong> para confirmar:
-              </label>
-              <input
-                type="text"
-                placeholder="ELIMINAR"
-                value={confirmacionTextoEliminar}
-                onChange={(e) => setConfirmacionTextoEliminar(e.target.value)}
-                required
-                style={{ ...st.input, borderColor: '#fca5a5', textTransform: 'uppercase', fontWeight: '800' }}
-              />
-
-              <div style={{ display: 'flex', gap: '8px', marginTop: '14px' }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setModalEliminarTienda(false)
-                    setConfirmacionTextoEliminar('')
-                  }}
-                  style={st.btnCancelarModal}
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={eliminandoTienda || confirmacionTextoEliminar.trim().toUpperCase() !== 'ELIMINAR'}
-                  style={{
-                    ...st.btnConfirmCancel,
-                    opacity: confirmacionTextoEliminar.trim().toUpperCase() === 'ELIMINAR' ? 1 : 0.5
-                  }}
-                >
-                  <Trash2 size={15} /> {eliminandoTienda ? 'Eliminando...' : 'Eliminar tienda'}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {/* MODAL VER RESEÑAS DE REPARTIDOR O CLIENTE */}
-        {modalVerResenas && (
-          <div style={st.modalOverlay}>
-            <div className="anim-card" style={st.modalBox}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <div>
-                  <span style={st.badge}>{modalVerResenas.rol.toUpperCase()}</span>
-                  <h3 style={{ margin: '4px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>{modalVerResenas.titulo}</h3>
-                </div>
-                <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
-                  <X size={16} />
-                </button>
-              </div>
-
-              <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', padding: '10px', borderRadius: '12px', marginBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '12px', fontWeight: '700', color: '#92400e' }}>Calificación promedio:</span>
-                <strong style={{ fontSize: '15px', color: '#b45309' }}>
-                  {modalVerResenas.promedio ? `⭐ ${modalVerResenas.promedio} / 5 (${modalVerResenas.lista.length})` : 'Sin reseñas aún'}
-                </strong>
-              </div>
-
-              <div style={{ maxHeight: '260px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {modalVerResenas.lista.length === 0 ? (
-                  <p style={{ textAlign: 'center', fontSize: '12px', color: '#64748b', padding: '14px' }}>
-                    Todavía no hay comentarios registrados para este usuario.
-                  </p>
-                ) : (
-                  modalVerResenas.lista.map((item) => (
-                    <div key={item.id} style={{ padding: '9px 11px', borderRadius: '11px', border: '1px solid #fed7aa', backgroundColor: '#fffaf5', fontSize: '12px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
-                        <strong style={{ color: '#0f172a' }}>{item.autor}</strong>
-                        <span>{'⭐'.repeat(Number(item.estrellas || 0))}</span>
-                      </div>
-                      {item.comentario && <p style={{ margin: 0, color: '#475569' }}>"{item.comentario}"</p>}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* SECCIÓN: PEDIDOS ACTIVOS */}
-        {pestana === 'pedidos' && (
-          <div key="pedidos" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {pedidosActivos.length === 0 && (
-              <p style={{ textAlign: 'center', color: '#78716c', padding: '28px 16px', fontSize: '14px', backgroundColor: '#fff7ed', borderRadius: '14px', border: '1px dashed #fed7aa' }}>
-                No hay pedidos activos en {tiendaActiva.nombre_tienda}.
-              </p>
-            )}
-            {pedidosActivos.map((ped) => {
-              const tratoCerrado = Boolean(ped.ok_tienda && ped.ok_repartidor && ped.ok_cliente)
-              const minutosEsperando = ped.creado_en
-                ? Math.floor((ahoraTick - new Date(ped.creado_en).getTime()) / 60000)
-                : 0
-              const esEfectivo = ped.metodo_pago?.startsWith('efectivo_total')
-              const esDigital = !esEfectivo
-              const pagoPendienteConfirmar = esDigital && !ped.pago_confirmado
-              const alertaEsperaRep = !ped.repartidor_id && ped.estado === 'buscando_repartidor' && minutosEsperando >= 3
-              const billeteEfectivo = esEfectivo ? ped.metodo_pago.split(':')[1] : null
-              const incluyeEnvioEnTienda = Boolean(ped.domicilio_pagado_a_tienda)
-              const totalTransferenciaEsperada = Number(ped.total_productos || 0) + (incluyeEnvioEnTienda ? Number(ped.costo_domicilio || 0) : 0)
-
-              const clienteMapa = ped.cliente || {
-                id: ped.cliente_id,
-                nombres: 'Vecino',
-                direccion_texto: ped.direccion_entrega,
-                latitud: ped.latitud_entrega,
-                longitud: ped.longitud_entrega
-              }
-
-              return (
-                <div key={ped.id} className="anim-card" style={st.pedidoCard}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                      <strong style={{ fontSize: '15px', color: '#0f172a' }}>{ped.cliente?.nombres} {ped.cliente?.apellidos}</strong>
-                      <button
-                        type="button"
-                        onClick={() => abrirReputacionUsuario(ped.cliente_id, `${ped.cliente?.nombres || ''} ${ped.cliente?.apellidos || ''}`, 'cliente')}
-                        style={st.btnMiniReputacion}
-                      >
-                        ⭐ Reseñas
-                      </button>
-                    </div>
-                    <span style={ped.repartidor_id ? st.tagOk : st.tagPend}>
-                      {!ped.repartidor_id ? 'ASIGNAR REPARTIDOR' : ped.estado.replace('_', ' ').toUpperCase()}
-                    </span>
-                  </div>
-
-                  {alertaEsperaRep && (
-                    <div style={st.alertaEsperaBox}>
-                      <AlertTriangle size={15} color="#b45309" />
-                      <span>
-                        Lleva <strong>{minutosEsperando} min</strong> buscando repartidor. Asígnalo manualmente abajo para desbloquear el pago al cliente.
-                      </span>
-                    </div>
-                  )}
-
-                  {/* ASIGNACIÓN DE REPARTIDOR (SIEMPRE DISPONIBLE PRIMERO PARA DESBLOQUEAR PAGO AL CLIENTE) */}
-                  {ped.repartidor && ped.estado_repartidor_tienda === 'pendiente_tienda' ? (
-                    <div style={st.alertaConfirmarRep}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                        <BellRing size={18} color="#ea580c" />
-                        <div style={{ fontSize: '13px', color: '#7c2d12' }}>
-                          <strong>{ped.repartidor.nombres} {ped.repartidor.apellidos}</strong> (CC {ped.repartidor.cedula}) solicita entregar este pedido.{' '}
-                          <button
-                            type="button"
-                            onClick={() => abrirReputacionUsuario(ped.repartidor.id, `${ped.repartidor.nombres} ${ped.repartidor.apellidos}`, 'repartidor')}
-                            style={st.btnMiniReputacion}
-                          >
-                            ⭐ Reseñas
-                          </button>
-                        </div>
-                      </div>
-
-                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #fdba74', borderRadius: '8px', padding: '7px 9px', marginBottom: '8px', fontSize: '12px', color: '#7c2d12' }}>
-                        <strong>Base mínima inicial:</strong> ${Number(ped.costo_domicilio || 1000).toLocaleString('es-CO')} (Al aprobarlo, negociará el envío con el vecino)
-                      </div>
-
-                      <div style={{ display: 'flex', gap: '8px' }}>
-                        <button onClick={() => responderRepartidorPedido(ped, true)} style={st.btnApprove}>
-                          <CheckCircle size={15} /> Sí, escoger
-                        </button>
-                        <button onClick={() => responderRepartidorPedido(ped, false)} style={st.btnReject}>
-                          <XCircle size={15} /> Rechazar
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div style={st.asignarBox}>
-                      <div style={{ fontSize: '12px', marginBottom: '6px', color: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
-                        <div>
-                          <strong>Repartidor:</strong>{' '}
-                          {ped.repartidor ? (
-                            <span style={{ color: '#15803d', fontWeight: '800' }}>
-                              {ped.repartidor.nombres} {ped.repartidor.apellidos}
-                            </span>
-                          ) : (
-                            <span style={{ color: '#c2410c', fontWeight: '800' }}>Escoge repartidor para continuar...</span>
-                          )}
-                        </div>
-                        {ped.repartidor && (
-                          <button
-                            type="button"
-                            onClick={() => abrirReputacionUsuario(ped.repartidor.id, `${ped.repartidor.nombres} ${ped.repartidor.apellidos}`, 'repartidor')}
-                            style={st.btnMiniReputacion}
-                          >
-                            ⭐ Reseñas
-                          </button>
-                        )}
-                      </div>
-
-                      {ped.repartidor && ped.ok_tienda && (
-                        <div style={{ fontSize: '11px', marginBottom: '6px', padding: '6px 8px', borderRadius: '8px', backgroundColor: tratoCerrado ? '#dcfce7' : '#fef3c7', color: tratoCerrado ? '#14532d' : '#78350f', fontWeight: '700' }}>
-                          {tratoCerrado
-                            ? `✅ Domicilio acordado: $${Number(ped.costo_domicilio).toLocaleString('es-CO')}`
-                            : `💬 Negociando domicilio (Oferta actual: $${Number(ped.costo_domicilio).toLocaleString('es-CO')})`}
-                        </div>
-                      )}
-
-                      {repartidoresAprobados.length > 0 && (
-                        <div style={{ display: 'flex', gap: '6px' }}>
-                          <select
-                            value={seleccionRep[ped.id] || ''}
-                            onChange={(e) => setSeleccionRep({ ...seleccionRep, [ped.id]: e.target.value })}
-                            style={st.selectRep}
-                          >
-                            <option value="">-- Escoger repartidor ({repartidoresDisponiblesLibres.length} libres) --</option>
-                            {repartidoresAprobados.map((s) => {
-                              const estaOcupado = repartidoresOcupadosIds.includes(s.repartidor.id)
-                              const icono = estaOcupado ? '🟠 (Ocupado)' : s.repartidor.disponible ? '🟢 (Libre)' : '⚪ (Offline)'
-                              return (
-                                <option key={s.repartidor.id} value={s.repartidor.id} disabled={estaOcupado}>
-                                  {icono} {s.repartidor.nombres} {s.repartidor.apellidos}
-                                </option>
-                              )
-                            })}
-                          </select>
-                          <button onClick={() => asignarRepartidorManual(ped)} style={st.btnAsignar}>
-                            <UserCheck size={14} /> Dar
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-     {/* BLOQUE VERIFICACIÓN DE TRANSFERENCIA NEQUI / DAVIPLATA (SOLO APARECE DESPUÉS DE ESCOGER REPARTIDOR) */}
-{esDigital && ped.repartidor_id && (
-  <div style={pagoPendienteConfirmar ? st.alertaPagoBox : st.pagoOkBox}>
-    {pagoPendienteConfirmar ? (
-      <>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: '800', color: '#92400e' }}>
-          <CreditCard size={16} color="#d97706" />
-          <span>
-            Transferencia {ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'} esperada: ${totalTransferenciaEsperada.toLocaleString('es-CO')}
-          </span>
-        </div>
-        {incluyeEnvioEnTienda && (
-          <p style={{ margin: '4px 0', fontSize: '11.5px', color: '#14532d', fontWeight: '800', backgroundColor: '#dcfce7', padding: '5px 8px', borderRadius: '8px' }}>
-            🛵 Incluye ${Number(ped.costo_domicilio).toLocaleString('es-CO')} del domicilio: entrégalos en efectivo al repartidor al recoger.
-          </p>
-        )}
-        <p style={{ margin: '4px 0 8px', fontSize: '11.5px', color: '#78350f', lineHeight: '1.35' }}>
-          El vecino ya tiene habilitados tus datos de pago. Cuando veas el comprobante en el chat y el dinero en tu app, confirma aquí:
-        </p>
-        <button
-          type="button"
-          onClick={() => confirmarPagoDigitalPedido(ped)}
-          style={st.btnConfirmarPago}
-        >
-          <ShieldCheck size={16} /> Confirmar pago recibido (${totalTransferenciaEsperada.toLocaleString('es-CO')})
-        </button>
-      </>
-    ) : (
-      <div style={{ fontSize: '12px', fontWeight: '800', color: '#15803d' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <ShieldCheck size={15} color="#16a34a" />
-          <span>
-            Transferencia {ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'} verificada (${totalTransferenciaEsperada.toLocaleString('es-CO')})
-          </span>
-        </div>
-        {incluyeEnvioEnTienda && (
-          <div style={{ marginTop: '4px', fontSize: '11px', color: '#166534' }}>
-            💵 Recuerda entregar ${Number(ped.costo_domicilio).toLocaleString('es-CO')} en efectivo al repartidor por su envío.
-          </div>
-        )}
-      </div>
-    )}
-  </div>
-)}
-
-                  {/* TIEMPO ESTIMADO DE PREPARACIÓN RÁPIDO */}
-                  <div style={st.prepBar}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', fontWeight: '800', color: '#7c2d12' }}>
-                      <Timer size={14} color="#ea580c" />
-                      <span>
-                        Preparación: {ped.tiempo_preparacion_min ? `${ped.tiempo_preparacion_min} min` : 'Sin definir'}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                      {OPCIONES_PREP_MIN.map((min) => (
-                        <button
-                          key={min}
-                          type="button"
-                          onClick={() => establecerTiempoPreparacion(ped, min)}
-                          style={Number(ped.tiempo_preparacion_min) === min ? st.prepBtnOn : st.prepBtnOff}
-                        >
-                          {min}m
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* MAPA EN TIEMPO REAL */}
-                  <MapaPedido
-                    tienda={tiendaActiva}
-                    cliente={clienteMapa}
-                    repartidorId={ped.repartidor_id}
-                    latCliente={ped.latitud_entrega}
-                    lngCliente={ped.longitud_entrega}
-                  />
-
-                  <div style={{ backgroundColor: '#fffaf5', border: '1px solid #fed7aa', padding: '10px', borderRadius: '12px', marginTop: '8px', fontSize: '13px' }}>
-                    {ped.items.map((it, i) => (
-                      <div key={i} style={{ display: 'flex', justifyContent: 'space-between', color: '#334155', marginBottom: '2px' }}>
-                        <span>{it.cantidad}x {it.nombre}</span>
-                        <span style={{ fontWeight: '600' }}>${(it.precio * it.cantidad).toLocaleString('es-CO')}</span>
-                      </div>
-                    ))}
-                    <div style={{ fontWeight: '800', marginTop: '6px', borderTop: '1px solid #fed7aa', paddingTop: '6px', color: '#ea580c' }}>
-                      Total tienda: ${Number(ped.total_productos).toLocaleString('es-CO')} (
-                      {esEfectivo
-                        ? (billeteEfectivo && billeteEfectivo !== 'exacto' && Number(billeteEfectivo) > 0
-                            ? `Efectivo • Paga con $${Number(billeteEfectivo).toLocaleString('es-CO')}`
-                            : 'Efectivo • Exacto')
-                        : ped.metodo_pago === 'daviplata'
-                          ? 'Daviplata'
-                          : 'Nequi'}
-                      )
-                    </div>
-                  </div>
-                  <ChatPedido pedidoId={ped.id} perfil={perfil} />
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      empujarHistorial('cancelar_pedido')
-                      setPedidoACancelar(ped)
-                    }}
-                    style={st.btnCancelarPedidoMini}
-                  >
-                    <XCircle size={14} /> Cancelar pedido
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-        )}
-
-        {/* SECCIÓN: CONSULTAS PRE-COMPRA (ELIMINAR, SILENCIAR Y BLOQUEAR CLIENTES) */}
-        {pestana === 'consultas' && (
-          <div key="consultas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {!chatActivoObj ? (
-              <>
-                <div style={{ backgroundColor: '#fff7ed', border: '1px solid #fed7aa', padding: '10px 12px', borderRadius: '14px', fontSize: '12px', color: '#7c2d12', lineHeight: '1.4' }}>
-                  💬 Aquí llegan las consultas de los vecinos. Puedes responder, crearles pedidos, <strong>silenciar</strong> notificaciones, <strong>bloquear</strong> usuarios o <strong>eliminar</strong> chats.
-                </div>
-
-                {conversacionesPrecompra.length === 0 ? (
-                  <p style={{ textAlign: 'center', color: '#78716c', padding: '28px 16px', fontSize: '13.5px', backgroundColor: '#fffaf5', borderRadius: '14px', border: '1px dashed #fed7aa' }}>
-                    Aún no tienes consultas previas de clientes en {tiendaActiva.nombre_tienda}.
-                  </p>
-                ) : (
-                  conversacionesPrecompra.map((conv) => {
-                    const rest = clientesRestringidos.find((r) => r.cliente_id === conv.cliente.id)
-                    const estaBloqueado = Boolean(rest?.bloqueado)
-                    const estaSilenciado = Boolean(rest?.silenciado)
-                    const sinResponder = !estaBloqueado && !estaSilenciado && conv.ultimo?.emisor_rol === 'cliente'
-
-                    return (
-                      <div
-                        key={conv.cliente.id}
-                        onClick={() => {
-                          setClientePrecompraSel(conv.cliente)
-                          setTimeout(() => finChatPreRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
-                        }}
-                        style={
-                          estaBloqueado
-                            ? st.convCardBlocked
-                            : sinResponder
-                              ? st.convCardUnread
-                              : st.convCard
-                        }
-                      >
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                            <strong style={{ fontSize: '14px', color: '#0f172a' }}>
-                              👤 {conv.cliente.nombres} {conv.cliente.apellidos}
-                            </strong>
-                            {sinResponder && <span style={st.badgeNotifItem}>Nuevo</span>}
-                            {estaBloqueado && <span style={st.badgeBlocked}>🚫 Bloqueado</span>}
-                            {!estaBloqueado && estaSilenciado && <span style={st.badgeMuted}>🔕 Silenciado</span>}
-                          </div>
-                          <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {conv.ultimo?.emisor_rol === 'tendero' ? 'Tú: ' : ''}
-                            {conv.ultimo?.texto || '📷 Imagen'}
-                          </p>
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
-                          <button
-                            type="button"
-                            onClick={(e) => alternarSilenciarCliente(conv.cliente, e)}
-                            title={estaSilenciado ? 'Activar notificaciones' : 'Silenciar mensajes de este vecino'}
-                            style={estaSilenciado ? st.btnMiniChatMuted : st.btnMiniChatAction}
-                          >
-                            {estaSilenciado ? <BellOff size={13} /> : <Bell size={13} />}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={(e) => alternarBloquearCliente(conv.cliente, e)}
-                            title={estaBloqueado ? 'Desbloquear cliente' : 'Bloquear cliente para que no escriba más'}
-                            style={estaBloqueado ? st.btnMiniChatBlockedActive : st.btnMiniChatAction}
-                          >
-                            <Ban size={13} />
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={eliminandoChatClienteId === conv.cliente.id}
-                            onClick={(e) => eliminarChatConCliente(conv.cliente, e)}
-                            title="Eliminar esta conversación"
-                            style={st.btnMiniChatDelete}
-                          >
-                            <Trash2 size={13} />
-                          </button>
-
-                          <ChevronRight size={17} color="#ea580c" />
-                        </div>
-                      </div>
-                    )
-                  })
-                )}
-
-                {clientesSoloBloqueadosSinMensajes.length > 0 && (
-                  <div style={st.blockedListBox}>
-                    <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#991b1b', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <Ban size={13} /> Clientes bloqueados ({clientesSoloBloqueadosSinMensajes.length})
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      {clientesSoloBloqueadosSinMensajes.map((item) => {
-                        const cli = item.cliente || { id: item.cliente_id, nombres: 'Vecino', apellidos: '' }
-                        return (
-                          <div key={item.id} style={st.blockedRowItem}>
-                            <span style={{ fontSize: '12.5px', fontWeight: '700', color: '#1e293b' }}>
-                              👤 {cli.nombres} {cli.apellidos}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(e) => alternarBloquearCliente(cli, e)}
-                              style={st.btnUnblockMini}
-                            >
-                              Desbloquear
-                            </button>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : (
-              <div style={st.chatPreContainer}>
-                <div style={st.chatPreHeader}>
-                  <button
-                    type="button"
-                    onClick={() => setClientePrecompraSel(null)}
-                    style={st.btnVolverPedidos}
-                  >
-                    <ArrowLeft size={13} /> Chats
-                  </button>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <strong style={{ fontSize: '13.5px', color: '#0f172a', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {chatActivoObj.cliente.nombres} {chatActivoObj.cliente.apellidos}
-                    </strong>
-                    <span style={{ fontSize: '10.5px', color: restriccionChatActivo?.bloqueado ? '#dc2626' : '#64748b', fontWeight: restriccionChatActivo?.bloqueado ? '800' : '500' }}>
-                      {restriccionChatActivo?.bloqueado
-                        ? '🚫 Cliente bloqueado'
-                        : restriccionChatActivo?.silenciado
-                          ? '🔕 Notificaciones silenciadas'
-                          : 'Consulta previa a compra'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      empujarHistorial('crear_desde_chat')
-                      setModalCrearDesdeChat(true)
-                    }}
-                    style={st.btnCrearPedidoChat}
-                  >
-                    <Plus size={13} /> Crear producto / pedido
-                  </button>
-                </div>
-
-                <div style={st.chatModerationBar}>
-                  <button
-                    type="button"
-                    onClick={(e) => alternarSilenciarCliente(chatActivoObj.cliente, e)}
-                    style={restriccionChatActivo?.silenciado ? st.btnModMutedOn : st.btnModNeutral}
-                  >
-                    {restriccionChatActivo?.silenciado ? <BellOff size={12} /> : <Bell size={12} />}
-                    <span>{restriccionChatActivo?.silenciado ? 'Silenciado' : 'Silenciar'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={(e) => alternarBloquearCliente(chatActivoObj.cliente, e)}
-                    style={restriccionChatActivo?.bloqueado ? st.btnModBlockedOn : st.btnModWarn}
-                  >
-                    <Ban size={12} />
-                    <span>{restriccionChatActivo?.bloqueado ? 'Desbloquear' : 'Bloquear cliente'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={eliminandoChatClienteId === chatActivoObj.cliente.id}
-                    onClick={(e) => eliminarChatConCliente(chatActivoObj.cliente, e)}
-                    style={st.btnModDelete}
-                  >
-                    <Trash2 size={12} />
-                    <span>Eliminar chat</span>
-                  </button>
-                </div>
-
-                <div style={st.chatPreMessages}>
-                  {chatActivoObj.mensajes.map((m) => {
-                    const esMio = m.emisor_rol === 'tendero'
-                    return (
-                      <div key={m.id} style={esMio ? st.msgBubbleMine : st.msgBubbleOther}>
-                        {m.imagen_url && (
-                          <img
-                            src={m.imagen_url}
-                            alt="Adjunto"
-                            style={{ width: '100%', maxHeight: '170px', objectFit: 'cover', borderRadius: '10px', marginBottom: '5px' }}
-                          />
-                        )}
-                        {m.texto && <div style={{ fontSize: '13px', lineHeight: '1.35' }}>{m.texto}</div>}
-                        {m.propuesta_pedido && (
-                          <div style={st.propuestaCardMini}>
-                            <div style={{ fontWeight: '800', color: '#15803d', fontSize: '12px' }}>
-                              🧾 Orden enviada al vecino
-                            </div>
-                            <div style={{ fontSize: '12px', color: '#0f172a', marginTop: '2px' }}>
-                              {m.propuesta_pedido.cantidad}x <strong>{m.propuesta_pedido.nombre}</strong> — ${(Number(m.propuesta_pedido.precio) * Number(m.propuesta_pedido.cantidad)).toLocaleString('es-CO')}
-                            </div>
-                          </div>
-                        )}
-                        <div style={{ fontSize: '9.5px', opacity: 0.7, marginTop: '3px', textAlign: 'right' }}>
-                          {new Date(m.creado_en).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}
-                        </div>
-                      </div>
-                    )
-                  })}
-                  <div ref={finChatPreRef} />
-                </div>
-
-                {restriccionChatActivo?.bloqueado ? (
-                  <div style={st.blockedFooterNotice}>
-                    <span>🚫 Bloqueaste a este cliente. No puede enviarte mensajes.</span>
-                    <button
-                      type="button"
-                      onClick={(e) => alternarBloquearCliente(chatActivoObj.cliente, e)}
-                      style={st.btnUnblockMini}
-                    >
-                      Desbloquear
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={enviarMensajePrecompra} style={st.chatPreForm}>
-                    <label style={st.btnAttachChat} title="Enviar foto del producto">
-                      <Camera size={16} color="#ea580c" />
-                      <input type="file" accept="image/*" onChange={subirFotoChatPrecompra} disabled={subiendoFotoPrecompra} style={{ display: 'none' }} />
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Responde al vecino..."
-                      value={textoPrecompra}
-                      onChange={(e) => setTextoPrecompra(e.target.value)}
-                      style={{ ...st.input, flex: 1, padding: '9px 11px' }}
-                    />
-                    <button type="submit" disabled={enviandoPrecompra || !textoPrecompra.trim()} style={st.btnSendChat}>
-                      <Send size={15} />
-                    </button>
-                  </form>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* SECCIÓN: REPORTE DE VENTAS + CUADRE DE CAJA */}
-        {pestana === 'ventas' && (
-          <div key="ventas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={st.kpiBanner}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <span style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.5px', color: '#fbbf24', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  <TrendingUp size={14} /> INGRESOS NETOS
-                </span>
-                <button onClick={exportarVentasCSV} style={st.btnExportCsv} title="Descargar en Excel/CSV">
-                  <Download size={13} /> Excel
-                </button>
-              </div>
-
-              <div style={{ fontSize: '26px', fontWeight: '900', color: '#ffffff', lineHeight: '1.1' }}>
-                ${totalIngresosTienda.toLocaleString('es-CO')}
-              </div>
-              <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '3px' }}>
-                {ventasFiltradas.length} {ventasFiltradas.length === 1 ? 'venta entregada' : 'ventas entregadas'}
-              </div>
-
-              <div style={st.kpiGrid}>
-                <div style={st.kpiMiniBox}>
-                  <span style={st.kpiMiniLabel}>Ticket promedio</span>
-                  <strong style={st.kpiMiniVal}>${ticketPromedio.toLocaleString('es-CO')}</strong>
-                </div>
-                <div style={st.kpiMiniBox}>
-                  <span style={st.kpiMiniLabel}>Producto estrella</span>
-                  <strong style={{ ...st.kpiMiniVal, fontSize: '12px' }}>
-                    {resumenPorProducto[0] ? `${resumenPorProducto[0].nombre} (${resumenPorProducto[0].cantidadTotal})` : '—'}
-                  </strong>
-                </div>
-              </div>
-            </div>
-
-            <div style={st.cajaBox}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: '900', color: '#7c2d12', marginBottom: '6px' }}>
-                <Wallet size={13} color="#ea580c" /> CUADRE DE CAJA POR MÉTODO
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <div style={st.cajaCard}>
-                  <span style={{ fontSize: '11px', color: '#15803d', fontWeight: '800' }}>💵 Efectivo</span>
-                  <strong style={{ fontSize: '14px', color: '#0f172a' }}>${totalCajaEfectivo.toLocaleString('es-CO')}</strong>
-                </div>
-                <div style={st.cajaCard}>
-                  <span style={{ fontSize: '11px', color: '#b45309', fontWeight: '800' }}>📱 Nequi / Daviplata</span>
-                  <strong style={{ fontSize: '14px', color: '#0f172a' }}>${totalCajaDigital.toLocaleString('es-CO')}</strong>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
-              {[
-                { id: 'hoy', label: 'Hoy' },
-                { id: 'semana', label: '7 días' },
-                { id: 'mes', label: 'Este mes' },
-                { id: 'todo', label: 'Todo' }
-              ].map((f) => (
-                <button
-                  key={f.id}
-                  onClick={() => setFiltroPeriodoVentas(f.id)}
-                  style={filtroPeriodoVentas === f.id ? st.catChipActive : st.catChip}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <div style={st.searchWrapper}>
-                <Search size={14} color="#94a3b8" />
-                <input
-                  type="text"
-                  placeholder="Buscar vecino o producto..."
-                  value={busquedaVentas}
-                  onChange={(e) => setBusquedaVentas(e.target.value)}
-                  style={st.searchInput}
-                />
-              </div>
-              <div style={st.viewToggle}>
-                <button onClick={() => setVistaReporteVentas('pedidos')} style={vistaReporteVentas === 'pedidos' ? st.subTabBtnOn : st.subTabBtnOff}>
-                  Pedidos
-                </button>
-                <button onClick={() => setVistaReporteVentas('productos')} style={vistaReporteVentas === 'productos' ? st.subTabBtnOn : st.subTabBtnOff}>
-                  Productos
-                </button>
-              </div>
-            </div>
-
-            {ventasFiltradas.length === 0 ? (
-              <p style={{ textAlign: 'center', color: '#78716c', padding: '26px 14px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px', border: '1px dashed #fed7aa' }}>
-                Aún no hay ventas entregadas en este período.
-              </p>
-            ) : vistaReporteVentas === 'productos' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <div style={{ fontSize: '12px', fontWeight: '800', color: '#475569' }}>
-                  Total de unidades vendidas: {resumenPorProducto.reduce((a, b) => a + b.cantidadTotal, 0)} uds
-                </div>
-                {resumenPorProducto.map((prod, idx) => (
-                  <div key={prod.nombre} style={st.rankProdCard}>
-                    <div style={st.rankNumber}>#{idx + 1}</div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>{prod.nombre}</div>
-                      <div style={{ fontSize: '12px', color: '#64748b' }}>
-                        <strong>{prod.cantidadTotal}</strong> {prod.cantidadTotal === 1 ? 'unidad' : 'unidades'} • {prod.pedidosEnQueSale} {prod.pedidosEnQueSale === 1 ? 'pedido' : 'pedidos'}
-                      </div>
-                    </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '15px', fontWeight: '900', color: '#15803d' }}>
-                        ${prod.dineroTotal.toLocaleString('es-CO')}
-                      </div>
-                      <div style={{ fontSize: '10px', color: '#64748b', fontWeight: '700' }}>
-                        {totalIngresosTienda > 0 ? Math.round((prod.dineroTotal / totalIngresosTienda) * 100) : 0}%
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {ventasFiltradas.map((v) => {
-                  const fechaObj = new Date(v.creado_en)
-                  const fechaTexto = fechaObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })
-                  const horaTexto = fechaObj.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })
-                  const totalPagadoCliente = Number(v.total_productos || 0) + Number(v.costo_domicilio || 0)
-                  const resenaPedido = todasResenas.find((r) => r.pedido_id === v.id)
-                  const esEfectivoVenta = v.metodo_pago?.startsWith('efectivo_total')
-
-                  return (
-                    <div key={v.id} style={st.ventaDetailCard}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #fed7aa', paddingBottom: '7px', marginBottom: '7px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: '800', color: '#7c2d12', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <Calendar size={12} color="#ea580c" /> {fechaTexto} • {horaTexto}
-                        </span>
-                        <span style={esEfectivoVenta ? st.badgeEfectivo : st.badgeNequi}>
-                          {esEfectivoVenta ? '💵 Efectivo' : v.metodo_pago === 'daviplata' ? '🔴 Daviplata' : '📱 Nequi'}
-                        </span>
-                      </div>
-
-                      <div style={{ fontSize: '13px', color: '#0f172a', marginBottom: '6px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                          <span><strong>Cliente:</strong> {v.cliente?.nombres} {v.cliente?.apellidos}</span>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                            <button
-                              type="button"
-                              onClick={() => abrirHistorialChatsTienda(v)}
-                              style={st.btnMiniChatHist}
-                            >
-                              <History size={11} /> Ver chat y foto
-                            </button>
-                            {resenaPedido?.estrellas_cliente ? (
-                              <span style={st.tagOk}>{'⭐'.repeat(resenaPedido.estrellas_cliente)}</span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => iniciarCalificacionObligatoria(v)}
-                                style={st.btnMiniCalificar}
-                              >
-                                ⭐ Calificar
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <div style={{ fontSize: '11px', color: '#64748b' }}>
-                          📍 {v.direccion_entrega}
-                          {v.repartidor && ` • 🛵 ${v.repartidor.nombres}`}
-                        </div>
-                      </div>
-
-                      <div style={{ backgroundColor: '#fffaf5', borderRadius: '10px', padding: '8px 10px', border: '1px solid #ffedd5', fontSize: '12px' }}>
-                        {(v.items || []).map((it, idx) => (
-                          <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', color: '#334155', marginBottom: '3px' }}>
-                            <span><strong>{it.cantidad}x</strong> {it.nombre}</span>
-                            <span style={{ fontWeight: '700', color: '#0f172a' }}>
-                              ${(Number(it.precio) * Number(it.cantidad)).toLocaleString('es-CO')}
-                            </span>
-                          </div>
-                        ))}
-
-                        <div style={{ borderTop: '1px dashed #fdba74', marginTop: '6px', paddingTop: '6px', display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#15803d', fontWeight: '800' }}>
-                          <span>Recibido tienda (Total cliente: ${totalPagadoCliente.toLocaleString('es-CO')}):</span>
-                          <span>${Number(v.total_productos).toLocaleString('es-CO')}</span>
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-
-            {totalDomiciliosGenerados > 0 && (
-              <div style={{ fontSize: '11px', color: '#64748b', textAlign: 'center', backgroundColor: '#f8fafc', padding: '8px', borderRadius: '10px' }}>
-                Domicilios generados para repartidores: <strong>${totalDomiciliosGenerados.toLocaleString('es-CO')}</strong>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* SECCIÓN: CATÁLOGO + CONTROL RÁPIDO DE STOCK */}
-        {pestana === 'productos' && (
-          <div key="productos" className="anim-card">
-            {!mostrarFormCrear ? (
-              <button
-                onClick={() => {
-                  empujarHistorial('crear_producto')
-                  setMostrarFormCrear(true)
-                }}
-                style={st.btnNuevoProd}
-              >
-                <Plus size={18} /> Agregar producto
-              </button>
-            ) : (
-              <form onSubmit={agregarProducto} className="anim-card" style={st.formBox}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h4 style={{ margin: 0, fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>Nuevo producto</h4>
-                  <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
-                    <X size={15} />
-                  </button>
-                </div>
-
-                <input
-                  type="text"
-                  placeholder="Nombre (Ej: Cubeta huevos AA, Pan)"
-                  value={nombreProd}
-                  onChange={(e) => setNombreProd(e.target.value)}
-                  required
-                  style={st.input}
-                />
-
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <input
-                    type="number"
-                    placeholder="Precio ($)"
-                    value={precioProd}
-                    onChange={(e) => setPrecioProd(e.target.value)}
-                    required
-                    style={{ ...st.input, flex: 1 }}
-                  />
-                  <select
-                    value={categoriaProd}
-                    onChange={(e) => setCategoriaProd(e.target.value)}
-                    style={{ ...st.input, flex: 1.2, fontWeight: '600' }}
-                  >
-                    {CATEGORIAS_TIENDA.map((cat) => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div style={st.photoActionsRow}>
-                  <label style={st.btnCameraPick}>
-                    <Camera size={16} color="#ffffff" />
-                    <span>Tomar foto</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      onChange={(e) => manejarSeleccionFotoCrear(e, 'camara')}
-                      style={{ display: 'none' }}
-                    />
-                  </label>
-
-                  <label style={st.btnGalleryPick}>
-                    <ImageIcon size={16} color="#ea580c" />
-                    <span>Galería</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => manejarSeleccionFotoCrear(e, 'galeria')}
-                      style={{ display: 'none' }}
-                    />
-                  </label>
-                </div>
-
-                {fotoProd && (
-                  <div style={{ fontSize: '11px', color: '#7c2d12', fontWeight: '700' }}>
-                    {origenFotoCrear === 'camara' ? '📸 Foto tomada con cámara' : '🖼️ Imagen de galería'}: {fotoProd.name || 'foto_producto.jpg'}
-                  </div>
-                )}
-
-                {previewCrear && <img src={previewCrear} alt="Vista previa" style={st.previewImg} />}
-
-                <button type="submit" disabled={subiendo} style={st.btnPrimary}>
-                  <Plus size={16} /> {subiendo ? 'Publicando...' : 'Publicar Producto'}
-                </button>
-              </form>
-            )}
-
-            <div style={{ display: 'flex', gap: '8px', marginTop: '14px', alignItems: 'center' }}>
-              <div style={st.searchWrapper}>
-                <Search size={15} color="#94a3b8" />
-                <input
-                  type="text"
-                  placeholder="Buscar producto..."
-                  value={busquedaProd}
-                  onChange={(e) => setBusquedaProd(e.target.value)}
-                  style={st.searchInput}
-                />
-              </div>
-              <div style={st.viewToggle}>
-                <button type="button" onClick={() => setVistaCuadricula(true)} style={vistaCuadricula ? st.viewBtnActive : st.viewBtn} title="Vista en cuadrícula">
-                  <LayoutGrid size={15} />
-                </button>
-                <button type="button" onClick={() => setVistaCuadricula(false)} style={!vistaCuadricula ? st.viewBtnActive : st.viewBtn} title="Vista en lista">
-                  <List size={15} />
-                </button>
-              </div>
-            </div>
-
-            <div style={st.catScroll}>
-              {categoriasDisponibles.map((cat) => {
-                const activo = categoriaFiltro === cat
-                const conteo = cat === 'Todas' ? productos.length : productos.filter((p) => (p.categoria || 'General') === cat).length
+        {/* CABECERA NARANJA VIBRANTE TIPO APP */}
+        <div style={st.heroHeader}>
+          {misTiendas.length > 1 && (
+            <div style={st.storeChipsScroll}>
+              {misTiendas.map((t) => {
+                const sel = t.id === tiendaActiva.id
                 return (
-                  <button key={cat} type="button" onClick={() => setCategoriaFiltro(cat)} style={activo ? st.catChipActive : st.catChip}>
-                    {cat} ({conteo})
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTiendaActiva(t)}
+                    style={sel ? st.storeChipActive : st.storeChip}
+                  >
+                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: t.tienda_abierta ? '#22c55e' : '#ef4444' }} />
+                    {t.nombre_tienda}
                   </button>
                 )
               })}
             </div>
+          )}
 
-            {productosFiltrados.length === 0 ? (
-              <p style={{ textAlign: 'center', color: '#78716c', padding: '24px 12px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px', marginTop: '12px' }}>
-                No hay productos en esta categoría.
-              </p>
-            ) : vistaCuadricula ? (
-              <div style={st.gridContainer}>
-                {productosFiltrados.map((p) => {
-                  const estaDisp = p.disponible !== false
-                  return (
-                    <div key={p.id} className="anim-card" style={estaDisp ? st.gridCard : st.gridCardAgotado}>
-                      <div style={st.gridImgWrapper}>
-                        {p.foto_url ? <img src={p.foto_url} alt={p.nombre} style={st.gridImg} /> : <div style={st.gridPlaceholder}><Package size={26} color="#fdba74" /></div>}
-                        <span style={st.gridCatBadge}>{p.categoria || 'General'}</span>
-                        <button
-                          type="button"
-                          onClick={() => toggleDisponibilidadProducto(p)}
-                          style={estaDisp ? st.stockBadgeOn : st.stockBadgeOff}
-                          title={estaDisp ? 'Marcar como agotado' : 'Marcar como disponible'}
-                        >
-                          {estaDisp ? <Eye size={11} /> : <EyeOff size={11} />}
-                          {estaDisp ? 'Stock' : 'Agotado'}
-                        </button>
-                      </div>
-
-                      <div style={{ padding: '8px 10px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                        <div>
-                          <div style={st.gridTitle}>{p.nombre}</div>
-                          <div style={st.gridPrice}>${Number(p.precio).toLocaleString('es-CO')}</div>
-                        </div>
-
-                        <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
-                          <button onClick={() => abrirEdicion(p)} style={st.btnEditGrid}>
-                            <Edit3 size={13} /> Editar
-                          </button>
-                          <button onClick={() => eliminarProducto(p.id)} style={st.btnDelGrid} title="Eliminar">
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
+          <div style={st.header}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                <div style={st.storeLogoBadge}>
+                  <Store size={18} color="#ffffff" />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '900', color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {tiendaActiva.nombre_tienda}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => seleccionarSeccion('resenas')}
+                      style={st.starPillBtn}
+                      title="Ver reseñas"
+                    >
+                      <Star size={11} fill="#f59e0b" color="#f59e0b" /> {promedioEstrellas || 'Nueva'}
+                    </button>
+                  </div>
+                  <small style={{ color: '#ffedd5', fontWeight: '600', display: 'block', marginTop: '1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    📍 {tiendaActiva.direccion_texto}
+                  </small>
+                </div>
               </div>
-            ) : (
-              <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {productosFiltrados.map((p) => {
-                  const estaDisp = p.disponible !== false
-                  return (
-                    <div key={p.id} className="anim-card" style={estaDisp ? st.itemCard : st.itemCardAgotado}>
-                      {p.foto_url ? (
-                        <img src={p.foto_url} alt={p.nombre} style={st.prodImg} />
-                      ) : (
-                        <div style={{ ...st.prodImg, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff7ed' }}>
-                          <Package size={20} color="#fdba74" />
-                        </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', position: 'relative' }}>
+              <button onClick={toggleTiendaAbierta} disabled={cambiandoEstado} style={abierta ? st.btnAbierta : st.btnCerrada}>
+                <Power size={13} /> {abierta ? 'Abierta' : 'Cerrada'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!menuAbierto) empujarHistorial('menu')
+                  setMenuAbierto((v) => !v)
+                }}
+                style={menuAbierto ? st.btnMenuActive : st.btnMenu}
+                title="Más opciones de la tienda"
+              >
+                {menuAbierto ? <X size={18} /> : <Menu size={18} />}
+                {totalNotificacionesMenu > 0 && (
+                  <span style={st.badgeNotifMenu}>{totalNotificacionesMenu}</span>
+                )}
+              </button>
+
+              {menuAbierto && (
+                <>
+                  <div onClick={() => setMenuAbierto(false)} style={st.menuBackdrop} />
+                  <div className="anim-card" style={st.menuDropdown}>
+                    <div style={st.menuHeader}>Administración • {tiendaActiva.nombre_tienda}</div>
+
+                    <button type="button" onClick={() => seleccionarSeccion('ventas')} style={pestana === 'ventas' ? st.menuItemActive : st.menuItem}>
+                      <div style={st.menuIconBox}><BarChart3 size={15} color="#ea580c" /></div>
+                      <span style={{ flex: 1 }}>Reporte de Ventas</span>
+                    </button>
+
+                    <button type="button" onClick={() => abrirHistorialChatsTienda()} style={st.menuItem}>
+                      <div style={st.menuIconBox}><History size={15} color="#ea580c" /></div>
+                      <span style={{ flex: 1 }}>Historial de Chats y Fotos</span>
+                    </button>
+
+                    <button type="button" onClick={() => seleccionarSeccion('repartidores')} style={pestana === 'repartidores' ? st.menuItemActive : st.menuItem}>
+                      <div style={{ ...st.menuIconBox, backgroundColor: '#dcfce7' }}><Users size={15} color="#16a34a" /></div>
+                      <span style={{ flex: 1 }}>
+                        Repartidores ({repartidoresDisponiblesLibres.length} libres)
+                      </span>
+                      {solicitudesPendientes.length > 0 && (
+                        <span style={st.badgeNotifItem}>{solicitudesPendientes.length}</span>
                       )}
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                          <span style={st.miniCatTag}>{p.categoria || 'General'}</span>
-                          <span style={estaDisp ? st.miniStockOn : st.miniStockOff}>
-                            {estaDisp ? 'Disponible' : 'Agotado'}
-                          </span>
-                        </div>
-                        <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {p.nombre}
-                        </div>
-                        <div style={{ color: '#ea580c', fontWeight: '800', fontSize: '14px' }}>${Number(p.precio).toLocaleString('es-CO')}</div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => toggleDisponibilidadProducto(p)}
-                        style={estaDisp ? st.btnIconStockOn : st.btnIconStockOff}
-                        title={estaDisp ? 'Marcar agotado' : 'Marcar disponible'}
-                      >
-                        {estaDisp ? <Eye size={15} /> : <EyeOff size={15} />}
-                      </button>
-                      <button onClick={() => abrirEdicion(p)} style={st.btnIconEdit} title="Editar"><Edit3 size={16} /></button>
-                      <button onClick={() => eliminarProducto(p.id)} style={st.btnIconDanger} title="Eliminar"><Trash2 size={16} /></button>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
+                    </button>
+
+                    <button type="button" onClick={() => seleccionarSeccion('resenas')} style={pestana === 'resenas' ? st.menuItemActive : st.menuItem}>
+                      <div style={{ ...st.menuIconBox, backgroundColor: '#fef3c7' }}><Star size={15} color="#d97706" /></div>
+                      <span style={{ flex: 1 }}>Reseñas ({resenasConEstrellasTienda.length})</span>
+                      {nuevasResenasSinLeer > 0 && (
+                        <span style={st.badgeNotifItem}>{nuevasResenasSinLeer}</span>
+                      )}
+                    </button>
+
+                    <button type="button" onClick={() => seleccionarSeccion('ajustes')} style={pestana === 'ajustes' ? st.menuItemActive : st.menuItem}>
+                      <div style={st.menuIconBox}><Store size={15} color="#ea580c" /></div>
+                      <span style={{ flex: 1 }}>Perfil, Nequi y Daviplata</span>
+                    </button>
+
+                    <div style={st.menuDivider} />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuAbierto(false)
+                        empujarHistorial('nueva_tienda')
+                        setModalNuevaTienda(true)
+                      }}
+                      style={st.menuItem}
+                    >
+                      <div style={st.menuIconBox}><Plus size={15} color="#ea580c" /></div>
+                      <span>Agregar otra tienda</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuAbierto(false)
+                        onCerrarSesion()
+                      }}
+                      style={{ ...st.menuItem, color: '#dc2626' }}
+                    >
+                      <div style={{ ...st.menuIconBox, backgroundColor: '#fee2e2' }}><LogOut size={15} color="#dc2626" /></div>
+                      <span>Cerrar sesión</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
-        )}
 
-        {/* MODAL DE EDICIÓN DE PRODUCTO */}
-        {editandoProd && (
-          <div style={st.modalOverlay}>
-            <form onSubmit={guardarEdicionProducto} className="anim-card" style={st.modalBox}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>Editar producto</h3>
-                <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
-                  <X size={16} />
-                </button>
+          {/* MENÚ DE NAVEGACIÓN PRINCIPAL EN PÍLDORAS */}
+          <div style={st.tabs}>
+            <button onClick={() => seleccionarSeccion('pedidos')} style={pestana === 'pedidos' ? st.tabActive : st.tab}>
+              <ShoppingBag size={15} />
+              <span>Pedidos</span>
+              <span style={pestana === 'pedidos' ? st.tabCounterActive : st.tabCounter}>
+                {pedidosActivos.length}
+              </span>
+            </button>
+
+            <button onClick={() => seleccionarSeccion('consultas')} style={pestana === 'consultas' ? st.tabActive : st.tab}>
+              <MessageCircle size={15} />
+              <span>Consultas</span>
+              {consultasSinResponder > 0 && (
+                <span style={st.pillCountAlert}>{consultasSinResponder}</span>
+              )}
+            </button>
+
+            <button onClick={() => seleccionarSeccion('productos')} style={pestana === 'productos' ? st.tabActive : st.tab}>
+              <Package size={15} />
+              <span>Catálogo</span>
+              <span style={pestana === 'productos' ? st.tabCounterActive : st.tabCounter}>
+                {productos.length}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* CUERPO PRINCIPAL DE LA APP */}
+        <div style={st.bodyContainer}>
+          {mostrarAvisoGpsSoloError && (
+            <AvisoGpsObligatorio
+              estadoGps={estadoGps}
+              precision={precision}
+              errorDetalle={errorDetalle}
+              onReintentar={reintentarGps}
+              rolTexto="tienda / propietario"
+            />
+          )}
+
+          <MascotaTendero
+            contexto={contextoMascota}
+            nombreTienda={tiendaActiva.nombre_tienda}
+            pedidosCount={pedidosActivos.length}
+            solicitudesCount={solicitudesPendientes.length}
+          />
+
+          {solicitudesPendientes.length > 0 && pestana !== 'repartidores' && (
+            <div
+              onClick={() => seleccionarSeccion('repartidores')}
+              className="anim-card"
+              style={st.bannerSolicitudRep}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <BellRing size={16} color="#ea580c" />
+                <span style={{ fontSize: '12px', fontWeight: '800', color: '#7c2d12' }}>
+                  {solicitudesPendientes.length === 1
+                    ? '1 repartidor nuevo quiere trabajar con tu tienda'
+                    : `${solicitudesPendientes.length} repartidores nuevos quieren trabajar contigo`}
+                </span>
               </div>
+              <span style={st.badgeNotifInline}>Revisar →</span>
+            </div>
+          )}
 
-              <div style={{ textAlign: 'center', marginBottom: '10px' }}>
-                {editPreview ? (
-                  <img src={editPreview} alt="Producto" style={st.editImgPreview} />
+          {titulosSeccion[pestana] && (
+            <div style={st.subSectionBar}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontSize: '13.5px', fontWeight: '900', color: '#9a3412' }}>{titulosSeccion[pestana]}</span>
+                {pestana === 'repartidores' && solicitudesPendientes.length > 0 && (
+                  <span style={st.badgeNotifItem}>{solicitudesPendientes.length} nueva(s)</span>
+                )}
+              </div>
+              <button type="button" onClick={regresarConFlecha} style={st.btnVolverPedidos}>
+                <ArrowLeft size={13} /> Volver a Pedidos
+              </button>
+            </div>
+          )}
+
+          {/* MODAL CREAR PRODUCTO / PEDIDO DESDE CHAT PRE-COMPRA */}
+          {modalCrearDesdeChat && clientePrecompraSel && (
+            <div style={st.modalOverlay}>
+              <form onSubmit={crearProductoYPedidoDesdeChat} className="anim-card" style={st.modalBox}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <div>
+                    <span style={st.badge}>CREAR DESDE EL CHAT</span>
+                    <h3 style={{ margin: '5px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                      Cotizar / Armar pedido para {clientePrecompraSel.nombres}
+                    </h3>
+                  </div>
+                  <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 10px', lineHeight: '1.4' }}>
+                  Al enviarlo, al vecino le saldrá en el chat listo para elegir su método de pago (Efectivo, Nequi o Daviplata) y pedir domicilio.
+                </p>
+
+                <label style={st.fieldLabel}>Nombre del producto o encargo *</label>
+                <input
+                  type="text"
+                  placeholder="Ej: Cilantro fresco, Cable tipo C, Combo almuerzo..."
+                  value={chatItemNombre}
+                  onChange={(e) => setChatItemNombre(e.target.value)}
+                  required
+                  style={st.input}
+                />
+
+                <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                  <div style={{ flex: 1.3 }}>
+                    <label style={st.fieldLabel}>Precio unitario ($) *</label>
+                    <input
+                      type="number"
+                      min="100"
+                      placeholder="Ej: 4500"
+                      value={chatItemPrecio}
+                      onChange={(e) => setChatItemPrecio(e.target.value)}
+                      required
+                      style={st.input}
+                    />
+                  </div>
+                  <div style={{ flex: 0.7 }}>
+                    <label style={st.fieldLabel}>Cantidad</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={chatItemCantidad}
+                      onChange={(e) => setChatItemCantidad(e.target.value)}
+                      required
+                      style={st.input}
+                    />
+                  </div>
+                </div>
+
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', fontSize: '12.5px', fontWeight: '700', color: '#1e293b', cursor: 'pointer', backgroundColor: '#fff7ed', padding: '9px 10px', borderRadius: '11px', border: '1px solid #fed7aa' }}>
+                  <input
+                    type="checkbox"
+                    checked={chatGuardarEnCatalogo}
+                    onChange={(e) => setChatGuardarEnCatalogo(e.target.checked)}
+                  />
+                  <span>Guardar también este producto en mi catálogo</span>
+                </label>
+
+                {chatGuardarEnCatalogo && (
+                  <div style={{ marginTop: '8px' }}>
+                    <label style={st.fieldLabel}>Categoría en catálogo</label>
+                    <select
+                      value={chatItemCategoria}
+                      onChange={(e) => setChatItemCategoria(e.target.value)}
+                      style={{ ...st.input, fontWeight: '600' }}
+                    >
+                      {CATEGORIAS_TIENDA.map((cat) => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {chatItemPrecio > 0 && (
+                  <div style={{ marginTop: '10px', padding: '8px 10px', borderRadius: '10px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', fontSize: '12.5px', fontWeight: '800', color: '#15803d', display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Total productos para el cliente:</span>
+                    <span>${(Number(chatItemPrecio) * Math.max(1, Number(chatItemCantidad || 1))).toLocaleString('es-CO')}</span>
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', gap: '8px', marginTop: '14px' }}>
+                  <button type="button" onClick={regresarConFlecha} style={st.btnCancelarModal}>Cancelar</button>
+                  <button type="submit" disabled={creandoItemChat} style={{ ...st.btnPrimary, flex: 1 }}>
+                    <Send size={15} /> {creandoItemChat ? 'Enviando...' : 'Enviar cobro al chat'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* MODAL HISTORIAL DE CHATS Y EVIDENCIAS FOTOGRÁFICAS DE ENTREGA */}
+          {modalHistorialChats && (
+            <div style={st.modalOverlay}>
+              <div className="anim-card" style={{ ...st.modalBox, maxWidth: '450px', maxHeight: '88vh', overflowY: 'auto' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <div>
+                    <span style={st.badge}>HISTORIAL • CHATS Y EVIDENCIAS</span>
+                    <h3 style={{ margin: '5px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                      {tiendaActiva.nombre_tienda}
+                    </h3>
+                  </div>
+                  <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}><X size={16} /></button>
+                </div>
+
+                {cargandoHistorialChats ? (
+                  <p style={{ textAlign: 'center', color: '#64748b', fontSize: '13px', padding: '20px 0' }}>Cargando historial...</p>
+                ) : historialChatsPedidos.length === 0 ? (
+                  <p style={{ textAlign: 'center', color: '#64748b', fontSize: '13px', padding: '20px 0' }}>
+                    Aún no hay pedidos entregados o cancelados en esta tienda.
+                  </p>
                 ) : (
-                  <div style={{ ...st.editImgPreview, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff7ed', margin: '0 auto' }}>
-                    <Package size={32} color="#fdba74" />
-                  </div>
-                )}
+                  <>
+                    <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '8px' }}>
+                      {historialChatsPedidos.map((h) => {
+                        const sel = pedidoChatHistorialSel?.id === h.id
+                        return (
+                          <button
+                            key={h.id}
+                            type="button"
+                            onClick={() => setPedidoChatHistorialSel(h)}
+                            style={sel ? st.histChipOn : st.histChipOff}
+                          >
+                            <div style={{ fontWeight: '800', fontSize: '11.5px' }}>
+                              {h.cliente?.nombres || 'Vecino'}
+                            </div>
+                            <div style={{ fontSize: '10px', opacity: 0.85 }}>
+                              {new Date(h.creado_en).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })} • {h.estado === 'entregado' ? '✅' : '❌'}
+                            </div>
+                          </button>
+                        )
+                      })}
+                    </div>
 
-                <div style={{ ...st.photoActionsRow, marginTop: '8px' }}>
-                  <label style={st.btnCameraPick}>
-                    <Camera size={15} color="#ffffff" />
-                    <span>Tomar foto</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      onChange={(e) => manejarSeleccionFotoEditar(e, 'camara')}
-                      style={{ display: 'none' }}
-                    />
-                  </label>
+                    {pedidoChatHistorialSel && (
+                      <div style={{ marginTop: '8px' }}>
+                        <div style={{ backgroundColor: '#fffaf5', border: '1px solid #fed7aa', borderRadius: '12px', padding: '10px', fontSize: '12px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '800', color: '#0f172a' }}>
+                            <span>👤 {pedidoChatHistorialSel.cliente?.nombres} {pedidoChatHistorialSel.cliente?.apellidos}</span>
+                            <span style={{ color: pedidoChatHistorialSel.estado === 'entregado' ? '#16a34a' : '#dc2626' }}>
+                              {pedidoChatHistorialSel.estado.toUpperCase()}
+                            </span>
+                          </div>
+                          <div style={{ color: '#475569', marginTop: '3px' }}>
+                            🛵 Repartidor: <strong>{pedidoChatHistorialSel.repartidor ? `${pedidoChatHistorialSel.repartidor.nombres} ${pedidoChatHistorialSel.repartidor.apellidos}` : 'Sin asignar'}</strong>
+                          </div>
+                          <div style={{ color: '#ea580c', fontWeight: '800', marginTop: '3px' }}>
+                            Venta tienda: ${Number(pedidoChatHistorialSel.total_productos || 0).toLocaleString('es-CO')}
+                          </div>
+                        </div>
 
-                  <label style={st.btnGalleryPick}>
-                    <ImageIcon size={15} color="#ea580c" />
-                    <span>Galería</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => manejarSeleccionFotoEditar(e, 'galeria')}
-                      style={{ display: 'none' }}
-                    />
-                  </label>
-                </div>
-
-                {editFotoFile && (
-                  <div style={{ fontSize: '11px', color: '#15803d', fontWeight: '700', marginTop: '4px' }}>
-                    {origenFotoEditar === 'camara' ? '📸 Nueva foto con cámara lista' : '🖼️ Nueva imagen de galería lista'}
-                  </div>
-                )}
-              </div>
-
-              <label style={st.fieldLabel}>Nombre del producto</label>
-              <input type="text" value={editNombre} onChange={(e) => setEditNombre(e.target.value)} required style={st.input} />
-
-              <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-                <div style={{ flex: 1 }}>
-                  <label style={st.fieldLabel}>Precio ($)</label>
-                  <input type="number" value={editPrecio} onChange={(e) => setEditPrecio(e.target.value)} required style={st.input} />
-                </div>
-                <div style={{ flex: 1.2 }}>
-                  <label style={st.fieldLabel}>Categoría</label>
-                  <select value={editCategoria} onChange={(e) => setEditCategoria(e.target.value)} style={{ ...st.input, fontWeight: '600' }}>
-                    {CATEGORIAS_TIENDA.map((cat) => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '8px', marginTop: '14px' }}>
-                <button type="button" onClick={regresarConFlecha} style={st.btnCancelarModal}>Cancelar</button>
-                <button type="submit" disabled={guardandoEdicion} style={{ ...st.btnPrimary, flex: 1 }}>
-                  <Save size={15} /> {guardandoEdicion ? 'Guardando...' : 'Guardar Cambios'}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {/* SECCIÓN: REPARTIDORES DE CONFIANZA */}
-        {pestana === 'repartidores' && (
-          <div key="repartidores" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <p style={{ fontSize: '13px', color: '#475569', margin: 0 }}>
-              <strong style={{ color: '#16a34a' }}>{repartidoresDisponiblesLibres.length}</strong> libres de <strong>{repartidoresAprobados.length}</strong> verificados (máx. 1 domicilio activo por repartidor).
-            </p>
-            {solicitudes.length === 0 && (
-              <p style={{ textAlign: 'center', color: '#78716c', padding: '20px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
-                Aún no hay repartidores inscritos en esta tienda.
-              </p>
-            )}
-            {solicitudes.map((sol) => {
-              const estaOcupado = repartidoresOcupadosIds.includes(sol.repartidor.id)
-              const esPendiente = sol.estado === 'pendiente'
-              return (
-                <div key={sol.id} style={esPendiente ? st.repCardPendiente : st.repCard}>
-                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                    {sol.repartidor.foto_fachada_url ? (
-                      <img src={sol.repartidor.foto_fachada_url} alt="Casa" style={st.casaImg} />
-                    ) : (
-                      <div style={{ ...st.casaImg, backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', color: '#ea580c' }}>
-                        {sol.repartidor.nombres?.charAt(0)}
+                        <ChatPedido pedidoId={pedidoChatHistorialSel.id} perfil={perfil} soloLectura={true} />
                       </div>
                     )}
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
-                        <strong style={{ fontSize: '14px', color: '#0f172a' }}>{sol.repartidor.nombres} {sol.repartidor.apellidos}</strong>
-                        <span style={estaOcupado ? st.pillBusy : sol.repartidor.disponible ? st.pillOnline : st.pillOffline}>
-                          {estaOcupado ? '🟠 Ocupado' : sol.repartidor.disponible ? '🟢 Libre' : '⚪ Offline'}
-                        </span>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* MODAL CANCELAR PEDIDO (TENDERO) */}
+          {pedidoACancelar && (
+            <div style={st.modalOverlay}>
+              <form onSubmit={cancelarPedidoTendero} className="anim-card" style={st.modalBox}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <div>
+                    <span style={{ ...st.badge, backgroundColor: '#fee2e2', color: '#b91c1c', borderColor: '#fecaca' }}>CANCELAR PEDIDO</span>
+                    <h3 style={{ margin: '6px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                      Pedido de {pedidoACancelar.cliente?.nombres}
+                    </h3>
+                  </div>
+                  <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}><X size={16} /></button>
+                </div>
+
+                <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 10px' }}>
+                  Selecciona el motivo de cancelación para notificar al vecino y al repartidor:
+                </p>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '12px' }}>
+                  {MOTIVOS_CANCELACION_TENDERO.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setMotivoCancelacion(m)}
+                      style={motivoCancelacion === m ? st.motivoBtnOn : st.motivoBtnOff}
+                    >
+                      {motivoCancelacion === m ? '● ' : '○ '} {m}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button type="button" onClick={regresarConFlecha} style={st.btnCancelarModal}>Volver</button>
+                  <button type="submit" disabled={cancelandoPedido} style={st.btnConfirmCancel}>
+                    <XCircle size={15} /> {cancelandoPedido ? 'Cancelando...' : 'Sí, cancelar pedido'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* MODAL PARA AGREGAR UNA NUEVA TIENDA INDEPENDIENTE */}
+          {modalNuevaTienda && (
+            <div style={st.modalOverlay}>
+              <form onSubmit={crearNuevaTienda} className="anim-card" style={{ ...st.modalBox, maxHeight: '90vh', overflowY: 'auto' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>Agregar nueva tienda</h3>
+                  <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <input
+                    type="text"
+                    placeholder="Nombre de la nueva tienda *"
+                    value={nuevaNombre}
+                    onChange={(e) => setNuevaNombre(e.target.value)}
+                    required
+                    style={st.input}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Dirección y barrio de esta tienda *"
+                    value={nuevaDireccion}
+                    onChange={(e) => setNuevaDireccion(e.target.value)}
+                    required
+                    style={st.input}
+                  />
+
+                  <div style={st.pagosConfigBox}>
+                    <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#7c2d12', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <CreditCard size={14} color="#ea580c" /> Cuentas de pago digital (Opcionales)
+                    </div>
+                    <p style={{ margin: '4px 0 8px', fontSize: '11px', color: '#9a3412', lineHeight: '1.35' }}>
+                      ℹ️ Estos datos son opcionales. El cliente verá el número y el nombre del titular únicamente cuando elija pagar su orden por Nequi o Daviplata y se asigne repartidor.
+                    </p>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '8px' }}>
+                      <input
+                        type="text"
+                        placeholder="📱 Número Nequi (Opcional)"
+                        value={nuevaNequi}
+                        onChange={(e) => setNuevaNequi(e.target.value)}
+                        style={st.input}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Nombre a quien corresponde el Nequi (Ej: Carlos Pérez)"
+                        value={nuevaTitularNequi}
+                        onChange={(e) => setNuevaTitularNequi(e.target.value)}
+                        style={st.input}
+                      />
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <input
+                        type="text"
+                        placeholder="🔴 Número Daviplata (Opcional)"
+                        value={nuevaDaviplata}
+                        onChange={(e) => setNuevaDaviplata(e.target.value)}
+                        style={st.input}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Nombre a quien corresponde el Daviplata (Ej: María Gómez)"
+                        value={nuevaTitularDaviplata}
+                        onChange={(e) => setNuevaTitularDaviplata(e.target.value)}
+                        style={st.input}
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (coordsGps?.lat && coordsGps?.lon) {
+                        setNuevaGps({ lat: coordsGps.lat, lon: coordsGps.lon, capturado: true })
+                      } else {
+                        navigator.geolocation?.getCurrentPosition((pos) =>
+                          setNuevaGps({ lat: pos.coords.latitude, lon: pos.coords.longitude, capturado: true })
+                        )
+                      }
+                    }}
+                    style={nuevaGps.capturado || coordsGps ? st.btnGpsOkMini : st.btnGpsMini}
+                  >
+                    <MapPin size={15} />{' '}
+                    {nuevaGps.capturado
+                      ? `GPS capturado (${nuevaGps.lat?.toFixed(4)}, ${nuevaGps.lon?.toFixed(4)})`
+                      : coordsGps
+                        ? `Usar GPS actual (${coordsGps.lat?.toFixed(4)}, ${coordsGps.lon?.toFixed(4)})`
+                        : 'Capturar GPS de esta tienda'}
+                  </button>
+                  <label style={st.uploadLabel}>
+                    <Camera size={16} color="#ea580c" />
+                    <span>{nuevaFotoFile ? nuevaFotoFile.name : 'Foto fachada de esta tienda'}</span>
+                    <input type="file" accept="image/*" onChange={(e) => setNuevaFotoFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
+                  </label>
+
+                  <button type="submit" disabled={creandoTienda} style={st.btnPrimary}>
+                    <Plus size={16} /> {creandoTienda ? 'Creando tienda...' : 'Crear y administrar tienda'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* MODAL CONFIRMAR ELIMINACIÓN DE TIENDA */}
+          {modalEliminarTienda && (
+            <div style={st.modalOverlay}>
+              <form onSubmit={eliminarTiendaActiva} className="anim-card" style={st.modalBox}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <div>
+                    <span style={{ ...st.badge, backgroundColor: '#fee2e2', color: '#b91c1c', borderColor: '#fecaca' }}>
+                      ZONA DE PELIGRO
+                    </span>
+                    <h3 style={{ margin: '6px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                      Eliminar "{tiendaActiva.nombre_tienda}"
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModalEliminarTienda(false)
+                      setConfirmacionTextoEliminar('')
+                    }}
+                    style={st.btnCerrarMini}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <p style={{ fontSize: '12.5px', color: '#475569', margin: '0 0 10px', lineHeight: '1.45' }}>
+                  Esta acción borrará permanentemente la tienda, su catálogo de productos y los repartidores vinculados. <strong>No se puede deshacer.</strong>
+                </p>
+
+                <label style={st.fieldLabel}>
+                  Escribe <strong>ELIMINAR</strong> para confirmar:
+                </label>
+                <input
+                  type="text"
+                  placeholder="ELIMINAR"
+                  value={confirmacionTextoEliminar}
+                  onChange={(e) => setConfirmacionTextoEliminar(e.target.value)}
+                  required
+                  style={{ ...st.input, borderColor: '#fca5a5', textTransform: 'uppercase', fontWeight: '800' }}
+                />
+
+                <div style={{ display: 'flex', gap: '8px', marginTop: '14px' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModalEliminarTienda(false)
+                      setConfirmacionTextoEliminar('')
+                    }}
+                    style={st.btnCancelarModal}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={eliminandoTienda || confirmacionTextoEliminar.trim().toUpperCase() !== 'ELIMINAR'}
+                    style={{
+                      ...st.btnConfirmCancel,
+                      opacity: confirmacionTextoEliminar.trim().toUpperCase() === 'ELIMINAR' ? 1 : 0.5
+                    }}
+                  >
+                    <Trash2 size={15} /> {eliminandoTienda ? 'Eliminando...' : 'Eliminar tienda'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* MODAL VER RESEÑAS DE REPARTIDOR O CLIENTE */}
+          {modalVerResenas && (
+            <div style={st.modalOverlay}>
+              <div className="anim-card" style={st.modalBox}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <div>
+                    <span style={st.badge}>{modalVerResenas.rol.toUpperCase()}</span>
+                    <h3 style={{ margin: '4px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>{modalVerResenas.titulo}</h3>
+                  </div>
+                  <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div style={{ backgroundColor: '#fff7ed', border: '1px solid #fed7aa', padding: '10px', borderRadius: '12px', marginBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '12px', fontWeight: '700', color: '#9a3412' }}>Calificación promedio:</span>
+                  <strong style={{ fontSize: '15px', color: '#ea580c' }}>
+                    {modalVerResenas.promedio ? `⭐ ${modalVerResenas.promedio} / 5 (${modalVerResenas.lista.length})` : 'Sin reseñas aún'}
+                  </strong>
+                </div>
+
+                <div style={{ maxHeight: '260px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {modalVerResenas.lista.length === 0 ? (
+                    <p style={{ textAlign: 'center', fontSize: '12px', color: '#64748b', padding: '14px' }}>
+                      Todavía no hay comentarios registrados para este usuario.
+                    </p>
+                  ) : (
+                    modalVerResenas.lista.map((item) => (
+                      <div key={item.id} style={{ padding: '9px 11px', borderRadius: '11px', border: '1px solid #fed7aa', backgroundColor: '#fffaf5', fontSize: '12px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
+                          <strong style={{ color: '#0f172a' }}>{item.autor}</strong>
+                          <span>{'⭐'.repeat(Number(item.estrellas || 0))}</span>
+                        </div>
+                        {item.comentario && <p style={{ margin: 0, color: '#475569' }}>"{item.comentario}"</p>}
                       </div>
-                      <div style={{ fontSize: '12px', color: '#64748b' }}>CC: {sol.repartidor.cedula}</div>
-                      <div style={{ fontSize: '12px', color: '#64748b' }}>{sol.repartidor.direccion_texto}</div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
-                        <span style={sol.estado === 'aprobado' ? st.tagOk : st.tagPend}>
-                          {esPendiente ? '🔔 SOLICITUD NUEVA' : sol.estado.toUpperCase()}
-                        </span>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SECCIÓN: PEDIDOS ACTIVOS */}
+          {pestana === 'pedidos' && (
+            <div key="pedidos" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {pedidosActivos.length === 0 && (
+                <div style={st.emptyStateBox}>
+                  <div style={st.emptyIconCircle}>
+                    <ShoppingBag size={26} color="#ea580c" />
+                  </div>
+                  <div style={{ fontWeight: '800', color: '#7c2d12', fontSize: '14px' }}>
+                    Sin pedidos pendientes
+                  </div>
+                  <div style={{ color: '#9a3412', fontSize: '12px', marginTop: '3px' }}>
+                    No hay pedidos activos en {tiendaActiva.nombre_tienda}.
+                  </div>
+                </div>
+              )}
+
+              {pedidosActivos.map((ped) => {
+                const tratoCerrado = Boolean(ped.ok_tienda && ped.ok_repartidor && ped.ok_cliente)
+                const minutosEsperando = ped.creado_en
+                  ? Math.floor((ahoraTick - new Date(ped.creado_en).getTime()) / 60000)
+                  : 0
+                const esEfectivo = ped.metodo_pago?.startsWith('efectivo_total')
+                const esDigital = !esEfectivo
+                const pagoPendienteConfirmar = esDigital && !ped.pago_confirmado
+                const alertaEsperaRep = !ped.repartidor_id && ped.estado === 'buscando_repartidor' && minutosEsperando >= 3
+                const billeteEfectivo = esEfectivo ? ped.metodo_pago.split(':')[1] : null
+                const incluyeEnvioEnTienda = Boolean(ped.domicilio_pagado_a_tienda)
+                const totalTransferenciaEsperada = Number(ped.total_productos || 0) + (incluyeEnvioEnTienda ? Number(ped.costo_domicilio || 0) : 0)
+
+                const clienteMapa = ped.cliente || {
+                  id: ped.cliente_id,
+                  nombres: 'Vecino',
+                  direccion_texto: ped.direccion_entrega,
+                  latitud: ped.latitud_entrega,
+                  longitud: ped.longitud_entrega
+                }
+
+                return (
+                  <div key={ped.id} className="anim-card" style={st.pedidoCard}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '15px', color: '#0f172a' }}>{ped.cliente?.nombres} {ped.cliente?.apellidos}</strong>
                         <button
                           type="button"
-                          onClick={() => abrirReputacionUsuario(sol.repartidor.id, `${sol.repartidor.nombres} ${sol.repartidor.apellidos}`, 'repartidor')}
+                          onClick={() => abrirReputacionUsuario(ped.cliente_id, `${ped.cliente?.nombres || ''} ${ped.cliente?.apellidos || ''}`, 'cliente')}
                           style={st.btnMiniReputacion}
                         >
                           ⭐ Reseñas
                         </button>
                       </div>
+                      <span style={ped.repartidor_id ? st.tagOk : st.tagPend}>
+                        {!ped.repartidor_id ? 'ASIGNAR REPARTIDOR' : ped.estado.replace('_', ' ').toUpperCase()}
+                      </span>
                     </div>
-                  </div>
 
-                  <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
-                    {sol.estado !== 'aprobado' && (
-                      <button onClick={() => gestionarRepartidor(sol.id, 'aprobado', false)} style={st.btnApprove}>
-                        <CheckCircle size={15} /> Verificar
-                      </button>
+                    {alertaEsperaRep && (
+                      <div style={st.alertaEsperaBox}>
+                        <AlertTriangle size={15} color="#b45309" />
+                        <span>
+                          Lleva <strong>{minutosEsperando} min</strong> buscando repartidor. Asígnalo manualmente abajo para desbloquear el pago al cliente.
+                        </span>
+                      </div>
                     )}
-                    {sol.estado === 'aprobado' && (
-                      <button
-                        onClick={() => gestionarRepartidor(sol.id, 'aprobado', !sol.permite_fiado)}
-                        style={sol.permite_fiado ? st.btnFiadoOn : st.btnFiadoOff}
-                      >
-                        {sol.permite_fiado ? '✓ Cuenta corriente' : 'Permitir sin base'}
-                      </button>
+
+                    {/* ASIGNACIÓN DE REPARTIDOR */}
+                    {ped.repartidor && ped.estado_repartidor_tienda === 'pendiente_tienda' ? (
+                      <div style={st.alertaConfirmarRep}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                          <BellRing size={18} color="#ea580c" />
+                          <div style={{ fontSize: '13px', color: '#7c2d12' }}>
+                            <strong>{ped.repartidor.nombres} {ped.repartidor.apellidos}</strong> (CC {ped.repartidor.cedula}) solicita entregar este pedido.{' '}
+                            <button
+                              type="button"
+                              onClick={() => abrirReputacionUsuario(ped.repartidor.id, `${ped.repartidor.nombres} ${ped.repartidor.apellidos}`, 'repartidor')}
+                              style={st.btnMiniReputacion}
+                            >
+                              ⭐ Reseñas
+                            </button>
+                          </div>
+                        </div>
+
+                        <div style={{ backgroundColor: '#ffffff', border: '1px solid #fdba74', borderRadius: '8px', padding: '7px 9px', marginBottom: '8px', fontSize: '12px', color: '#7c2d12' }}>
+                          <strong>Base mínima inicial:</strong> ${Number(ped.costo_domicilio || 1000).toLocaleString('es-CO')} (Al aprobarlo, negociará el envío con el vecino)
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                          <button onClick={() => responderRepartidorPedido(ped, true)} style={st.btnApprove}>
+                            <CheckCircle size={15} /> Sí, escoger
+                          </button>
+                          <button onClick={() => responderRepartidorPedido(ped, false)} style={st.btnReject}>
+                            <XCircle size={15} /> Rechazar
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={st.asignarBox}>
+                        <div style={{ fontSize: '12px', marginBottom: '6px', color: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
+                          <div>
+                            <strong>Repartidor:</strong>{' '}
+                            {ped.repartidor ? (
+                              <span style={{ color: '#15803d', fontWeight: '800' }}>
+                                {ped.repartidor.nombres} {ped.repartidor.apellidos}
+                              </span>
+                            ) : (
+                              <span style={{ color: '#c2410c', fontWeight: '800' }}>Escoge repartidor para continuar...</span>
+                            )}
+                          </div>
+                          {ped.repartidor && (
+                            <button
+                              type="button"
+                              onClick={() => abrirReputacionUsuario(ped.repartidor.id, `${ped.repartidor.nombres} ${ped.repartidor.apellidos}`, 'repartidor')}
+                              style={st.btnMiniReputacion}
+                            >
+                              ⭐ Reseñas
+                            </button>
+                          )}
+                        </div>
+
+                        {ped.repartidor && ped.ok_tienda && (
+                          <div style={{ fontSize: '11px', marginBottom: '6px', padding: '6px 8px', borderRadius: '8px', backgroundColor: tratoCerrado ? '#dcfce7' : '#ffedd5', color: tratoCerrado ? '#14532d' : '#9a3412', fontWeight: '700' }}>
+                            {tratoCerrado
+                              ? `✅ Domicilio acordado: $${Number(ped.costo_domicilio).toLocaleString('es-CO')}`
+                              : `💬 Negociando domicilio (Oferta actual: $${Number(ped.costo_domicilio).toLocaleString('es-CO')})`}
+                          </div>
+                        )}
+
+                        {repartidoresAprobados.length > 0 && (
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <select
+                              value={seleccionRep[ped.id] || ''}
+                              onChange={(e) => setSeleccionRep({ ...seleccionRep, [ped.id]: e.target.value })}
+                              style={st.selectRep}
+                            >
+                              <option value="">-- Escoger repartidor ({repartidoresDisponiblesLibres.length} libres) --</option>
+                              {repartidoresAprobados.map((s) => {
+                                const estaOcupado = repartidoresOcupadosIds.includes(s.repartidor.id)
+                                const icono = estaOcupado ? '🟠 (Ocupado)' : s.repartidor.disponible ? '🟢 (Libre)' : '⚪ (Offline)'
+                                return (
+                                  <option key={s.repartidor.id} value={s.repartidor.id} disabled={estaOcupado}>
+                                    {icono} {s.repartidor.nombres} {s.repartidor.apellidos}
+                                  </option>
+                                )
+                              })}
+                            </select>
+                            <button onClick={() => asignarRepartidorManual(ped)} style={st.btnAsignar}>
+                              <UserCheck size={14} /> Dar
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     )}
-                    <button onClick={() => gestionarRepartidor(sol.id, 'rechazado')} style={st.btnReject}>
-                      <XCircle size={15} /> Bloquear
+
+                    {/* BLOQUE VERIFICACIÓN DE TRANSFERENCIA NEQUI / DAVIPLATA */}
+                    {esDigital && ped.repartidor_id && (
+                      <div style={pagoPendienteConfirmar ? st.alertaPagoBox : st.pagoOkBox}>
+                        {pagoPendienteConfirmar ? (
+                          <>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: '800', color: '#92400e' }}>
+                              <CreditCard size={16} color="#d97706" />
+                              <span>
+                                Transferencia {ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'} esperada: ${totalTransferenciaEsperada.toLocaleString('es-CO')}
+                              </span>
+                            </div>
+                            {incluyeEnvioEnTienda && (
+                              <p style={{ margin: '4px 0', fontSize: '11.5px', color: '#14532d', fontWeight: '800', backgroundColor: '#dcfce7', padding: '5px 8px', borderRadius: '8px' }}>
+                                🛵 Incluye ${Number(ped.costo_domicilio).toLocaleString('es-CO')} del domicilio: entrégalos en efectivo al repartidor al recoger.
+                              </p>
+                            )}
+                            <p style={{ margin: '4px 0 8px', fontSize: '11.5px', color: '#78350f', lineHeight: '1.35' }}>
+                              El vecino ya tiene habilitados tus datos de pago. Cuando veas el comprobante en el chat y el dinero en tu app, confirma aquí:
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => confirmarPagoDigitalPedido(ped)}
+                              style={st.btnConfirmarPago}
+                            >
+                              <ShieldCheck size={16} /> Confirmar pago recibido (${totalTransferenciaEsperada.toLocaleString('es-CO')})
+                            </button>
+                          </>
+                        ) : (
+                          <div style={{ fontSize: '12px', fontWeight: '800', color: '#15803d' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <ShieldCheck size={15} color="#16a34a" />
+                              <span>
+                                Transferencia {ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'} verificada (${totalTransferenciaEsperada.toLocaleString('es-CO')})
+                              </span>
+                            </div>
+                            {incluyeEnvioEnTienda && (
+                              <div style={{ marginTop: '4px', fontSize: '11px', color: '#166534' }}>
+                                💵 Recuerda entregar ${Number(ped.costo_domicilio).toLocaleString('es-CO')} en efectivo al repartidor por su envío.
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* TIEMPO ESTIMADO DE PREPARACIÓN RÁPIDO */}
+                    <div style={st.prepBar}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', fontWeight: '800', color: '#7c2d12' }}>
+                        <Timer size={14} color="#ea580c" />
+                        <span>
+                          Preparación: {ped.tiempo_preparacion_min ? `${ped.tiempo_preparacion_min} min` : 'Sin definir'}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', gap: '4px' }}>
+                        {OPCIONES_PREP_MIN.map((min) => (
+                          <button
+                            key={min}
+                            type="button"
+                            onClick={() => establecerTiempoPreparacion(ped, min)}
+                            style={Number(ped.tiempo_preparacion_min) === min ? st.prepBtnOn : st.prepBtnOff}
+                          >
+                            {min}m
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* MAPA EN TIEMPO REAL */}
+                    <MapaPedido
+                      tienda={tiendaActiva}
+                      cliente={clienteMapa}
+                      repartidorId={ped.repartidor_id}
+                      latCliente={ped.latitud_entrega}
+                      lngCliente={ped.longitud_entrega}
+                    />
+
+                    <div style={{ backgroundColor: '#fffaf5', border: '1px solid #fed7aa', padding: '10px', borderRadius: '12px', marginTop: '8px', fontSize: '13px' }}>
+                      {ped.items.map((it, i) => (
+                        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', color: '#334155', marginBottom: '2px' }}>
+                          <span>{it.cantidad}x {it.nombre}</span>
+                          <span style={{ fontWeight: '600' }}>${(it.precio * it.cantidad).toLocaleString('es-CO')}</span>
+                        </div>
+                      ))}
+                      <div style={{ fontWeight: '800', marginTop: '6px', borderTop: '1px solid #fed7aa', paddingTop: '6px', color: '#ea580c' }}>
+                        Total tienda: ${Number(ped.total_productos).toLocaleString('es-CO')} (
+                        {esEfectivo
+                          ? (billeteEfectivo && billeteEfectivo !== 'exacto' && Number(billeteEfectivo) > 0
+                              ? `Efectivo • Paga con $${Number(billeteEfectivo).toLocaleString('es-CO')}`
+                              : 'Efectivo • Exacto')
+                          : ped.metodo_pago === 'daviplata'
+                            ? 'Daviplata'
+                            : 'Nequi'}
+                        )
+                      </div>
+                    </div>
+                    <ChatPedido pedidoId={ped.id} perfil={perfil} />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        empujarHistorial('cancelar_pedido')
+                        setPedidoACancelar(ped)
+                      }}
+                      style={st.btnCancelarPedidoMini}
+                    >
+                      <XCircle size={14} /> Cancelar pedido
                     </button>
                   </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
-
-        {/* SECCIÓN: RESEÑAS 360° */}
-        {pestana === 'resenas' && (
-          <div key="resenas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ backgroundColor: '#fffbeb', border: '1.5px solid #fde68a', padding: '14px', borderRadius: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <div style={{ fontSize: '12px', fontWeight: '800', color: '#92400e' }}>CALIFICACIÓN PROMEDIO</div>
-                <div style={{ fontSize: '22px', fontWeight: '900', color: '#0f172a', marginTop: '2px' }}>
-                  {promedioEstrellas ? `⭐ ${promedioEstrellas} / 5.0` : 'Sin calificaciones aún'}
-                </div>
-              </div>
-              <span style={st.badge}>{resenasConEstrellasTienda.length} reseñas</span>
+                )
+              })}
             </div>
+          )}
 
-            {resenasConEstrellasTienda.length === 0 ? (
-              <p style={{ textAlign: 'center', color: '#78716c', padding: '24px 12px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
-                Aún no hay reseñas de clientes para esta tienda.
-              </p>
-            ) : (
-              resenasConEstrellasTienda.map((r) => (
-                <div key={r.id} style={{ padding: '12px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', borderRadius: '14px', fontSize: '13px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <strong style={{ color: '#0f172a' }}>{r.cliente?.nombres} {r.cliente?.apellidos}</strong>
-                    <span>{'⭐'.repeat(Number(r.estrellas_tienda || 0))}</span>
+          {/* SECCIÓN: CONSULTAS PRE-COMPRA (ELIMINAR, SILENCIAR Y BLOQUEAR CLIENTES) */}
+          {pestana === 'consultas' && (
+            <div key="consultas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {!chatActivoObj ? (
+                <>
+                  <div style={{ backgroundColor: '#fff7ed', border: '1px solid #fed7aa', padding: '10px 12px', borderRadius: '14px', fontSize: '12px', color: '#7c2d12', lineHeight: '1.4' }}>
+                    💬 Aquí llegan las consultas de los vecinos. Puedes responder, crearles pedidos, <strong>silenciar</strong> notificaciones, <strong>bloquear</strong> usuarios o <strong>eliminar</strong> chats.
                   </div>
-                  {r.comentario && <p style={{ margin: '5px 0 0', color: '#475569' }}>"{r.comentario}"</p>}
-                  {r.comentario_tienda_rep && (
-                    <p style={{ margin: '5px 0 0', fontSize: '12px', color: '#0369a1' }}>
-                      🛵 Repartidor ({r.repartidor?.nombres || 'Domiciliario'}): "{r.comentario_tienda_rep}"
-                    </p>
+
+                  {conversacionesPrecompra.length === 0 ? (
+                    <div style={st.emptyStateBox}>
+                      <div style={st.emptyIconCircle}>
+                        <MessageCircle size={24} color="#ea580c" />
+                      </div>
+                      <div style={{ fontWeight: '800', color: '#7c2d12', fontSize: '14px' }}>
+                        Bandeja de consultas vacía
+                      </div>
+                      <div style={{ color: '#9a3412', fontSize: '12px', marginTop: '3px' }}>
+                        Aún no tienes consultas previas de clientes en {tiendaActiva.nombre_tienda}.
+                      </div>
+                    </div>
+                  ) : (
+                    conversacionesPrecompra.map((conv) => {
+                      const rest = clientesRestringidos.find((r) => r.cliente_id === conv.cliente.id)
+                      const estaBloqueado = Boolean(rest?.bloqueado)
+                      const estaSilenciado = Boolean(rest?.silenciado)
+                      const sinResponder = !estaBloqueado && !estaSilenciado && conv.ultimo?.emisor_rol === 'cliente'
+
+                      return (
+                        <div
+                          key={conv.cliente.id}
+                          onClick={() => {
+                            setClientePrecompraSel(conv.cliente)
+                            setTimeout(() => finChatPreRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
+                          }}
+                          style={
+                            estaBloqueado
+                              ? st.convCardBlocked
+                              : sinResponder
+                                ? st.convCardUnread
+                                : st.convCard
+                          }
+                        >
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                              <strong style={{ fontSize: '14px', color: '#0f172a' }}>
+                                👤 {conv.cliente.nombres} {conv.cliente.apellidos}
+                              </strong>
+                              {sinResponder && <span style={st.badgeNotifItem}>Nuevo</span>}
+                              {estaBloqueado && <span style={st.badgeBlocked}>🚫 Bloqueado</span>}
+                              {!estaBloqueado && estaSilenciado && <span style={st.badgeMuted}>🔕 Silenciado</span>}
+                            </div>
+                            <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {conv.ultimo?.emisor_rol === 'tendero' ? 'Tú: ' : ''}
+                              {conv.ultimo?.texto || '📷 Imagen'}
+                            </p>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+                            <button
+                              type="button"
+                              onClick={(e) => alternarSilenciarCliente(conv.cliente, e)}
+                              title={estaSilenciado ? 'Activar notificaciones' : 'Silenciar mensajes de este vecino'}
+                              style={estaSilenciado ? st.btnMiniChatMuted : st.btnMiniChatAction}
+                            >
+                              {estaSilenciado ? <BellOff size={13} /> : <Bell size={13} />}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={(e) => alternarBloquearCliente(conv.cliente, e)}
+                              title={estaBloqueado ? 'Desbloquear cliente' : 'Bloquear cliente para que no escriba más'}
+                              style={estaBloqueado ? st.btnMiniChatBlockedActive : st.btnMiniChatAction}
+                            >
+                              <Ban size={13} />
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={eliminandoChatClienteId === conv.cliente.id}
+                              onClick={(e) => eliminarChatConCliente(conv.cliente, e)}
+                              title="Eliminar esta conversación"
+                              style={st.btnMiniChatDelete}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+
+                            <ChevronRight size={17} color="#ea580c" />
+                          </div>
+                        </div>
+                      )
+                    })
                   )}
-                  {r.repartidor && (
-                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '5px' }}>
-                      🛵 Repartidor: {r.repartidor.nombres} ({r.estrellas_repartidor ? `${r.estrellas_repartidor}⭐` : 'sin calificar'})
+
+                  {clientesSoloBloqueadosSinMensajes.length > 0 && (
+                    <div style={st.blockedListBox}>
+                      <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#991b1b', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                        <Ban size={13} /> Clientes bloqueados ({clientesSoloBloqueadosSinMensajes.length})
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {clientesSoloBloqueadosSinMensajes.map((item) => {
+                          const cli = item.cliente || { id: item.cliente_id, nombres: 'Vecino', apellidos: '' }
+                          return (
+                            <div key={item.id} style={st.blockedRowItem}>
+                              <span style={{ fontSize: '12.5px', fontWeight: '700', color: '#1e293b' }}>
+                                👤 {cli.nombres} {cli.apellidos}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => alternarBloquearCliente(cli, e)}
+                                style={st.btnUnblockMini}
+                              >
+                                Desbloquear
+                              </button>
+                            </div>
+                          )
+                        })}
+                      </div>
                     </div>
                   )}
+                </>
+              ) : (
+                <div style={st.chatPreContainer}>
+                  <div style={st.chatPreHeader}>
+                    <button
+                      type="button"
+                      onClick={() => setClientePrecompraSel(null)}
+                      style={st.btnVolverPedidos}
+                    >
+                      <ArrowLeft size={13} /> Chats
+                    </button>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <strong style={{ fontSize: '13.5px', color: '#0f172a', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {chatActivoObj.cliente.nombres} {chatActivoObj.cliente.apellidos}
+                      </strong>
+                      <span style={{ fontSize: '10.5px', color: restriccionChatActivo?.bloqueado ? '#dc2626' : '#64748b', fontWeight: restriccionChatActivo?.bloqueado ? '800' : '500' }}>
+                        {restriccionChatActivo?.bloqueado
+                          ? '🚫 Cliente bloqueado'
+                          : restriccionChatActivo?.silenciado
+                            ? '🔕 Notificaciones silenciadas'
+                            : 'Consulta previa a compra'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        empujarHistorial('crear_desde_chat')
+                        setModalCrearDesdeChat(true)
+                      }}
+                      style={st.btnCrearPedidoChat}
+                    >
+                      <Plus size={13} /> Crear producto / pedido
+                    </button>
+                  </div>
+
+                  <div style={st.chatModerationBar}>
+                    <button
+                      type="button"
+                      onClick={(e) => alternarSilenciarCliente(chatActivoObj.cliente, e)}
+                      style={restriccionChatActivo?.silenciado ? st.btnModMutedOn : st.btnModNeutral}
+                    >
+                      {restriccionChatActivo?.silenciado ? <BellOff size={12} /> : <Bell size={12} />}
+                      <span>{restriccionChatActivo?.silenciado ? 'Silenciado' : 'Silenciar'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => alternarBloquearCliente(chatActivoObj.cliente, e)}
+                      style={restriccionChatActivo?.bloqueado ? st.btnModBlockedOn : st.btnModWarn}
+                    >
+                      <Ban size={12} />
+                      <span>{restriccionChatActivo?.bloqueado ? 'Desbloquear' : 'Bloquear cliente'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={eliminandoChatClienteId === chatActivoObj.cliente.id}
+                      onClick={(e) => eliminarChatConCliente(chatActivoObj.cliente, e)}
+                      style={st.btnModDelete}
+                    >
+                      <Trash2 size={12} />
+                      <span>Eliminar chat</span>
+                    </button>
+                  </div>
+
+                  <div style={st.chatPreMessages}>
+                    {chatActivoObj.mensajes.map((m) => {
+                      const esMio = m.emisor_rol === 'tendero'
+                      return (
+                        <div key={m.id} style={esMio ? st.msgBubbleMine : st.msgBubbleOther}>
+                          {m.imagen_url && (
+                            <img
+                              src={m.imagen_url}
+                              alt="Adjunto"
+                              style={{ width: '100%', maxHeight: '170px', objectFit: 'cover', borderRadius: '10px', marginBottom: '5px' }}
+                            />
+                          )}
+                          {m.texto && <div style={{ fontSize: '13px', lineHeight: '1.35' }}>{m.texto}</div>}
+                          {m.propuesta_pedido && (
+                            <div style={st.propuestaCardMini}>
+                              <div style={{ fontWeight: '800', color: '#15803d', fontSize: '12px' }}>
+                                🧾 Orden enviada al vecino
+                              </div>
+                              <div style={{ fontSize: '12px', color: '#0f172a', marginTop: '2px' }}>
+                                {m.propuesta_pedido.cantidad}x <strong>{m.propuesta_pedido.nombre}</strong> — ${(Number(m.propuesta_pedido.precio) * Number(m.propuesta_pedido.cantidad)).toLocaleString('es-CO')}
+                              </div>
+                            </div>
+                          )}
+                          <div style={{ fontSize: '9.5px', opacity: 0.7, marginTop: '3px', textAlign: 'right' }}>
+                            {new Date(m.creado_en).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </div>
+                      )
+                    })}
+                    <div ref={finChatPreRef} />
+                  </div>
+
+                  {restriccionChatActivo?.bloqueado ? (
+                    <div style={st.blockedFooterNotice}>
+                      <span>🚫 Bloqueaste a este cliente. No puede enviarte mensajes.</span>
+                      <button
+                        type="button"
+                        onClick={(e) => alternarBloquearCliente(chatActivoObj.cliente, e)}
+                        style={st.btnUnblockMini}
+                      >
+                        Desbloquear
+                      </button>
+                    </div>
+                  ) : (
+                    <form onSubmit={enviarMensajePrecompra} style={st.chatPreForm}>
+                      <label style={st.btnAttachChat} title="Enviar foto del producto">
+                        <Camera size={16} color="#ea580c" />
+                        <input type="file" accept="image/*" onChange={subirFotoChatPrecompra} disabled={subiendoFotoPrecompra} style={{ display: 'none' }} />
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Responde al vecino..."
+                        value={textoPrecompra}
+                        onChange={(e) => setTextoPrecompra(e.target.value)}
+                        style={{ ...st.input, flex: 1, padding: '9px 11px' }}
+                      />
+                      <button type="submit" disabled={enviandoPrecompra || !textoPrecompra.trim()} style={st.btnSendChat}>
+                        <Send size={15} />
+                      </button>
+                    </form>
+                  )}
                 </div>
-              ))
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
 
-        {/* SECCIÓN: PERFIL Y PAGOS DE ESTA TIENDA */}
-        {pestana === 'ajustes' && (
-          <div key="ajustes" className="anim-card">
-            <form onSubmit={guardarDatosTiendaActiva} style={st.formBox}>
-              <label style={st.fieldLabel}>Nombre de la tienda:</label>
-              <input type="text" value={editNombreTienda} onChange={(e) => setEditNombreTienda(e.target.value)} required style={st.input} />
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label style={{ ...st.fieldLabel, marginBottom: 0 }}>Dirección de la tienda:</label>
-                {bloqueoDir.bloqueado && (
-                  <span style={{ fontSize: '10px', fontWeight: '800', color: '#b45309', backgroundColor: '#fef3c7', padding: '2px 7px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                    <Lock size={10} /> Disponible el {bloqueoDir.fechaDisponible}
+          {/* SECCIÓN: REPORTE DE VENTAS + CUADRE DE CAJA */}
+          {pestana === 'ventas' && (
+            <div key="ventas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={st.kpiBanner}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.5px', color: '#ffedd5', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <TrendingUp size={14} /> INGRESOS NETOS
                   </span>
-                )}
+                  <button onClick={exportarVentasCSV} style={st.btnExportCsv} title="Descargar en Excel/CSV">
+                    <Download size={13} /> Excel
+                  </button>
+                </div>
+
+                <div style={{ fontSize: '28px', fontWeight: '900', color: '#ffffff', lineHeight: '1.1' }}>
+                  ${totalIngresosTienda.toLocaleString('es-CO')}
+                </div>
+                <div style={{ fontSize: '12px', color: '#ffedd5', marginTop: '3px', fontWeight: '600' }}>
+                  {ventasFiltradas.length} {ventasFiltradas.length === 1 ? 'venta entregada' : 'ventas entregadas'}
+                </div>
+
+                <div style={st.kpiGrid}>
+                  <div style={st.kpiMiniBox}>
+                    <span style={st.kpiMiniLabel}>Ticket promedio</span>
+                    <strong style={st.kpiMiniVal}>${ticketPromedio.toLocaleString('es-CO')}</strong>
+                  </div>
+                  <div style={st.kpiMiniBox}>
+                    <span style={st.kpiMiniLabel}>Producto estrella</span>
+                    <strong style={{ ...st.kpiMiniVal, fontSize: '12px' }}>
+                      {resumenPorProducto[0] ? `${resumenPorProducto[0].nombre} (${resumenPorProducto[0].cantidadTotal})` : '—'}
+                    </strong>
+                  </div>
+                </div>
               </div>
 
-              <input
-                type="text"
-                value={editDirTienda}
-                onChange={(e) => setEditDirTienda(e.target.value)}
-                disabled={bloqueoDir.bloqueado}
-                required
-                style={{
-                  ...st.input,
-                  backgroundColor: bloqueoDir.bloqueado ? '#f1f5f9' : '#ffffff',
-                  color: bloqueoDir.bloqueado ? '#64748b' : '#0f172a'
-                }}
-              />
-
-              <button
-                type="button"
-                disabled={bloqueoDir.bloqueado}
-                onClick={() => {
-                  if (coordsGps?.lat && coordsGps?.lon) {
-                    setEditGpsTienda({ lat: coordsGps.lat, lon: coordsGps.lon })
-                  } else {
-                    navigator.geolocation?.getCurrentPosition((pos) =>
-                      setEditGpsTienda({ lat: pos.coords.latitude, lon: pos.coords.longitude })
-                    )
-                  }
-                }}
-                style={bloqueoDir.bloqueado ? { ...st.btnGpsMini, opacity: 0.65, cursor: 'not-allowed' } : st.btnGpsOkMini}
-              >
-                <MapPin size={15} />{' '}
-                {bloqueoDir.bloqueado
-                  ? `Ubicación bloqueada (${bloqueoDir.diasRestantes} días restantes)`
-                  : `Actualizar GPS tienda (${editGpsTienda.lat?.toFixed(4)}, ${editGpsTienda.lon?.toFixed(4)})`}
-              </button>
-
-              {/* NEQUI Y DAVIPLATA OPCIONALES CON NOMBRE DEL TITULAR */}
-              <div style={st.pagosConfigBox}>
-                <div style={{ fontSize: '12px', fontWeight: '800', color: '#7c2d12', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  <CreditCard size={14} color="#ea580c" /> Cuentas para transferencias (Opcionales)
+              <div style={st.cajaBox}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: '900', color: '#7c2d12', marginBottom: '6px' }}>
+                  <Wallet size={13} color="#ea580c" /> CUADRE DE CAJA POR MÉTODO
                 </div>
-                <p style={{ margin: '4px 0 8px', fontSize: '11px', color: '#9a3412', lineHeight: '1.35' }}>
-                  ℹ️ Estos números son opcionales. El cliente los verá junto al nombre del titular cuando elija pagar por Nequi o Daviplata y se asigne repartidor.
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <div style={st.cajaCard}>
+                    <span style={{ fontSize: '11px', color: '#15803d', fontWeight: '800' }}>💵 Efectivo</span>
+                    <strong style={{ fontSize: '14px', color: '#0f172a' }}>${totalCajaEfectivo.toLocaleString('es-CO')}</strong>
+                  </div>
+                  <div style={st.cajaCard}>
+                    <span style={{ fontSize: '11px', color: '#c2410c', fontWeight: '800' }}>📱 Nequi / Daviplata</span>
+                    <strong style={{ fontSize: '14px', color: '#0f172a' }}>${totalCajaDigital.toLocaleString('es-CO')}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                {[
+                  { id: 'hoy', label: 'Hoy' },
+                  { id: 'semana', label: '7 días' },
+                  { id: 'mes', label: 'Este mes' },
+                  { id: 'todo', label: 'Todo' }
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setFiltroPeriodoVentas(f.id)}
+                    style={filtroPeriodoVentas === f.id ? st.catChipActive : st.catChip}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <div style={st.searchWrapper}>
+                  <Search size={14} color="#ea580c" />
+                  <input
+                    type="text"
+                    placeholder="Buscar vecino o producto..."
+                    value={busquedaVentas}
+                    onChange={(e) => setBusquedaVentas(e.target.value)}
+                    style={st.searchInput}
+                  />
+                </div>
+                <div style={st.viewToggle}>
+                  <button onClick={() => setVistaReporteVentas('pedidos')} style={vistaReporteVentas === 'pedidos' ? st.subTabBtnOn : st.subTabBtnOff}>
+                    Pedidos
+                  </button>
+                  <button onClick={() => setVistaReporteVentas('productos')} style={vistaReporteVentas === 'productos' ? st.subTabBtnOn : st.subTabBtnOff}>
+                    Productos
+                  </button>
+                </div>
+              </div>
+
+              {ventasFiltradas.length === 0 ? (
+                <p style={{ textAlign: 'center', color: '#78716c', padding: '26px 14px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px', border: '1px dashed #fed7aa' }}>
+                  Aún no hay ventas entregadas en este período.
                 </p>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
-                  <label style={st.fieldLabel}>📱 Número Nequi (Opcional):</label>
-                  <input type="text" placeholder="Ej: 3101234567" value={nequi} onChange={(e) => setNequi(e.target.value)} style={st.input} />
-                  <input
-                    type="text"
-                    placeholder="Nombre del titular de este Nequi (Ej: Carlos Pérez)"
-                    value={titularNequi}
-                    onChange={(e) => setTitularNequi(e.target.value)}
-                    style={st.input}
-                  />
+              ) : vistaReporteVentas === 'productos' ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#475569' }}>
+                    Total de unidades vendidas: {resumenPorProducto.reduce((a, b) => a + b.cantidadTotal, 0)} uds
+                  </div>
+                  {resumenPorProducto.map((prod, idx) => (
+                    <div key={prod.nombre} style={st.rankProdCard}>
+                      <div style={st.rankNumber}>#{idx + 1}</div>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>{prod.nombre}</div>
+                        <div style={{ fontSize: '12px', color: '#64748b' }}>
+                          <strong>{prod.cantidadTotal}</strong> {prod.cantidadTotal === 1 ? 'unidad' : 'unidades'} • {prod.pedidosEnQueSale} {prod.pedidosEnQueSale === 1 ? 'pedido' : 'pedidos'}
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontSize: '15px', fontWeight: '900', color: '#ea580c' }}>
+                          ${prod.dineroTotal.toLocaleString('es-CO')}
+                        </div>
+                        <div style={{ fontSize: '10px', color: '#64748b', fontWeight: '700' }}>
+                          {totalIngresosTienda > 0 ? Math.round((prod.dineroTotal / totalIngresosTienda) * 100) : 0}%
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {ventasFiltradas.map((v) => {
+                    const fechaObj = new Date(v.creado_en)
+                    const fechaTexto = fechaObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })
+                    const horaTexto = fechaObj.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })
+                    const totalPagadoCliente = Number(v.total_productos || 0) + Number(v.costo_domicilio || 0)
+                    const resenaPedido = todasResenas.find((r) => r.pedido_id === v.id)
+                    const esEfectivoVenta = v.metodo_pago?.startsWith('efectivo_total')
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <label style={st.fieldLabel}>🔴 Número Daviplata (Opcional):</label>
-                  <input type="text" placeholder="Ej: 3159876543" value={daviplata} onChange={(e) => setDaviplata(e.target.value)} style={st.input} />
-                  <input
-                    type="text"
-                    placeholder="Nombre del titular de este Daviplata (Ej: María Gómez)"
-                    value={titularDaviplata}
-                    onChange={(e) => setTitularDaviplata(e.target.value)}
-                    style={st.input}
-                  />
-                </div>
-              </div>
+                    return (
+                      <div key={v.id} style={st.ventaDetailCard}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #fed7aa', paddingBottom: '7px', marginBottom: '7px' }}>
+                          <span style={{ fontSize: '11px', fontWeight: '800', color: '#7c2d12', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <Calendar size={12} color="#ea580c" /> {fechaTexto} • {horaTexto}
+                          </span>
+                          <span style={esEfectivoVenta ? st.badgeEfectivo : st.badgeNequi}>
+                            {esEfectivoVenta ? '💵 Efectivo' : v.metodo_pago === 'daviplata' ? '🔴 Daviplata' : '📱 Nequi'}
+                          </span>
+                        </div>
 
-              <label style={st.uploadLabel}>
-                <Camera size={16} color="#ea580c" />
-                <span>{editFotoTiendaFile ? editFotoTiendaFile.name : 'Cambiar foto de fachada de esta tienda'}</span>
-                <input type="file" accept="image/*" onChange={manejarSeleccionFachadaEditar} style={{ display: 'none' }} />
-              </label>
+                        <div style={{ fontSize: '13px', color: '#0f172a', marginBottom: '6px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <span><strong>Cliente:</strong> {v.cliente?.nombres} {v.cliente?.apellidos}</span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                              <button
+                                type="button"
+                                onClick={() => abrirHistorialChatsTienda(v)}
+                                style={st.btnMiniChatHist}
+                              >
+                                <History size={11} /> Ver chat y foto
+                              </button>
+                              {resenaPedido?.estrellas_cliente ? (
+                                <span style={st.tagOk}>{'⭐'.repeat(resenaPedido.estrellas_cliente)}</span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => iniciarCalificacionObligatoria(v)}
+                                  style={st.btnMiniCalificar}
+                                >
+                                  ⭐ Calificar
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <div style={{ fontSize: '11px', color: '#64748b' }}>
+                            📍 {v.direccion_entrega}
+                            {v.repartidor && ` • 🛵 ${v.repartidor.nombres}`}
+                          </div>
+                        </div>
 
-              {(previewFachadaEdit || tiendaActiva.foto_fachada_url) && (
-                <div>
-                  <span style={{ display: 'block', fontSize: '10px', fontWeight: '700', color: '#64748b', marginBottom: '4px' }}>
-                    Vista previa de fachada actual:
-                  </span>
-                  <img
-                    src={previewFachadaEdit || tiendaActiva.foto_fachada_url}
-                    alt="Fachada tienda"
-                    style={{ width: '100%', height: '140px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' }}
-                  />
+                        <div style={{ backgroundColor: '#fffaf5', borderRadius: '10px', padding: '8px 10px', border: '1px solid #ffedd5', fontSize: '12px' }}>
+                          {(v.items || []).map((it, idx) => (
+                            <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', color: '#334155', marginBottom: '3px' }}>
+                              <span><strong>{it.cantidad}x</strong> {it.nombre}</span>
+                              <span style={{ fontWeight: '700', color: '#0f172a' }}>
+                                ${(Number(it.precio) * Number(it.cantidad)).toLocaleString('es-CO')}
+                              </span>
+                            </div>
+                          ))}
+
+                          <div style={{ borderTop: '1px dashed #fdba74', marginTop: '6px', paddingTop: '6px', display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#ea580c', fontWeight: '800' }}>
+                            <span>Recibido tienda (Total cliente: ${totalPagadoCliente.toLocaleString('es-CO')}):</span>
+                            <span>${Number(v.total_productos).toLocaleString('es-CO')}</span>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
               )}
 
-              <button type="submit" disabled={guardandoTienda} style={st.btnPrimary}>
-                <Save size={16} /> {guardandoTienda ? 'Guardando...' : 'Guardar Cambios de Tienda'}
-              </button>
-            </form>
-
-            <div style={st.dangerZoneBox}>
-              <div style={{ fontSize: '12px', fontWeight: '800', color: '#991b1b', marginBottom: '4px' }}>
-                Eliminar esta tienda
-              </div>
-              <p style={{ fontSize: '11.5px', color: '#7f1d1d', margin: '0 0 10px', lineHeight: '1.35' }}>
-                {misTiendas.length <= 1
-                  ? 'Debes tener al menos una tienda registrada. Agrega otra tienda antes de poder eliminar esta.'
-                  : 'Se eliminará esta sucursal y todo su catálogo de productos.'}
-              </p>
-              <button
-                type="button"
-                onClick={abrirModalEliminarTienda}
-                disabled={misTiendas.length <= 1}
-                style={{
-                  ...st.btnEliminarTienda,
-                  opacity: misTiendas.length <= 1 ? 0.5 : 1,
-                  cursor: misTiendas.length <= 1 ? 'not-allowed' : 'pointer'
-                }}
-              >
-                <Trash2 size={15} /> Eliminar "{tiendaActiva.nombre_tienda}"
-              </button>
+              {totalDomiciliosGenerados > 0 && (
+                <div style={{ fontSize: '11px', color: '#7c2d12', textAlign: 'center', backgroundColor: '#fff7ed', padding: '8px', borderRadius: '10px', border: '1px solid #fed7aa' }}>
+                  Domicilios generados para repartidores: <strong>${totalDomiciliosGenerados.toLocaleString('es-CO')}</strong>
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          )}
+
+          {/* SECCIÓN: CATÁLOGO + CONTROL RÁPIDO DE STOCK */}
+          {pestana === 'productos' && (
+            <div key="productos" className="anim-card">
+              {!mostrarFormCrear ? (
+                <button
+                  onClick={() => {
+                    empujarHistorial('crear_producto')
+                    setMostrarFormCrear(true)
+                  }}
+                  style={st.btnNuevoProd}
+                >
+                  <Plus size={18} /> Agregar producto
+                </button>
+              ) : (
+                <form onSubmit={agregarProducto} className="anim-card" style={st.formBox}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <h4 style={{ margin: 0, fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>Nuevo producto</h4>
+                    <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
+                      <X size={15} />
+                    </button>
+                  </div>
+
+                  <input
+                    type="text"
+                    placeholder="Nombre (Ej: Cubeta huevos AA, Pan)"
+                    value={nombreProd}
+                    onChange={(e) => setNombreProd(e.target.value)}
+                    required
+                    style={st.input}
+                  />
+
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <input
+                      type="number"
+                      placeholder="Precio ($)"
+                      value={precioProd}
+                      onChange={(e) => setPrecioProd(e.target.value)}
+                      required
+                      style={{ ...st.input, flex: 1 }}
+                    />
+                    <select
+                      value={categoriaProd}
+                      onChange={(e) => setCategoriaProd(e.target.value)}
+                      style={{ ...st.input, flex: 1.2, fontWeight: '600' }}
+                    >
+                      {CATEGORIAS_TIENDA.map((cat) => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div style={st.photoActionsRow}>
+                    <label style={st.btnCameraPick}>
+                      <Camera size={16} color="#ffffff" />
+                      <span>Tomar foto</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={(e) => manejarSeleccionFotoCrear(e, 'camara')}
+                        style={{ display: 'none' }}
+                      />
+                    </label>
+
+                    <label style={st.btnGalleryPick}>
+                      <ImageIcon size={16} color="#ea580c" />
+                      <span>Galería</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => manejarSeleccionFotoCrear(e, 'galeria')}
+                        style={{ display: 'none' }}
+                      />
+                    </label>
+                  </div>
+
+                  {fotoProd && (
+                    <div style={{ fontSize: '11px', color: '#7c2d12', fontWeight: '700' }}>
+                      {origenFotoCrear === 'camara' ? '📸 Foto tomada con cámara' : '🖼️ Imagen de galería'}: {fotoProd.name || 'foto_producto.jpg'}
+                    </div>
+                  )}
+
+                  {previewCrear && <img src={previewCrear} alt="Vista previa" style={st.previewImg} />}
+
+                  <button type="submit" disabled={subiendo} style={st.btnPrimary}>
+                    <Plus size={16} /> {subiendo ? 'Publicando...' : 'Publicar Producto'}
+                  </button>
+                </form>
+              )}
+
+              <div style={{ display: 'flex', gap: '8px', marginTop: '14px', alignItems: 'center' }}>
+                <div style={st.searchWrapper}>
+                  <Search size={15} color="#ea580c" />
+                  <input
+                    type="text"
+                    placeholder="Buscar producto..."
+                    value={busquedaProd}
+                    onChange={(e) => setBusquedaProd(e.target.value)}
+                    style={st.searchInput}
+                  />
+                </div>
+                <div style={st.viewToggle}>
+                  <button type="button" onClick={() => setVistaCuadricula(true)} style={vistaCuadricula ? st.viewBtnActive : st.viewBtn} title="Vista en cuadrícula">
+                    <LayoutGrid size={15} />
+                  </button>
+                  <button type="button" onClick={() => setVistaCuadricula(false)} style={!vistaCuadricula ? st.viewBtnActive : st.viewBtn} title="Vista en lista">
+                    <List size={15} />
+                  </button>
+                </div>
+              </div>
+
+              <div style={st.catScroll}>
+                {categoriasDisponibles.map((cat) => {
+                  const activo = categoriaFiltro === cat
+                  const conteo = cat === 'Todas' ? productos.length : productos.filter((p) => (p.categoria || 'General') === cat).length
+                  return (
+                    <button key={cat} type="button" onClick={() => setCategoriaFiltro(cat)} style={activo ? st.catChipActive : st.catChip}>
+                      {cat} ({conteo})
+                    </button>
+                  )
+                })}
+              </div>
+
+              {productosFiltrados.length === 0 ? (
+                <p style={{ textAlign: 'center', color: '#78716c', padding: '24px 12px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px', marginTop: '12px' }}>
+                  No hay productos en esta categoría.
+                </p>
+              ) : vistaCuadricula ? (
+                <div style={st.gridContainer}>
+                  {productosFiltrados.map((p) => {
+                    const estaDisp = p.disponible !== false
+                    return (
+                      <div key={p.id} className="anim-card" style={estaDisp ? st.gridCard : st.gridCardAgotado}>
+                        <div style={st.gridImgWrapper}>
+                          {p.foto_url ? <img src={p.foto_url} alt={p.nombre} style={st.gridImg} /> : <div style={st.gridPlaceholder}><Package size={26} color="#fdba74" /></div>}
+                          <span style={st.gridCatBadge}>{p.categoria || 'General'}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleDisponibilidadProducto(p)}
+                            style={estaDisp ? st.stockBadgeOn : st.stockBadgeOff}
+                            title={estaDisp ? 'Marcar como agotado' : 'Marcar como disponible'}
+                          >
+                            {estaDisp ? <Eye size={11} /> : <EyeOff size={11} />}
+                            {estaDisp ? 'Stock' : 'Agotado'}
+                          </button>
+                        </div>
+
+                        <div style={{ padding: '8px 10px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                          <div>
+                            <div style={st.gridTitle}>{p.nombre}</div>
+                            <div style={st.gridPrice}>${Number(p.precio).toLocaleString('es-CO')}</div>
+                          </div>
+
+                          <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
+                            <button onClick={() => abrirEdicion(p)} style={st.btnEditGrid}>
+                              <Edit3 size={13} /> Editar
+                            </button>
+                            <button onClick={() => eliminarProducto(p.id)} style={st.btnDelGrid} title="Eliminar">
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {productosFiltrados.map((p) => {
+                    const estaDisp = p.disponible !== false
+                    return (
+                      <div key={p.id} className="anim-card" style={estaDisp ? st.itemCard : st.itemCardAgotado}>
+                        {p.foto_url ? (
+                          <img src={p.foto_url} alt={p.nombre} style={st.prodImg} />
+                        ) : (
+                          <div style={{ ...st.prodImg, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff7ed' }}>
+                            <Package size={20} color="#fdba74" />
+                          </div>
+                        )}
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                            <span style={st.miniCatTag}>{p.categoria || 'General'}</span>
+                            <span style={estaDisp ? st.miniStockOn : st.miniStockOff}>
+                              {estaDisp ? 'Disponible' : 'Agotado'}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {p.nombre}
+                          </div>
+                          <div style={{ color: '#ea580c', fontWeight: '800', fontSize: '14px' }}>${Number(p.precio).toLocaleString('es-CO')}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => toggleDisponibilidadProducto(p)}
+                          style={estaDisp ? st.btnIconStockOn : st.btnIconStockOff}
+                          title={estaDisp ? 'Marcar agotado' : 'Marcar disponible'}
+                        >
+                          {estaDisp ? <Eye size={15} /> : <EyeOff size={15} />}
+                        </button>
+                        <button onClick={() => abrirEdicion(p)} style={st.btnIconEdit} title="Editar"><Edit3 size={16} /></button>
+                        <button onClick={() => eliminarProducto(p.id)} style={st.btnIconDanger} title="Eliminar"><Trash2 size={16} /></button>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* MODAL DE EDICIÓN DE PRODUCTO */}
+          {editandoProd && (
+            <div style={st.modalOverlay}>
+              <form onSubmit={guardarEdicionProducto} className="anim-card" style={st.modalBox}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>Editar producto</h3>
+                  <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div style={{ textAlign: 'center', marginBottom: '10px' }}>
+                  {editPreview ? (
+                    <img src={editPreview} alt="Producto" style={st.editImgPreview} />
+                  ) : (
+                    <div style={{ ...st.editImgPreview, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff7ed', margin: '0 auto' }}>
+                      <Package size={32} color="#fdba74" />
+                    </div>
+                  )}
+
+                  <div style={{ ...st.photoActionsRow, marginTop: '8px' }}>
+                    <label style={st.btnCameraPick}>
+                      <Camera size={15} color="#ffffff" />
+                      <span>Tomar foto</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={(e) => manejarSeleccionFotoEditar(e, 'camara')}
+                        style={{ display: 'none' }}
+                      />
+                    </label>
+
+                    <label style={st.btnGalleryPick}>
+                      <ImageIcon size={15} color="#ea580c" />
+                      <span>Galería</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => manejarSeleccionFotoEditar(e, 'galeria')}
+                        style={{ display: 'none' }}
+                      />
+                    </label>
+                  </div>
+
+                  {editFotoFile && (
+                    <div style={{ fontSize: '11px', color: '#15803d', fontWeight: '700', marginTop: '4px' }}>
+                      {origenFotoEditar === 'camara' ? '📸 Nueva foto con cámara lista' : '🖼️ Nueva imagen de galería lista'}
+                    </div>
+                  )}
+                </div>
+
+                <label style={st.fieldLabel}>Nombre del producto</label>
+                <input type="text" value={editNombre} onChange={(e) => setEditNombre(e.target.value)} required style={st.input} />
+
+                <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                  <div style={{ flex: 1 }}>
+                    <label style={st.fieldLabel}>Precio ($)</label>
+                    <input type="number" value={editPrecio} onChange={(e) => setEditPrecio(e.target.value)} required style={st.input} />
+                  </div>
+                  <div style={{ flex: 1.2 }}>
+                    <label style={st.fieldLabel}>Categoría</label>
+                    <select value={editCategoria} onChange={(e) => setEditCategoria(e.target.value)} style={{ ...st.input, fontWeight: '600' }}>
+                      {CATEGORIAS_TIENDA.map((cat) => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px', marginTop: '14px' }}>
+                  <button type="button" onClick={regresarConFlecha} style={st.btnCancelarModal}>Cancelar</button>
+                  <button type="submit" disabled={guardandoEdicion} style={{ ...st.btnPrimary, flex: 1 }}>
+                    <Save size={15} /> {guardandoEdicion ? 'Guardando...' : 'Guardar Cambios'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* SECCIÓN: REPARTIDORES DE CONFIANZA */}
+          {pestana === 'repartidores' && (
+            <div key="repartidores" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <p style={{ fontSize: '13px', color: '#475569', margin: 0 }}>
+                <strong style={{ color: '#16a34a' }}>{repartidoresDisponiblesLibres.length}</strong> libres de <strong>{repartidoresAprobados.length}</strong> verificados (máx. 1 domicilio activo por repartidor).
+              </p>
+              {solicitudes.length === 0 && (
+                <p style={{ textAlign: 'center', color: '#78716c', padding: '20px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
+                  Aún no hay repartidores inscritos en esta tienda.
+                </p>
+              )}
+              {solicitudes.map((sol) => {
+                const estaOcupado = repartidoresOcupadosIds.includes(sol.repartidor.id)
+                const esPendiente = sol.estado === 'pendiente'
+                return (
+                  <div key={sol.id} style={esPendiente ? st.repCardPendiente : st.repCard}>
+                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                      {sol.repartidor.foto_fachada_url ? (
+                        <img src={sol.repartidor.foto_fachada_url} alt="Casa" style={st.casaImg} />
+                      ) : (
+                        <div style={{ ...st.casaImg, backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', color: '#ea580c' }}>
+                          {sol.repartidor.nombres?.charAt(0)}
+                        </div>
+                      )}
+                      <div style={{ flex: 1 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
+                          <strong style={{ fontSize: '14px', color: '#0f172a' }}>{sol.repartidor.nombres} {sol.repartidor.apellidos}</strong>
+                          <span style={estaOcupado ? st.pillBusy : sol.repartidor.disponible ? st.pillOnline : st.pillOffline}>
+                            {estaOcupado ? '🟠 Ocupado' : sol.repartidor.disponible ? '🟢 Libre' : '⚪ Offline'}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#64748b' }}>CC: {sol.repartidor.cedula}</div>
+                        <div style={{ fontSize: '12px', color: '#64748b' }}>{sol.repartidor.direccion_texto}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
+                          <span style={sol.estado === 'aprobado' ? st.tagOk : st.tagPend}>
+                            {esPendiente ? '🔔 SOLICITUD NUEVA' : sol.estado.toUpperCase()}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => abrirReputacionUsuario(sol.repartidor.id, `${sol.repartidor.nombres} ${sol.repartidor.apellidos}`, 'repartidor')}
+                            style={st.btnMiniReputacion}
+                          >
+                            ⭐ Reseñas
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+                      {sol.estado !== 'aprobado' && (
+                        <button onClick={() => gestionarRepartidor(sol.id, 'aprobado', false)} style={st.btnApprove}>
+                          <CheckCircle size={15} /> Verificar
+                        </button>
+                      )}
+                      {sol.estado === 'aprobado' && (
+                        <button
+                          onClick={() => gestionarRepartidor(sol.id, 'aprobado', !sol.permite_fiado)}
+                          style={sol.permite_fiado ? st.btnFiadoOn : st.btnFiadoOff}
+                        >
+                          {sol.permite_fiado ? '✓ Cuenta corriente' : 'Permitir sin base'}
+                        </button>
+                      )}
+                      <button onClick={() => gestionarRepartidor(sol.id, 'rechazado')} style={st.btnReject}>
+                        <XCircle size={15} /> Bloquear
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {/* SECCIÓN: RESEÑAS 360° */}
+          {pestana === 'resenas' && (
+            <div key="resenas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ backgroundColor: '#fff7ed', border: '1.5px solid #fed7aa', padding: '14px', borderRadius: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#9a3412' }}>CALIFICACIÓN PROMEDIO</div>
+                  <div style={{ fontSize: '22px', fontWeight: '900', color: '#0f172a', marginTop: '2px' }}>
+                    {promedioEstrellas ? `⭐ ${promedioEstrellas} / 5.0` : 'Sin calificaciones aún'}
+                  </div>
+                </div>
+                <span style={st.badge}>{resenasConEstrellasTienda.length} reseñas</span>
+              </div>
+
+              {resenasConEstrellasTienda.length === 0 ? (
+                <p style={{ textAlign: 'center', color: '#78716c', padding: '24px 12px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
+                  Aún no hay reseñas de clientes para esta tienda.
+                </p>
+              ) : (
+                resenasConEstrellasTienda.map((r) => (
+                  <div key={r.id} style={{ padding: '12px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', borderRadius: '14px', fontSize: '13px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <strong style={{ color: '#0f172a' }}>{r.cliente?.nombres} {r.cliente?.apellidos}</strong>
+                      <span>{'⭐'.repeat(Number(r.estrellas_tienda || 0))}</span>
+                    </div>
+                    {r.comentario && <p style={{ margin: '5px 0 0', color: '#475569' }}>"{r.comentario}"</p>}
+                    {r.comentario_tienda_rep && (
+                      <p style={{ margin: '5px 0 0', fontSize: '12px', color: '#0369a1' }}>
+                        🛵 Repartidor ({r.repartidor?.nombres || 'Domiciliario'}): "{r.comentario_tienda_rep}"
+                      </p>
+                    )}
+                    {r.repartidor && (
+                      <div style={{ fontSize: '11px', color: '#64748b', marginTop: '5px' }}>
+                        🛵 Repartidor: {r.repartidor.nombres} ({r.estrellas_repartidor ? `${r.estrellas_repartidor}⭐` : 'sin calificar'})
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* SECCIÓN: PERFIL Y PAGOS DE ESTA TIENDA */}
+          {pestana === 'ajustes' && (
+            <div key="ajustes" className="anim-card">
+              <form onSubmit={guardarDatosTiendaActiva} style={st.formBox}>
+                <label style={st.fieldLabel}>Nombre de la tienda:</label>
+                <input type="text" value={editNombreTienda} onChange={(e) => setEditNombreTienda(e.target.value)} required style={st.input} />
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label style={{ ...st.fieldLabel, marginBottom: 0 }}>Dirección de la tienda:</label>
+                  {bloqueoDir.bloqueado && (
+                    <span style={{ fontSize: '10px', fontWeight: '800', color: '#b45309', backgroundColor: '#fef3c7', padding: '2px 7px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                      <Lock size={10} /> Disponible el {bloqueoDir.fechaDisponible}
+                    </span>
+                  )}
+                </div>
+
+                <input
+                  type="text"
+                  value={editDirTienda}
+                  onChange={(e) => setEditDirTienda(e.target.value)}
+                  disabled={bloqueoDir.bloqueado}
+                  required
+                  style={{
+                    ...st.input,
+                    backgroundColor: bloqueoDir.bloqueado ? '#f1f5f9' : '#ffffff',
+                    color: bloqueoDir.bloqueado ? '#64748b' : '#0f172a'
+                  }}
+                />
+
+                <button
+                  type="button"
+                  disabled={bloqueoDir.bloqueado}
+                  onClick={() => {
+                    if (coordsGps?.lat && coordsGps?.lon) {
+                      setEditGpsTienda({ lat: coordsGps.lat, lon: coordsGps.lon })
+                    } else {
+                      navigator.geolocation?.getCurrentPosition((pos) =>
+                        setEditGpsTienda({ lat: pos.coords.latitude, lon: pos.coords.longitude })
+                      )
+                    }
+                  }}
+                  style={bloqueoDir.bloqueado ? { ...st.btnGpsMini, opacity: 0.65, cursor: 'not-allowed' } : st.btnGpsOkMini}
+                >
+                  <MapPin size={15} />{' '}
+                  {bloqueoDir.bloqueado
+                    ? `Ubicación bloqueada (${bloqueoDir.diasRestantes} días restantes)`
+                    : `Actualizar GPS tienda (${editGpsTienda.lat?.toFixed(4)}, ${editGpsTienda.lon?.toFixed(4)})`}
+                </button>
+
+                <div style={st.pagosConfigBox}>
+                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#7c2d12', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <CreditCard size={14} color="#ea580c" /> Cuentas para transferencias (Opcionales)
+                  </div>
+                  <p style={{ margin: '4px 0 8px', fontSize: '11px', color: '#9a3412', lineHeight: '1.35' }}>
+                    ℹ️ Estos números son opcionales. El cliente los verá junto al nombre del titular cuando elija pagar por Nequi o Daviplata y se asigne repartidor.
+                  </p>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
+                    <label style={st.fieldLabel}>📱 Número Nequi (Opcional):</label>
+                    <input type="text" placeholder="Ej: 3101234567" value={nequi} onChange={(e) => setNequi(e.target.value)} style={st.input} />
+                    <input
+                      type="text"
+                      placeholder="Nombre del titular de este Nequi (Ej: Carlos Pérez)"
+                      value={titularNequi}
+                      onChange={(e) => setTitularNequi(e.target.value)}
+                      style={st.input}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <label style={st.fieldLabel}>🔴 Número Daviplata (Opcional):</label>
+                    <input type="text" placeholder="Ej: 3159876543" value={daviplata} onChange={(e) => setDaviplata(e.target.value)} style={st.input} />
+                    <input
+                      type="text"
+                      placeholder="Nombre del titular de este Daviplata (Ej: María Gómez)"
+                      value={titularDaviplata}
+                      onChange={(e) => setTitularDaviplata(e.target.value)}
+                      style={st.input}
+                    />
+                  </div>
+                </div>
+
+                <label style={st.uploadLabel}>
+                  <Camera size={16} color="#ea580c" />
+                  <span>{editFotoTiendaFile ? editFotoTiendaFile.name : 'Cambiar foto de fachada de esta tienda'}</span>
+                  <input type="file" accept="image/*" onChange={manejarSeleccionFachadaEditar} style={{ display: 'none' }} />
+                </label>
+
+                {(previewFachadaEdit || tiendaActiva.foto_fachada_url) && (
+                  <div>
+                    <span style={{ display: 'block', fontSize: '10px', fontWeight: '700', color: '#64748b', marginBottom: '4px' }}>
+                      Vista previa de fachada actual:
+                    </span>
+                    <img
+                      src={previewFachadaEdit || tiendaActiva.foto_fachada_url}
+                      alt="Fachada tienda"
+                      style={{ width: '100%', height: '140px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' }}
+                    />
+                  </div>
+                )}
+
+                <button type="submit" disabled={guardandoTienda} style={st.btnPrimary}>
+                  <Save size={16} /> {guardandoTienda ? 'Guardando...' : 'Guardar Cambios de Tienda'}
+                </button>
+              </form>
+
+              <div style={st.dangerZoneBox}>
+                <div style={{ fontSize: '12px', fontWeight: '800', color: '#991b1b', marginBottom: '4px' }}>
+                  Eliminar esta tienda
+                </div>
+                <p style={{ fontSize: '11.5px', color: '#7f1d1d', margin: '0 0 10px', lineHeight: '1.35' }}>
+                  {misTiendas.length <= 1
+                    ? 'Debes tener al menos una tienda registrada. Agrega otra tienda antes de poder eliminar esta.'
+                    : 'Se eliminará esta sucursal y todo su catálogo de productos.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={abrirModalEliminarTienda}
+                  disabled={misTiendas.length <= 1}
+                  style={{
+                    ...st.btnEliminarTienda,
+                    opacity: misTiendas.length <= 1 ? 0.5 : 1,
+                    cursor: misTiendas.length <= 1 ? 'not-allowed' : 'pointer'
+                  }}
+                >
+                  <Trash2 size={15} /> Eliminar "{tiendaActiva.nombre_tienda}"
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )
 }
 
 const st = {
-  container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', padding: '16px' },
-  card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '480px', padding: '18px', borderRadius: '24px', boxShadow: '0 14px 36px rgba(15,23,42,0.09)', border: '1px solid #fed7aa', height: 'fit-content' },
+  container: {
+    minHeight: '92vh',
+    display: 'flex',
+    justifyContent: 'center',
+    padding: '12px',
+    backgroundColor: '#fffaf5'
+  },
+  card: {
+    backgroundColor: '#ffffff',
+    width: '100%',
+    maxWidth: '480px',
+    borderRadius: '26px',
+    boxShadow: '0 16px 40px rgba(234, 88, 12, 0.12)',
+    border: '1.5px solid #fed7aa',
+    height: 'fit-content',
+    overflow: 'hidden'
+  },
+  heroHeader: {
+    background: 'linear-gradient(135deg, #f97316 0%, #ea580c 60%, #c2410c 100%)',
+    padding: '16px 16px 14px',
+    borderBottomLeftRadius: '22px',
+    borderBottomRightRadius: '22px',
+    boxShadow: '0 6px 18px rgba(234, 88, 12, 0.25)'
+  },
+  bodyContainer: {
+    padding: '14px 16px 20px'
+  },
+  emptyStateBox: {
+    textAlign: 'center',
+    padding: '32px 16px',
+    backgroundColor: '#fff7ed',
+    borderRadius: '18px',
+    border: '1.5px dashed #fdba74',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center'
+  },
+  emptyIconCircle: {
+    width: '50px',
+    height: '50px',
+    borderRadius: '50%',
+    backgroundColor: '#ffedd5',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: '8px'
+  },
   toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#18181b', color: '#ffffff', padding: '10px 16px', borderRadius: '999px', fontSize: '12px', fontWeight: '800', boxShadow: '0 10px 25px rgba(0,0,0,0.28)', display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '92vw', textAlign: 'center', border: '1.5px solid #f97316' },
-  storeChipsScroll: { display: 'flex', gap: '6px', overflowX: 'auto', scrollbarWidth: 'none', marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid #ffedd5' },
-  storeChip: { whiteSpace: 'nowrap', padding: '5px 10px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fffaf5', color: '#7c2d12', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' },
-  storeChipActive: { whiteSpace: 'nowrap', padding: '5px 10px', borderRadius: '11px', border: '1.5px solid #18181b', backgroundColor: '#18181b', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' },
+  storeChipsScroll: { display: 'flex', gap: '6px', overflowX: 'auto', scrollbarWidth: 'none', marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid rgba(255,255,255,0.22)' },
+  storeChip: { whiteSpace: 'nowrap', padding: '5px 10px', borderRadius: '11px', border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.16)', color: '#ffffff', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' },
+  storeChipActive: { whiteSpace: 'nowrap', padding: '5px 10px', borderRadius: '11px', border: '1px solid #ffffff', backgroundColor: '#ffffff', color: '#ea580c', fontSize: '11.5px', fontWeight: '900', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 8px rgba(0,0,0,0.12)' },
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '14px' },
+  storeLogoBadge: { width: '38px', height: '38px', borderRadius: '12px', backgroundColor: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 11px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', border: '1px solid #fed7aa' },
-  starPillBtn: { backgroundColor: '#fef3c7', color: '#92400e', padding: '3px 8px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fde68a', cursor: 'pointer', flexShrink: 0 },
-  btnAbierta: { backgroundColor: '#dcfce7', color: '#15803d', border: '1.5px solid #16a34a', padding: '7px 11px', borderRadius: '14px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' },
-  btnCerrada: { backgroundColor: '#fee2e2', color: '#b91c1c', border: '1.5px solid #ef4444', padding: '7px 11px', borderRadius: '14px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' },
+  starPillBtn: { backgroundColor: '#ffffff', color: '#c2410c', padding: '3px 8px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: 'none', cursor: 'pointer', flexShrink: 0, boxShadow: '0 2px 6px rgba(0,0,0,0.12)' },
+  btnAbierta: { backgroundColor: '#ffffff', color: '#15803d', border: 'none', padding: '7px 11px', borderRadius: '12px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.12)' },
+  btnCerrada: { backgroundColor: '#18181b', color: '#fca5a5', border: '1px solid rgba(255,255,255,0.25)', padding: '7px 11px', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' },
 
   pagosConfigBox: { backgroundColor: '#ffffff', border: '1.5px solid #fdba74', borderRadius: '13px', padding: '10px' },
-  alertaPagoBox: { backgroundColor: '#fef3c7', border: '1.5px solid #f59e0b', borderRadius: '12px', padding: '10px', marginTop: '8px' },
+  alertaPagoBox: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', borderRadius: '12px', padding: '10px', marginTop: '8px' },
   pagoOkBox: { backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '11px', padding: '7px 10px', marginTop: '8px' },
   btnConfirmarPago: { width: '100%', padding: '10px', backgroundColor: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '10px', fontWeight: '800', fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 3px 10px rgba(22,163,74,0.28)' },
 
-  pillCountAlert: { backgroundColor: '#ef4444', color: '#ffffff', fontSize: '10px', fontWeight: '900', padding: '1px 6px', borderRadius: '999px' },
-  pillCountLight: { backgroundColor: '#ffffff', color: '#ea580c', fontSize: '10px', fontWeight: '900', padding: '1px 6px', borderRadius: '999px' },
+  pillCountAlert: { backgroundColor: '#ef4444', color: '#ffffff', fontSize: '10px', fontWeight: '900', padding: '1px 6px', borderRadius: '999px', border: '1px solid #ffffff' },
+  tabCounter: { backgroundColor: 'rgba(255,255,255,0.22)', color: '#ffffff', fontSize: '10.5px', fontWeight: '800', padding: '1px 6px', borderRadius: '999px' },
+  tabCounterActive: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '10.5px', fontWeight: '900', padding: '1px 6px', borderRadius: '999px' },
+
   convCard: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '11px 13px', borderRadius: '14px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', cursor: 'pointer' },
   convCardUnread: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '11px 13px', borderRadius: '14px', border: '2px solid #f97316', backgroundColor: '#fff7ed', cursor: 'pointer' },
   convCardBlocked: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '11px 13px', borderRadius: '14px', border: '1.5px solid #fecaca', backgroundColor: '#fef2f2', cursor: 'pointer', opacity: 0.88 },
   badgeBlocked: { backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '10px', fontWeight: '800', padding: '2px 7px', borderRadius: '999px', border: '1px solid #fecaca' },
   badgeMuted: { backgroundColor: '#f1f5f9', color: '#475569', fontSize: '10px', fontWeight: '800', padding: '2px 7px', borderRadius: '999px', border: '1px solid #cbd5e1' },
-  btnMiniChatAction: { width: '28px', height: '28px', borderRadius: '8px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc', color: '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  btnMiniChatAction: { width: '28px', height: '28px', borderRadius: '8px', border: '1px solid #fed7aa', backgroundColor: '#fff7ed', color: '#c2410c', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
   btnMiniChatMuted: { width: '28px', height: '28px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#e2e8f0', color: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
   btnMiniChatBlockedActive: { width: '28px', height: '28px', borderRadius: '8px', border: '1px solid #fca5a5', backgroundColor: '#fee2e2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
   btnMiniChatDelete: { width: '28px', height: '28px', borderRadius: '8px', border: '1px solid #fecaca', backgroundColor: '#fff5f5', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
@@ -4056,14 +4139,14 @@ const st = {
   chatPreContainer: { border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#fffaf5', display: 'flex', flexDirection: 'column' },
   chatPreHeader: { display: 'flex', alignItems: 'center', gap: '8px', padding: '9px 10px', backgroundColor: '#ffffff', borderBottom: '1px solid #fed7aa' },
   chatModerationBar: { display: 'flex', gap: '6px', padding: '6px 10px', backgroundColor: '#fff7ed', borderBottom: '1px solid #fed7aa', flexWrap: 'wrap' },
-  btnModNeutral: { flex: 1, padding: '5px 8px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnModNeutral: { flex: 1, padding: '5px 8px', borderRadius: '8px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
   btnModMutedOn: { flex: 1, padding: '5px 8px', borderRadius: '8px', border: '1px solid #94a3b8', backgroundColor: '#e2e8f0', color: '#0f172a', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
-  btnModWarn: { flex: 1, padding: '5px 8px', borderRadius: '8px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnModWarn: { flex: 1, padding: '5px 8px', borderRadius: '8px', border: '1px solid #fdba74', backgroundColor: '#ffffff', color: '#ea580c', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
   btnModBlockedOn: { flex: 1, padding: '5px 8px', borderRadius: '8px', border: '1px solid #16a34a', backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
   btnModDelete: { padding: '5px 9px', borderRadius: '8px', border: '1px solid #fecaca', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
   blockedFooterNotice: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '10px 12px', backgroundColor: '#fef2f2', borderTop: '1px solid #fecaca', fontSize: '11.5px', fontWeight: '700', color: '#991b1b' },
 
-  btnCrearPedidoChat: { backgroundColor: '#16a34a', color: '#ffffff', border: 'none', padding: '6px 9px', borderRadius: '9px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' },
+  btnCrearPedidoChat: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', padding: '6px 10px', borderRadius: '9px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' },
   chatPreMessages: { padding: '10px', maxHeight: '290px', minHeight: '190px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '7px' },
   msgBubbleMine: { alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: '#ea580c', color: '#ffffff', padding: '8px 11px', borderRadius: '14px 14px 3px 14px' },
   msgBubbleOther: { alignSelf: 'flex-start', maxWidth: '82%', backgroundColor: '#ffffff', color: '#0f172a', padding: '8px 11px', borderRadius: '14px 14px 14px 3px', border: '1px solid #fed7aa' },
@@ -4076,14 +4159,14 @@ const st = {
   histChipOff: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
   btnMiniChatHist: { backgroundColor: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
 
-  califModalBox: { backgroundColor: '#fffbeb', width: '100%', maxWidth: '400px', padding: '20px', borderRadius: '22px', border: '2.5px solid #f59e0b', boxShadow: '0 24px 50px rgba(0,0,0,0.35)' },
+  califModalBox: { backgroundColor: '#fffaf5', width: '100%', maxWidth: '400px', padding: '20px', borderRadius: '22px', border: '2.5px solid #f97316', boxShadow: '0 24px 50px rgba(0,0,0,0.35)' },
   obligatorioTag: { display: 'inline-block', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '900', padding: '4px 11px', borderRadius: '999px' },
-  starBtnOn: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1.5px solid #f59e0b', backgroundColor: '#fef3c7', color: '#92400e', fontWeight: '800', cursor: 'pointer', fontSize: '12px' },
-  starBtnSelected: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '2px solid #d97706', backgroundColor: '#fde68a', color: '#78350f', fontWeight: '900', cursor: 'pointer', fontSize: '12px' },
+  starBtnOn: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1.5px solid #f97316', backgroundColor: '#ffedd5', color: '#9a3412', fontWeight: '800', cursor: 'pointer', fontSize: '12px' },
+  starBtnSelected: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '2px solid #ea580c', backgroundColor: '#fed7aa', color: '#7c2d12', fontWeight: '900', cursor: 'pointer', fontSize: '12px' },
   starBtnOff: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '12px' },
   errorResenaBox: { marginTop: '8px', padding: '7px 10px', borderRadius: '10px', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '11.5px', fontWeight: '800' },
 
-  alertaEsperaBox: { backgroundColor: '#fef3c7', border: '1px solid #f59e0b', color: '#78350f', padding: '8px 10px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '7px', marginTop: '8px' },
+  alertaEsperaBox: { backgroundColor: '#fff7ed', border: '1px solid #f97316', color: '#9a3412', padding: '8px 10px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '7px', marginTop: '8px' },
   prepBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap', backgroundColor: '#fff7ed', border: '1px solid #fed7aa', padding: '7px 10px', borderRadius: '11px', marginTop: '8px' },
   prepBtnOn: { padding: '4px 8px', borderRadius: '8px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
   prepBtnOff: { padding: '4px 8px', borderRadius: '8px', border: '1px solid #fdba74', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '11px', fontWeight: '700', cursor: 'pointer' },
@@ -4096,46 +4179,47 @@ const st = {
   dangerZoneBox: { marginTop: '14px', padding: '14px', borderRadius: '16px', backgroundColor: '#fef2f2', border: '1.5px solid #fecaca' },
   btnEliminarTienda: { width: '100%', padding: '11px', backgroundColor: '#ffffff', color: '#dc2626', border: '1.5px solid #f87171', borderRadius: '12px', fontWeight: '800', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
 
-  btnMenu: { position: 'relative', width: '38px', height: '38px', borderRadius: '12px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#ea580c', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnMenuActive: { position: 'relative', width: '38px', height: '38px', borderRadius: '12px', border: '1.5px solid #18181b', backgroundColor: '#18181b', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110 },
-  badgeNotifMenu: { position: 'absolute', top: '-6px', right: '-6px', minWidth: '18px', height: '18px', padding: '0 4px', borderRadius: '999px', backgroundColor: '#ef4444', color: '#ffffff', fontSize: '10px', fontWeight: '900', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #ffffff', boxShadow: '0 2px 6px rgba(239,68,68,0.45)' },
+  btnMenu: { position: 'relative', width: '38px', height: '38px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.18)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnMenuActive: { position: 'relative', width: '38px', height: '38px', borderRadius: '12px', border: 'none', backgroundColor: '#ffffff', color: '#ea580c', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110, boxShadow: '0 4px 12px rgba(0,0,0,0.18)' },
+  badgeNotifMenu: { position: 'absolute', top: '-6px', right: '-6px', minWidth: '18px', height: '18px', padding: '0 4px', borderRadius: '999px', backgroundColor: '#ef4444', color: '#ffffff', fontSize: '10px', fontWeight: '900', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #ea580c' },
   badgeNotifItem: { backgroundColor: '#ef4444', color: '#ffffff', fontSize: '10px', fontWeight: '900', padding: '2px 7px', borderRadius: '999px', lineHeight: '1.2' },
   badgeNotifInline: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '10.5px', fontWeight: '800', padding: '3px 8px', borderRadius: '8px', whiteSpace: 'nowrap' },
-  bannerSolicitudRep: { backgroundColor: '#fef3c7', border: '1.5px solid #f59e0b', padding: '9px 11px', borderRadius: '13px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', cursor: 'pointer' },
+  bannerSolicitudRep: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', padding: '9px 11px', borderRadius: '13px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', cursor: 'pointer' },
 
   menuBackdrop: { position: 'fixed', inset: 0, zIndex: 100 },
-  menuDropdown: { position: 'absolute', top: '44px', right: 0, width: '255px', backgroundColor: '#ffffff', borderRadius: '16px', border: '1.5px solid #fed7aa', boxShadow: '0 16px 38px rgba(15,23,42,0.18)', padding: '6px', zIndex: 110, display: 'flex', flexDirection: 'column', gap: '2px' },
-  menuHeader: { fontSize: '10px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', padding: '6px 10px 4px', letterSpacing: '0.4px' },
-  menuItem: { width: '100%', padding: '9px 10px', border: 'none', backgroundColor: 'transparent', borderRadius: '10px', cursor: 'pointer', fontSize: '13px', fontWeight: '700', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
-  menuItemActive: { width: '100%', padding: '9px 10px', border: 'none', backgroundColor: '#fff7ed', borderRadius: '10px', cursor: 'pointer', fontSize: '13px', fontWeight: '800', color: '#ea580c', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
-  menuDivider: { height: '1px', backgroundColor: '#f1f5f9', margin: '4px 6px' },
+  menuDropdown: { position: 'absolute', top: '44px', right: 0, width: '265px', backgroundColor: '#ffffff', borderRadius: '18px', border: '1.5px solid #fed7aa', boxShadow: '0 18px 40px rgba(15,23,42,0.2)', padding: '8px', zIndex: 110, display: 'flex', flexDirection: 'column', gap: '3px' },
+  menuHeader: { fontSize: '10px', fontWeight: '800', color: '#c2410c', textTransform: 'uppercase', padding: '6px 10px 4px', letterSpacing: '0.4px' },
+  menuIconBox: { width: '28px', height: '28px', borderRadius: '8px', backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  menuItem: { width: '100%', padding: '8px 9px', border: 'none', backgroundColor: 'transparent', borderRadius: '11px', cursor: 'pointer', fontSize: '13px', fontWeight: '700', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
+  menuItemActive: { width: '100%', padding: '8px 9px', border: 'none', backgroundColor: '#fff7ed', borderRadius: '11px', cursor: 'pointer', fontSize: '13px', fontWeight: '800', color: '#ea580c', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
+  menuDivider: { height: '1px', backgroundColor: '#ffedd5', margin: '4px 6px' },
 
-  tabs: { display: 'flex', gap: '5px', backgroundColor: '#fff7ed', padding: '4px', borderRadius: '14px', marginBottom: '14px', border: '1px solid #fed7aa' },
-  tab: { flex: 1, padding: '9px 6px', border: 'none', background: 'transparent', borderRadius: '10px', cursor: 'pointer', fontSize: '12px', fontWeight: '700', color: '#78716c', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
-  tabActive: { flex: 1, padding: '9px 6px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', borderRadius: '10px', cursor: 'pointer', fontSize: '12px', fontWeight: '800', color: '#ffffff', boxShadow: '0 3px 10px rgba(234,88,12,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
+  tabs: { display: 'flex', gap: '6px', backgroundColor: 'rgba(124, 45, 18, 0.28)', padding: '4px', borderRadius: '14px' },
+  tab: { flex: 1, padding: '9px 6px', border: 'none', background: 'transparent', borderRadius: '11px', cursor: 'pointer', fontSize: '12px', fontWeight: '700', color: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
+  tabActive: { flex: 1, padding: '9px 6px', border: 'none', backgroundColor: '#ffffff', borderRadius: '11px', cursor: 'pointer', fontSize: '12px', fontWeight: '900', color: '#ea580c', boxShadow: '0 3px 10px rgba(0,0,0,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
 
-  subSectionBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', padding: '8px 12px', borderRadius: '12px', marginBottom: '12px' },
-  btnVolverPedidos: { backgroundColor: '#ffffff', color: '#ea580c', border: '1px solid #fed7aa', padding: '4px 9px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  subSectionBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff7ed', border: '1.5px solid #fed7aa', padding: '9px 12px', borderRadius: '13px', marginBottom: '12px' },
+  btnVolverPedidos: { backgroundColor: '#ffffff', color: '#ea580c', border: '1px solid #fdba74', padding: '5px 10px', borderRadius: '9px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
 
-  btnMiniReputacion: { backgroundColor: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', padding: '2px 7px', borderRadius: '8px', fontSize: '10.5px', fontWeight: '800', cursor: 'pointer' },
+  btnMiniReputacion: { backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fed7aa', padding: '2px 7px', borderRadius: '8px', fontSize: '10.5px', fontWeight: '800', cursor: 'pointer' },
   btnMiniCalificar: { backgroundColor: '#ffedd5', color: '#c2410c', border: '1px solid #fdba74', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
 
-  btnGpsMini: { padding: '9px 12px', backgroundColor: '#fffbeb', border: '1.5px dashed #f59e0b', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '700', color: '#b45309', fontSize: '12px' },
+  btnGpsMini: { padding: '9px 12px', backgroundColor: '#fff7ed', border: '1.5px dashed #f97316', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '700', color: '#c2410c', fontSize: '12px' },
   btnGpsOkMini: { padding: '9px 12px', backgroundColor: '#dcfce7', border: '1.5px solid #16a34a', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '800', color: '#15803d', fontSize: '12px' },
 
-  kpiBanner: { background: 'linear-gradient(135deg, #18181b 0%, #27272a 100%)', padding: '16px', borderRadius: '18px', border: '1.5px solid #f97316', boxShadow: '0 8px 20px rgba(15,23,42,0.14)' },
-  btnExportCsv: { backgroundColor: '#16a34a', color: '#ffffff', border: 'none', padding: '6px 10px', borderRadius: '9px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
+  kpiBanner: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', padding: '16px', borderRadius: '18px', boxShadow: '0 8px 20px rgba(234,88,12,0.22)' },
+  btnExportCsv: { backgroundColor: '#ffffff', color: '#ea580c', border: 'none', padding: '6px 10px', borderRadius: '9px', fontSize: '11px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
   kpiGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '12px' },
-  kpiMiniBox: { backgroundColor: 'rgba(255,255,255,0.08)', padding: '8px 10px', borderRadius: '11px', display: 'flex', flexDirection: 'column', gap: '2px' },
-  kpiMiniLabel: { fontSize: '10px', color: '#94a3b8', fontWeight: '700', textTransform: 'uppercase' },
-  kpiMiniVal: { fontSize: '14px', color: '#fbbf24', fontWeight: '800' },
+  kpiMiniBox: { backgroundColor: 'rgba(255,255,255,0.16)', padding: '8px 10px', borderRadius: '11px', display: 'flex', flexDirection: 'column', gap: '2px' },
+  kpiMiniLabel: { fontSize: '10px', color: '#ffedd5', fontWeight: '700', textTransform: 'uppercase' },
+  kpiMiniVal: { fontSize: '14px', color: '#ffffff', fontWeight: '900' },
   cajaBox: { backgroundColor: '#fff7ed', border: '1.5px solid #fed7aa', borderRadius: '14px', padding: '10px' },
   cajaCard: { backgroundColor: '#ffffff', border: '1px solid #ffedd5', borderRadius: '10px', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '2px' },
   subTabBtnOn: { border: 'none', backgroundColor: '#ea580c', color: '#ffffff', padding: '6px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
   subTabBtnOff: { border: 'none', backgroundColor: 'transparent', color: '#78716c', padding: '6px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' },
-  ventaDetailCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', padding: '12px', backgroundColor: '#ffffff', boxShadow: '0 4px 12px rgba(15,23,42,0.04)' },
+  ventaDetailCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', padding: '12px', backgroundColor: '#ffffff', boxShadow: '0 4px 12px rgba(234,88,12,0.05)' },
   badgeEfectivo: { backgroundColor: '#dcfce7', color: '#15803d', fontSize: '10px', fontWeight: '800', padding: '3px 8px', borderRadius: '8px' },
-  badgeNequi: { backgroundColor: '#fef3c7', color: '#92400e', fontSize: '10px', fontWeight: '800', padding: '3px 8px', borderRadius: '8px' },
+  badgeNequi: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '10px', fontWeight: '800', padding: '3px 8px', borderRadius: '8px' },
   rankProdCard: { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', border: '1.5px solid #fed7aa', borderRadius: '14px', backgroundColor: '#ffffff' },
   rankNumber: { width: '28px', height: '28px', borderRadius: '9px', backgroundColor: '#ffedd5', color: '#c2410c', fontWeight: '900', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
 
@@ -4146,30 +4230,30 @@ const st = {
   btnGalleryPick: { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '10px', borderRadius: '12px', border: '1.5px solid #fdba74', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
   uploadLabel: { display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', borderRadius: '12px', border: '1.5px dashed #f97316', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
   previewImg: { width: '100%', height: '130px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' },
-  searchWrapper: { flex: 1, display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#f8fafc', border: '1.5px solid #e2e8f0', borderRadius: '12px', padding: '0 10px' },
+  searchWrapper: { flex: 1, display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#fffaf5', border: '1.5px solid #fed7aa', borderRadius: '12px', padding: '0 10px' },
   searchInput: { width: '100%', border: 'none', background: 'transparent', padding: '9px 0', fontSize: '13px', outline: 'none', color: '#0f172a' },
   viewToggle: { display: 'flex', backgroundColor: '#fff7ed', padding: '3px', borderRadius: '10px', border: '1px solid #fed7aa' },
   viewBtn: { border: 'none', background: 'transparent', color: '#78716c', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
   viewBtnActive: { border: 'none', backgroundColor: '#ea580c', color: '#ffffff', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
   catScroll: { display: 'flex', gap: '6px', overflowX: 'auto', padding: '10px 0 4px', scrollbarWidth: 'none' },
-  catChip: { whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '20px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#78716c', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
+  catChip: { whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '20px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
   catChipActive: { whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '20px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 2px 6px rgba(234,88,12,0.25)' },
 
   gridContainer: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', marginTop: '10px' },
-  gridCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 12px rgba(15,23,42,0.04)' },
+  gridCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 12px rgba(234,88,12,0.06)' },
   gridCardAgotado: { border: '1.5px solid #fecaca', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#fff5f5', display: 'flex', flexDirection: 'column', opacity: 0.85 },
   gridImgWrapper: { position: 'relative', width: '100%', height: '105px', backgroundColor: '#fff7ed' },
   gridImg: { width: '100%', height: '100%', objectFit: 'cover' },
   gridPlaceholder: { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  gridCatBadge: { position: 'absolute', top: '6px', left: '6px', backgroundColor: 'rgba(15,23,42,0.75)', color: '#ffffff', fontSize: '10px', fontWeight: '700', padding: '2px 7px', borderRadius: '8px', backdropFilter: 'blur(4px)' },
+  gridCatBadge: { position: 'absolute', top: '6px', left: '6px', backgroundColor: 'rgba(124,45,18,0.82)', color: '#ffffff', fontSize: '10px', fontWeight: '700', padding: '2px 7px', borderRadius: '8px', backdropFilter: 'blur(4px)' },
   stockBadgeOn: { position: 'absolute', bottom: '6px', right: '6px', backgroundColor: 'rgba(22,163,74,0.92)', color: '#ffffff', border: 'none', fontSize: '10px', fontWeight: '800', padding: '3px 7px', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
   stockBadgeOff: { position: 'absolute', bottom: '6px', right: '6px', backgroundColor: 'rgba(220,38,38,0.92)', color: '#ffffff', border: 'none', fontSize: '10px', fontWeight: '800', padding: '3px 7px', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
   gridTitle: { fontSize: '13px', fontWeight: '800', color: '#0f172a', lineHeight: '1.25', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' },
-  gridPrice: { color: '#ea580c', fontWeight: '800', fontSize: '14px', marginTop: '3px' },
+  gridPrice: { color: '#ea580c', fontWeight: '900', fontSize: '14px', marginTop: '3px' },
   btnEditGrid: { flex: 1, backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fdba74', padding: '6px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
   btnDelGrid: { backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
 
-  itemCard: { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', border: '1.5px solid #f1f5f9', borderRadius: '14px', backgroundColor: '#ffffff' },
+  itemCard: { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', border: '1.5px solid #fed7aa', borderRadius: '14px', backgroundColor: '#ffffff' },
   itemCardAgotado: { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', border: '1.5px solid #fecaca', borderRadius: '14px', backgroundColor: '#fff5f5', opacity: 0.85 },
   prodImg: { width: '52px', height: '52px', objectFit: 'cover', borderRadius: '12px', border: '1px solid #fed7aa', flexShrink: 0 },
   miniCatTag: { display: 'inline-block', fontSize: '10px', fontWeight: '700', color: '#c2410c', backgroundColor: '#ffedd5', padding: '1px 7px', borderRadius: '6px' },
@@ -4186,9 +4270,9 @@ const st = {
   fieldLabel: { display: 'block', fontSize: '11px', fontWeight: '800', color: '#475569', marginBottom: '4px' },
   btnCancelarModal: { padding: '12px 14px', backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', fontSize: '13px' },
 
-  pedidoCard: { border: '2px solid #f97316', padding: '14px', borderRadius: '18px', backgroundColor: '#ffffff', boxShadow: '0 6px 18px rgba(249,115,22,0.1)' },
-  alertaConfirmarRep: { backgroundColor: '#fef3c7', border: '1.5px solid #f59e0b', padding: '11px', borderRadius: '12px', marginTop: '8px' },
-  asignarBox: { backgroundColor: '#fff7ed', padding: '10px', borderRadius: '12px', marginTop: '8px', border: '1px solid #fed7aa' },
+  pedidoCard: { border: '2px solid #fb923c', padding: '14px', borderRadius: '18px', backgroundColor: '#ffffff', boxShadow: '0 6px 18px rgba(249,115,22,0.1)' },
+  alertaConfirmarRep: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', padding: '11px', borderRadius: '12px', marginTop: '8px' },
+  asignarBox: { backgroundColor: '#fffaf5', padding: '10px', borderRadius: '12px', marginTop: '8px', border: '1px solid #fed7aa' },
   selectRep: { flex: 1, padding: '8px', borderRadius: '10px', border: '1.5px solid #fdba74', fontSize: '12px', backgroundColor: '#ffffff', fontWeight: '600' },
   btnAsignar: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', padding: '8px 13px', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
   pillOnline: { backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '800', padding: '2px 8px', borderRadius: '12px' },
@@ -4198,12 +4282,12 @@ const st = {
   input: { width: '100%', padding: '10px 12px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '13px', backgroundColor: '#ffffff', color: '#0f172a', boxSizing: 'border-box' },
   btnPrimary: { padding: '12px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(234,88,12,0.28)' },
   repCard: { border: '1.5px solid #fed7aa', padding: '12px', borderRadius: '16px', backgroundColor: '#fffaf5' },
-  repCardPendiente: { border: '2px solid #f59e0b', padding: '12px', borderRadius: '16px', backgroundColor: '#fffbeb', boxShadow: '0 4px 14px rgba(245,158,11,0.16)' },
+  repCardPendiente: { border: '2px solid #f97316', padding: '12px', borderRadius: '16px', backgroundColor: '#fff7ed', boxShadow: '0 4px 14px rgba(249,115,22,0.16)' },
   casaImg: { width: '62px', height: '62px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' },
   tagOk: { display: 'inline-block', fontSize: '11px', backgroundColor: '#dcfce7', color: '#15803d', padding: '3px 9px', borderRadius: '10px', fontWeight: '800' },
-  tagPend: { display: 'inline-block', marginTop: '4px', fontSize: '11px', backgroundColor: '#fef3c7', color: '#b45309', padding: '3px 9px', borderRadius: '10px', fontWeight: '800' },
+  tagPend: { display: 'inline-block', marginTop: '4px', fontSize: '11px', backgroundColor: '#ffedd5', color: '#c2410c', padding: '3px 9px', borderRadius: '10px', fontWeight: '800' },
   btnApprove: { flex: 1, padding: '9px', backgroundColor: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', fontSize: '12px' },
   btnReject: { padding: '9px 12px', backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' },
-  btnFiadoOn: { flex: 1, padding: '8px', backgroundColor: '#fef3c7', color: '#92400e', border: '1.5px solid #f59e0b', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
+  btnFiadoOn: { flex: 1, padding: '8px', backgroundColor: '#ffedd5', color: '#9a3412', border: '1.5px solid #f97316', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
   btnFiadoOff: { flex: 1, padding: '8px', backgroundColor: '#ffffff', color: '#475569', border: '1.5px solid #cbd5e1', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }
 }
