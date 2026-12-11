@@ -103,7 +103,7 @@ function MascotaTendero({ contexto, nombreTienda, pedidosCount, solicitudesCount
 
   const mensajesContextuales = {
     cerrada: `¡Miau! 🔴 "${nombreTienda}" está cerrada. Ábrela cuando estés listo para atender a tus vecinos.`,
-    pedidos_activos: `🛒 Tienes ${pedidosCount} pedido(s) activo(s). Revisa pagos digitales antes de despachar y coordina con amabilidad.`,
+    pedidos_activos: `🛒 Tienes ${pedidosCount} pedido(s) activo(s). Asigna repartidor primero y verifica pagos digitales antes de despachar.`,
     sin_pedidos: `🏪 Todo tranquilo en "${nombreTienda}". Mantén tu catálogo al día para recibir pedidos del barrio.`,
     consultas: '💬 Responde rápido a tus vecinos: puedes crearles productos, silenciar o bloquear chats si es necesario.',
     solicitudes_rep: `🛵 ¡Tienes ${solicitudesCount} repartidor(es) queriendo trabajar contigo! Revísalos con respeto y arma tu equipo.`,
@@ -836,7 +836,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     if (data) {
       const mapaActual = {}
       data.forEach((p) => {
-        mapaActual[p.id] = `${p.estado}_${p.repartidor_id || 'sin'}_${p.estado_repartidor_tienda}_${p.costo_domicilio}_${p.ok_cliente}_${p.tiempo_preparacion_min || 0}_${p.pago_confirmado}`
+        mapaActual[p.id] = `${p.estado}_${p.repartidor_id || 'sin'}_${p.estado_repartidor_tienda}_${p.costo_domicilio}_${p.ok_cliente}_${p.tiempo_preparacion_min || 0}_${p.pago_confirmado}_${p.domicilio_pagado_a_tienda}`
       })
 
       if (firmaPedidosRef.current !== null) {
@@ -951,6 +951,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const confirmarPagoDigitalPedido = async (pedido) => {
     if (!pedido) return
     const metodoLabel = pedido.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'
+    const incluyeEnvio = Boolean(pedido.domicilio_pagado_a_tienda)
+    const montoTotal = Number(pedido.total_productos || 0) + (incluyeEnvio ? Number(pedido.costo_domicilio || 0) : 0)
 
     setPedidosActivos((prev) =>
       prev.map((p) => (p.id === pedido.id ? { ...p, pago_confirmado: true } : p))
@@ -970,7 +972,9 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     await registrarEventoChat({
       pedidoId: pedido.id,
       perfil,
-      texto: `✅ La tienda confirmó la recepción del pago por ${metodoLabel}. Ahora se asignará un repartidor verificado.`
+      texto: incluyeEnvio
+        ? `✅ La tienda confirmó el pago por ${metodoLabel} ($${montoTotal.toLocaleString('es-CO')}, incluye $${Number(pedido.costo_domicilio).toLocaleString('es-CO')} del domicilio que la tienda entregará al repartidor).`
+        : `✅ La tienda confirmó la recepción del pago de productos por ${metodoLabel} ($${montoTotal.toLocaleString('es-CO')}).`
     })
 
     mostrarToast(`✅ Pago por ${metodoLabel} confirmado`)
@@ -1384,12 +1388,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     }
   }
 
+  // Ahora la tienda asigna / autoriza al repartidor PRIMERO para que el cliente desbloquee Nequi/Daviplata
   const responderRepartidorPedido = async (pedido, autorizar) => {
-    const esDigital = pedido.metodo_pago === 'nequi' || pedido.metodo_pago === 'daviplata'
-    if (autorizar && esDigital && !pedido.pago_confirmado) {
-      return alert('Debes confirmar primero que recibiste la transferencia en tu cuenta antes de aprobar un repartidor.')
-    }
-
     if (autorizar) {
       const ocupadoEnOtro = pedidosActivos.some((p) => p.id !== pedido.id && p.repartidor_id === pedido.repartidor_id)
       if (ocupadoEnOtro) {
@@ -1450,11 +1450,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   }
 
   const asignarRepartidorManual = async (pedido) => {
-    const esDigital = pedido.metodo_pago === 'nequi' || pedido.metodo_pago === 'daviplata'
-    if (esDigital && !pedido.pago_confirmado) {
-      return alert('Confirma primero que recibiste la transferencia en tu Nequi o Daviplata antes de asignar repartidor.')
-    }
-
     const pedidoId = pedido.id
     const repId = seleccionRep[pedidoId]
     if (!repId) return alert('Selecciona un repartidor primero')
@@ -2609,7 +2604,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     <CreditCard size={14} color="#ea580c" /> Cuentas de pago digital (Opcionales)
                   </div>
                   <p style={{ margin: '4px 0 8px', fontSize: '11px', color: '#9a3412', lineHeight: '1.35' }}>
-                    ℹ️ Estos datos son opcionales. El cliente verá el número y el nombre del titular únicamente cuando elija pagar su orden por Nequi o Daviplata.
+                    ℹ️ Estos datos son opcionales. El cliente verá el número y el nombre del titular únicamente cuando elija pagar su orden por Nequi o Daviplata y se asigne repartidor.
                   </p>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '8px' }}>
@@ -2806,8 +2801,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               const esEfectivo = ped.metodo_pago?.startsWith('efectivo_total')
               const esDigital = !esEfectivo
               const pagoPendienteConfirmar = esDigital && !ped.pago_confirmado
-              const alertaEsperaRep = !pagoPendienteConfirmar && !ped.repartidor_id && ped.estado === 'buscando_repartidor' && minutosEsperando >= 3
+              const alertaEsperaRep = !ped.repartidor_id && ped.estado === 'buscando_repartidor' && minutosEsperando >= 3
               const billeteEfectivo = esEfectivo ? ped.metodo_pago.split(':')[1] : null
+              const incluyeEnvioEnTienda = Boolean(ped.domicilio_pagado_a_tienda)
+              const totalTransferenciaEsperada = Number(ped.total_productos || 0) + (incluyeEnvioEnTienda ? Number(ped.costo_domicilio || 0) : 0)
 
               const clienteMapa = ped.cliente || {
                 id: ped.cliente_id,
@@ -2830,91 +2827,22 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                         ⭐ Reseñas
                       </button>
                     </div>
-                    <span style={pagoPendienteConfirmar ? st.tagPend : st.tagOk}>
-                      {pagoPendienteConfirmar ? 'ESPERANDO COMPROBANTE' : ped.estado.replace('_', ' ').toUpperCase()}
+                    <span style={ped.repartidor_id ? st.tagOk : st.tagPend}>
+                      {!ped.repartidor_id ? 'ASIGNAR REPARTIDOR' : ped.estado.replace('_', ' ').toUpperCase()}
                     </span>
                   </div>
-
-                  {/* BLOQUE VERIFICACIÓN DE TRANSFERENCIA NEQUI / DAVIPLATA */}
-                  {esDigital && (
-                    <div style={pagoPendienteConfirmar ? st.alertaPagoBox : st.pagoOkBox}>
-                      {pagoPendienteConfirmar ? (
-                        <>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: '800', color: '#92400e' }}>
-                            <CreditCard size={16} color="#d97706" />
-                            <span>
-                              Pago por {ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'} (${Number(ped.total_productos).toLocaleString('es-CO')}) pendiente de confirmar
-                            </span>
-                          </div>
-                          <p style={{ margin: '4px 0 8px', fontSize: '11.5px', color: '#78350f', lineHeight: '1.35' }}>
-                            Revisa la captura de transferencia en el chat de abajo y verifica en tu app antes de asignar un repartidor.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => confirmarPagoDigitalPedido(ped)}
-                            style={st.btnConfirmarPago}
-                          >
-                            <ShieldCheck size={16} /> Confirmar pago recibido y habilitar repartidor
-                          </button>
-                        </>
-                      ) : (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '800', color: '#15803d' }}>
-                          <ShieldCheck size={15} color="#16a34a" />
-                          <span>Transferencia {ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'} verificada por la tienda</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
 
                   {alertaEsperaRep && (
                     <div style={st.alertaEsperaBox}>
                       <AlertTriangle size={15} color="#b45309" />
                       <span>
-                        Lleva <strong>{minutosEsperando} min</strong> buscando repartidor. Puedes asignarlo manualmente o revisar el chat.
+                        Lleva <strong>{minutosEsperando} min</strong> buscando repartidor. Asígnalo manualmente abajo para desbloquear el pago al cliente.
                       </span>
                     </div>
                   )}
 
-                  {/* TIEMPO ESTIMADO DE PREPARACIÓN RÁPIDO */}
-                  <div style={st.prepBar}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', fontWeight: '800', color: '#7c2d12' }}>
-                      <Timer size={14} color="#ea580c" />
-                      <span>
-                        Preparación: {ped.tiempo_preparacion_min ? `${ped.tiempo_preparacion_min} min` : 'Sin definir'}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                      {OPCIONES_PREP_MIN.map((min) => (
-                        <button
-                          key={min}
-                          type="button"
-                          onClick={() => establecerTiempoPreparacion(ped, min)}
-                          style={Number(ped.tiempo_preparacion_min) === min ? st.prepBtnOn : st.prepBtnOff}
-                        >
-                          {min}m
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* MAPA EN TIEMPO REAL */}
-                  <MapaPedido
-                    tienda={tiendaActiva}
-                    cliente={clienteMapa}
-                    repartidorId={ped.repartidor_id}
-                    latCliente={ped.latitud_entrega}
-                    lngCliente={ped.longitud_entrega}
-                  />
-
-                  {/* ASIGNACIÓN DE REPARTIDOR */}
-                  {pagoPendienteConfirmar ? (
-                    <div style={{ ...st.asignarBox, opacity: 0.75, backgroundColor: '#f8fafc', borderColor: '#cbd5e1' }}>
-                      <div style={{ fontSize: '12px', color: '#475569', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <Lock size={14} color="#64748b" />
-                        <span>Confirma primero la transferencia en el botón amarillo de arriba para seleccionar repartidor verificado.</span>
-                      </div>
-                    </div>
-                  ) : ped.repartidor && ped.estado_repartidor_tienda === 'pendiente_tienda' ? (
+                  {/* ASIGNACIÓN DE REPARTIDOR (SIEMPRE DISPONIBLE PRIMERO PARA DESBLOQUEAR PAGO AL CLIENTE) */}
+                  {ped.repartidor && ped.estado_repartidor_tienda === 'pendiente_tienda' ? (
                     <div style={st.alertaConfirmarRep}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                         <BellRing size={18} color="#ea580c" />
@@ -2931,7 +2859,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                       </div>
 
                       <div style={{ backgroundColor: '#ffffff', border: '1px solid #fdba74', borderRadius: '8px', padding: '7px 9px', marginBottom: '8px', fontSize: '12px', color: '#7c2d12' }}>
-                        <strong>Base mínima inicial:</strong> ${Number(ped.costo_domicilio || 1000).toLocaleString('es-CO')} (Al aprobarlo, el domiciliario negociará el valor con el cliente)
+                        <strong>Base mínima inicial:</strong> ${Number(ped.costo_domicilio || 1000).toLocaleString('es-CO')} (Al aprobarlo, negociará el envío con el vecino)
                       </div>
 
                       <div style={{ display: 'flex', gap: '8px' }}>
@@ -2953,7 +2881,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                               {ped.repartidor.nombres} {ped.repartidor.apellidos}
                             </span>
                           ) : (
-                            <span style={{ color: '#c2410c', fontWeight: '800' }}>Esperando repartidor...</span>
+                            <span style={{ color: '#c2410c', fontWeight: '800' }}>Escoge repartidor para continuar...</span>
                           )}
                         </div>
                         {ped.repartidor && (
@@ -3000,6 +2928,82 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                       )}
                     </div>
                   )}
+
+     {/* BLOQUE VERIFICACIÓN DE TRANSFERENCIA NEQUI / DAVIPLATA (SOLO APARECE DESPUÉS DE ESCOGER REPARTIDOR) */}
+{esDigital && ped.repartidor_id && (
+  <div style={pagoPendienteConfirmar ? st.alertaPagoBox : st.pagoOkBox}>
+    {pagoPendienteConfirmar ? (
+      <>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: '800', color: '#92400e' }}>
+          <CreditCard size={16} color="#d97706" />
+          <span>
+            Transferencia {ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'} esperada: ${totalTransferenciaEsperada.toLocaleString('es-CO')}
+          </span>
+        </div>
+        {incluyeEnvioEnTienda && (
+          <p style={{ margin: '4px 0', fontSize: '11.5px', color: '#14532d', fontWeight: '800', backgroundColor: '#dcfce7', padding: '5px 8px', borderRadius: '8px' }}>
+            🛵 Incluye ${Number(ped.costo_domicilio).toLocaleString('es-CO')} del domicilio: entrégalos en efectivo al repartidor al recoger.
+          </p>
+        )}
+        <p style={{ margin: '4px 0 8px', fontSize: '11.5px', color: '#78350f', lineHeight: '1.35' }}>
+          El vecino ya tiene habilitados tus datos de pago. Cuando veas el comprobante en el chat y el dinero en tu app, confirma aquí:
+        </p>
+        <button
+          type="button"
+          onClick={() => confirmarPagoDigitalPedido(ped)}
+          style={st.btnConfirmarPago}
+        >
+          <ShieldCheck size={16} /> Confirmar pago recibido (${totalTransferenciaEsperada.toLocaleString('es-CO')})
+        </button>
+      </>
+    ) : (
+      <div style={{ fontSize: '12px', fontWeight: '800', color: '#15803d' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <ShieldCheck size={15} color="#16a34a" />
+          <span>
+            Transferencia {ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'} verificada (${totalTransferenciaEsperada.toLocaleString('es-CO')})
+          </span>
+        </div>
+        {incluyeEnvioEnTienda && (
+          <div style={{ marginTop: '4px', fontSize: '11px', color: '#166534' }}>
+            💵 Recuerda entregar ${Number(ped.costo_domicilio).toLocaleString('es-CO')} en efectivo al repartidor por su envío.
+          </div>
+        )}
+      </div>
+    )}
+  </div>
+)}
+
+                  {/* TIEMPO ESTIMADO DE PREPARACIÓN RÁPIDO */}
+                  <div style={st.prepBar}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', fontWeight: '800', color: '#7c2d12' }}>
+                      <Timer size={14} color="#ea580c" />
+                      <span>
+                        Preparación: {ped.tiempo_preparacion_min ? `${ped.tiempo_preparacion_min} min` : 'Sin definir'}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', gap: '4px' }}>
+                      {OPCIONES_PREP_MIN.map((min) => (
+                        <button
+                          key={min}
+                          type="button"
+                          onClick={() => establecerTiempoPreparacion(ped, min)}
+                          style={Number(ped.tiempo_preparacion_min) === min ? st.prepBtnOn : st.prepBtnOff}
+                        >
+                          {min}m
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* MAPA EN TIEMPO REAL */}
+                  <MapaPedido
+                    tienda={tiendaActiva}
+                    cliente={clienteMapa}
+                    repartidorId={ped.repartidor_id}
+                    latCliente={ped.latitud_entrega}
+                    lngCliente={ped.longitud_entrega}
+                  />
 
                   <div style={{ backgroundColor: '#fffaf5', border: '1px solid #fed7aa', padding: '10px', borderRadius: '12px', marginTop: '8px', fontSize: '13px' }}>
                     {ped.items.map((it, i) => (
@@ -3124,7 +3128,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   })
                 )}
 
-                {/* LISTA DE CLIENTES BLOQUEADOS CUYO CHAT FUE ELIMINADO (PARA PODER DESBLOQUEARLOS) */}
                 {clientesSoloBloqueadosSinMensajes.length > 0 && (
                   <div style={st.blockedListBox}>
                     <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#991b1b', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
@@ -3186,7 +3189,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   </button>
                 </div>
 
-                {/* BARRA DE ACCIONES DEL CHAT: SILENCIAR, BLOQUEAR Y ELIMINAR */}
                 <div style={st.chatModerationBar}>
                   <button
                     type="button"
@@ -3937,7 +3939,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   <CreditCard size={14} color="#ea580c" /> Cuentas para transferencias (Opcionales)
                 </div>
                 <p style={{ margin: '4px 0 8px', fontSize: '11px', color: '#9a3412', lineHeight: '1.35' }}>
-                  ℹ️ Estos números son opcionales (no obligatorios). El cliente los verá junto al nombre del titular únicamente cuando elija pagar su orden por Nequi o Daviplata.
+                  ℹ️ Estos números son opcionales. El cliente los verá junto al nombre del titular cuando elija pagar por Nequi o Daviplata y se asigne repartidor.
                 </p>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>

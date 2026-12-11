@@ -167,35 +167,28 @@ function MascotaRepartidor({ contexto, nombreRepartidor, libresCount }) {
 
           <ellipse cx="40" cy="74" rx="22" ry="4" fill="rgba(69, 26, 3, 0.22)" />
 
-          {/* Orejitas */}
           <ellipse cx="19" cy="30" rx="5.5" ry="7.5" transform="rotate(-22 19 30)" fill="#78350f" stroke="#451a03" strokeWidth="2.2" />
           <ellipse cx="61" cy="30" rx="5.5" ry="7.5" transform="rotate(22 61 30)" fill="#78350f" stroke="#451a03" strokeWidth="2.2" />
 
-          {/* Cabeza */}
           <rect x="16" y="25" width="48" height="40" rx="20" fill="url(#capiPelajeGrad)" stroke="#451a03" strokeWidth="2.4" />
 
-          {/* Casco de repartidor */}
           <path d="M16 33C16 17 26 10 40 10C54 10 64 17 64 33H16Z" fill="url(#capiCascoGrad)" stroke="#7c2d12" strokeWidth="2.4" strokeLinejoin="round" />
           <path d="M29 11.5H51L48.5 19.5H31.5L29 11.5Z" fill="#fbbf24" />
 
-          {/* Visor aerodinámico con reflejo */}
           <path d="M18 29.5H62L58.5 37H21.5L18 29.5Z" fill="url(#capiVisorGrad)" stroke="#fb923c" strokeWidth="1.2" />
           <path d="M24 32.5H38" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" />
           <path d="M42 32.5H47" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" />
 
-          {/* Ojos amables */}
           <circle cx="28.5" cy="43.5" r="3" fill="#0f172a" />
           <circle cx="51.5" cy="43.5" r="3" fill="#0f172a" />
           <circle cx="29.5" cy="42.4" r="1.1" fill="#ffffff" />
           <circle cx="52.5" cy="42.4" r="1.1" fill="#ffffff" />
 
-          {/* Hocico */}
           <ellipse cx="40" cy="52" rx="12" ry="8" fill="#f59e0b" stroke="#451a03" strokeWidth="2" />
           <circle cx="35.5" cy="49.5" r="1.6" fill="#451a03" />
           <circle cx="44.5" cy="49.5" r="1.6" fill="#451a03" />
           <path d="M35 55C37 57.2 43 57.2 45 55" stroke="#451a03" strokeWidth="2.1" strokeLinecap="round" />
 
-          {/* Pañoleta verde de ruta */}
           <path d="M24 64L40 71.5L56 64" fill="#16a34a" stroke="#14532d" strokeWidth="2" strokeLinejoin="round" />
           <circle cx="40" cy="67.5" r="2.5" fill="#fbbf24" />
         </svg>
@@ -673,7 +666,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       }
     }
 
-    const firmaActual = `${pedidoActivo.costo_domicilio}_${pedidoActivo.ok_cliente}_${pedidoActivo.ok_repartidor}_${pedidoActivo.ok_tienda}_${pedidoActivo.estado}`
+    const firmaActual = `${pedidoActivo.costo_domicilio}_${pedidoActivo.ok_cliente}_${pedidoActivo.ok_repartidor}_${pedidoActivo.ok_tienda}_${pedidoActivo.domicilio_pagado_a_tienda}_${pedidoActivo.estado}`
     if (prevEstadoRef.current && prevEstadoRef.current !== firmaActual) {
       if (pedidoActivo.ok_cliente && !pedidoActivo.ok_repartidor && pedidoActivo.ok_tienda) {
         sonarAlertaNueva()
@@ -769,7 +762,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     const { data: entregados } = await supabase
       .from('pedidos')
       .select(`
-        id, costo_domicilio, total_productos, metodo_pago, metodo_pago_domicilio, estado, creado_en,
+        id, costo_domicilio, total_productos, metodo_pago, metodo_pago_domicilio, domicilio_pagado_a_tienda, estado, creado_en,
         tienda:tienda_id(nombre_tienda),
         cliente:cliente_id(nombres, apellidos)
       `)
@@ -793,6 +786,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
     if (Array.isArray(aprobadas) && aprobadas.length > 0) {
       const idsTiendas = aprobadas.map((a) => a.tienda_id)
+      // Ahora la tienda asigna repartidor ANTES del pago digital para desbloquear Nequi/Daviplata
       const { data: libres } = await supabase
         .from('pedidos')
         .select(`
@@ -804,7 +798,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         .is('repartidor_id', null)
         .neq('estado', 'entregado')
         .neq('estado', 'cancelado')
-        .or('metodo_pago.like.efectivo%,pago_confirmado.eq.true')
         .order('creado_en', { ascending: true })
 
       const listaLibres = Array.isArray(libres) ? libres : []
@@ -1194,6 +1187,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           repartidor_id: null,
           costo_domicilio: 1000,
           metodo_pago_domicilio: 'efectivo',
+          domicilio_pagado_a_tienda: false,
           nequi_repartidor: null,
           titular_nequi_repartidor: null,
           daviplata_repartidor: null,
@@ -1515,6 +1509,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const esEfectivoProductos = pedidoActivo?.metodo_pago?.startsWith('efectivo_total')
   const billeteEfectivoActivo = esEfectivoProductos ? pedidoActivo.metodo_pago.split(':')[1] : null
   const metodoDomiAcordado = pedidoActivo?.metodo_pago_domicilio || metodoCobroDomi
+  const domiPagadoATienda = Boolean(pedidoActivo?.domicilio_pagado_a_tienda)
 
   const contextoMascota = pedidoActivo
     ? !pedidoActivo.ok_tienda
@@ -2212,7 +2207,13 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                     {formatearDistancia(distTienda) && formatearDistancia(distEntrega) ? ' • ' : ''}
                     {formatearDistancia(distEntrega) ? `Ruta tienda → cliente: ${formatearDistancia(distEntrega)}` : ''}
                   </div>
-                  <div style={{ fontSize: '13px', color: '#15803d', fontWeight: '800', margin: '6px 0 8px' }}>
+                  <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
+                    Preferencia cliente envío:{' '}
+                    <strong style={{ color: '#0f172a' }}>
+                      {(p.metodo_pago_domicilio || 'efectivo').toUpperCase()}
+                    </strong>
+                  </div>
+                  <div style={{ fontSize: '13px', color: '#15803d', fontWeight: '800', margin: '4px 0 8px' }}>
                     Base mínima: ${Number(p.costo_domicilio || 1000).toLocaleString('es-CO')} • Compra: ${Number(p.total_productos).toLocaleString('es-CO')}
                   </div>
 
@@ -2265,6 +2266,18 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               </button>
             </div>
 
+            {/* AVISO ESPECIAL SI EL CLIENTE PAGÓ EL DOMICILIO DIRECTO A LA TIENDA */}
+            {domiPagadoATienda && (
+              <div style={st.bannerDomiTienda}>
+                <strong style={{ display: 'block', fontSize: '12.5px', color: '#14532d' }}>
+                  🏪 ¡Envío pagado directo a la tienda!
+                </strong>
+                <span style={{ fontSize: '11.5px', color: '#166534' }}>
+                  El cliente transfirió tus <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong> a la tienda. Pídelos en efectivo al tendero al recoger y <strong>no se los cobres al cliente</strong>.
+                </span>
+              </div>
+            )}
+
             <div style={{ marginTop: '8px', padding: '11px', borderRadius: '14px', backgroundColor: '#ffffff', border: '1.5px solid #fdba74', fontSize: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 <span style={{ fontWeight: '800', color: '#15803d', fontSize: '14px' }}>
@@ -2277,8 +2290,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                         ? `Efectivo ($${Number(billeteEfectivoActivo).toLocaleString('es-CO')})`
                         : 'Efectivo exacto')
                     : pedidoActivo.metodo_pago === 'daviplata'
-                      ? 'Daviplata (Pagado)'
-                      : 'Nequi (Pagado)'}
+                      ? (pedidoActivo.pago_confirmado ? 'Daviplata (Confirmado ✅)' : 'Daviplata (Por confirmar)')
+                      : (pedidoActivo.pago_confirmado ? 'Nequi (Confirmado ✅)' : 'Nequi (Por confirmar)')}
                 </span>
               </div>
 
@@ -2416,7 +2429,13 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                     <strong>Productos:</strong> ${Number(pedidoActivo.total_productos).toLocaleString('es-CO')} •{' '}
                     <strong>Domi:</strong> ${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}{' '}
                     <span style={{ backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '800', padding: '1px 7px', borderRadius: '6px' }}>
-                      {metodoDomiAcordado === 'nequi' ? '📱 NEQUI' : metodoDomiAcordado === 'daviplata' ? '🔴 DAVIPLATA' : '💵 EFECTIVO'}
+                      {domiPagadoATienda
+                        ? '🏪 PAGADO EN TIENDA (RECOGER EN EFECTIVO)'
+                        : metodoDomiAcordado === 'nequi'
+                          ? '📱 NEQUI'
+                          : metodoDomiAcordado === 'daviplata'
+                            ? '🔴 DAVIPLATA'
+                            : '💵 EFECTIVO'}
                     </span>
                   </div>
                   <div style={{ color: '#ea580c', fontWeight: '800' }}>
@@ -2576,6 +2595,8 @@ const st = {
   payMethodOn: { flex: 1, padding: '7px 4px', borderRadius: '9px', border: '1.5px solid #ea580c', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '11.5px', cursor: 'pointer' },
   payMethodOff: { flex: 1, padding: '7px 4px', borderRadius: '9px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontWeight: '700', fontSize: '11.5px', cursor: 'pointer' },
   inputBilletera: { width: '100%', padding: '8px 10px', borderRadius: '9px', border: '1.5px solid #fdba74', fontSize: '12.5px', backgroundColor: '#ffffff', boxSizing: 'border-box', outline: 'none', color: '#0f172a' },
+
+  bannerDomiTienda: { backgroundColor: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '12px', padding: '9px 11px', marginTop: '8px' },
 
   btnMiniReputacion: { backgroundColor: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', padding: '2px 7px', borderRadius: '8px', fontSize: '10.5px', fontWeight: '800', cursor: 'pointer' },
   btnCloseMini: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
