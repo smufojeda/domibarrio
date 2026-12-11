@@ -3,12 +3,13 @@ import { supabase } from './supabaseClient'
 import {
   Bike, Send, CheckCircle, Clock, Power, Navigation, PackageCheck,
   Hand, Star, ShieldAlert, DollarSign, XCircle, MessageSquare, Zap, X, ArrowLeft,
-  Camera, MapPin, Wallet, AlertTriangle, History, Sparkles, ChevronRight, CreditCard
+  Camera, MapPin, Wallet, AlertTriangle, History, Sparkles, ChevronRight, CreditCard, Crown
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat, subirFotoEvidenciaChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
+import ModalTuPlan, { BannerTuPlan } from './components/ModalTuPlan'
 
 const MOTIVOS_CANCELACION_REPARTIDOR = [
   'Problema mecánico con la moto / bicicleta',
@@ -102,6 +103,7 @@ function MascotaRepartidor({ contexto, nombreRepartidor, libresCount }) {
   const [animando, setAnimando] = useState(false)
 
   const mensajesContextuales = {
+    sin_tokens: `👑 ¡Ey ${nombreRepartidor}! Te quedaste sin tokens disponibles. Recarga tu paquete en "Tu Plan" para volver a rodar.`,
     offline: `¡Hola ${nombreRepartidor}! ⚪ Estás Offline. Activa "En turno" cuando estés listo para rodar y ganar domicilios.`,
     esperando_tienda: '⏳ Postulación enviada. Ten paciencia mientras la tienda revisa y te asigna el pedido.',
     negociando: '🤝 Elige cómo deseas cobrar tu envío (Efectivo, Nequi o Daviplata) y negocia con respeto con el vecino.',
@@ -384,6 +386,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const [disponible, setDisponible] = useState(Boolean(perfil.disponible))
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
 
+  // Estados de Plan, Tokens y Modo Prueba / Cobro Oficial
+  const [perfilVivo, setPerfilVivo] = useState(perfil)
+  const [configApp, setConfigApp] = useState(null)
+  const [modalPlanAbierto, setModalPlanAbierto] = useState(false)
+
   const [tiendasCercanas, setTiendasCercanas] = useState([])
   const [misSolicitudes, setMisSolicitudes] = useState({})
   const [pedidoActivo, setPedidoActivo] = useState(null)
@@ -445,10 +452,29 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const prevLibresCountRef = useRef(0)
   const ultimoEnvioGpsRef = useRef({ ts: 0, lat: null, lon: null })
 
+  const sistemaTokensActivo =
+    configApp?.modo_sistema === 'cobro_oficial' || Boolean(perfilVivo?.modo_prueba_activo)
+  const tokensDisponibles = Number(perfilVivo?.tokens_repartidor ?? 0)
+  const bloqueadoSinTokens = sistemaTokensActivo && tokensDisponibles <= 0
+
   function mostrarToast(texto) {
     setToastAviso(texto)
     setTimeout(() => setToastAviso(null), 4000)
   }
+
+  // Apagado preventivo de turno si se queda sin tokens y no tiene un pedido activo en curso
+  useEffect(() => {
+    if (bloqueadoSinTokens && disponible && !pedidoActivo) {
+      supabase
+        .from('perfiles')
+        .update({ disponible: false })
+        .eq('id', perfil.id)
+        .then(() => {
+          setDisponible(false)
+          mostrarToast('👑 Te quedaste sin tokens: tu turno pasó a Offline.')
+        })
+    }
+  }, [bloqueadoSinTokens, disponible, pedidoActivo, perfil.id])
 
   // Cargar datos bancarios/billetera guardados en perfil del repartidor
   useEffect(() => {
@@ -560,7 +586,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     modalVerResenas,
     mostrarInputNegociar,
     modalHistorialChats,
-    modalBilleteraPerfil
+    modalBilleteraPerfil,
+    modalPlanAbierto
   }
 
   useEffect(() => {
@@ -572,6 +599,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   useEffect(() => {
     const manejarAtrasCelular = () => {
       const m = modalesRepRef.current
+      if (m.modalPlanAbierto) { setModalPlanAbierto(false); return }
       if (m.modalEvidencia) {
         setModalEvidencia(null)
         setFotoEvidencia(null)
@@ -599,6 +627,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     if (window.history.state?.panel === 'repartidor') {
       window.history.back()
     } else {
+      setModalPlanAbierto(false)
       setModalEvidencia(null)
       setFotoEvidencia(null)
       setPreviewEvidencia(null)
@@ -624,6 +653,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'perfiles', filter: `id=eq.${perfil.id}` }, () => {
         cargarEstadoDisponible()
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'configuracion_app' }, () => {
+        cargarConfiguracionPlanes()
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'repartidores_autorizados', filter: `repartidor_id=eq.${perfil.id}` }, () => {
         cargarTiendasYSolicitudes()
@@ -708,20 +740,35 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     setCargandoHistorialChats(false)
   }
 
+  async function cargarConfiguracionPlanes() {
+    const { data: cfg } = await supabase
+      .from('configuracion_app')
+      .select('*')
+      .eq('id', 1)
+      .maybeSingle()
+    if (cfg) setConfigApp(cfg)
+  }
+
   async function cargarTodo() {
-    await cargarEstadoDisponible()
-    await cargarTiendasYSolicitudes()
-    await cargarPedidos()
-    await cargarTodasResenas()
+    await Promise.all([
+      cargarEstadoDisponible(),
+      cargarConfiguracionPlanes(),
+      cargarTiendasYSolicitudes(),
+      cargarPedidos(),
+      cargarTodasResenas()
+    ])
   }
 
   async function cargarEstadoDisponible() {
     const { data } = await supabase
       .from('perfiles')
-      .select('disponible')
+      .select('*')
       .eq('id', perfil.id)
       .single()
-    if (data) setDisponible(Boolean(data.disponible))
+    if (data) {
+      setDisponible(Boolean(data.disponible))
+      setPerfilVivo(data)
+    }
   }
 
   async function cargarTodasResenas() {
@@ -786,7 +833,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
     if (Array.isArray(aprobadas) && aprobadas.length > 0) {
       const idsTiendas = aprobadas.map((a) => a.tienda_id)
-      // Ahora la tienda asigna repartidor ANTES del pago digital para desbloquear Nequi/Daviplata
       const { data: libres } = await supabase
         .from('pedidos')
         .select(`
@@ -895,6 +941,13 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const toggleDisponible = async () => {
     if (cambiandoEstado) return
     const nuevo = !disponible
+
+    if (nuevo && bloqueadoSinTokens) {
+      empujarHistorialRep('mi_plan')
+      setModalPlanAbierto(true)
+      return
+    }
+
     if (nuevo && !gpsListo) {
       reintentarGps()
       alert('Activa el GPS de alta precisión en tu celular antes de entrar en turno.')
@@ -928,6 +981,27 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     }
     if (pedidoActivo) {
       return alert('Ya tienes un domicilio en curso. Debes entregarlo antes de tomar otro.')
+    }
+    if (bloqueadoSinTokens) {
+      empujarHistorialRep('mi_plan')
+      setModalPlanAbierto(true)
+      return
+    }
+
+    // Verificación en vivo en Supabase para evitar condiciones de carrera con los tokens
+    const [{ data: cfgVivo }, { data: perfActual }] = await Promise.all([
+      supabase.from('configuracion_app').select('modo_sistema').eq('id', 1).maybeSingle(),
+      supabase.from('perfiles').select('tokens_repartidor, modo_prueba_activo').eq('id', perfil.id).maybeSingle()
+    ])
+
+    const cobroVivo = cfgVivo?.modo_sistema === 'cobro_oficial' || Boolean(perfActual?.modo_prueba_activo)
+    const tokensVivos = Number(perfActual?.tokens_repartidor ?? tokensDisponibles)
+
+    if (cobroVivo && tokensVivos <= 0) {
+      await cargarEstadoDisponible()
+      empujarHistorialRep('mi_plan')
+      setModalPlanAbierto(true)
+      return
     }
 
     const costoInicial = Number(pedido.costo_domicilio || 1000)
@@ -1307,6 +1381,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       setNotaEvidencia('')
 
       if (nuevoEstado === 'entregado') {
+        // Sincronizamos el perfil desde Supabase (el trigger SQL descuenta el token atómicamente)
+        await cargarEstadoDisponible()
+
         sonarPedidoEntregado()
         setPedidoActivo(null)
         setPedidoParaCalificar(copiaPedido)
@@ -1511,19 +1588,21 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const metodoDomiAcordado = pedidoActivo?.metodo_pago_domicilio || metodoCobroDomi
   const domiPagadoATienda = Boolean(pedidoActivo?.domicilio_pagado_a_tienda)
 
-  const contextoMascota = pedidoActivo
-    ? !pedidoActivo.ok_tienda
-      ? 'esperando_tienda'
-      : !acuerdoConfirmado
-        ? 'negociando'
-        : pedidoActivo.estado === 'comprando'
-          ? 'comprando'
-          : 'en_camino'
-    : !disponible
-      ? 'offline'
-      : pedidosLibres.length > 0
-        ? 'pedidos_libres'
-        : 'en_turno_libre'
+  const contextoMascota = bloqueadoSinTokens
+    ? 'sin_tokens'
+    : pedidoActivo
+      ? !pedidoActivo.ok_tienda
+        ? 'esperando_tienda'
+        : !acuerdoConfirmado
+          ? 'negociando'
+          : pedidoActivo.estado === 'comprando'
+            ? 'comprando'
+            : 'en_camino'
+      : !disponible
+        ? 'offline'
+        : pedidosLibres.length > 0
+          ? 'pedidos_libres'
+          : 'en_turno_libre'
 
   const mostrarAvisoGpsSoloError =
     !coordsLiveWatch && (estadoGps === 'denegado' || estadoGps === 'error' || estadoGps === 'no_soportado')
@@ -1605,6 +1684,17 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           <Zap size={15} color="#fbbf24" /> {toastAviso}
         </div>
       )}
+
+      {/* MODAL MI PLAN / RECARGA DE TOKENS REPARTIDOR */}
+      <ModalTuPlan
+        abierto={modalPlanAbierto}
+        onCerrar={() => {
+          cerrarOverlayRep()
+          cargarEstadoDisponible()
+        }}
+        perfil={perfilVivo}
+        rolActual="repartidor"
+      />
 
       {/* MODAL PARA CONFIGURAR / ACTUALIZAR NEQUI Y DAVIPLATA EN CUALQUIER MOMENTO */}
       {modalBilleteraPerfil && (
@@ -2120,6 +2210,43 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           </button>
         </div>
 
+        {/* BANNER DE PLAN Y TOKENS DISPONIBLES DEL REPARTIDOR */}
+        <BannerTuPlan
+          perfil={perfilVivo}
+          rolActual="repartidor"
+          onAbrirPlanes={() => {
+            empujarHistorialRep('mi_plan')
+            setModalPlanAbierto(true)
+          }}
+        />
+
+        {/* ALERTA ROJA DE BLOQUEO SI SE QUEDÓ SIN TOKENS */}
+        {bloqueadoSinTokens && (
+          <div className="anim-card" style={st.limitBlockedBanner}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '9px' }}>
+              <Crown size={20} color="#dc2626" style={{ flexShrink: 0, marginTop: '2px' }} />
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '13px', fontWeight: '900', color: '#991b1b' }}>
+                  Sin tokens disponibles (0 tokens)
+                </div>
+                <p style={{ margin: '3px 0 8px', fontSize: '11.5px', color: '#7f1d1d', lineHeight: '1.38' }}>
+                  Necesitas al menos <strong>1 token</strong> para ponerte en turno y postularte a domicilios del barrio.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    empujarHistorialRep('mi_plan')
+                    setModalPlanAbierto(true)
+                  }}
+                  style={st.btnUpgradeLimit}
+                >
+                  <Crown size={14} /> Recargar Tokens Ahora
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* SOLO MOSTRAR AVISO DE GPS SI HAY ERROR O PERMISO DENEGADO */}
         {mostrarAvisoGpsSoloError && (
           <AvisoGpsObligatorio
@@ -2218,7 +2345,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   </div>
 
                   <button onClick={() => postularseAlPedido(p)} style={st.btnTomar}>
-                    <Hand size={15} /> Postularme a este domicilio
+                    <Hand size={15} /> {bloqueadoSinTokens ? 'Recargar tokens para tomar' : 'Postularme a este domicilio'}
                   </button>
                 </div>
               )
@@ -2585,6 +2712,29 @@ const st = {
   btnMiniChatHist: { backgroundColor: '#ffffff', color: '#15803d', border: '1px solid #86efac', padding: '3px 8px', borderRadius: '8px', fontSize: '10.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
   histChipOn: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
   histChipOff: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
+
+  limitBlockedBanner: {
+    backgroundColor: '#fef2f2',
+    border: '2px solid #ef4444',
+    borderRadius: '16px',
+    padding: '12px 13px',
+    marginBottom: '12px',
+    boxShadow: '0 6px 16px rgba(220, 38, 38, 0.14)'
+  },
+  btnUpgradeLimit: {
+    background: 'linear-gradient(135deg, #fde047 0%, #f59e0b 100%)',
+    color: '#111827',
+    border: 'none',
+    borderRadius: '10px',
+    padding: '8px 13px',
+    fontSize: '12px',
+    fontWeight: '900',
+    cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    boxShadow: '0 4px 10px rgba(245, 158, 11, 0.35)'
+  },
 
   gananciasBox: { backgroundColor: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '16px', padding: '11px 13px', marginBottom: '14px' },
   periodosRow: { display: 'flex', gap: '5px', marginBottom: '9px' },

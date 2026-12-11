@@ -34,6 +34,25 @@ const METODOS_DOMICILIO = [
 ]
 
 /* ============================================================================
+   HELPER DE VALIDACIÓN DE TOKENS DE TIENDA
+============================================================================ */
+function tiendaTieneTokensDisponibles(duenoPerfil, configApp) {
+  const controlActivo =
+    configApp?.modo_sistema === 'cobro_oficial' || Boolean(duenoPerfil?.modo_prueba_activo)
+  if (!controlActivo) return true
+
+  // Soporta distintos nombres de columna si llegaran a existir en el objeto
+  const rawTokens =
+    duenoPerfil?.tokens_tienda ??
+    duenoPerfil?.tokens ??
+    duenoPerfil?.saldo_tokens ??
+    null
+
+  // Si aún no tienes columna de tokens creada o viene null, no bloquea el catálogo
+  if (rawTokens === null || rawTokens === undefined) return true
+  return Number(rawTokens) > 0
+}
+/* ============================================================================
    MOTOR DE SONIDOS UI (WEB AUDIO API - CERO ARCHIVOS EXTERNOS)
 ============================================================================ */
 function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
@@ -67,7 +86,7 @@ function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
     } else if (tipo === 'fav') {
       osc.type = 'triangle'
       osc.frequency.setValueAtTime(660, now)
-      osc.frequency.setValueAtTime(990, now + 0.06)
+      osc.frequency.exponentialRampToValueAtTime(990, now + 0.06)
       gain.gain.setValueAtTime(0.08, now)
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16)
       osc.start(now)
@@ -642,6 +661,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tiendas' }, () => {
         cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'perfiles' }, () => {
+        cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'configuracion_app' }, () => {
+        cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'productos' }, () => {
         if (tiendaSelRef.current?.id) {
           recargarProductosTienda(tiendaSelRef.current.id)
@@ -665,7 +690,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
     const intervalo = setInterval(() => {
       cargarPedidoActivo(true)
-    }, 12000)
+      cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
+    }, 15000)
 
     return () => {
       supabase.removeChannel(canal)
@@ -860,13 +886,36 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     latExploracion = ubicacionExploracionRef.current.lat,
     lngExploracion = ubicacionExploracionRef.current.lng
   ) {
-    const [{ data: tiendasData }, { data: resenasData }] = await Promise.all([
+    const [{ data: tiendasData }, { data: resenasData }, { data: cfgData }] = await Promise.all([
       supabase.from('tiendas').select('*').eq('tienda_abierta', true),
       supabase
         .from('resenas')
         .select('*, cliente:cliente_id(nombres), tienda:tienda_id(nombre_tienda), repartidor:repartidor_id(nombres, apellidos)')
-        .order('creado_en', { ascending: false })
+        .order('creado_en', { ascending: false }),
+      supabase.from('configuracion_app').select('modo_sistema').eq('id', 1).maybeSingle()
     ])
+
+  const propietariosIds = [...new Set((tiendasData || []).map((t) => t.propietario_id).filter(Boolean))]
+    let mapaPropietarios = {}
+    if (propietariosIds.length > 0) {
+      const { data: duenos, error: errDuenos } = await supabase
+        .from('perfiles')
+        .select('id, tokens_tienda, modo_prueba_activo')
+        .in('id', propietariosIds)
+
+      if (!errDuenos && Array.isArray(duenos)) {
+        mapaPropietarios = Object.fromEntries(duenos.map((d) => [d.id, d]))
+      } else if (errDuenos) {
+        // Fallback si alguna columna no existe en tu tabla perfiles
+        const { data: duenosBasicos } = await supabase
+          .from('perfiles')
+          .select('id')
+          .in('id', propietariosIds)
+        if (Array.isArray(duenosBasicos)) {
+          mapaPropietarios = Object.fromEntries(duenosBasicos.map((d) => [d.id, { id: d.id }]))
+        }
+      }
+    }
 
     const mapaTiendas = {}
     const mapaReps = {}
@@ -890,6 +939,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
     if (tiendasData) {
       const cercanas = tiendasData
+        .filter((t) => {
+          const dueno = mapaPropietarios[t.propietario_id]
+          return tiendaTieneTokensDisponibles(dueno, cfgData)
+        })
         .map((t) => {
           const rat = mapaTiendas[t.id]
           const promedioEstrellas = rat && rat.total > 0 ? rat.suma / rat.total : 0
@@ -920,7 +973,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           }
           return a.distancia - b.distancia
         })
+
       setTiendas(cercanas)
+
+      // Si el cliente estaba dentro de una tienda que se quedó sin tokens, lo sacamos con aviso
+      if (tiendaSelRef.current && !cercanas.some((item) => item.id === tiendaSelRef.current.id)) {
+        setTiendaSel(null)
+        setModalChatPrecompra(false)
+        mostrarToast('⚠️ Esta tienda no tiene cupos/tokens disponibles en este momento')
+      }
     }
   }
 
@@ -1096,6 +1157,33 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   }) => {
     if (motivoBloqueoPedido) {
       return alert(motivoBloqueoPedido)
+    }
+
+    // Verificación en vivo en Supabase para asegurar que la tienda tenga tokens/cupos disponibles
+    const [{ data: cfgVivo }, { data: tiendaViva }] = await Promise.all([
+      supabase.from('configuracion_app').select('modo_sistema').eq('id', 1).maybeSingle(),
+      supabase
+        .from('tiendas')
+        .select('id, tienda_abierta, propietario_id')
+        .eq('id', tiendaSel.id)
+        .maybeSingle()
+    ])
+
+    let duenoVivo = null
+    if (tiendaViva?.propietario_id) {
+      const { data: perfilDueno, error: errPerfilDueno } = await supabase
+        .from('perfiles')
+        .select('id, tokens_tienda, modo_prueba_activo')
+        .eq('id', tiendaViva.propietario_id)
+        .maybeSingle()
+      if (!errPerfilDueno) duenoVivo = perfilDueno
+    }
+
+    if (!tiendaViva?.tienda_abierta || !tiendaTieneTokensDisponibles(duenoVivo, cfgVivo)) {
+      await cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
+      setTiendaSel(null)
+      setModalChatPrecompra(false)
+      return alert('Esta tienda no tiene tokens/cupos disponibles en este momento.')
     }
 
     const ofertaLimpia = Math.min(15000, Math.max(1000, Number(ofertaDomi) || 1000))
@@ -1880,7 +1968,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         {/* CABECERA LIMPIA, NARANJA Y ESPACIADA */}
         <div style={st.heroHeader}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-            {/* Dirección principal amplia y clicable */}
             <div
               onClick={onAbrirEditarCasa ? manejarClickCambiarDireccion : undefined}
               style={{ flex: 1, minWidth: 0, cursor: onAbrirEditarCasa ? 'pointer' : 'default' }}
@@ -1900,7 +1987,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </div>
             </div>
 
-            {/* Acciones compactas a la derecha */}
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0 }}>
               <button
                 type="button"
@@ -2487,7 +2573,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 <p style={{ textAlign: 'center', color: '#7c2d12', padding: '28px 16px', fontSize: '14px', backgroundColor: '#fff7ed', borderRadius: '16px', border: '1.5px dashed #fdba74' }}>
                   {soloTiendasFav
                     ? 'Aún no has marcado tiendas favoritas. Toca el corazón ❤️ en cualquier tienda para guardarla aquí.'
-                    : 'No hay tiendas abiertas en un radio de 2 km aún.'}
+                    : 'No hay tiendas disponibles con cupo en un radio de 2 km en este momento.'}
                 </p>
               )}
 

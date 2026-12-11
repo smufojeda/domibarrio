@@ -6,12 +6,13 @@ import {
   LayoutGrid, List, Search, Image as ImageIcon, BarChart3, Calendar,
   Download, TrendingUp, MapPin, Camera, Menu, LogOut, Lock, Zap, ArrowLeft,
   Timer, Eye, EyeOff, Wallet, AlertTriangle, History, Sparkles, ChevronRight,
-  MessageCircle, Send, CreditCard, ShieldCheck, Ban, BellOff, Bell
+  MessageCircle, Send, CreditCard, ShieldCheck, Ban, BellOff, Bell, Crown
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
+import ModalTuPlan, { BannerTuPlan } from './components/ModalTuPlan'
 
 const CATEGORIAS_TIENDA = [
   'General',
@@ -103,6 +104,7 @@ function MascotaTendero({ contexto, nombreTienda, pedidosCount, solicitudesCount
 
   const mensajesContextuales = {
     cerrada: `¡Miau! 🔴 "${nombreTienda}" está cerrada. Ábrela cuando estés listo para atender a tus vecinos.`,
+    limite_plan: `👑 Alcanzaste el cupo mensual de pedidos de tu plan. Amplía tu plan en "Tu Plan" para seguir despachando.`,
     pedidos_activos: `🛒 Tienes ${pedidosCount} pedido(s) activo(s). Asigna repartidor primero y verifica pagos digitales antes de despachar.`,
     sin_pedidos: `🏪 Todo tranquilo en "${nombreTienda}". Mantén tu catálogo al día para recibir pedidos del barrio.`,
     consultas: '💬 Responde rápido a tus vecinos: puedes crearles productos, silenciar o bloquear chats si es necesario.',
@@ -366,6 +368,62 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     activo: true
   })
 
+  // ============================================================================
+  // CONTROL DE PLANES Y CUPOS DE TIENDA (EN VIVO CON SUPABASE)
+  // ============================================================================
+  const [modalPlanAbierto, setModalPlanAbierto] = useState(false)
+  const [configGlobalPlan, setConfigGlobalPlan] = useState({ modo_sistema: 'gratis_ilimitado' })
+  const [planesTiendaConfig, setPlanesTiendaConfig] = useState([])
+  const [perfilPlanVivo, setPerfilPlanVivo] = useState(perfil)
+
+  useEffect(() => {
+    setPerfilPlanVivo(perfil)
+  }, [perfil])
+
+  const cargarEstadoPlanTienda = async () => {
+    const [{ data: cfg }, { data: pls }, { data: perfFresh }] = await Promise.all([
+      supabase.from('configuracion_app').select('*').eq('id', 1).maybeSingle(),
+      supabase.from('planes_config').select('*').eq('rol', 'tienda').order('orden', { ascending: true }),
+      supabase.from('perfiles').select('*').eq('id', perfil.id).maybeSingle()
+    ])
+    if (cfg) setConfigGlobalPlan(cfg)
+    if (pls) setPlanesTiendaConfig(pls)
+    if (perfFresh) setPerfilPlanVivo(perfFresh)
+  }
+
+  useEffect(() => {
+    cargarEstadoPlanTienda()
+    const canalPlan = supabase
+      .channel(`plan_tendero_${perfil.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'configuracion_app' }, cargarEstadoPlanTienda)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'planes_config' }, cargarEstadoPlanTienda)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'perfiles', filter: `id=eq.${perfil.id}` }, cargarEstadoPlanTienda)
+      .subscribe()
+
+    return () => supabase.removeChannel(canalPlan)
+  }, [perfil.id])
+
+  const sistemaCobroActivo =
+    configGlobalPlan?.modo_sistema === 'cobro_oficial' || Boolean(perfilPlanVivo?.modo_prueba_activo)
+
+  const planActualObj =
+    planesTiendaConfig.find((p) => p.codigo === (perfilPlanVivo?.plan_tienda || 'semilla')) || {
+      codigo: 'semilla',
+      nombre: 'Plan Semilla',
+      limite_cantidad: 20
+    }
+
+  const pedidosUsadosMes = Number(perfilPlanVivo?.pedidos_mes_actual || 0)
+  const limitePedidosMes = Number(planActualObj?.limite_cantidad || 20)
+  const esPlanIlimitado = limitePedidosMes >= 999999
+  const bloqueadoPorLimitePlan =
+    sistemaCobroActivo && !esPlanIlimitado && pedidosUsadosMes >= limitePedidosMes
+
+  const registrarPedidoCompletadoEnCupo = async () => {
+    await cargarEstadoPlanTienda()
+    if (onActualizarPerfil) onActualizarPerfil()
+  }
+
   // Gestión de múltiples tiendas del propietario
   const [misTiendas, setMisTiendas] = useState([])
   const [tiendaActiva, setTiendaActiva] = useState(null)
@@ -379,6 +437,20 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [nuevaGps, setNuevaGps] = useState({ lat: perfil.latitud, lon: perfil.longitud, capturado: false })
   const [nuevaFotoFile, setNuevaFotoFile] = useState(null)
   const [creandoTienda, setCreandoTienda] = useState(false)
+
+  // Cierre preventivo automático si alcanza el límite del plan mientras está abierta
+  useEffect(() => {
+    if (bloqueadoPorLimitePlan && tiendaActiva?.id && tiendaActiva?.tienda_abierta) {
+      supabase
+        .from('tiendas')
+        .update({ tienda_abierta: false })
+        .eq('id', tiendaActiva.id)
+        .then(() => {
+          cargarMisTiendas()
+          mostrarToast('👑 Cupo mensual alcanzado: tu tienda se cerró automáticamente.')
+        })
+    }
+  }, [bloqueadoPorLimitePlan, tiendaActiva?.id, tiendaActiva?.tienda_abierta])
 
   // Eliminar tienda
   const [modalEliminarTienda, setModalEliminarTienda] = useState(false)
@@ -488,6 +560,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   // Refs para detectar cambios en tiempo real sin falsos positivos al cargar
   const firmaPedidosRef = useRef(null)
   const pedidosActivosRef = useRef([])
+  const pedidosContadosCupoRef = useRef(new Set())
   const solicitudesPendientesIdsRef = useRef(null)
   const resenasCountRef = useRef(null)
   const precompraCountRef = useRef(null)
@@ -527,12 +600,14 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     editandoProd,
     mostrarFormCrear,
     modalHistorialChats,
-    modalCrearDesdeChat
+    modalCrearDesdeChat,
+    modalPlanAbierto
   }
 
   useEffect(() => {
     const manejarAtrasCelular = () => {
       const m = modalesRef.current
+      if (m.modalPlanAbierto) { setModalPlanAbierto(false); return }
       if (m.modalCrearDesdeChat) { setModalCrearDesdeChat(false); return }
       if (m.pedidoACancelar) { setPedidoACancelar(null); return }
       if (m.modalHistorialChats) { setModalHistorialChats(false); setPedidoChatHistorialSel(null); return }
@@ -559,6 +634,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     if (window.history.state?.panel === 'tendero') {
       window.history.back()
     } else {
+      setModalPlanAbierto(false)
       setModalCrearDesdeChat(false)
       setPedidoACancelar(null)
       setModalHistorialChats(false)
@@ -684,6 +760,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         if (payload.new?.tienda_id === tId && payload.new?.estado === 'entregado') {
           const previo = pedidosActivosRef.current.find((p) => p.id === payload.new.id)
           if (previo) {
+            if (!pedidosContadosCupoRef.current.has(payload.new.id)) {
+              pedidosContadosCupoRef.current.add(payload.new.id)
+              registrarPedidoCompletadoEnCupo()
+            }
             sonarPedidoEntregado()
             iniciarCalificacionObligatoria({ ...previo, ...payload.new })
           }
@@ -726,7 +806,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       supabase.removeChannel(canal)
       clearInterval(intervalo)
     }
-  }, [tiendaActiva?.id])
+  }, [tiendaActiva?.id, sistemaCobroActivo])
 
   async function cargarClientesRestringidos(tId) {
     const { data } = await supabase
@@ -875,6 +955,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               .eq('id', pedidoCerrado.id)
               .maybeSingle()
             if (infoCerrado?.estado === 'entregado') {
+              if (!pedidosContadosCupoRef.current.has(pedidoCerrado.id)) {
+                pedidosContadosCupoRef.current.add(pedidoCerrado.id)
+                registrarPedidoCompletadoEnCupo()
+              }
               sonarPedidoEntregado()
               iniciarCalificacionObligatoria(pedidoCerrado)
             }
@@ -1233,7 +1317,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           latitud: latFinal,
           longitud: lonFinal,
           foto_fachada_url: fotoUrl,
-          tienda_abierta: true,
+          tienda_abierta: !bloqueadoPorLimitePlan,
           creada_en: new Date().toISOString(),
           ultima_actualizacion_dir: new Date().toISOString()
         }])
@@ -1389,6 +1473,12 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   }
 
   const responderRepartidorPedido = async (pedido, autorizar) => {
+    if (autorizar && bloqueadoPorLimitePlan) {
+      empujarHistorial('modal_plan')
+      setModalPlanAbierto(true)
+      return
+    }
+
     if (autorizar) {
       const ocupadoEnOtro = pedidosActivos.some((p) => p.id !== pedido.id && p.repartidor_id === pedido.repartidor_id)
       if (ocupadoEnOtro) {
@@ -1449,6 +1539,12 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   }
 
   const asignarRepartidorManual = async (pedido) => {
+    if (bloqueadoPorLimitePlan) {
+      empujarHistorial('modal_plan')
+      setModalPlanAbierto(true)
+      return
+    }
+
     const pedidoId = pedido.id
     const repId = seleccionRep[pedidoId]
     if (!repId) return alert('Selecciona un repartidor primero')
@@ -1509,8 +1605,15 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
   const toggleTiendaAbierta = async () => {
     if (!tiendaActiva || cambiandoEstado) return
-    setCambiandoEstado(true)
     const nuevoEstado = !tiendaActiva.tienda_abierta
+
+    if (nuevoEstado && bloqueadoPorLimitePlan) {
+      empujarHistorial('modal_plan')
+      setModalPlanAbierto(true)
+      return
+    }
+
+    setCambiandoEstado(true)
     setTiendaActiva((prev) => ({ ...prev, tienda_abierta: nuevoEstado }))
 
     const { error } = await supabase
@@ -1818,6 +1921,12 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
   const crearProductoYPedidoDesdeChat = async (e) => {
     e.preventDefault()
+    if (bloqueadoPorLimitePlan) {
+      setModalCrearDesdeChat(false)
+      empujarHistorial('modal_plan')
+      setModalPlanAbierto(true)
+      return
+    }
     if (!clientePrecompraSel || !chatItemNombre.trim() || !chatItemPrecio || creandoItemChat) return
     setCreandoItemChat(true)
     try {
@@ -2051,15 +2160,17 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     ajustes: 'Configuración de Tienda'
   }
 
-  const contextoMascota = !abierta
-    ? 'cerrada'
-    : solicitudesPendientes.length > 0 && pestana === 'pedidos'
-      ? 'solicitudes_rep'
-      : pestana === 'consultas'
-        ? 'consultas'
-        : pestana === 'pedidos'
-          ? (pedidosActivos.length > 0 ? 'pedidos_activos' : 'sin_pedidos')
-          : pestana
+  const contextoMascota = bloqueadoPorLimitePlan
+    ? 'limite_plan'
+    : !abierta
+      ? 'cerrada'
+      : solicitudesPendientes.length > 0 && pestana === 'pedidos'
+        ? 'solicitudes_rep'
+        : pestana === 'consultas'
+          ? 'consultas'
+          : pestana === 'pedidos'
+            ? (pedidosActivos.length > 0 ? 'pedidos_activos' : 'sin_pedidos')
+            : pestana
 
   const mostrarAvisoGpsSoloError =
     estadoGps === 'denegado' || estadoGps === 'error' || estadoGps === 'no_soportado'
@@ -2071,6 +2182,17 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           <Zap size={15} color="#fde047" /> {toastAviso}
         </div>
       )}
+
+      {/* MODAL DE PLANES Y CUPOS DE TIENDA */}
+      <ModalTuPlan
+        abierto={modalPlanAbierto}
+        onCerrar={() => {
+          setModalPlanAbierto(false)
+          cargarEstadoPlanTienda()
+        }}
+        perfil={perfilPlanVivo}
+        rolActual="tienda"
+      />
 
       {/* MODAL BLOQUEANTE OBLIGATORIO AL ENTREGAR / FINALIZAR PEDIDO */}
       {pedidoPorCalificar && (
@@ -2237,6 +2359,19 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   <div className="anim-card" style={st.menuDropdown}>
                     <div style={st.menuHeader}>Administración • {tiendaActiva.nombre_tienda}</div>
 
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuAbierto(false)
+                        empujarHistorial('modal_plan')
+                        setModalPlanAbierto(true)
+                      }}
+                      style={st.menuItem}
+                    >
+                      <div style={{ ...st.menuIconBox, backgroundColor: '#fef3c7' }}><Crown size={15} color="#d97706" /></div>
+                      <span style={{ flex: 1 }}>Tu Plan ({planActualObj.nombre})</span>
+                    </button>
+
                     <button type="button" onClick={() => seleccionarSeccion('ventas')} style={pestana === 'ventas' ? st.menuItemActive : st.menuItem}>
                       <div style={st.menuIconBox}><BarChart3 size={15} color="#ea580c" /></div>
                       <span style={{ flex: 1 }}>Reporte de Ventas</span>
@@ -2340,6 +2475,43 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               onReintentar={reintentarGps}
               rolTexto="tienda / propietario"
             />
+          )}
+
+          {/* BANNER DE ESTADO DEL PLAN Y CUPO DE PEDIDOS */}
+          <BannerTuPlan
+            perfil={perfilPlanVivo}
+            rolActual="tienda"
+            onAbrirPlanes={() => {
+              empujarHistorial('modal_plan')
+              setModalPlanAbierto(true)
+            }}
+          />
+
+          {/* ALERTA DE BLOQUEO SI ALCANZÓ EL LÍMITE DE PEDIDOS DEL PLAN */}
+          {bloqueadoPorLimitePlan && (
+            <div className="anim-card" style={st.limitBlockedBanner}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '9px' }}>
+                <Crown size={20} color="#dc2626" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: '13px', fontWeight: '900', color: '#991b1b' }}>
+                    Cupo mensual alcanzado ({pedidosUsadosMes}/{limitePedidosMes} pedidos)
+                  </div>
+                  <p style={{ margin: '3px 0 8px', fontSize: '11.5px', color: '#7f1d1d', lineHeight: '1.38' }}>
+                    Tu <strong>{planActualObj.nombre}</strong> llegó al límite de pedidos del mes. Mejora tu plan para desbloquear más pedidos o pedidos ilimitados.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      empujarHistorial('modal_plan')
+                      setModalPlanAbierto(true)
+                    }}
+                    style={st.btnUpgradeLimit}
+                  >
+                    <Crown size={14} /> Mejorar Plan Ahora
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
 
           <MascotaTendero
@@ -3215,6 +3387,11 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     <button
                       type="button"
                       onClick={() => {
+                        if (bloqueadoPorLimitePlan) {
+                          empujarHistorial('modal_plan')
+                          setModalPlanAbierto(true)
+                          return
+                        }
                         empujarHistorial('crear_desde_chat')
                         setModalCrearDesdeChat(true)
                       }}
@@ -4082,6 +4259,28 @@ const st = {
   },
   bodyContainer: {
     padding: '14px 16px 20px'
+  },
+  limitBlockedBanner: {
+    backgroundColor: '#fef2f2',
+    border: '2px solid #ef4444',
+    borderRadius: '16px',
+    padding: '12px 13px',
+    marginBottom: '12px',
+    boxShadow: '0 6px 16px rgba(220, 38, 38, 0.14)'
+  },
+  btnUpgradeLimit: {
+    background: 'linear-gradient(135deg, #fde047 0%, #f59e0b 100%)',
+    color: '#111827',
+    border: 'none',
+    borderRadius: '10px',
+    padding: '8px 13px',
+    fontSize: '12px',
+    fontWeight: '900',
+    cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    boxShadow: '0 4px 10px rgba(245, 158, 11, 0.35)'
   },
   emptyStateBox: {
     textAlign: 'center',

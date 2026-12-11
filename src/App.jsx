@@ -10,6 +10,8 @@ import PanelCliente from './PanelCliente'
 import PanelTendero from './PanelTendero'
 import PanelRepartidor from './PanelRepartidor'
 import SimuladorPruebas from './Simuladorpruebas'
+import PanelFundador, { BotonCentroFundador } from './components/PanelFundador'
+import ModalPlanes from './components/ModalPlanes'
 
 const STORAGE_VISTA_KEY = 'domibarrio_vista_activa'
 const STORAGE_SONIDO_KEY = 'domibarrio_sonido_activo'
@@ -912,6 +914,15 @@ export default function App() {
   const [editFotoCasa, setEditFotoCasa] = useState(null)
   const [guardandoCasa, setGuardandoCasa] = useState(false)
 
+  // Estados para Centro Fundador (marlon.ojeda@gmail.com) y Modal de Planes/Tokens
+  const [modalFundadorAbierto, setModalFundadorAbierto] = useState(false)
+  const [pendientesFundador, setPendientesFundador] = useState(0)
+  const [modalPlanesConfig, setModalPlanesConfig] = useState({
+    abierto: false,
+    rol: 'tienda',
+    esPostulacion: false,
+  })
+
   const [form, setForm] = useState({
     cedula: '', nombres: '', apellidos: '', usuario: '',
     correo: '', clave: '', confirmarClave: '', nombreTienda: '', direccionTexto: ''
@@ -1180,6 +1191,31 @@ export default function App() {
 
     return () => supabase.removeChannel(canalPerfil)
   }, [session?.user?.id])
+
+  // Contador en vivo de postulaciones/solicitudes pendientes para el fundador
+  useEffect(() => {
+    const emailActual = (session?.user?.email || perfil?.correo || '').toLowerCase()
+    if (emailActual !== 'marlon.ojeda@gmail.com') return
+
+    const contarPendientes = async () => {
+      const { count } = await supabase
+        .from('solicitudes_planes')
+        .select('*', { count: 'exact', head: true })
+        .eq('estado', 'pendiente')
+      setPendientesFundador(count || 0)
+    }
+
+    contarPendientes()
+
+    const canalSols = supabase
+      .channel('badge-pendientes-fundador')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'solicitudes_planes' }, () => {
+        contarPendientes()
+      })
+      .subscribe()
+
+    return () => supabase.removeChannel(canalSols)
+  }, [session?.user?.email, perfil?.correo])
 
   async function cargarPerfil(userId, ajustarVistaInicial = false) {
     setCargandoPerfil(true)
@@ -1761,6 +1797,8 @@ export default function App() {
   }
 
   if (session && perfil) {
+    const emailActual = (session?.user?.email || perfil?.correo || '').toLowerCase()
+
     return (
       <div style={{ backgroundColor: '#f8fafc', minHeight: '100vh', position: 'relative', overflowX: 'hidden', width: '100%' }}>
         <FondoAnimadoBarrio intenso={false} />
@@ -1829,6 +1867,29 @@ export default function App() {
                 title="Más opciones"
               >
                 {menuNavAbierto ? <X size={16} color="#ff6b35" /> : <Menu size={16} color="#ffffff" />}
+                {emailActual === 'marlon.ojeda@gmail.com' && pendientesFundador > 0 && !menuNavAbierto && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: '-4px',
+                      right: '-4px',
+                      backgroundColor: '#ef4444',
+                      color: '#ffffff',
+                      fontSize: '9px',
+                      fontWeight: '900',
+                      minWidth: '15px',
+                      height: '15px',
+                      borderRadius: '999px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '0 3px',
+                      border: '1.5px solid #111827'
+                    }}
+                  >
+                    {pendientesFundador}
+                  </span>
+                )}
               </button>
 
               {menuNavAbierto && (
@@ -1838,6 +1899,22 @@ export default function App() {
                     style={{ position: 'fixed', inset: 0, zIndex: 90 }}
                   />
                   <div style={styles.dropdownNav}>
+                    {emailActual === 'marlon.ojeda@gmail.com' && (
+                      <>
+                        <div style={{ padding: '4px' }}>
+                          <BotonCentroFundador
+                            userEmail={emailActual}
+                            pendientesCount={pendientesFundador}
+                            onAbrir={() => {
+                              setMenuNavAbierto(false)
+                              setModalFundadorAbierto(true)
+                            }}
+                          />
+                        </div>
+                        <div style={{ height: '1px', backgroundColor: '#374151', margin: '2px 0' }} />
+                      </>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {
@@ -1942,6 +2019,9 @@ export default function App() {
                 perfil={{ ...perfil, rol: 'repartidor' }}
                 onActualizarPerfil={() => cargarPerfil(perfil.id, false)}
                 onCerrarSesion={cerrarSesion}
+                onAbrirPlanes={() =>
+                  setModalPlanesConfig({ abierto: true, rol: 'repartidor', esPostulacion: false })
+                }
               />
             ) : (
               <div style={styles.container}>
@@ -1977,6 +2057,16 @@ export default function App() {
                   >
                     {cargando ? 'Activando...' : 'Activar Perfil Repartidor'}
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setModalPlanesConfig({ abierto: true, rol: 'repartidor', esPostulacion: true })
+                    }
+                    style={{ ...styles.btnGhostCancel, marginTop: '8px' }}
+                  >
+                    Ver paquetes de tokens y postulación
+                  </button>
                 </div>
               </div>
             )
@@ -1988,6 +2078,9 @@ export default function App() {
                 perfil={{ ...perfil, rol: 'tendero' }}
                 onActualizarPerfil={() => cargarPerfil(perfil.id, false)}
                 onCerrarSesion={cerrarSesion}
+                onAbrirPlanes={() =>
+                  setModalPlanesConfig({ abierto: true, rol: 'tienda', esPostulacion: false })
+                }
               />
             ) : (
               <div style={styles.container}>
@@ -2045,12 +2138,44 @@ export default function App() {
                     <button type="submit" disabled={cargando} style={styles.btnRappiPrimary}>
                       {cargando ? 'Publicando...' : 'Publicar mi Tienda ahora'}
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setModalPlanesConfig({ abierto: true, rol: 'tienda', esPostulacion: true })
+                      }
+                      style={styles.btnGhostCancel}
+                    >
+                      Ver planes para tiendas y postulación
+                    </button>
                   </form>
                 </div>
               </div>
             )
           )}
         </div>
+
+        {/* CENTRO DE MANDO EXCLUSIVO DEL FUNDADOR */}
+        <PanelFundador
+          abierto={modalFundadorAbierto}
+          onCerrar={() => {
+            setModalFundadorAbierto(false)
+            cargarPerfil(perfil.id, false)
+          }}
+          userEmail={emailActual}
+        />
+
+        {/* MODAL DE PLANES, TOKENS Y POSTULACIONES */}
+        <ModalPlanes
+          abierto={modalPlanesConfig.abierto}
+          onCerrar={() => {
+            setModalPlanesConfig({ ...modalPlanesConfig, abierto: false })
+            cargarPerfil(perfil.id, false)
+          }}
+          perfil={perfil}
+          rolVista={modalPlanesConfig.rol}
+          esPostulacion={modalPlanesConfig.esPostulacion}
+        />
 
         <SimuladorPruebas perfil={perfil} />
       </div>
@@ -2888,9 +3013,9 @@ const styles = {
   switcherPill: { display: 'flex', backgroundColor: '#1f2937', padding: '3px', borderRadius: '10px', gap: '2px', border: '1px solid #374151' },
   swBtn: { padding: '5px 7px', border: 'none', background: 'transparent', color: '#9ca3af', borderRadius: '7px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' },
   swBtnActive: { padding: '5px 7px', border: 'none', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', color: '#ffffff', borderRadius: '7px', fontSize: '11px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px', boxShadow: '0 3px 10px rgba(255,68,31,0.45)', whiteSpace: 'nowrap' },
-  btnMenuNav: { backgroundColor: '#1f2937', border: '1px solid #374151', width: '30px', height: '30px', borderRadius: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
-  btnMenuNavActive: { backgroundColor: '#27272a', border: '1.5px solid #ff441f', width: '30px', height: '30px', borderRadius: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
-  dropdownNav: { position: 'absolute', top: '38px', right: 0, backgroundColor: '#1f2937', border: '1.5px solid #374151', borderRadius: '14px', padding: '6px', minWidth: '175px', boxShadow: '0 14px 32px rgba(0,0,0,0.45)', zIndex: 100, display: 'flex', flexDirection: 'column', gap: '4px' },
+  btnMenuNav: { position: 'relative', backgroundColor: '#1f2937', border: '1px solid #374151', width: '30px', height: '30px', borderRadius: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
+  btnMenuNavActive: { position: 'relative', backgroundColor: '#27272a', border: '1.5px solid #ff441f', width: '30px', height: '30px', borderRadius: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
+  dropdownNav: { position: 'absolute', top: '38px', right: 0, backgroundColor: '#1f2937', border: '1.5px solid #374151', borderRadius: '14px', padding: '6px', minWidth: '195px', boxShadow: '0 14px 32px rgba(0,0,0,0.45)', zIndex: 100, display: 'flex', flexDirection: 'column', gap: '4px' },
   dropdownItem: { width: '100%', background: 'transparent', border: 'none', color: '#f8fafc', padding: '9px 10px', borderRadius: '9px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', textAlign: 'left' },
 
   modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(4px)' },
