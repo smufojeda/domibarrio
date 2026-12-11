@@ -4,7 +4,7 @@ import {
   ShoppingBag, Plus, Minus, CheckCircle, Clock, Sparkles, Star,
   ChevronRight, ShieldCheck, Search, LayoutGrid, List,
   Package, MessageSquareText, X, Edit3, XCircle, Zap, DollarSign, Heart, Lock, ArrowLeft, History, Camera, MapPin,
-  MessageCircle, Send, CreditCard, Bike, Handshake
+  MessageCircle, Send, CreditCard, Bike
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
@@ -83,7 +83,7 @@ function MascotaVecina({ estadoContexto, nombreUsuario }) {
     explorando: `¡Hola ${nombreUsuario || 'vecino'}! 🐾 Explora las tiendas de tu barrio a menos de 2 km y apoya el comercio local.`,
     visitando_barrio: '📍 Estás visitando otro barrio: puedes mirar las tiendas de esta zona, pero solo puedes pedir desde tu casa registrada.',
     catalogo: '¡Miau! 🛒 Guarda tus productos favoritos con el ❤️ o pregúntale directo a la tienda si buscas algo especial.',
-    negociando: '🤝 Acuerda el valor y el método de pago con tu domiciliario antes de confirmar la orden.',
+    negociando: '🏪 Tu pedido ya llegó a la tienda. Mientras alistan tu orden, acuerda el envío con el repartidor asignado.',
     en_camino: '🛵 ¡Tu domicilio va en camino! Quédate en tu casa registrada para recibir rápido.',
     calificando: '⭐ ¡Miau gracias! Tu calificación sincera ayuda a mejorar todo el barrio.'
   }
@@ -408,12 +408,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [metodoPagoDomi, setMetodoPagoDomi] = useState('efectivo')
   const [ofertaInicialDomi, setOfertaInicialDomi] = useState(1000)
 
-  // SOLICITUD DE NEGOCIACIÓN PREVIA CON REPARTIDORES (ANTES DE CREAR EL PEDIDO)
-  const [solicitudNegociacion, setSolicitudNegociacion] = useState(null)
-  const [contraofertaPreInput, setContraofertaPreInput] = useState(1500)
-  const [metodoDomiNegociando, setMetodoDomiNegociando] = useState('efectivo')
-  const [creandoOrdenFinal, setCreandoOrdenFinal] = useState(false)
-
   // CHAT PRE-COMPRA CON LA TIENDA (Antes de realizar el pedido)
   const [modalChatPrecompra, setModalChatPrecompra] = useState(false)
   const [mensajesPrecompra, setMensajesPrecompra] = useState([])
@@ -459,7 +453,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [enviandoResena, setEnviandoResena] = useState(false)
 
   const prevFirmaPedidoRef = useRef(null)
-  const prevFirmaSolicitudRef = useRef(null)
   const pedidoActivoRef = useRef(null)
   const prevUbicacionPerfilRef = useRef(`${perfil.latitud}_${perfil.longitud}`)
   const tiendaSelRef = useRef(null)
@@ -578,7 +571,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   useEffect(() => {
     cargarFavoritos()
     cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
-    cargarSolicitudNegociacionActiva()
     cargarPedidoActivo()
 
     const canal = supabase
@@ -590,9 +582,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         if (tiendaSelRef.current?.id) {
           recargarProductosTienda(tiendaSelRef.current.id)
         }
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'solicitudes_domicilio', filter: `cliente_id=eq.${perfil.id}` }, () => {
-        cargarSolicitudNegociacionActiva(true)
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `cliente_id=eq.${perfil.id}` }, (payload) => {
         if (payload.new?.estado === 'entregado' && pedidoActivoRef.current) {
@@ -611,7 +600,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .subscribe()
 
     const intervalo = setInterval(() => {
-      cargarSolicitudNegociacionActiva(true)
       cargarPedidoActivo(true)
     }, 12000)
 
@@ -644,18 +632,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   }, [tiendaSel?.id, perfil.id])
 
   async function cargarMensajesPrecompraTienda(tId) {
-    const { data, error } = await supabase
+    const { data } = await supabase
       .from('mensajes_precompra')
       .select('*')
       .eq('tienda_id', tId)
       .eq('cliente_id', perfil.id)
       .order('creado_en', { ascending: true })
       .limit(120)
-
-    if (error) {
-      console.error('Error cargando mensajes_precompra:', error)
-      return
-    }
 
     if (data) {
       if (prevPrecompraLenRef.current !== null && data.length > prevPrecompraLenRef.current) {
@@ -674,53 +657,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       }
     }
   }
-
-  // Cargar negociación previa activa antes de crear el pedido
-  async function cargarSolicitudNegociacionActiva(esPolling = false) {
-    const { data, error } = await supabase
-      .from('solicitudes_domicilio')
-      .select(`
-        *,
-        tienda:tienda_id(id, nombre_tienda, nequi, titular_nequi, daviplata, titular_daviplata, direccion_texto, latitud, longitud),
-        repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url, nequi, daviplata)
-      `)
-      .eq('cliente_id', perfil.id)
-      .eq('estado', 'negociando')
-      .order('creado_en', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-
-    if (error) {
-      console.error('Error cargando solicitudes_domicilio:', error)
-      return
-    }
-
-    setSolicitudNegociacion(data || null)
-    if (data && !esPolling) {
-      setContraofertaPreInput(Math.max(1000, Number(data.oferta_repartidor || data.oferta_cliente || 1000)))
-      setMetodoDomiNegociando(data.metodo_pago_domicilio || 'efectivo')
-    }
-  }
-
-  // Notificaciones sonoras en negociación previa
-  useEffect(() => {
-    if (!solicitudNegociacion) {
-      prevFirmaSolicitudRef.current = null
-      return
-    }
-    const firma = `${solicitudNegociacion.repartidor_id}_${solicitudNegociacion.oferta_repartidor}_${solicitudNegociacion.turno_negociacion}_${solicitudNegociacion.metodo_pago_domicilio}`
-    if (prevFirmaSolicitudRef.current && prevFirmaSolicitudRef.current !== firma) {
-      if (solicitudNegociacion.repartidor_id && solicitudNegociacion.turno_negociacion === 'cliente') {
-        sonarAlertaNueva()
-        mostrarToast(
-          `🛵 ${solicitudNegociacion.repartidor?.nombres || 'Un repartidor'} propone $${Number(solicitudNegociacion.oferta_repartidor).toLocaleString('es-CO')} (${formatearMetodoDomi(solicitudNegociacion.metodo_pago_domicilio)})`
-        )
-        setContraofertaPreInput(Math.max(1000, Number(solicitudNegociacion.oferta_repartidor || 1000)))
-        setMetodoDomiNegociando(solicitudNegociacion.metodo_pago_domicilio || 'efectivo')
-      }
-    }
-    prevFirmaSolicitudRef.current = firma
-  }, [solicitudNegociacion])
 
   useEffect(() => {
     if (!pedidoActivo) {
@@ -754,7 +690,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     setPedidoHistorialSel(null)
     setCargandoHistorial(true)
 
-    const { data, error } = await supabase
+    const { data } = await supabase
       .from('pedidos')
       .select(`*, tienda:tienda_id(nombre_tienda), repartidor:repartidor_id(nombres, apellidos)`)
       .eq('cliente_id', perfil.id)
@@ -762,7 +698,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .order('creado_en', { ascending: false })
       .limit(20)
 
-    if (error) console.error('Error cargando historial:', error)
     const lista = data || []
     setHistorialPedidos(lista)
     if (lista.length > 0) setPedidoHistorialSel(lista[0])
@@ -775,8 +710,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   )
 
   const manejarClickCambiarDireccion = () => {
-    if (pedidoActivo || solicitudNegociacion) {
-      return alert('No puedes cambiar la dirección de tu casa mientras tienes una negociación o pedido activo.')
+    if (pedidoActivo) {
+      return alert('No puedes cambiar la dirección de tu casa mientras tienes un pedido activo.')
     }
     if (bloqueoDir.bloqueado) {
       return alert(
@@ -920,7 +855,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   }
 
   async function cargarPedidoActivo(esPolling = false) {
-    const { data, error } = await supabase
+    const { data } = await supabase
       .from('pedidos')
       .select(`*, tienda:tienda_id(id, nombre_tienda, nequi, titular_nequi, daviplata, titular_daviplata, direccion_texto, latitud, longitud), repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url)`)
       .eq('cliente_id', perfil.id)
@@ -929,11 +864,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .order('creado_en', { ascending: false })
       .limit(1)
       .maybeSingle()
-
-    if (error) {
-      console.error('Error cargando pedidoActivo:', error)
-      return
-    }
 
     if (!data && pedidoActivoRef.current) {
       const { data: recienCerrado } = await supabase
@@ -1078,8 +1008,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }
 
-  // INICIAR NEGOCIACIÓN CON REPARTIDORES ANTES DE CREAR EL PEDIDO (DESDE CATÁLOGO O DESDE PROPUESTA CHAT)
-  const iniciarNegociacionPrePedido = async ({
+  // ENVIAR PEDIDO DIRECTO A LA TIENDA (LA TIENDA RECIBE Y BUSCA/ASIGNA REPARTIDOR)
+  const crearPedidoDirectoATienda = async ({
     itemsLista,
     subTotal,
     metodoProductos,
@@ -1107,38 +1037,34 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         ? (billeteEfectivo !== '' && montoBillete > 0 ? `efectivo_total:${montoBillete}` : 'efectivo_total:exacto')
         : metodoProductos
 
+    const esEfectivoProd = metodoProductos === 'efectivo_total'
+
     setEnviando(true)
     if (mensajePropuestaId) setConfirmandoPropuestaId(mensajePropuestaId)
 
     try {
-      await supabase
-        .from('solicitudes_domicilio')
-        .update({ estado: 'cancelada' })
-        .eq('cliente_id', perfil.id)
-        .eq('estado', 'negociando')
-
-      const { data: creada, error } = await supabase
-        .from('solicitudes_domicilio')
+      const { data: pedidoCreado, error } = await supabase
+        .from('pedidos')
         .insert([{
           cliente_id: perfil.id,
           tienda_id: tiendaSel.id,
           repartidor_id: null,
+          estado_repartidor_tienda: 'sin_postular',
           items: itemsLista,
           total_productos: subTotal,
-          metodo_pago_productos: metodoPagoGuardar,
+          costo_domicilio: ofertaLimpia,
+          metodo_pago: metodoPagoGuardar,
           metodo_pago_domicilio: metodoDomicilio,
-          oferta_cliente: ofertaLimpia,
-          oferta_repartidor: null,
-          turno_negociacion: 'repartidor',
+          pago_confirmado: esEfectivoProd,
+          ok_cliente: true,
+          ok_repartidor: false,
+          ok_tienda: false,
           direccion_entrega: perfil.direccion_texto,
           latitud_entrega: latCasa,
           longitud_entrega: lngCasa,
-          estado: 'negociando'
+          estado: 'buscando_repartidor'
         }])
-        .select(`
-          *,
-          tienda:tienda_id(id, nombre_tienda, nequi, titular_nequi, daviplata, titular_daviplata, direccion_texto, latitud, longitud)
-        `)
+        .select('id')
         .single()
 
       if (error) throw error
@@ -1149,19 +1075,42 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           cliente_id: perfil.id,
           emisor_id: perfil.id,
           emisor_rol: 'cliente',
-          texto: `🤝 Buscando repartidor para esta orden ($${ofertaLimpia.toLocaleString('es-CO')} • ${formatearMetodoDomi(metodoDomicilio)})...`
+          texto: `✅ Pedido enviado a la tienda (Oferta envío: $${ofertaLimpia.toLocaleString('es-CO')} • ${formatearMetodoDomi(metodoDomicilio)}).`
         }])
         setModalChatPrecompra(false)
       }
 
-      setSolicitudNegociacion(creada)
-      setContraofertaPreInput(ofertaLimpia)
-      setMetodoDomiNegociando(metodoDomicilio)
+      if (pedidoCreado?.id) {
+        await registrarEventoChat({
+          pedidoId: pedidoCreado.id,
+          perfil,
+          texto: `🛒 Nuevo pedido enviado a ${tiendaSel.nombre_tienda}. Oferta inicial de domicilio: $${ofertaLimpia.toLocaleString('es-CO')} (${formatearMetodoDomi(metodoDomicilio)}). Esperando que la tienda aliste y asigne repartidor.`
+        })
+
+        if (esEfectivoProd) {
+          const textoReporteChat =
+            billeteEfectivo !== '' && montoBillete > 0
+              ? `💵 Productos en efectivo: el vecino ${perfil.nombres} pagará con $${montoBillete.toLocaleString('es-CO')}.`
+              : `💵 Productos en efectivo: el vecino ${perfil.nombres} pagará con monto exacto.`
+          await registrarEventoChat({ pedidoId: pedidoCreado.id, perfil, texto: textoReporteChat })
+        } else {
+          const nomMetodo = metodoProductos === 'daviplata' ? 'Daviplata' : 'Nequi'
+          await registrarEventoChat({
+            pedidoId: pedidoCreado.id,
+            perfil,
+            texto: `📱 El vecino ${perfil.nombres} pagará $${subTotal.toLocaleString('es-CO')} de productos por ${nomMetodo}. Sube aquí la captura de la transferencia para que la tienda confirme.`
+          })
+        }
+      }
+
       setTiendaSel(null)
+      setCarrito({})
       setPagoConEfectivo('')
-      mostrarToast('🛵 Buscando domiciliario para acordar envío y método de pago...')
+      sonarAlertaNueva()
+      mostrarToast('✅ ¡Pedido enviado! La tienda ya lo recibió y buscará repartidor.')
+      await cargarPedidoActivo()
     } catch (err) {
-      alert('No se pudo iniciar la negociación con domiciliarios: ' + err.message)
+      alert('No se pudo enviar el pedido a la tienda: ' + err.message)
     } finally {
       setEnviando(false)
       setConfirmandoPropuestaId(null)
@@ -1170,7 +1119,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   const confirmarPedido = async () => {
     if (itemsCarrito.length === 0 || enviando) return
-    await iniciarNegociacionPrePedido({
+    await crearPedidoDirectoATienda({
       itemsLista: itemsCarrito.map((i) => ({ nombre: i.nombre, precio: i.precio, cantidad: i.cantidad })),
       subTotal: totalProductos,
       metodoProductos: metodoPago,
@@ -1187,7 +1136,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     const precioUnit = Number(prop.precio || 0)
     const subTotal = precioUnit * cant
 
-    await iniciarNegociacionPrePedido({
+    await crearPedidoDirectoATienda({
       itemsLista: [{ nombre: prop.nombre, precio: precioUnit, cantidad: cant }],
       subTotal,
       metodoProductos: pagoPropuestaSel[mensajePropuesta.id] || 'efectivo_total',
@@ -1196,168 +1145,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       ofertaDomi: ofertaDomiPropuestaSel[mensajePropuesta.id] || 1000,
       mensajePropuestaId: mensajePropuesta.id
     })
-  }
-
-  // ACCIONES DE NEGOCIACIÓN PREVIA CON EL REPARTIDOR (ANTES DE CREAR EL PEDIDO)
-  const actualizarSolicitudPrePedido = async ({ nuevaOferta, nuevoMetodoDomi }) => {
-    if (!solicitudNegociacion || respondiendoTarifa) return
-    const valor = Math.min(15000, Math.max(1000, Number(nuevaOferta) || 1000))
-    const metodo = nuevoMetodoDomi || metodoDomiNegociando
-    setRespondiendoTarifa(true)
-
-    try {
-      const { error } = await supabase
-        .from('solicitudes_domicilio')
-        .update({
-          oferta_cliente: valor,
-          metodo_pago_domicilio: metodo,
-          turno_negociacion: 'repartidor'
-        })
-        .eq('id', solicitudNegociacion.id)
-
-      if (error) throw error
-
-      setSolicitudNegociacion((prev) => ({
-        ...prev,
-        oferta_cliente: valor,
-        metodo_pago_domicilio: metodo,
-        turno_negociacion: 'repartidor'
-      }))
-      mostrarToast(`💸 Oferta enviada: $${valor.toLocaleString('es-CO')} (${formatearMetodoDomi(metodo)})`)
-    } catch (err) {
-      alert('Error al enviar contraoferta: ' + err.message)
-    } finally {
-      setRespondiendoTarifa(false)
-    }
-  }
-
-  const rechazarRepartidorEnPreNegociacion = async () => {
-    if (!solicitudNegociacion || respondiendoTarifa) return
-    setRespondiendoTarifa(true)
-    try {
-      const { error } = await supabase
-        .from('solicitudes_domicilio')
-        .update({
-          repartidor_id: null,
-          oferta_repartidor: null,
-          turno_negociacion: 'repartidor'
-        })
-        .eq('id', solicitudNegociacion.id)
-
-      if (error) throw error
-
-      setSolicitudNegociacion((prev) => ({
-        ...prev,
-        repartidor_id: null,
-        repartidor: null,
-        oferta_repartidor: null,
-        turno_negociacion: 'repartidor'
-      }))
-      mostrarToast('🔄 Buscando otro domiciliario disponible...')
-    } catch (err) {
-      alert('Error al liberar repartidor: ' + err.message)
-    } finally {
-      setRespondiendoTarifa(false)
-    }
-  }
-
-  const cancelarSolicitudPreNegociacion = async () => {
-    if (!solicitudNegociacion || respondiendoTarifa) return
-    if (!window.confirm('¿Cancelar la búsqueda de repartidor y volver a las tiendas?')) return
-    setRespondiendoTarifa(true)
-    try {
-      await supabase
-        .from('solicitudes_domicilio')
-        .update({ estado: 'cancelada' })
-        .eq('id', solicitudNegociacion.id)
-      setSolicitudNegociacion(null)
-      mostrarToast('❌ Búsqueda de domiciliario cancelada')
-    } finally {
-      setRespondiendoTarifa(false)
-    }
-  }
-
-  // CONFIRMAR TRATO CON EL REPARTIDOR Y CREAR EL PEDIDO OFICIAL EN LA TIENDA
-  const aceptarTratoYCrearPedido = async () => {
-    if (!solicitudNegociacion || !solicitudNegociacion.repartidor_id || creandoOrdenFinal) return
-
-    const valorAcordado = Number(
-      solicitudNegociacion.oferta_repartidor || solicitudNegociacion.oferta_cliente || 1000
-    )
-    const metodoDomiAcordado = solicitudNegociacion.metodo_pago_domicilio || 'efectivo'
-    const metodoProdGuardar = solicitudNegociacion.metodo_pago_productos || 'efectivo_total:exacto'
-    const esEfectivoProd = metodoProdGuardar.startsWith('efectivo_total')
-
-    setCreandoOrdenFinal(true)
-    try {
-      const { data: pedidoCreado, error } = await supabase
-        .from('pedidos')
-        .insert([{
-          cliente_id: perfil.id,
-          tienda_id: solicitudNegociacion.tienda_id,
-          repartidor_id: solicitudNegociacion.repartidor_id,
-          estado_repartidor_tienda: 'postulado',
-          items: solicitudNegociacion.items,
-          total_productos: Number(solicitudNegociacion.total_productos),
-          costo_domicilio: valorAcordado,
-          metodo_pago: metodoProdGuardar,
-          metodo_pago_domicilio: metodoDomiAcordado,
-          pago_confirmado: esEfectivoProd,
-          ok_cliente: true,
-          ok_repartidor: true,
-          ok_tienda: false,
-          direccion_entrega: solicitudNegociacion.direccion_entrega || perfil.direccion_texto,
-          latitud_entrega: solicitudNegociacion.latitud_entrega ?? latCasa,
-          longitud_entrega: solicitudNegociacion.longitud_entrega ?? lngCasa,
-          estado: 'negociando_domicilio'
-        }])
-        .select('id')
-        .single()
-
-      if (error) throw error
-
-      await supabase
-        .from('solicitudes_domicilio')
-        .update({
-          estado: 'confirmada',
-          turno_negociacion: 'acordado'
-        })
-        .eq('id', solicitudNegociacion.id)
-
-      if (pedidoCreado?.id) {
-        const nomRep = solicitudNegociacion.repartidor?.nombres || 'el domiciliario'
-        await registrarEventoChat({
-          pedidoId: pedidoCreado.id,
-          perfil,
-          texto: `🤝 ¡Trato previo cerrado! ${perfil.nombres} y ${nomRep} acordaron $${valorAcordado.toLocaleString('es-CO')} de domicilio pagando por ${formatearMetodoDomi(metodoDomiAcordado)}.`
-        })
-
-        if (esEfectivoProd) {
-          const billete = metodoProdGuardar.split(':')[1]
-          const textoReporteChat =
-            billete && billete !== 'exacto' && Number(billete) > 0
-              ? `💵 Productos en efectivo: el vecino ${perfil.nombres} pagará con $${Number(billete).toLocaleString('es-CO')}.`
-              : `💵 Productos en efectivo: el vecino ${perfil.nombres} pagará con monto exacto.`
-          await registrarEventoChat({ pedidoId: pedidoCreado.id, perfil, texto: textoReporteChat })
-        } else {
-          const nomMetodo = metodoProdGuardar === 'daviplata' ? 'Daviplata' : 'Nequi'
-          await registrarEventoChat({
-            pedidoId: pedidoCreado.id,
-            perfil,
-            texto: `📱 El vecino ${perfil.nombres} pagará $${Number(solicitudNegociacion.total_productos).toLocaleString('es-CO')} de productos por ${nomMetodo}. Sube aquí la captura de la transferencia para que la tienda confirme.`
-          })
-        }
-      }
-
-      setSolicitudNegociacion(null)
-      sonarAlertaNueva()
-      mostrarToast('✅ ¡Trato cerrado! Pedido creado y enviado a la tienda')
-      await cargarPedidoActivo()
-    } catch (err) {
-      alert('Error al crear el pedido tras acordar con el repartidor: ' + err.message)
-    } finally {
-      setCreandoOrdenFinal(false)
-    }
   }
 
   const cancelarPedidoCliente = async (e) => {
@@ -1455,7 +1242,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   const rechazarOfertaRepartidor = async () => {
     if (!pedidoActivo || respondiendoTarifa) return
-    if (!window.confirm('¿Rechazar la tarifa de este repartidor y buscar otro domiciliario?')) return
+    if (!window.confirm('¿Rechazar la tarifa de este repartidor para que la tienda asigne otro domiciliario?')) return
     setRespondiendoTarifa(true)
 
     const idPed = pedidoActivo.id
@@ -1466,9 +1253,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       repartidor_id: null,
       repartidor: null,
       costo_domicilio: 1000,
-      ok_tienda: false,
       ok_repartidor: false,
-      ok_cliente: false,
+      ok_cliente: true,
       estado: 'buscando_repartidor',
       estado_repartidor_tienda: 'sin_postular'
     }))
@@ -1478,9 +1264,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .update({
         repartidor_id: null,
         costo_domicilio: 1000,
-        ok_tienda: false,
         ok_repartidor: false,
-        ok_cliente: false,
+        ok_cliente: true,
         estado: 'buscando_repartidor',
         estado_repartidor_tienda: 'sin_postular'
       })
@@ -1489,10 +1274,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     await registrarEventoChat({
       pedidoId: idPed,
       perfil,
-      texto: `⚠️ El vecino ${perfil.nombres} no acordó el envío con ${nombreRep}. Se busca otro domiciliario.`
+      texto: `⚠️ El vecino ${perfil.nombres} no acordó el envío con ${nombreRep}. La tienda buscará otro domiciliario.`
     })
 
-    mostrarToast('🔄 Repartidor liberado, buscando otro disponible...')
+    mostrarToast('🔄 Repartidor liberado, la tienda buscará otro disponible...')
     setRespondiendoTarifa(false)
     cargarPedidoActivo(true)
   }
@@ -1633,14 +1418,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   const esperandoPropuestaRepartidor = Boolean(
     pedidoActivo &&
-    pedidoActivo.ok_tienda &&
-    !pedidoActivo.ok_repartidor &&
-    !pedidoActivo.ok_cliente
+    pedidoActivo.repartidor_id &&
+    !pedidoActivo.ok_repartidor
   )
 
   const repartidorPropusoTarifa = Boolean(
     pedidoActivo &&
-    pedidoActivo.ok_tienda &&
+    pedidoActivo.repartidor_id &&
     pedidoActivo.ok_repartidor &&
     !pedidoActivo.ok_cliente
   )
@@ -1662,15 +1446,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   const contextoMascota = pedidoPorCalificar
     ? 'calificando'
-    : solicitudNegociacion
-      ? 'negociando'
-      : pedidoActivo
-        ? (!acuerdoListo ? 'negociando' : 'en_camino')
-        : estaEnOtroBarrio
-          ? 'visitando_barrio'
-          : tiendaSel
-            ? 'catalogo'
-            : 'explorando'
+    : pedidoActivo
+      ? (!acuerdoListo ? 'negociando' : 'en_camino')
+      : estaEnOtroBarrio
+        ? 'visitando_barrio'
+        : tiendaSel
+          ? 'catalogo'
+          : 'explorando'
 
   const mostrarAvisoGpsSoloError =
     estadoGps === 'denegado' || estadoGps === 'error' || estadoGps === 'no_soportado'
@@ -1792,7 +1574,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             </div>
 
             <div style={{ fontSize: '11.5px', color: '#7c2d12', backgroundColor: '#fff7ed', padding: '7px 10px', borderRadius: '10px', border: '1px solid #fed7aa', marginBottom: '8px' }}>
-              💬 Pregunta por productos que no veas en el catálogo. Cuando la tienda te envíe la propuesta, negociarás tarifa y método de pago con el repartidor antes de confirmar.
+              💬 Pregunta por productos que no veas en el catálogo. Cuando la tienda te envíe la propuesta, confirma tu pedido directo a la tienda y ella buscará el repartidor.
             </div>
 
             <div style={st.precompraList}>
@@ -1822,10 +1604,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       )}
                       {m.texto && <div style={{ fontSize: '13px', lineHeight: '1.35' }}>{m.texto}</div>}
 
+                      {/* TARJETA INTERACTIVA DE PRODUCTO / COBRO ENVIADA POR EL TENDERO */}
                       {prop && (
                         <div style={st.propuestaClienteCard}>
                           <div style={{ fontSize: '11px', fontWeight: '900', color: '#15803d', textTransform: 'uppercase' }}>
-                            🛍️ Producto listo para negociar envío
+                            🛍️ Producto listo para pedir
                           </div>
                           <div style={{ fontSize: '14px', fontWeight: '900', color: '#0f172a', marginTop: '3px' }}>
                             {prop.cantidad}x {prop.nombre}
@@ -1930,10 +1713,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                               disabled={confirmandoPropuestaId === m.id}
                               style={{ ...st.btnPedir, width: '100%', padding: '10px', fontSize: '12.5px', marginTop: '8px' }}
                             >
-                              <Bike size={14} />{' '}
+                              <ShoppingBag size={14} />{' '}
                               {confirmandoPropuestaId === m.id
-                                ? 'Buscando repartidor...'
-                                : `Negociar con repartidor ($${totalEstProp.toLocaleString('es-CO')})`}
+                                ? 'Enviando a tienda...'
+                                : `Enviar pedido a tienda ($${totalEstProp.toLocaleString('es-CO')})`}
                             </button>
                           )}
                         </div>
@@ -2034,7 +1817,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           />
         )}
 
-        {!pedidoActivo && !solicitudNegociacion && estaEnOtroBarrio && (
+        {!pedidoActivo && estaEnOtroBarrio && (
           <div style={st.bannerOtroBarrio}>
             <MapPin size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
             <div>
@@ -2222,256 +2005,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           </div>
         )}
 
-        {/* PASO PREVIO OBLIGATORIO: NEGOCIAR TARIFA Y MÉTODO DE PAGO CON REPARTIDOR ANTES DE CREAR EL PEDIDO */}
-        {!pedidoPorCalificar && !pedidoActivo && solicitudNegociacion ? (
-          <div className="anim-card" style={st.pedidoBox}>
-            <div style={st.estadoBanner}>
-              <Handshake size={22} />
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '11.5px', fontWeight: '700', opacity: 0.9 }}>
-                  Paso previo • {solicitudNegociacion.tienda?.nombre_tienda}
-                </div>
-                <strong style={{ fontSize: '14.5px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>
-                  NEGOCIANDO ENVÍO Y MÉTODO DE PAGO
-                </strong>
-              </div>
-            </div>
-
-            <div style={st.acuerdoPendBox}>
-              <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#78350f', marginBottom: '6px' }}>
-                📋 El pedido aún NO se envía a la tienda hasta que acuerdes con el domiciliario:
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', backgroundColor: '#ffffff', padding: '10px', borderRadius: '11px', border: '1px solid #fde68a' }}>
-                <div>
-                  💵 Tu oferta actual de envío:{' '}
-                  <strong style={{ color: '#ea580c', fontSize: '14px' }}>
-                    ${Number(solicitudNegociacion.oferta_cliente).toLocaleString('es-CO')}
-                  </strong>
-                </div>
-                <div>
-                  💳 Método de pago para el domicilio:{' '}
-                  <strong>{formatearMetodoDomi(solicitudNegociacion.metodo_pago_domicilio)}</strong>
-                </div>
-                <div>
-                  🛍️ Productos ({solicitudNegociacion.items?.length || 0}):{' '}
-                  <strong>${Number(solicitudNegociacion.total_productos).toLocaleString('es-CO')}</strong>
-                </div>
-              </div>
-
-              {!solicitudNegociacion.repartidor_id ? (
-                <div style={{ marginTop: '10px', padding: '11px', backgroundColor: '#ffffff', borderRadius: '12px', border: '1.5px dashed #f59e0b' }}>
-                  <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#92400e', marginBottom: '6px' }}>
-                    🛵 Buscando domiciliario disponible en tu sector (2 km)...
-                  </div>
-                  <div style={{ fontSize: '11.5px', color: '#64748b', marginBottom: '8px' }}>
-                    Si deseas atraer un repartidor más rápido, puedes ajustar tu oferta o el método de pago:
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '5px', marginBottom: '8px' }}>
-                    {METODOS_DOMICILIO.map((md) => (
-                      <button
-                        key={md.id}
-                        type="button"
-                        onClick={() => setMetodoDomiNegociando(md.id)}
-                        style={metodoDomiNegociando === md.id ? st.pagoBtnOn : st.pagoBtnOff}
-                      >
-                        {md.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '7px' }}>
-                    {[1000, 1500, 2000, 2500, 3000, 4000].map((val) => (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setContraofertaPreInput(val)}
-                        style={Number(contraofertaPreInput) === val ? st.domiPillOn : st.domiPillOff}
-                      >
-                        ${val.toLocaleString('es-CO')}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #f97316', borderRadius: '10px', padding: '0 8px', flex: 1 }}>
-                      <DollarSign size={14} color="#ea580c" />
-                      <input
-                        type="number"
-                        min={1000}
-                        max={15000}
-                        step={100}
-                        value={contraofertaPreInput}
-                        onChange={(e) => setContraofertaPreInput(e.target.value)}
-                        style={{ border: 'none', background: 'transparent', width: '100%', padding: '8px 0', fontSize: '14px', fontWeight: '800', outline: 'none' }}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => actualizarSolicitudPrePedido({ nuevaOferta: contraofertaPreInput, nuevoMetodoDomi: metodoDomiNegociando })}
-                      disabled={respondiendoTarifa}
-                      style={st.btnContraoferta}
-                    >
-                      Actualizar oferta
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div style={{ marginTop: '10px', padding: '12px', backgroundColor: '#ffffff', borderRadius: '14px', border: '2px solid #16a34a' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>
-                      🛵 {solicitudNegociacion.repartidor?.nombres} {solicitudNegociacion.repartidor?.apellidos}
-                    </strong>
-                    {solicitudNegociacion.repartidor && (
-                      <button
-                        type="button"
-                        onClick={() => abrirResenasRepartidor(solicitudNegociacion.repartidor)}
-                        style={st.btnVerResenasMini}
-                      >
-                        ⭐ {ratingsRepartidores[solicitudNegociacion.repartidor.id]
-                          ? `${(ratingsRepartidores[solicitudNegociacion.repartidor.id].suma / ratingsRepartidores[solicitudNegociacion.repartidor.id].total).toFixed(1)}`
-                          : 'Ver reseñas'}
-                      </button>
-                    )}
-                  </div>
-
-                  {Array.isArray(solicitudNegociacion.metodos_repartidor) && solicitudNegociacion.metodos_repartidor.length > 0 && (
-                    <div style={{ fontSize: '11.5px', color: '#15803d', fontWeight: '700', marginTop: '4px' }}>
-                      Recibe para el envío: {solicitudNegociacion.metodos_repartidor.map(formatearMetodoDomi).join(' • ')}
-                    </div>
-                  )}
-
-                  {solicitudNegociacion.turno_negociacion === 'cliente' ? (
-                    <div style={{ marginTop: '8px' }}>
-                      <div style={{ fontSize: '13px', fontWeight: '800', color: '#92400e', marginBottom: '8px' }}>
-                        Propone cobrar{' '}
-                        <strong style={{ color: '#16a34a', fontSize: '15px' }}>
-                          ${Number(solicitudNegociacion.oferta_repartidor || solicitudNegociacion.oferta_cliente).toLocaleString('es-CO')}
-                        </strong>{' '}
-                        por <strong>{formatearMetodoDomi(solicitudNegociacion.metodo_pago_domicilio)}</strong>:
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={aceptarTratoYCrearPedido}
-                        disabled={creandoOrdenFinal}
-                        style={{ ...st.btnPedir, width: '100%', padding: '12px', fontSize: '13.5px', marginBottom: '8px', background: '#16a34a', boxShadow: '0 4px 12px rgba(22,163,74,0.28)' }}
-                      >
-                        <ShieldCheck size={17} />{' '}
-                        {creandoOrdenFinal
-                          ? 'Creando pedido...'
-                          : `Aceptar $${Number(solicitudNegociacion.oferta_repartidor || solicitudNegociacion.oferta_cliente).toLocaleString('es-CO')} y enviar pedido`}
-                      </button>
-
-                      <div style={{ fontSize: '11px', fontWeight: '800', color: '#475569', marginBottom: '5px' }}>
-                        O contraoferta tarifa y/o método de pago:
-                      </div>
-
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '4px', marginBottom: '6px' }}>
-                        {METODOS_DOMICILIO.filter((m) => m.id !== 'cualquiera').map((md) => (
-                          <button
-                            key={md.id}
-                            type="button"
-                            onClick={() => setMetodoDomiNegociando(md.id)}
-                            style={metodoDomiNegociando === md.id ? st.miniPayOn : st.miniPayOff}
-                          >
-                            {md.label}
-                          </button>
-                        ))}
-                      </div>
-
-                      <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '6px' }}>
-                        {[1000, 1500, 2000, 2500, 3000, 4000].map((val) => (
-                          <button
-                            key={val}
-                            type="button"
-                            onClick={() => setContraofertaPreInput(val)}
-                            style={Number(contraofertaPreInput) === val ? st.domiPillOn : st.domiPillOff}
-                          >
-                            ${val.toLocaleString('es-CO')}
-                          </button>
-                        ))}
-                      </div>
-
-                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #f97316', borderRadius: '10px', padding: '0 8px', flex: 1 }}>
-                          <DollarSign size={14} color="#ea580c" />
-                          <input
-                            type="number"
-                            min={1000}
-                            max={15000}
-                            step={100}
-                            value={contraofertaPreInput}
-                            onChange={(e) => setContraofertaPreInput(e.target.value)}
-                            style={{ border: 'none', background: 'transparent', width: '100%', padding: '8px 0', fontSize: '14px', fontWeight: '800', outline: 'none' }}
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => actualizarSolicitudPrePedido({ nuevaOferta: contraofertaPreInput, nuevoMetodoDomi: metodoDomiNegociando })}
-                          disabled={respondiendoTarifa}
-                          style={st.btnContraoferta}
-                        >
-                          Contraofertar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={rechazarRepartidorEnPreNegociacion}
-                          disabled={respondiendoTarifa}
-                          style={st.btnRechazarDomi}
-                          title="Rechazar y buscar otro repartidor"
-                        >
-                          <XCircle size={15} />
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: '700', color: '#92400e', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                      <span>
-                        ⏳ Esperando respuesta de {solicitudNegociacion.repartidor?.nombres} a tu oferta de{' '}
-                        <strong>${Number(solicitudNegociacion.oferta_cliente).toLocaleString('es-CO')}</strong> ({formatearMetodoDomi(solicitudNegociacion.metodo_pago_domicilio)})...
-                      </span>
-                      <button type="button" onClick={rechazarRepartidorEnPreNegociacion} style={st.btnCancelarBusquedaMini}>
-                        Cambiar repartidor
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div style={st.resumenBox}>
-              <strong style={{ color: '#0f172a' }}>Canasta lista para enviar al cerrar trato:</strong>
-              {(solicitudNegociacion.items || []).map((it, idx) => (
-                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginTop: '5px', color: '#334155' }}>
-                  <span>{it.cantidad}x {it.nombre}</span>
-                  <span style={{ fontWeight: '600' }}>${(it.precio * it.cantidad).toLocaleString('es-CO')}</span>
-                </div>
-              ))}
-              <hr style={{ border: 'none', borderTop: '1px solid #fed7aa', margin: '10px 0' }} />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '800', fontSize: '15px', color: '#ea580c' }}>
-                <span>Total estimado (Productos + Envío):</span>
-                <span>
-                  ${(
-                    Number(solicitudNegociacion.total_productos || 0) +
-                    Number(solicitudNegociacion.oferta_repartidor || solicitudNegociacion.oferta_cliente || 1000)
-                  ).toLocaleString('es-CO')}
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={cancelarSolicitudPreNegociacion}
-              disabled={respondiendoTarifa}
-              style={st.btnCancelarPedidoFull}
-            >
-              <XCircle size={15} /> Cancelar negociación y volver
-            </button>
-          </div>
-        ) : !pedidoPorCalificar && pedidoActivo ? (
-          /* SEGUIMIENTO DE PEDIDO ACTIVO */
+        {/* SEGUIMIENTO DE PEDIDO ACTIVO EN LA TIENDA */}
+        {!pedidoPorCalificar && pedidoActivo ? (
           <div className="anim-card" style={st.pedidoBox}>
             <div style={st.estadoBanner}>
               <Clock size={22} />
@@ -2480,11 +2015,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 <strong style={{ fontSize: '15px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>
                   {esperandoValidacionPagoTienda
                     ? 'VALIDANDO TRANSFERENCIA'
-                    : !pedidoActivo.ok_tienda
-                      ? 'TIENDA CONFIRMANDO ORDEN'
-                      : !acuerdoListo
-                        ? 'NEGOCIANDO VALOR DE DOMICILIO'
-                        : pedidoActivo.estado.replace('_', ' ')}
+                    : !pedidoActivo.repartidor_id
+                      ? 'TIENDA BUSCANDO REPARTIDOR'
+                      : !pedidoActivo.ok_tienda
+                        ? 'TIENDA CONFIRMANDO ORDEN'
+                        : !acuerdoListo
+                          ? 'NEGOCIANDO VALOR DE DOMICILIO'
+                          : pedidoActivo.estado.replace('_', ' ')}
                 </strong>
               </div>
             </div>
@@ -2503,7 +2040,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
             <div style={acuerdoListo ? st.acuerdoOkBox : st.acuerdoPendBox}>
               <div style={{ fontSize: '13px', fontWeight: '800' }}>
-                💵 Domicilio acordado: <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong>{' '}
+                💵 Domicilio: <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong>{' '}
                 {pedidoActivo.metodo_pago_domicilio && (
                   <span>• Pago envío: <strong>{formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}</strong></span>
                 )}
@@ -2515,20 +2052,20 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     {pedidoActivo.pago_confirmado ? '✅ Pago confirmado' : '⏳ Validando pago'}
                   </span>
                 )}
+                <span style={pedidoActivo.ok_tienda ? st.chipOk : st.chipWait}>
+                  {pedidoActivo.ok_tienda ? '✅ Tienda confirmó' : '⏳ Tienda alistando'}
+                </span>
                 <span style={pedidoActivo.ok_repartidor ? st.chipOk : st.chipWait}>
-                  {pedidoActivo.ok_repartidor ? '✅ Tarifa repartidor' : '⏳ Tarifa repartidor'}
+                  {pedidoActivo.ok_repartidor ? '✅ Tarifa repartidor' : '⏳ Repartidor'}
                 </span>
                 <span style={pedidoActivo.ok_cliente ? st.chipOk : st.chipWait}>
                   {pedidoActivo.ok_cliente ? '✅ Tú aceptaste' : '⏳ Tu confirmación'}
-                </span>
-                <span style={pedidoActivo.ok_tienda ? st.chipOk : st.chipWait}>
-                  {pedidoActivo.ok_tienda ? '✅ Tienda confirmó' : '⏳ Tienda alistando'}
                 </span>
               </div>
 
               {esperandoPropuestaRepartidor && (
                 <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: '700', color: '#92400e' }}>
-                  🛵 ¡La tienda ya escogió a tu domiciliario! En segundos te enviará el valor del domicilio para que lo apruebes o negocies.
+                  🛵 La tienda ya asignó a tu domiciliario. En segundos confirmará o propondrá el valor del envío.
                 </div>
               )}
 
@@ -2577,18 +2114,18 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     <button onClick={() => enviarContraofertaDomi()} disabled={respondiendoTarifa} style={st.btnContraoferta}>
                       Proponer
                     </button>
-                    <button onClick={rechazarOfertaRepartidor} disabled={respondiendoTarifa} style={st.btnRechazarDomi} title="Rechazar y buscar otro repartidor">
+                    <button onClick={rechazarOfertaRepartidor} disabled={respondiendoTarifa} style={st.btnRechazarDomi} title="Rechazar para que la tienda asigne otro repartidor">
                       <XCircle size={15} />
                     </button>
                   </div>
                 </div>
               )}
 
-              {pedidoActivo.ok_tienda && pedidoActivo.ok_cliente && !pedidoActivo.ok_repartidor && (
+              {pedidoActivo.repartidor_id && pedidoActivo.ok_cliente && !pedidoActivo.ok_repartidor && (
                 <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: '700', color: '#92400e', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <span>⏳ Enviaste propuesta de <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong>. Esperando respuesta...</span>
+                  <span>⏳ Oferta actual de domicilio: <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong>. Esperando respuesta del repartidor...</span>
                   <button type="button" onClick={rechazarOfertaRepartidor} style={st.btnCancelarBusquedaMini}>
-                    Cambiar repartidor
+                    Pedir otro repartidor
                   </button>
                 </div>
               )}
@@ -2612,7 +2149,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </div>
                   <div style={{ fontSize: '12px', color: '#15803d', fontWeight: '600' }}>
                     {!pedidoActivo.ok_tienda
-                      ? 'Trato cerrado contigo — esperando que la tienda confirme el despacho'
+                      ? 'Asignado por la tienda — esperando confirmación de despacho'
                       : !acuerdoListo
                         ? 'Acordando tarifa de envío...'
                         : 'Autorizado y en marcha'}
@@ -2622,8 +2159,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             ) : (
               <p style={{ fontSize: '13px', color: '#9a3412', backgroundColor: '#ffedd5', border: '1px solid #fed7aa', padding: '11px', borderRadius: '12px', margin: 0, fontWeight: '600' }}>
                 {esperandoValidacionPagoTienda
-                  ? '📸 Sube en el chat de abajo la captura de tu transferencia. Apenas la tienda confirme el pago, despachará tu orden.'
-                  : '🔔 Pedido enviado. La tienda está confirmando el despacho con tu domiciliario...'}
+                  ? '📸 Sube en el chat de abajo la captura de tu transferencia. La tienda validará el pago y buscará tu domiciliario.'
+                  : '🏪 Tu pedido ya llegó a la tienda. La tienda está alistando tu orden y buscando un domiciliario cercano...'}
               </p>
             )}
 
@@ -3062,7 +2599,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       </div>
                     )}
                     <div style={{ fontSize: '11px', color: '#78350f', marginTop: '5px' }}>
-                      Transfieres <strong>${totalProductos.toLocaleString('es-CO')}</strong> de productos cuando cierres trato con el repartidor.
+                      Transfieres <strong>${totalProductos.toLocaleString('es-CO')}</strong> de productos y subes el comprobante en el chat del pedido.
                     </div>
                   </div>
                 )}
@@ -3081,7 +2618,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       </div>
                     )}
                     <div style={{ fontSize: '11px', color: '#7f1d1d', marginTop: '5px' }}>
-                      Transfieres <strong>${totalProductos.toLocaleString('es-CO')}</strong> de productos cuando cierres trato con el repartidor.
+                      Transfieres <strong>${totalProductos.toLocaleString('es-CO')}</strong> de productos y subes el comprobante en el chat del pedido.
                     </div>
                   </div>
                 )}
@@ -3127,6 +2664,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </div>
                 )}
 
+                {/* CONFIGURACIÓN DE PAGO Y TARIFA PARA EL DOMICILIARIO */}
                 <div style={{ backgroundColor: '#ffffff', padding: '11px 12px', borderRadius: '12px', border: '1.5px solid #f97316' }}>
                   <label style={{ fontSize: '12.5px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '6px' }}>
                     2. 🛵 ¿Cómo pagarás el domicilio al repartidor?
@@ -3174,7 +2712,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 </div>
 
                 <div style={{ fontSize: '12px', color: '#7c2d12', backgroundColor: '#ffedd5', padding: '8px 10px', borderRadius: '10px', fontWeight: '700' }}>
-                  🤝 Primero negocias tarifa y método de pago con el domiciliario; apenas acepten el trato, el pedido se crea y llega a la tienda.
+                  🏪 El pedido se envía directo a <strong>{tiendaSel.nombre_tienda}</strong>; la tienda lo alista y busca un domiciliario disponible.
                 </div>
 
                 {motivoBloqueoPedido ? (
@@ -3183,7 +2721,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </div>
                 ) : (
                   <button onClick={confirmarPedido} disabled={enviando} style={st.btnPedir}>
-                    <Bike size={18} /> {enviando ? 'Buscando repartidor...' : `Negociar envío y pedir ($${totalEstimado.toLocaleString('es-CO')})`}
+                    <Bike size={18} /> {enviando ? 'Enviando pedido...' : `Enviar pedido a la tienda ($${totalEstimado.toLocaleString('es-CO')})`}
                   </button>
                 )}
               </div>
