@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
-import { Crown, X, Sparkles, Upload, Clock, ShieldCheck, FlaskConical } from 'lucide-react'
+import {
+  Crown, X, Sparkles, Upload, Clock, ShieldCheck,
+  FlaskConical, Check, Copy, Lock, Store, Bike, HelpCircle
+} from 'lucide-react'
 
 const PRECIOS_RESPALDO_SIMULACION = {
   semilla: 0,
@@ -18,6 +21,26 @@ function obtenerPrecioEfectivo(plan, index) {
   if (precioDb > 0) return precioDb
   if (index === 0 || plan?.codigo === 'semilla' || plan?.codigo === 'arranque') return 0
   return PRECIOS_RESPALDO_SIMULACION[plan?.codigo] || (index === 1 ? 15000 : 35000)
+}
+
+function obtenerBeneficiosPlus(plan, esTienda, limitePl, bonoTienda, esActual) {
+  const base = []
+  if (esTienda) {
+    if (limitePl >= 999999) {
+      base.push('Pedidos ilimitados al mes en tu barrio')
+    } else if (esActual && bonoTienda > 0) {
+      base.push(`Cupo de ${limitePl} pedidos + ${bonoTienda} regalo (${limitePl + bonoTienda} total)`)
+    } else {
+      base.push(`Hasta ${limitePl} pedidos al mes en tu barrio`)
+    }
+    base.push('Visibilidad activa para vecinos a ≤ 2 km')
+    base.push('Chat directo con clientes y asignación de domiciliarios')
+  } else {
+    base.push(`${limitePl} tokens listos para aceptar entregas`)
+    base.push('Negociación directa de tarifa de domicilio ($1.000 – $15.000)')
+    base.push('Reputación visible y chat en tiempo real con tienda y vecino')
+  }
+  return base
 }
 
 async function comprimirComprobante(archivo) {
@@ -149,27 +172,30 @@ export function BannerTuPlan({ perfil, rolActual = 'tienda', onAbrirPlanes }) {
     ? (esIlimitado ? 100 : Math.min(100, Math.round((usados / Math.max(1, limite)) * 100)))
     : Math.min(100, Math.round((tokens / Math.max(1, limite)) * 100))
 
+  const sinCupo = esTienda ? (!esIlimitado && usados >= limite) : tokens <= 0
+
   return (
     <div style={stBanner.card}>
       <div style={stBanner.topRow}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
           <div style={stBanner.iconBadge}>
-            <Crown size={16} color="#b45309" />
+            <Crown size={17} color="#fef08a" />
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <span style={stBanner.plusTag}>PLUS</span>
               <strong style={stBanner.planTitle}>{planObj.nombre}</strong>
               {bonoTienda > 0 && !esIlimitado && (
-                <span style={stBanner.bonoPill}>🎁 +{bonoTienda} regalo</span>
+                <span style={stBanner.bonoPill}>+{bonoTienda} cupos extra</span>
               )}
               {modoPrueba && !cobroOficial && (
-                <span style={stBanner.pruebaPill}>🧪 Modo Prueba</span>
+                <span style={stBanner.pruebaPill}>Modo Prueba</span>
               )}
             </div>
             <div style={stBanner.subText}>
               {esTienda
                 ? (esIlimitado
-                    ? `${usados} pedidos este mes • Ilimitado`
+                    ? `${usados} pedidos este mes • Cupo ilimitado`
                     : `${usados} de ${limite} pedidos usados este mes`)
                 : `${tokens} tokens disponibles para domicilios`}
             </div>
@@ -181,7 +207,7 @@ export function BannerTuPlan({ perfil, rolActual = 'tienda', onAbrirPlanes }) {
           onClick={() => onAbrirPlanes && onAbrirPlanes()}
           style={stBanner.btnMiPlan}
         >
-          <Sparkles size={13} /> Mi Plan
+          <Sparkles size={13} /> {sinCupo ? 'Recargar' : 'Mejorar Plan'}
         </button>
       </div>
 
@@ -191,10 +217,9 @@ export function BannerTuPlan({ perfil, rolActual = 'tienda', onAbrirPlanes }) {
             style={{
               ...stBanner.progressFill,
               width: `${porcentaje}%`,
-              backgroundColor:
-                (esTienda && usados >= limite) || (!esTienda && tokens <= 0)
-                  ? '#dc2626'
-                  : '#ea580c'
+              background: sinCupo
+                ? 'linear-gradient(90deg, #ef4444, #dc2626)'
+                : 'linear-gradient(90deg, #f59e0b, #ea580c)'
             }}
           />
         </div>
@@ -216,6 +241,8 @@ export default function ModalTuPlan({ abierto, onCerrar, perfil, rolActual = 'ti
   const [whatsappPago, setWhatsappPago] = useState('')
   const [mensajeOpcional, setMensajeOpcional] = useState('')
 
+  const [copiado, setCopiado] = useState(false)
+  const [avisoEstado, setAvisoEstado] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const [cargando, setCargando] = useState(true)
 
@@ -246,6 +273,8 @@ export default function ModalTuPlan({ abierto, onCerrar, perfil, rolActual = 'ti
       setPlanSeleccionado(null)
       setComprobanteFile(null)
       setPreviewComprobante(null)
+      setAvisoEstado(null)
+      setCopiado(false)
       const nombreInicial =
         (rolActual === 'tienda' && perfil.nombre_tienda)
           ? `${perfil.nombre_tienda} (${`${perfil.nombres || ''} ${perfil.apellidos || ''}`.trim()})`
@@ -284,7 +313,19 @@ export default function ModalTuPlan({ abierto, onCerrar, perfil, rolActual = 'ti
   const numeroRecaudo = configApp?.nequi_recargas || ''
   const titularRecaudo = configApp?.titular_recargas || ''
 
+  const copiarNumero = async () => {
+    if (!numeroRecaudo) return
+    try {
+      await navigator.clipboard?.writeText(String(numeroRecaudo))
+      setCopiado(true)
+      setTimeout(() => setCopiado(false), 2000)
+    } catch (_) {
+      setAvisoEstado({ tipo: 'info', texto: `Número de recaudo: ${numeroRecaudo}` })
+    }
+  }
+
   const seleccionarArchivoComprobante = (file) => {
+    setAvisoEstado(null)
     setComprobanteFile(file || null)
     setPreviewComprobante(file ? URL.createObjectURL(file) : null)
   }
@@ -296,6 +337,7 @@ export default function ModalTuPlan({ abierto, onCerrar, perfil, rolActual = 'ti
       planSeleccionado.precioEfectivo
     )
     seleccionarArchivoComprobante(archivoSimulado)
+    setAvisoEstado({ tipo: 'ok', texto: 'Comprobante de prueba generado y listo para enviar.' })
   }
 
   const enviarSolicitudPlan = async (e) => {
@@ -303,19 +345,20 @@ export default function ModalTuPlan({ abierto, onCerrar, perfil, rolActual = 'ti
     if (!planSeleccionado || enviando) return
 
     if (!nombreTitular.trim()) {
-      return alert('Escribe el nombre del titular o del negocio que realiza el pago.')
+      return setAvisoEstado({ tipo: 'error', texto: 'Escribe el nombre del titular o del negocio que realiza el pago.' })
     }
     if (!cedulaPago.trim()) {
-      return alert('Ingresa el número de cédula para verificar la transacción.')
+      return setAvisoEstado({ tipo: 'error', texto: 'Ingresa el número de cédula para verificar la transacción.' })
     }
     if (!whatsappPago.trim()) {
-      return alert('Ingresa tu número de WhatsApp para confirmarte la activación.')
+      return setAvisoEstado({ tipo: 'error', texto: 'Ingresa tu número de WhatsApp para confirmarte la activación.' })
     }
     if (!comprobanteFile) {
-      return alert('Adjunta la captura del comprobante de pago Nequi o Daviplata.')
+      return setAvisoEstado({ tipo: 'error', texto: 'Adjunta la captura o comprobante de pago antes de enviar.' })
     }
 
     setEnviando(true)
+    setAvisoEstado(null)
     try {
       const opt = await comprimirComprobante(comprobanteFile)
       const nombreArchivo = `plan_${perfil.id}_${Date.now()}.jpg`
@@ -340,14 +383,17 @@ export default function ModalTuPlan({ abierto, onCerrar, perfil, rolActual = 'ti
 
       if (error) throw error
 
-      alert('✅ Pago enviado con tus datos al Panel de Administrador. Pronto confirmaremos tu transacción y activaremos el plan.')
       setPlanSeleccionado(null)
       setComprobanteFile(null)
       setPreviewComprobante(null)
       setMensajeOpcional('')
+      setAvisoEstado({
+        tipo: 'ok',
+        texto: 'Solicitud enviada con éxito. El administrador validará tu comprobante y activará tu plan.'
+      })
       await cargarTodo()
     } catch (err) {
-      alert('Error al enviar solicitud: ' + err.message)
+      setAvisoEstado({ tipo: 'error', texto: 'No se pudo enviar la solicitud: ' + err.message })
     } finally {
       setEnviando(false)
     }
@@ -356,249 +402,358 @@ export default function ModalTuPlan({ abierto, onCerrar, perfil, rolActual = 'ti
   return (
     <div style={stModal.overlay} onClick={onCerrar}>
       <div className="anim-card" style={stModal.box} onClick={(e) => e.stopPropagation()}>
-        <div style={stModal.header}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={stModal.badge}>
-                {esTienda ? 'PLANES PARA TIENDAS' : 'RECARGA DE TOKENS'}
-              </span>
-              {modoPrueba && !cobroOficial && (
-                <span style={stModal.simBadge}>🧪 SIMULACIÓN ACTIVA</span>
-              )}
+        {/* CABECERA PREMIUM OSCURA + DORADO/NARANJA */}
+        <div style={stModal.heroTop}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                <span style={stModal.heroBadge}>
+                  <Crown size={11} /> DOMIBARRIO PLUS
+                </span>
+                <span style={stModal.rolPill}>
+                  {esTienda ? <><Store size={11} /> Tienda</> : <><Bike size={11} /> Repartidor</>}
+                </span>
+                {modoPrueba && !cobroOficial && (
+                  <span style={stModal.simBadge}>🧪 MODO PRUEBA</span>
+                )}
+              </div>
+              <h3 style={stModal.title}>
+                {esTienda ? 'Impulsa tu tienda en el barrio' : 'Asegura más entregas sin pausas'}
+              </h3>
+              <p style={stModal.subtitle}>
+                Cupos claros, verificación directa y activación respaldada por administración.
+              </p>
             </div>
-            <h3 style={stModal.title}>Mi Plan DomiBarrio</h3>
+
+            <button type="button" onClick={onCerrar} style={stModal.btnClose} aria-label="Cerrar">
+              <X size={16} />
+            </button>
           </div>
-          <button type="button" onClick={onCerrar} style={stModal.btnClose}>
-            <X size={16} />
-          </button>
         </div>
 
-        {cargando ? (
-          <p style={{ textAlign: 'center', color: '#64748b', fontSize: '13px', padding: '20px 0' }}>
-            Cargando planes disponibles...
-          </p>
-        ) : (
-          <>
-            {solicitudPendiente && (
-              <div style={stModal.pendingAlert}>
-                <Clock size={18} color="#d97706" style={{ flexShrink: 0 }} />
-                <div style={{ fontSize: '12px', color: '#78350f', lineHeight: '1.35' }}>
-                  <strong>Solicitud en revisión:</strong> {solicitudPendiente.plan_nombre} (${Number(solicitudPendiente.monto || 0).toLocaleString('es-CO')}). Pronto será verificada y activada.
-                </div>
-              </div>
-            )}
-
-            <p style={{ margin: '2px 0 8px', fontSize: '12px', color: '#64748b' }}>
-              1. Toca el plan que deseas adquirir:
-            </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
-              {planes.map((pl, idx) => {
-                const esActual = esTienda && pl.codigo === codigoActual
-                const precioEfectivo = obtenerPrecioEfectivo(pl, idx)
-                const esPlanGratisBase = esTienda && precioEfectivo === 0 && idx === 0
-                const seleccionado =
-                  planSeleccionado?.codigo === pl.codigo &&
-                  planSeleccionado?.nombre === pl.nombre
-                const limitePl = Number(pl.limite_cantidad || 0)
-
-                return (
-                  <div
-                    key={pl.id || pl.codigo || idx}
-                    onClick={() => {
-                      if (!esPlanGratisBase) {
-                        setPlanSeleccionado({ ...pl, precioEfectivo })
-                        setComprobanteFile(null)
-                        setPreviewComprobante(null)
-                      }
-                    }}
-                    style={
-                      seleccionado
-                        ? stModal.planCardSelected
-                        : esActual
-                          ? stModal.planCardCurrent
-                          : stModal.planCard
-                    }
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>{pl.nombre}</strong>
-                          {esActual && <span style={stModal.currentTag}>ACTUAL</span>}
-                        </div>
-                        <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
-                          {esTienda
-                            ? (limitePl >= 999999
-                                ? 'Pedidos ilimitados al mes'
-                                : esActual && bonoTienda > 0
-                                  ? `Hasta ${limitePl} pedidos + ${bonoTienda} regalo = ${limitePl + bonoTienda} al mes`
-                                  : `Hasta ${limitePl} pedidos al mes`)
-                            : `${limitePl} tokens para entregas`}
-                        </div>
-                      </div>
-
-                      <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontSize: '16px', fontWeight: '900', color: '#ea580c' }}>
-                          {precioEfectivo === 0 ? 'GRATIS' : `$${precioEfectivo.toLocaleString('es-CO')}`}
-                        </div>
-                        {!esPlanGratisBase && (
-                          <span style={{ fontSize: '10.5px', fontWeight: '800', color: seleccionado ? '#15803d' : '#c2410c' }}>
-                            {seleccionado ? '✓ Seleccionado' : 'Elegir plan →'}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
+        <div style={{ padding: '14px 16px 18px' }}>
+          {avisoEstado && (
+            <div
+              style={{
+                ...stModal.avisoBanner,
+                backgroundColor:
+                  avisoEstado.tipo === 'error'
+                    ? '#fef2f2'
+                    : avisoEstado.tipo === 'ok'
+                      ? '#f0fdf4'
+                      : '#eff6ff',
+                borderColor:
+                  avisoEstado.tipo === 'error'
+                    ? '#fca5a5'
+                    : avisoEstado.tipo === 'ok'
+                      ? '#86efac'
+                      : '#93c5fd',
+                color:
+                  avisoEstado.tipo === 'error'
+                    ? '#991b1b'
+                    : avisoEstado.tipo === 'ok'
+                      ? '#166534'
+                      : '#1e40af'
+              }}
+            >
+              {avisoEstado.texto}
             </div>
+          )}
 
-            {planSeleccionado && (
-              <form onSubmit={enviarSolicitudPlan} className="anim-card" style={stModal.payBox}>
-                <div style={{ fontSize: '13px', fontWeight: '900', color: '#7c2d12' }}>
-                  Paso 2: Transfiere ${Number(planSeleccionado.precioEfectivo).toLocaleString('es-CO')} ({planSeleccionado.nombre})
+          {cargando ? (
+            <p style={{ textAlign: 'center', color: '#64748b', fontSize: '13px', padding: '24px 0' }}>
+              Cargando planes disponibles...
+            </p>
+          ) : (
+            <>
+              {solicitudPendiente && (
+                <div style={stModal.pendingAlert}>
+                  <Clock size={18} color="#d97706" style={{ flexShrink: 0, marginTop: '1px' }} />
+                  <div style={{ fontSize: '12px', color: '#78350f', lineHeight: '1.4' }}>
+                    <strong>Comprobante en revisión:</strong>{' '}
+                    {solicitudPendiente.plan_nombre} (${Number(solicitudPendiente.monto || 0).toLocaleString('es-CO')}).
+                    Lo revisaremos y activaremos en tu cuenta.
+                  </div>
                 </div>
+              )}
 
-                <div style={stModal.adminPayInfo}>
-                  {numeroRecaudo ? (
-                    <>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                        <div>
-                          📱 <strong>Nequi / Daviplata:</strong>{' '}
-                          <span style={{ fontSize: '14px', fontWeight: '900', color: '#ea580c' }}>
-                            {numeroRecaudo}
-                          </span>
+              {/* PASO 1: SELECCIÓN DE PLAN */}
+              <div style={stModal.stepHeader}>
+                <span style={stModal.stepNum}>1</span>
+                <span>Elige tu nivel de plan</span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '12px' }}>
+                {planes.map((pl, idx) => {
+                  const esActual = esTienda && pl.codigo === codigoActual
+                  const precioEfectivo = obtenerPrecioEfectivo(pl, idx)
+                  const esPlanGratisBase = esTienda && precioEfectivo === 0 && idx === 0
+                  const seleccionado =
+                    planSeleccionado?.codigo === pl.codigo &&
+                    planSeleccionado?.nombre === pl.nombre
+                  const limitePl = Number(pl.limite_cantidad || 0)
+                  const esDestacado = !esPlanGratisBase && idx === planes.length - 1
+                  const beneficios = obtenerBeneficiosPlus(pl, esTienda, limitePl, bonoTienda, esActual)
+
+                  return (
+                    <div
+                      key={pl.id || pl.codigo || idx}
+                      onClick={() => {
+                        if (!esPlanGratisBase) {
+                          setPlanSeleccionado({ ...pl, precioEfectivo })
+                          setComprobanteFile(null)
+                          setPreviewComprobante(null)
+                          setAvisoEstado(null)
+                        }
+                      }}
+                      style={
+                        seleccionado
+                          ? stModal.planCardSelected
+                          : esActual
+                            ? stModal.planCardCurrent
+                            : esDestacado
+                              ? stModal.planCardDestacado
+                              : stModal.planCard
+                      }
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
+                        <div style={{ flex: 1 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <strong style={{ fontSize: '15px', color: '#0f172a', fontWeight: '900' }}>
+                              {pl.nombre}
+                            </strong>
+                            {esActual && <span style={stModal.currentTag}>PLAN ACTUAL</span>}
+                            {esDestacado && !esActual && (
+                              <span style={stModal.popularTag}>MÁS COMPLETO</span>
+                            )}
+                          </div>
+
+                          <ul style={stModal.benefitList}>
+                            {beneficios.map((b, i) => (
+                              <li key={i} style={stModal.benefitItem}>
+                                <Check size={13} color="#16a34a" style={{ flexShrink: 0, marginTop: '2px' }} />
+                                <span>{b}</span>
+                              </li>
+                            ))}
+                          </ul>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(String(numeroRecaudo))
-                            alert('✅ Número copiado: ' + numeroRecaudo)
-                          }}
-                          style={{
-                            border: '1px solid #fdba74',
-                            backgroundColor: '#fff7ed',
-                            color: '#c2410c',
-                            borderRadius: '7px',
-                            padding: '3px 8px',
-                            fontSize: '11px',
-                            fontWeight: '800',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          Copiar
-                        </button>
+
+                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                          <div style={stModal.priceText}>
+                            {precioEfectivo === 0 ? 'GRATIS' : `$${precioEfectivo.toLocaleString('es-CO')}`}
+                          </div>
+                          {precioEfectivo > 0 && (
+                            <div style={stModal.priceSub}>COP / ciclo</div>
+                          )}
+                          {!esPlanGratisBase && (
+                            <div
+                              style={{
+                                ...stModal.selectPill,
+                                backgroundColor: seleccionado ? '#16a34a' : '#fff7ed',
+                                color: seleccionado ? '#ffffff' : '#c2410c',
+                                borderColor: seleccionado ? '#16a34a' : '#fdba74'
+                              }}
+                            >
+                              {seleccionado ? '✓ Elegido' : 'Seleccionar'}
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      {titularRecaudo && (
-                        <div style={{ marginTop: '4px' }}>
-                          👤 <strong>Titular:</strong> {titularRecaudo}
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <div>
-                      📱 <strong>Cuenta oficial DomiBarrio:</strong> Realiza la transferencia por Nequi o Daviplata y completa tus datos abajo.
                     </div>
-                  )}
-                </div>
+                  )
+                })}
+              </div>
 
-                <div style={{ fontSize: '12.5px', fontWeight: '900', color: '#7c2d12', marginTop: '2px' }}>
-                  Paso 3: Datos para confirmar tu transacción
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-                  <div>
-                    <label style={stModal.fieldLabel}>Nombre / Negocio *</label>
-                    <input
-                      type="text"
-                      value={nombreTitular}
-                      onChange={(e) => setNombreTitular(e.target.value)}
-                      placeholder="Nombre de quien paga o de tu tienda"
-                      style={stModal.input}
-                      required
-                    />
+              {/* PASOS 2, 3 Y 4: FORMULARIO DE PAGO REAL Y TRANSPARENTE */}
+              {planSeleccionado && (
+                <form onSubmit={enviarSolicitudPlan} className="anim-card" style={stModal.payBox}>
+                  <div style={stModal.selectedSummary}>
+                    <div>
+                      <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#9a3412', textTransform: 'uppercase' }}>
+                        Resumen de tu compra
+                      </div>
+                      <div style={{ fontSize: '14.5px', fontWeight: '900', color: '#0f172a' }}>
+                        {planSeleccionado.nombre}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: '16px', fontWeight: '900', color: '#ea580c' }}>
+                        ${Number(planSeleccionado.precioEfectivo).toLocaleString('es-CO')}
+                      </div>
+                      <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: '700' }}>
+                        {esTienda
+                          ? (Number(planSeleccionado.limite_cantidad) >= 999999
+                              ? 'Ilimitado'
+                              : `${Number(planSeleccionado.limite_cantidad)} pedidos`)
+                          : `${Number(planSeleccionado.limite_cantidad)} tokens`}
+                      </div>
+                    </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '7px' }}>
+                  {/* PASO 2: CUENTA OFICIAL */}
+                  <div style={stModal.stepHeader}>
+                    <span style={stModal.stepNum}>2</span>
+                    <span>Transfiere el valor exacto</span>
+                  </div>
+
+                  <div style={stModal.adminPayInfo}>
+                    {numeroRecaudo ? (
+                      <>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                          <div>
+                            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '700' }}>
+                              Cuenta oficial Nequi / Daviplata
+                            </div>
+                            <span style={{ fontSize: '15px', fontWeight: '900', color: '#0f172a', letterSpacing: '0.3px' }}>
+                              {numeroRecaudo}
+                            </span>
+                          </div>
+                          <button type="button" onClick={copiarNumero} style={stModal.btnCopy}>
+                            {copiado ? <><Check size={13} /> Copiado</> : <><Copy size={13} /> Copiar</>}
+                          </button>
+                        </div>
+                        {titularRecaudo && (
+                          <div style={{ marginTop: '6px', fontSize: '12px', color: '#334155' }}>
+                            Titular: <strong>{titularRecaudo}</strong>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div style={{ fontSize: '12px', color: '#334155' }}>
+                        Realiza tu transferencia por Nequi o Daviplata y adjunta el soporte en el paso 4.
+                      </div>
+                    )}
+                  </div>
+
+                  {/* PASO 3: DATOS DE VERIFICACIÓN */}
+                  <div style={stModal.stepHeader}>
+                    <span style={stModal.stepNum}>3</span>
+                    <span>Datos para confirmar tu pago</span>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <div>
-                      <label style={stModal.fieldLabel}>Número de Cédula *</label>
+                      <label style={stModal.fieldLabel}>Nombre del titular o negocio *</label>
                       <input
                         type="text"
-                        inputMode="numeric"
-                        value={cedulaPago}
-                        onChange={(e) => setCedulaPago(e.target.value)}
-                        placeholder="Ej: 1049654321"
+                        value={nombreTitular}
+                        onChange={(e) => setNombreTitular(e.target.value)}
+                        placeholder="Nombre de quien paga o de tu tienda"
                         style={stModal.input}
                         required
                       />
                     </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                      <div>
+                        <label style={stModal.fieldLabel}>Cédula *</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={cedulaPago}
+                          onChange={(e) => setCedulaPago(e.target.value)}
+                          placeholder="Ej: 1049654321"
+                          style={stModal.input}
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label style={stModal.fieldLabel}>WhatsApp *</label>
+                        <input
+                          type="tel"
+                          inputMode="tel"
+                          value={whatsappPago}
+                          onChange={(e) => setWhatsappPago(e.target.value)}
+                          placeholder="Ej: 3101234567"
+                          style={stModal.input}
+                          required
+                        />
+                      </div>
+                    </div>
+
                     <div>
-                      <label style={stModal.fieldLabel}>WhatsApp *</label>
-                      <input
-                        type="tel"
-                        inputMode="tel"
-                        value={whatsappPago}
-                        onChange={(e) => setWhatsappPago(e.target.value)}
-                        placeholder="Ej: 3101234567"
-                        style={stModal.input}
-                        required
+                      <label style={stModal.fieldLabel}>Referencia o nota opcional</label>
+                      <textarea
+                        rows={2}
+                        value={mensajeOpcional}
+                        onChange={(e) => setMensajeOpcional(e.target.value)}
+                        placeholder="Ej: Pago desde Nequi, referencia #8492..."
+                        style={stModal.textarea}
                       />
                     </div>
                   </div>
 
-                  <div>
-                    <label style={stModal.fieldLabel}>Mensaje o nota para el administrador (opcional)</label>
-                    <textarea
-                      rows={2}
-                      value={mensajeOpcional}
-                      onChange={(e) => setMensajeOpcional(e.target.value)}
-                      placeholder="Ej: Transferí desde el Nequi de mi esposa, ref #1234..."
-                      style={stModal.textarea}
-                    />
+                  {/* PASO 4: COMPROBANTE */}
+                  <div style={stModal.stepHeader}>
+                    <span style={stModal.stepNum}>4</span>
+                    <span>Adjunta tu comprobante</span>
                   </div>
-                </div>
 
-                <div style={{ fontSize: '12.5px', fontWeight: '900', color: '#7c2d12', marginTop: '2px' }}>
-                  Paso 4: Adjunta el comprobante de pago *
-                </div>
+                  <label style={comprobanteFile ? stModal.uploadBtnReady : stModal.uploadBtn}>
+                    {comprobanteFile ? <Check size={16} color="#15803d" /> : <Upload size={16} color="#ea580c" />}
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {comprobanteFile ? comprobanteFile.name : 'Subir captura o foto del comprobante *'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => seleccionarArchivoComprobante(e.target.files?.[0] || null)}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
 
-                <label style={stModal.uploadBtn}>
-                  <Upload size={15} color="#ea580c" />
-                  <span>{comprobanteFile ? comprobanteFile.name : 'Subir captura de pago *'}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => seleccionarArchivoComprobante(e.target.files?.[0] || null)}
-                    style={{ display: 'none' }}
-                  />
-                </label>
+                  {modoPrueba && (
+                    <button
+                      type="button"
+                      onClick={usarComprobanteSimulado}
+                      style={stModal.btnSimularComprobante}
+                    >
+                      <FlaskConical size={14} /> Generar comprobante simulado de prueba
+                    </button>
+                  )}
 
-                {modoPrueba && (
-                  <button
-                    type="button"
-                    onClick={usarComprobanteSimulado}
-                    style={stModal.btnSimularComprobante}
-                  >
-                    <FlaskConical size={14} /> Generar comprobante simulado de prueba
+                  {previewComprobante && (
+                    <img
+                      src={previewComprobante}
+                      alt="Vista previa comprobante"
+                      style={{
+                        width: '100%',
+                        maxHeight: '145px',
+                        objectFit: 'cover',
+                        borderRadius: '11px',
+                        border: '1.5px solid #fdba74'
+                      }}
+                    />
+                  )}
+
+                  <button type="submit" disabled={enviando} style={stModal.btnSubmit}>
+                    <ShieldCheck size={17} />
+                    {enviando
+                      ? 'Enviando comprobante...'
+                      : `Enviar pago de $${Number(planSeleccionado.precioEfectivo).toLocaleString('es-CO')}`}
                   </button>
-                )}
 
-                {previewComprobante && (
-                  <img
-                    src={previewComprobante}
-                    alt="Vista previa comprobante"
-                    style={{ width: '100%', maxHeight: '140px', objectFit: 'cover', borderRadius: '10px', border: '1.5px solid #fdba74' }}
-                  />
-                )}
+                  <div style={stModal.garantiaFooter}>
+                    <Lock size={12} style={{ flexShrink: 0, marginTop: '1px' }} />
+                    <span>
+                      Sin cobros ocultos: tu plan o recarga se activa tras validar el soporte enviado. Si hay algún inconveniente con el pago, lo revisamos directo contigo por WhatsApp.
+                    </span>
+                  </div>
+                </form>
+              )}
 
-                <button type="submit" disabled={enviando} style={stModal.btnSubmit}>
-                  <ShieldCheck size={16} />
-                  {enviando ? 'Enviando solicitud...' : 'Enviar pago para activación'}
-                </button>
-              </form>
-            )}
-          </>
-        )}
+              {/* PIE INFORMATIVO DE CONFIANZA */}
+              {!planSeleccionado && (
+                <div style={stModal.trustBox}>
+                  <HelpCircle size={15} color="#ea580c" style={{ flexShrink: 0, marginTop: '1px' }} />
+                  <span>
+                    <strong>Transparencia total:</strong> solo envías comprobante cuando eliges un plan de pago. Nuestro equipo verifica el soporte y habilita tus cupos o tokens en tu cuenta (24 Horas máximo).
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -606,12 +761,12 @@ export default function ModalTuPlan({ abierto, onCerrar, perfil, rolActual = 'ti
 
 const stBanner = {
   card: {
-    background: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
+    background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
     border: '1.5px solid #f59e0b',
     borderRadius: '16px',
-    padding: '10px 12px',
+    padding: '11px 13px',
     marginBottom: '12px',
-    boxShadow: '0 4px 12px rgba(245, 158, 11, 0.14)'
+    boxShadow: '0 8px 20px rgba(15, 23, 42, 0.16)'
   },
   topRow: {
     display: 'flex',
@@ -620,65 +775,76 @@ const stBanner = {
     gap: '8px'
   },
   iconBadge: {
-    width: '34px',
-    height: '34px',
+    width: '36px',
+    height: '36px',
     borderRadius: '11px',
-    backgroundColor: '#fde68a',
-    border: '1px solid #f59e0b',
+    background: 'linear-gradient(135deg, #f59e0b 0%, #ea580c 100%)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    flexShrink: 0
+    flexShrink: 0,
+    boxShadow: '0 4px 10px rgba(234, 88, 12, 0.35)'
+  },
+  plusTag: {
+    background: 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)',
+    color: '#0f172a',
+    fontSize: '9.5px',
+    fontWeight: '900',
+    padding: '2px 6px',
+    borderRadius: '6px',
+    letterSpacing: '0.4px'
   },
   planTitle: {
     fontSize: '13.5px',
     fontWeight: '900',
-    color: '#78350f'
+    color: '#ffffff'
   },
   bonoPill: {
-    backgroundColor: '#16a34a',
-    color: '#ffffff',
+    backgroundColor: 'rgba(34, 197, 94, 0.2)',
+    color: '#86efac',
+    border: '1px solid rgba(34, 197, 94, 0.45)',
     fontSize: '10px',
-    fontWeight: '900',
-    padding: '2px 7px',
+    fontWeight: '800',
+    padding: '1.5px 7px',
     borderRadius: '999px'
   },
   pruebaPill: {
-    backgroundColor: '#18181b',
+    backgroundColor: 'rgba(253, 224, 71, 0.16)',
     color: '#fde047',
+    border: '1px solid rgba(253, 224, 71, 0.35)',
     fontSize: '10px',
     fontWeight: '800',
-    padding: '2px 7px',
+    padding: '1.5px 7px',
     borderRadius: '999px'
   },
   subText: {
     fontSize: '11.5px',
-    fontWeight: '700',
-    color: '#92400e',
-    marginTop: '1px'
+    fontWeight: '600',
+    color: '#cbd5e1',
+    marginTop: '2px'
   },
   btnMiPlan: {
     background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
     color: '#ffffff',
-    border: 'none',
+    border: '1px solid #fb923c',
     borderRadius: '11px',
     padding: '8px 12px',
-    fontSize: '12px',
+    fontSize: '11.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'inline-flex',
     alignItems: 'center',
     gap: '5px',
     whiteSpace: 'nowrap',
-    boxShadow: '0 3px 10px rgba(234, 88, 12, 0.28)'
+    boxShadow: '0 4px 12px rgba(234, 88, 12, 0.35)'
   },
   progressTrack: {
     width: '100%',
     height: '6px',
-    backgroundColor: 'rgba(180, 83, 9, 0.18)',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
     borderRadius: '999px',
     overflow: 'hidden',
-    marginTop: '8px'
+    marginTop: '9px'
   },
   progressFill: {
     height: '100%',
@@ -691,97 +857,159 @@ const stModal = {
   overlay: {
     position: 'fixed',
     inset: 0,
-    backgroundColor: 'rgba(15, 23, 42, 0.62)',
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: '16px',
+    padding: '14px',
     zIndex: 1300,
-    backdropFilter: 'blur(3px)'
+    backdropFilter: 'blur(4px)'
   },
   box: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#fffaf5',
     width: '100%',
-    maxWidth: '420px',
-    maxHeight: '88vh',
+    maxWidth: '430px',
+    maxHeight: '90vh',
     overflowY: 'auto',
-    borderRadius: '22px',
-    padding: '18px',
-    border: '2px solid #fdba74',
-    boxShadow: '0 22px 50px rgba(0,0,0,0.28)'
+    borderRadius: '24px',
+    border: '2px solid #f59e0b',
+    boxShadow: '0 26px 60px rgba(0,0,0,0.38)'
   },
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
+  heroTop: {
+    background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+    padding: '16px 18px 15px',
+    color: '#ffffff',
+    borderBottom: '2px solid #f59e0b'
+  },
+  heroBadge: {
+    display: 'inline-flex',
     alignItems: 'center',
-    marginBottom: '8px'
-  },
-  badge: {
-    display: 'inline-block',
-    backgroundColor: '#ffedd5',
-    color: '#c2410c',
+    gap: '4px',
+    background: 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)',
+    color: '#0f172a',
     fontSize: '10px',
     fontWeight: '900',
     padding: '3px 9px',
+    borderRadius: '999px',
+    letterSpacing: '0.3px'
+  },
+  rolPill: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    color: '#f8fafc',
+    fontSize: '10px',
+    fontWeight: '800',
+    padding: '3px 8px',
     borderRadius: '999px'
   },
   simBadge: {
     display: 'inline-block',
-    backgroundColor: '#18181b',
-    color: '#fde047',
+    backgroundColor: '#fde047',
+    color: '#0f172a',
     fontSize: '9.5px',
     fontWeight: '900',
     padding: '3px 8px',
     borderRadius: '999px'
   },
   title: {
-    margin: '4px 0 0',
-    fontSize: '17px',
+    margin: '7px 0 3px',
+    fontSize: '17.5px',
     fontWeight: '900',
-    color: '#0f172a'
+    color: '#ffffff',
+    lineHeight: '1.2'
+  },
+  subtitle: {
+    margin: 0,
+    fontSize: '11.5px',
+    color: '#cbd5e1',
+    lineHeight: '1.35'
   },
   btnClose: {
     width: '30px',
     height: '30px',
     borderRadius: '9px',
-    border: 'none',
-    backgroundColor: '#fee2e2',
-    color: '#dc2626',
+    border: '1px solid rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    color: '#ffffff',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    cursor: 'pointer'
+    cursor: 'pointer',
+    flexShrink: 0
+  },
+  avisoBanner: {
+    padding: '10px 12px',
+    borderRadius: '12px',
+    border: '1.5px solid',
+    fontSize: '12px',
+    fontWeight: '800',
+    marginBottom: '10px',
+    lineHeight: '1.35'
   },
   pendingAlert: {
     display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
+    alignItems: 'flex-start',
+    gap: '9px',
     backgroundColor: '#fef3c7',
-    border: '1px solid #f59e0b',
-    borderRadius: '12px',
-    padding: '9px 11px',
-    marginBottom: '8px'
+    border: '1.5px solid #f59e0b',
+    borderRadius: '13px',
+    padding: '10px 12px',
+    marginBottom: '12px'
+  },
+  stepHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '7px',
+    fontSize: '12.5px',
+    fontWeight: '900',
+    color: '#0f172a',
+    marginBottom: '7px'
+  },
+  stepNum: {
+    width: '20px',
+    height: '20px',
+    borderRadius: '50%',
+    backgroundColor: '#ea580c',
+    color: '#ffffff',
+    fontSize: '11px',
+    fontWeight: '900',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0
   },
   planCard: {
-    padding: '12px',
-    borderRadius: '14px',
+    padding: '13px',
+    borderRadius: '16px',
     border: '1.5px solid #fed7aa',
-    backgroundColor: '#fffaf5',
-    cursor: 'pointer'
+    backgroundColor: '#ffffff',
+    cursor: 'pointer',
+    transition: 'all 0.16s ease'
+  },
+  planCardDestacado: {
+    padding: '13px',
+    borderRadius: '16px',
+    border: '2px solid #f59e0b',
+    background: 'linear-gradient(180deg, #ffffff 0%, #fffbeb 100%)',
+    cursor: 'pointer',
+    boxShadow: '0 6px 16px rgba(245, 158, 11, 0.14)',
+    transition: 'all 0.16s ease'
   },
   planCardCurrent: {
-    padding: '12px',
-    borderRadius: '14px',
+    padding: '13px',
+    borderRadius: '16px',
     border: '1.5px solid #86efac',
     backgroundColor: '#f0fdf4'
   },
   planCardSelected: {
-    padding: '12px',
-    borderRadius: '14px',
+    padding: '13px',
+    borderRadius: '16px',
     border: '2px solid #ea580c',
     backgroundColor: '#fff7ed',
     cursor: 'pointer',
-    boxShadow: '0 4px 12px rgba(234, 88, 12, 0.16)'
+    boxShadow: '0 8px 20px rgba(234, 88, 12, 0.2)'
   },
   currentTag: {
     backgroundColor: '#16a34a',
@@ -791,50 +1019,118 @@ const stModal = {
     padding: '2px 7px',
     borderRadius: '999px'
   },
-  payBox: {
-    marginTop: '12px',
-    padding: '12px',
-    borderRadius: '15px',
-    backgroundColor: '#fff7ed',
-    border: '1.5px solid #fb923c',
+  popularTag: {
+    backgroundColor: '#0f172a',
+    color: '#fbbf24',
+    fontSize: '9.5px',
+    fontWeight: '900',
+    padding: '2px 7px',
+    borderRadius: '999px'
+  },
+  benefitList: {
+    listStyle: 'none',
+    padding: 0,
+    margin: '8px 0 0',
     display: 'flex',
     flexDirection: 'column',
-    gap: '8px'
+    gap: '4px'
+  },
+  benefitItem: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '6px',
+    fontSize: '11.5px',
+    color: '#334155',
+    fontWeight: '600',
+    lineHeight: '1.3'
+  },
+  priceText: {
+    fontSize: '16.5px',
+    fontWeight: '900',
+    color: '#ea580c'
+  },
+  priceSub: {
+    fontSize: '10px',
+    fontWeight: '700',
+    color: '#64748b',
+    marginTop: '1px'
+  },
+  selectPill: {
+    marginTop: '7px',
+    display: 'inline-block',
+    padding: '3px 9px',
+    borderRadius: '999px',
+    border: '1px solid',
+    fontSize: '10.5px',
+    fontWeight: '800'
+  },
+  payBox: {
+    marginTop: '6px',
+    padding: '13px',
+    borderRadius: '18px',
+    backgroundColor: '#ffffff',
+    border: '2px solid #fb923c',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '9px',
+    boxShadow: '0 8px 22px rgba(234, 88, 12, 0.1)'
+  },
+  selectedSummary: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#fff7ed',
+    border: '1px solid #fed7aa',
+    borderRadius: '12px',
+    padding: '10px 12px'
   },
   adminPayInfo: {
-    backgroundColor: '#ffffff',
-    border: '1px solid #fed7aa',
-    borderRadius: '10px',
-    padding: '8px 10px',
+    backgroundColor: '#fffaf5',
+    border: '1.5px solid #fed7aa',
+    borderRadius: '12px',
+    padding: '10px 12px',
     fontSize: '12px',
-    color: '#1e293b',
-    lineHeight: '1.45'
+    color: '#1e293b'
+  },
+  btnCopy: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    border: '1.5px solid #fdba74',
+    backgroundColor: '#fff7ed',
+    color: '#c2410c',
+    borderRadius: '8px',
+    padding: '5px 10px',
+    fontSize: '11px',
+    fontWeight: '800',
+    cursor: 'pointer'
   },
   fieldLabel: {
     display: 'block',
     fontSize: '11px',
     fontWeight: '800',
-    color: '#9a3412',
+    color: '#334155',
     marginBottom: '3px'
   },
   input: {
     width: '100%',
     boxSizing: 'border-box',
-    padding: '8px 10px',
-    borderRadius: '9px',
-    border: '1px solid #fdba74',
-    backgroundColor: '#ffffff',
+    padding: '9px 11px',
+    borderRadius: '10px',
+    border: '1.5px solid #fed7aa',
+    backgroundColor: '#fffaf5',
     fontSize: '12.5px',
+    fontWeight: '600',
     color: '#0f172a',
     outline: 'none'
   },
   textarea: {
     width: '100%',
     boxSizing: 'border-box',
-    padding: '8px 10px',
-    borderRadius: '9px',
-    border: '1px solid #fdba74',
-    backgroundColor: '#ffffff',
+    padding: '8px 11px',
+    borderRadius: '10px',
+    border: '1.5px solid #fed7aa',
+    backgroundColor: '#fffaf5',
     fontSize: '12px',
     color: '#0f172a',
     outline: 'none',
@@ -845,12 +1141,26 @@ const stModal = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '6px',
-    padding: '10px',
-    borderRadius: '11px',
+    gap: '7px',
+    padding: '11px',
+    borderRadius: '12px',
     border: '1.5px dashed #ea580c',
-    backgroundColor: '#ffffff',
+    backgroundColor: '#fff7ed',
     color: '#c2410c',
+    fontSize: '12px',
+    fontWeight: '800',
+    cursor: 'pointer'
+  },
+  uploadBtnReady: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '7px',
+    padding: '11px',
+    borderRadius: '12px',
+    border: '1.5px solid #22c55e',
+    backgroundColor: '#f0fdf4',
+    color: '#15803d',
     fontSize: '12px',
     fontWeight: '800',
     cursor: 'pointer'
@@ -870,17 +1180,39 @@ const stModal = {
     cursor: 'pointer'
   },
   btnSubmit: {
-    padding: '11px',
-    borderRadius: '11px',
+    padding: '12px',
+    borderRadius: '12px',
     border: 'none',
     background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
     color: '#ffffff',
-    fontSize: '13px',
+    fontSize: '13.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '6px'
+    gap: '7px',
+    boxShadow: '0 6px 16px rgba(22, 163, 74, 0.28)'
+  },
+  garantiaFooter: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '6px',
+    fontSize: '11px',
+    color: '#64748b',
+    lineHeight: '1.35',
+    paddingTop: '2px'
+  },
+  trustBox: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '8px',
+    backgroundColor: '#ffffff',
+    border: '1px solid #fed7aa',
+    borderRadius: '13px',
+    padding: '10px 12px',
+    fontSize: '11.5px',
+    color: '#475569',
+    lineHeight: '1.4'
   }
 }
