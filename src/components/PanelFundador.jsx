@@ -90,21 +90,23 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
   // Listas de datos
   const [perfiles, setPerfiles] = useState([])
+  const [pedidos, setPedidos] = useState([])
   const [busquedaLab, setBusquedaLab] = useState('')
   const [solicitudes, setSolicitudes] = useState([])
-  const [filtroSolicitudes, setFiltroSolicitudes] = useState('pendiente') // 'pendiente' | 'todas'
+  const [filtroSolicitudes, setFiltroSolicitudes] = useState('pendiente')
   const [comprobanteModalUrl, setComprobanteModalUrl] = useState(null)
 
   // Flujo paso a paso "Dar Plan"
   const [modalDarPlanAbierto, setModalDarPlanAbierto] = useState(false)
-  const [pasoDarPlan, setPasoDarPlan] = useState(1) // 1: Rol, 2: Elegir Plan, 3: Elegir Usuario
+  const [pasoDarPlan, setPasoDarPlan] = useState(1)
   const [rolDarPlan, setRolDarPlan] = useState('tienda')
   const [planElegidoDar, setPlanElegidoDar] = useState(null)
   const [busquedaDarPlan, setBusquedaDarPlan] = useState('')
   const [asignandoPlan, setAsignandoPlan] = useState(false)
 
-  // Filtro y búsqueda en Métricas de uso
-  const [filtroMetricas, setFiltroMetricas] = useState('todos') // 'todos' | 'tiendas' | 'repartidores'
+  // Filtros en Cuentas y Planes
+  const [filtroMetricas, setFiltroMetricas] = useState('todos')
+  const [filtroPlanCodigo, setFiltroPlanCodigo] = useState('todos')
   const [busquedaMetricas, setBusquedaMetricas] = useState('')
 
   useEffect(() => {
@@ -120,16 +122,35 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     setTimeout(() => setToast(''), 3600)
   }
 
+  const notificarCambioPerfil = (usuarioId) => {
+    window.dispatchEvent(
+      new CustomEvent('domibarrio:perfil-actualizado', { detail: { id: usuarioId } })
+    )
+  }
+
   const cargarTodo = useCallback(async () => {
     if (!autorizado) return
     setCargando(true)
     try {
-      const [{ data: cfg }, { data: pls }, { data: listaPerfiles }, { data: listaSols }] = await Promise.all([
+      const [
+        { data: cfg },
+        { data: pls },
+        { data: listaPerfiles },
+        { data: listaSols },
+        { data: listaPedidos }
+      ] = await Promise.all([
         supabase.from('configuracion_app').select('*').eq('id', 1).maybeSingle(),
         supabase.from('planes_config').select('*').order('orden', { ascending: true }),
-        supabase.from('perfiles').select('*').order('creado_en', { ascending: false }).limit(250),
-        supabase.from('solicitudes_planes').select('*').order('creado_en', { ascending: false }).limit(100)
+        supabase.from('perfiles').select('*').order('creado_en', { ascending: false }).limit(500),
+        supabase.from('solicitudes_planes').select('*').order('creado_en', { ascending: false }).limit(100),
+        supabase.from('pedidos').select('*').order('creado_en', { ascending: false }).limit(2000)
       ])
+
+      let pedidosData = listaPedidos
+      if (!pedidosData) {
+        const { data: fallbackPed } = await supabase.from('pedidos').select('*').limit(2000)
+        pedidosData = fallbackPed || []
+      }
 
       if (cfg) {
         setModoSistema(cfg.modo_sistema || 'gratis_ilimitado')
@@ -139,6 +160,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
       setPlanesConfig(pls || [])
       setPerfiles(listaPerfiles || [])
       setSolicitudes(listaSols || [])
+      setPedidos(pedidosData || [])
     } finally {
       setCargando(false)
     }
@@ -242,6 +264,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     setPerfiles((prev) =>
       prev.map((p) => (p.id === usuario.id ? { ...p, modo_prueba_activo: nuevoValor } : p))
     )
+    notificarCambioPerfil(usuario.id)
     mostrarAviso(
       nuevoValor
         ? `🧪 Modo Prueba activado en ${usuario.nombres}`
@@ -258,15 +281,21 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     for (const u of enPrueba) {
       await supabase
         .from('perfiles')
-        .update({ pedidos_mes_actual: 0, tokens_repartidor: 10, plan_tienda: 'semilla' })
+        .update({
+          pedidos_mes_actual: 0,
+          bono_pedidos_tienda: 0,
+          tokens_repartidor: 10,
+          plan_tienda: 'semilla'
+        })
         .eq('id', u.id)
+      notificarCambioPerfil(u.id)
     }
     mostrarAviso(`🧹 ${enPrueba.length} cuenta(s) en prueba reiniciadas`)
     cargarTodo()
   }
 
   // ============================================================================
-  // DAR PLAN / REGALAR TOKENS DIRECTAMENTE A UN USUARIO
+  // DAR PLAN / REGALAR PEDIDOS O TOKENS DIRECTAMENTE A UN USUARIO
   // ============================================================================
   const abrirFlujoDarPlan = () => {
     setPasoDarPlan(1)
@@ -298,6 +327,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
           .from('perfiles')
           .update({
             es_repartidor: true,
+            plan_repartidor: planElegidoDar.codigo,
             tokens_repartidor: actuales + sumar
           })
           .eq('id', usuario.id)
@@ -305,6 +335,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
         mostrarAviso(`🛵 +${sumar} tokens entregados a ${usuario.nombres} (Nuevo saldo: ${actuales + sumar})`)
       }
 
+      notificarCambioPerfil(usuario.id)
       setModalDarPlanAbierto(false)
       cargarTodo()
     } catch (err) {
@@ -312,6 +343,30 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     } finally {
       setAsignandoPlan(false)
     }
+  }
+
+  const darPedidosExtraTienda = async (usuario, cantidad) => {
+    const actuales = Number(usuario.bono_pedidos_tienda ?? 0)
+    const nuevoBono = actuales + cantidad
+    const { error } = await supabase
+      .from('perfiles')
+      .update({
+        es_tendero: true,
+        bono_pedidos_tienda: nuevoBono
+      })
+      .eq('id', usuario.id)
+
+    if (error) {
+      alert('Error sumando pedidos extra: ' + error.message)
+      return
+    }
+    setPerfiles((prev) =>
+      prev.map((p) =>
+        p.id === usuario.id ? { ...p, es_tendero: true, bono_pedidos_tienda: nuevoBono } : p
+      )
+    )
+    notificarCambioPerfil(usuario.id)
+    mostrarAviso(`🏪 +${cantidad} pedidos regalados a ${usuario.nombre_tienda || usuario.nombres}`)
   }
 
   const darTokensRapido = async (usuario, cantidad) => {
@@ -334,6 +389,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
         p.id === usuario.id ? { ...p, es_repartidor: true, tokens_repartidor: nuevoSaldo } : p
       )
     )
+    notificarCambioPerfil(usuario.id)
     mostrarAviso(`🎁 +${cantidad} tokens sumados a ${usuario.nombres} (Saldo: ${nuevoSaldo})`)
   }
 
@@ -377,6 +433,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
             })
             .eq('id', sol.usuario_id)
         }
+        notificarCambioPerfil(sol.usuario_id)
       }
 
       mostrarAviso(
@@ -406,20 +463,198 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     )
   }
 
-  // En Laboratorio de Pruebas: mostrar SOLO las cuentas ya en Modo Prueba si no hay búsqueda activa (evita el reguero de usuarios)
   const cuentasEnPruebaActivas = perfiles.filter((p) => Boolean(p.modo_prueba_activo))
   const resultadosBusquedaLab = filtrarListaUsuarios(busquedaLab).slice(0, 8)
   const listaLabMostrar = busquedaLab.trim() ? resultadosBusquedaLab : cuentasEnPruebaActivas
 
-  // En Modal Dar Plan Paso 3: mostrar máx 8 resultados al buscar (o los últimos 5 si aún no escribe)
   const perfilesDarFiltrados = busquedaDarPlan.trim()
     ? filtrarListaUsuarios(busquedaDarPlan).slice(0, 8)
     : perfiles.slice(0, 5)
 
   const obtenerInfoPlanTienda = (codigo) => {
-    const encontrado = planesTienda.find((p) => p.codigo === (codigo || 'semilla'))
-    return encontrado || { nombre: codigo || 'Plan Semilla', limite_cantidad: 20 }
+    const cod = codigo || 'semilla'
+    const encontrado = planesTienda.find((p) => p.codigo === cod)
+    if (encontrado) return encontrado
+    const fallbackNombres = {
+      semilla: { nombre: 'Plan Semilla', limite_cantidad: 20 },
+      vecino_pro: { nombre: 'Vecino Pro', limite_cantidad: 70 },
+      barrio: { nombre: 'Vecino Pro', limite_cantidad: 70 },
+      lider_barrio: { nombre: 'Líder de Barrio', limite_cantidad: 999999 },
+      super_pro: { nombre: 'Líder de Barrio', limite_cantidad: 999999 }
+    }
+    return fallbackNombres[cod] || { nombre: cod, limite_cantidad: 20 }
   }
+
+  const obtenerInfoPlanRepartidor = (codigo) => {
+    const cod = codigo || 'arranque'
+    const encontrado = planesRepartidor.find((p) => p.codigo === cod)
+    if (encontrado) return encontrado
+    const fallbackNombres = {
+      arranque: { nombre: 'Plan Arranque', limite_cantidad: 10 },
+      impulso: { nombre: 'Plan Impulso', limite_cantidad: 25 },
+      turbo: { nombre: 'Plan Turbo', limite_cantidad: 60 }
+    }
+    return fallbackNombres[cod] || { nombre: cod, limite_cantidad: 10 }
+  }
+
+  // ============================================================================
+  // ESTADÍSTICAS DE FLUJO EN TIENDA Y DOMICILIOS COMPLETADOS
+  // ============================================================================
+  const ahora = new Date()
+  const inicioHoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate())
+  const hace30Dias = new Date(ahora.getTime() - 30 * 24 * 60 * 60 * 1000)
+  const hace7Dias = new Date(ahora.getTime() - 7 * 24 * 60 * 60 * 1000)
+
+  const obtenerFechaPedido = (p) => {
+    const raw = p?.creado_en || p?.created_at || p?.fecha
+    if (!raw) return null
+    const d = new Date(raw)
+    return Number.isNaN(d.getTime()) ? null : d
+  }
+
+  const obtenerIdTiendaPedido = (p) =>
+    p?.tienda_id || p?.tendero_id || p?.vendedor_id || p?.comercio_id || p?.negocio_id || p?.propietario_id
+
+  const esPedidoCancelado = (p) => String(p?.estado || '').toLowerCase().includes('cancel')
+  const esPedidoCompletado = (p) =>
+    ['entregado', 'completado', 'finalizado'].includes(String(p?.estado || '').toLowerCase())
+
+  const pedidosValidos = pedidos.filter((p) => !esPedidoCancelado(p))
+  const pedidosCancelados = pedidos.filter((p) => esPedidoCancelado(p))
+  const pedidosEnCurso = pedidosValidos.filter((p) => !esPedidoCompletado(p))
+  const domiciliosCompletados = pedidos.filter((p) => esPedidoCompletado(p))
+
+  const pedidosHoy = pedidosValidos.filter((p) => {
+    const f = obtenerFechaPedido(p)
+    return f && f >= inicioHoy
+  })
+  const pedidos30d = pedidosValidos.filter((p) => {
+    const f = obtenerFechaPedido(p)
+    return f && f >= hace30Dias
+  })
+  const pedidos7d = pedidosValidos.filter((p) => {
+    const f = obtenerFechaPedido(p)
+    return f && f >= hace7Dias
+  })
+
+  const completadosHoy = domiciliosCompletados.filter((p) => {
+    const f = obtenerFechaPedido(p)
+    return f && f >= inicioHoy
+  })
+  const completados30d = domiciliosCompletados.filter((p) => {
+    const f = obtenerFechaPedido(p)
+    return f && f >= hace30Dias
+  })
+
+  const completadosPorAppRider = domiciliosCompletados.filter((p) => Boolean(p.repartidor_id))
+  const completadosPorTienda = domiciliosCompletados.filter((p) => !p.repartidor_id)
+
+  const volumenVentasCompletadas = domiciliosCompletados.reduce(
+    (acc, p) => acc + Number(p.total || p.valor_total || 0),
+    0
+  )
+
+  const conteoPedidosPorTiendaTotal = {}
+  const conteoPedidosPorTienda30d = {}
+  pedidosValidos.forEach((p) => {
+    const tId = obtenerIdTiendaPedido(p)
+    if (!tId) return
+    conteoPedidosPorTiendaTotal[tId] = (conteoPedidosPorTiendaTotal[tId] || 0) + 1
+    const f = obtenerFechaPedido(p)
+    if (f && f >= hace30Dias) {
+      conteoPedidosPorTienda30d[tId] = (conteoPedidosPorTienda30d[tId] || 0) + 1
+    }
+  })
+
+  const conteoEntregasPorRiderTotal = {}
+  const conteoEntregasPorRider30d = {}
+  completadosPorAppRider.forEach((p) => {
+    const rId = p.repartidor_id
+    if (!rId) return
+    conteoEntregasPorRiderTotal[rId] = (conteoEntregasPorRiderTotal[rId] || 0) + 1
+    const f = obtenerFechaPedido(p)
+    if (f && f >= hace30Dias) {
+      conteoEntregasPorRider30d[rId] = (conteoEntregasPorRider30d[rId] || 0) + 1
+    }
+  })
+
+  const tiendasLista = perfiles.filter((p) => p.es_tendero)
+  const repartidoresLista = perfiles.filter((p) => p.es_repartidor)
+
+  const tiendasSobreCupoGratis = tiendasLista.filter(
+    (t) => Math.max(conteoPedidosPorTienda30d[t.id] || 0, Number(t.pedidos_mes_actual || 0)) >= 20
+  )
+  const ridersActivos30d = repartidoresLista.filter(
+    (r) => (conteoEntregasPorRider30d[r.id] || 0) >= 10
+  )
+
+  const promedioDiario7d = (pedidos7d.length / 7).toFixed(1)
+
+  const nivelFlujo =
+    tiendasSobreCupoGratis.length >= 5 && completados30d.length >= 150
+      ? 'listo'
+      : tiendasSobreCupoGratis.length >= 2 || completados30d.length >= 40
+        ? 'creciendo'
+        : 'semilla'
+
+  const topTiendas = [...tiendasLista]
+    .map((t) => ({
+      ...t,
+      pedidos30: Math.max(conteoPedidosPorTienda30d[t.id] || 0, Number(t.pedidos_mes_actual || 0)),
+      pedidosHist: Math.max(conteoPedidosPorTiendaTotal[t.id] || 0, Number(t.pedidos_mes_actual || 0))
+    }))
+    .filter((t) => t.pedidosHist > 0)
+    .sort((a, b) => b.pedidos30 - a.pedidos30 || b.pedidosHist - a.pedidosHist)
+    .slice(0, 5)
+
+  const topRiders = [...repartidoresLista]
+    .map((r) => ({
+      ...r,
+      entregas30: conteoEntregasPorRider30d[r.id] || 0,
+      entregasHist: conteoEntregasPorRiderTotal[r.id] || 0
+    }))
+    .filter((r) => r.entregasHist > 0)
+    .sort((a, b) => b.entregas30 - a.entregas30 || b.entregasHist - a.entregasHist)
+    .slice(0, 5)
+
+  // ============================================================================
+  // DESGLOSE DE USUARIOS POR PLAN
+  // ============================================================================
+  const codigosPlanesTiendaOrden =
+    planesTienda.length > 0
+      ? planesTienda.map((p) => p.codigo)
+      : ['semilla', 'vecino_pro', 'lider_barrio']
+
+  tiendasLista.forEach((t) => {
+    const cod = t.plan_tienda || 'semilla'
+    if (!codigosPlanesTiendaOrden.includes(cod)) {
+      codigosPlanesTiendaOrden.push(cod)
+    }
+  })
+
+  const resumenPlanesTienda = codigosPlanesTiendaOrden.map((cod) => {
+    const info = obtenerInfoPlanTienda(cod)
+    const cantidad = tiendasLista.filter((t) => (t.plan_tienda || 'semilla') === cod).length
+    return { codigo: cod, nombre: info.nombre, cantidad }
+  })
+
+  const codigosPlanesRiderOrden =
+    planesRepartidor.length > 0
+      ? planesRepartidor.map((p) => p.codigo)
+      : ['arranque', 'impulso', 'turbo']
+
+  repartidoresLista.forEach((r) => {
+    const cod = r.plan_repartidor || 'arranque'
+    if (!codigosPlanesRiderOrden.includes(cod)) {
+      codigosPlanesRiderOrden.push(cod)
+    }
+  })
+
+  const resumenPlanesRider = codigosPlanesRiderOrden.map((cod) => {
+    const info = obtenerInfoPlanRepartidor(cod)
+    const cantidad = repartidoresLista.filter((r) => (r.plan_repartidor || 'arranque') === cod).length
+    return { codigo: cod, nombre: info.nombre, cantidad }
+  })
 
   const solicitudesMostrar =
     filtroSolicitudes === 'pendiente'
@@ -431,6 +666,14 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
       if (filtroMetricas === 'tiendas') return p.es_tendero
       if (filtroMetricas === 'repartidores') return p.es_repartidor
       return p.es_tendero || p.es_repartidor || (p.plan_tienda && p.plan_tienda !== 'semilla')
+    })
+    .filter((p) => {
+      if (filtroPlanCodigo === 'todos') return true
+      const planT = p.plan_tienda || 'semilla'
+      const planR = p.plan_repartidor || 'arranque'
+      if (filtroMetricas === 'tiendas') return p.es_tendero && planT === filtroPlanCodigo
+      if (filtroMetricas === 'repartidores') return p.es_repartidor && planR === filtroPlanCodigo
+      return (p.es_tendero && planT === filtroPlanCodigo) || (p.es_repartidor && planR === filtroPlanCodigo)
     })
     .filter((p) => {
       const q = busquedaMetricas.trim().toLowerCase()
@@ -485,14 +728,28 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
             onClick={() => setTabActiva('control')}
             style={tabActiva === 'control' ? st.tabActive : st.tab}
           >
-            <Sliders size={14} /> Control
+            <Sliders size={13} /> Control
+          </button>
+          <button
+            type="button"
+            onClick={() => setTabActiva('flujo')}
+            style={tabActiva === 'flujo' ? st.tabActive : st.tab}
+          >
+            <BarChart3 size={13} /> Flujo
+          </button>
+          <button
+            type="button"
+            onClick={() => setTabActiva('stats')}
+            style={tabActiva === 'stats' ? st.tabActive : st.tab}
+          >
+            <Award size={13} /> Planes
           </button>
           <button
             type="button"
             onClick={() => setTabActiva('postulaciones')}
             style={tabActiva === 'postulaciones' ? st.tabActive : st.tab}
           >
-            <Users size={14} /> Pagos
+            <Users size={13} /> Pagos
             {pendientesCount > 0 && <span style={st.tabBadge}>{pendientesCount}</span>}
           </button>
           <button
@@ -500,21 +757,14 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
             onClick={() => setTabActiva('precios')}
             style={tabActiva === 'precios' ? st.tabActive : st.tab}
           >
-            <DollarSign size={14} /> Tarifas
-          </button>
-          <button
-            type="button"
-            onClick={() => setTabActiva('stats')}
-            style={tabActiva === 'stats' ? st.tabActive : st.tab}
-          >
-            <BarChart3 size={14} /> Cuentas
+            <DollarSign size={13} /> Tarifas
           </button>
         </div>
 
         {/* CUERPO */}
         <div style={st.body}>
           {cargando ? (
-            <div style={st.emptyState}>Sincronizando configuración del barrio...</div>
+            <div style={st.emptyState}>Sincronizando configuración y métricas del barrio...</div>
           ) : tabActiva === 'control' ? (
             <>
               {/* ACCIÓN RÁPIDA: DAR PLAN O TOKENS */}
@@ -634,7 +884,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </button>
               </form>
 
-              {/* BLOQUE 3: LABORATORIO DE PRUEBAS (SIN REGUERO DE USUARIOS) */}
+              {/* BLOQUE 3: LABORATORIO DE PRUEBAS */}
               <div style={st.card}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
                   <div style={st.cardHeader}>
@@ -690,6 +940,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                     listaLabMostrar.map((u) => {
                       const enPrueba = Boolean(u.modo_prueba_activo)
                       const infoP = obtenerInfoPlanTienda(u.plan_tienda)
+                      const cupoTotal = Number(infoP.limite_cantidad || 20) + Number(u.bono_pedidos_tienda || 0)
                       return (
                         <div key={u.id} style={enPrueba ? st.userRowActive : st.userRow}>
                           <div style={{ flex: 1, minWidth: 0 }}>
@@ -701,7 +952,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                             </div>
                             <div style={st.userEmail}>{u.correo}</div>
                             <div style={st.userMeta}>
-                              Plan: <strong>{infoP.nombre}</strong> ({u.pedidos_mes_actual || 0} ped.) • Tokens: <strong>{u.tokens_repartidor ?? 0}</strong>
+                              Plan: <strong>{infoP.nombre}</strong> ({u.pedidos_mes_actual || 0}/{cupoTotal >= 999999 ? '∞' : cupoTotal} ped.) • Tokens: <strong>{u.tokens_repartidor ?? 0}</strong>
                             </div>
                           </div>
 
@@ -720,6 +971,492 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
               </div>
             </>
+          ) : tabActiva === 'flujo' ? (
+            /* PESTAÑA DE ESTADÍSTICAS DE FLUJO EN TIENDA Y DOMICILIOS COMPLETADOS */
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div
+                style={{
+                  ...st.card,
+                  border:
+                    nivelFlujo === 'listo'
+                      ? '2px solid #16a34a'
+                      : nivelFlujo === 'creciendo'
+                        ? '2px solid #f59e0b'
+                        : '1.5px solid #cbd5e1',
+                  background:
+                    nivelFlujo === 'listo'
+                      ? 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)'
+                      : nivelFlujo === 'creciendo'
+                        ? 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)'
+                        : '#ffffff'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                  <span style={{ fontSize: '12px', fontWeight: '900', color: '#0f172a' }}>
+                    🌡️ Termómetro para pasar a Cobro Oficial
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: '900',
+                      padding: '3px 9px',
+                      borderRadius: '999px',
+                      backgroundColor:
+                        nivelFlujo === 'listo'
+                          ? '#16a34a'
+                          : nivelFlujo === 'creciendo'
+                            ? '#d97706'
+                            : '#475569',
+                      color: '#ffffff'
+                    }}
+                  >
+                    {nivelFlujo === 'listo'
+                      ? '🚀 FLUJO ALTO • LISTO PARA PAGA'
+                      : nivelFlujo === 'creciendo'
+                        ? '📈 TRACCIÓN EN CRECIMIENTO'
+                        : '🌱 ETAPA SEMILLA (GRATIS)'}
+                  </span>
+                </div>
+
+                <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#334155', lineHeight: '1.45' }}>
+                  {nivelFlujo === 'listo'
+                    ? '¡Excelente momento! Ya tienes múltiples tiendas superando 20 pedidos al mes y alto volumen de domicilios. Tiendas y repartidores ya ganan con la app y verán natural pagar su plan.'
+                    : nivelFlujo === 'creciendo'
+                      ? 'El movimiento viene subiendo. Ya hay tiendas con flujo constante; espera a consolidar 5+ tiendas con más de 20 pedidos/mes para que todos ganen al activar cobros.'
+                      : 'Sigue impulsando la app en Modo Gratis para que las tiendas superen los 20 pedidos al mes y los domiciliarios tengan entregas diarias constantes.'}
+                </p>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '7px' }}>
+                  <div style={st.thermoBox}>
+                    <span style={st.thermoNum}>{tiendasSobreCupoGratis.length} / {tiendasLista.length}</span>
+                    <span style={st.thermoLbl}>Tiendas &ge;20 ped/mes</span>
+                  </div>
+                  <div style={st.thermoBox}>
+                    <span style={st.thermoNum}>{ridersActivos30d.length} / {repartidoresLista.length}</span>
+                    <span style={st.thermoLbl}>Domis &ge;10 ent/mes</span>
+                  </div>
+                  <div style={st.thermoBox}>
+                    <span style={st.thermoNum}>{promedioDiario7d}</span>
+                    <span style={st.thermoLbl}>Pedidos/día (7d)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px' }}>
+                <div style={{ ...st.card, borderTop: '3px solid #ff441f' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: '900', color: '#ff441f' }}>PEDIDOS EN TIENDA</span>
+                    <Store size={16} color="#ff441f" />
+                  </div>
+                  <div style={{ fontSize: '26px', fontWeight: '900', color: '#0f172a', lineHeight: 1.1 }}>
+                    {pedidosValidos.length}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '700', marginTop: '4px' }}>
+                    Hoy: <strong style={{ color: '#0f172a' }}>{pedidosHoy.length}</strong> • 30 días: <strong style={{ color: '#0f172a' }}>{pedidos30d.length}</strong>
+                  </div>
+                  <div style={{ fontSize: '10.5px', color: '#94a3b8', marginTop: '3px' }}>
+                    En curso: {pedidosEnCurso.length} • Cancelados: {pedidosCancelados.length}
+                  </div>
+                </div>
+
+                <div style={{ ...st.card, borderTop: '3px solid #16a34a' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: '900', color: '#16a34a' }}>DOMICILIOS COMPLETADOS</span>
+                    <Bike size={16} color="#16a34a" />
+                  </div>
+                  <div style={{ fontSize: '26px', fontWeight: '900', color: '#0f172a', lineHeight: 1.1 }}>
+                    {domiciliosCompletados.length}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '700', marginTop: '4px' }}>
+                    Hoy: <strong style={{ color: '#0f172a' }}>{completadosHoy.length}</strong> • 30 días: <strong style={{ color: '#0f172a' }}>{completados30d.length}</strong>
+                  </div>
+                  <div style={{ fontSize: '10.5px', color: '#15803d', fontWeight: '700', marginTop: '3px' }}>
+                    🛵 App: {completadosPorAppRider.length} • 🏪 Propio: {completadosPorTienda.length}
+                  </div>
+                </div>
+              </div>
+
+              <div style={st.card}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <div style={{ fontSize: '11px', fontWeight: '900', color: '#64748b', textTransform: 'uppercase' }}>
+                      Ventas completadas generadas a tiendas
+                    </div>
+                    <div style={{ fontSize: '21px', fontWeight: '900', color: '#16a34a', marginTop: '2px' }}>
+                      {formatoCOP(volumenVentasCompletadas)}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <span style={st.pillGreen}>
+                      {pedidosValidos.length > 0
+                        ? `${Math.round((domiciliosCompletados.length / pedidosValidos.length) * 100)}% efectividad`
+                        : 'Sin pedidos aún'}
+                    </span>
+                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
+                      {tiendasLista.length} tiendas • {repartidoresLista.length} domis
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div style={st.card}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '8px' }}>
+                  <Store size={16} color="#ff441f" />
+                  <div>
+                    <h3 style={st.cardTitle}>Tiendas con Mayor Flujo de Pedidos</h3>
+                    <p style={st.cardSub}>Conteo real de pedidos recibidos (últimos 30 días vs. histórico).</p>
+                  </div>
+                </div>
+
+                {topTiendas.length === 0 ? (
+                  <div style={st.cleanEmptyBox}>Aún no hay pedidos registrados en las tiendas.</div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                    {topTiendas.map((t, i) => {
+                      const infoP = obtenerInfoPlanTienda(t.plan_tienda)
+                      const superaGratis = t.pedidos30 >= 20
+                      return (
+                        <div key={t.id} style={st.rankRow}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+                            <span style={st.rankNum}>#{i + 1}</span>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: '13px', fontWeight: '900', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {t.nombre_tienda || `${t.nombres || ''} ${t.apellidos || ''}`.trim()}
+                              </div>
+                              <div style={{ fontSize: '11px', color: '#64748b' }}>
+                                Plan: <strong>{infoP.nombre}</strong> • Total hist.: {t.pedidosHist}
+                              </div>
+                            </div>
+                          </div>
+                          <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                            <span style={superaGratis ? st.pillOrange : st.limitPill}>
+                              {t.pedidos30} ped / 30d
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div style={st.card}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '8px' }}>
+                  <Bike size={16} color="#16a34a" />
+                  <div>
+                    <h3 style={st.cardTitle}>Domiciliarios con Más Entregas Completadas</h3>
+                    <p style={st.cardSub}>Domicilios marcados como entregados en la app.</p>
+                  </div>
+                </div>
+
+                {topRiders.length === 0 ? (
+                  <div style={st.cleanEmptyBox}>Aún no hay domicilios completados por repartidores de la app.</div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                    {topRiders.map((r, i) => (
+                      <div key={r.id} style={st.rankRow}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+                          <span style={{ ...st.rankNum, backgroundColor: '#dcfce7', color: '#15803d' }}>#{i + 1}</span>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: '13px', fontWeight: '900', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {`${r.nombres || ''} ${r.apellidos || ''}`.trim() || r.correo}
+                            </div>
+                            <div style={{ fontSize: '11px', color: '#64748b' }}>
+                              Saldo: <strong>{r.tokens_repartidor ?? 0} tokens</strong> • Total hist.: {r.entregasHist}
+                            </div>
+                          </div>
+                        </div>
+                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                          <span style={st.limitPillGreen}>
+                            {r.entregas30} ent / 30d
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : tabActiva === 'stats' ? (
+            /* PESTAÑA DE PLANES Y CUENTAS */
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                <div style={st.miniStat}>
+                  <span style={st.miniStatNum}>{perfiles.length}</span>
+                  <span style={st.miniStatLbl}>Total Vecinos</span>
+                </div>
+                <div style={st.miniStat}>
+                  <span style={{ ...st.miniStatNum, color: '#ff441f' }}>
+                    {tiendasLista.length}
+                  </span>
+                  <span style={st.miniStatLbl}>Tiendas</span>
+                </div>
+                <div style={st.miniStat}>
+                  <span style={{ ...st.miniStatNum, color: '#16a34a' }}>
+                    {repartidoresLista.length}
+                  </span>
+                  <span style={st.miniStatLbl}>Domiciliarios</span>
+                </div>
+              </div>
+
+              <div style={st.card}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <div>
+                    <h3 style={st.cardTitle}>Distribución por Planes</h3>
+                    <p style={st.cardSub}>Toca un plan para filtrar y ver exactamente qué cuentas lo tienen.</p>
+                  </div>
+                  {filtroPlanCodigo !== 'todos' && (
+                    <button
+                      type="button"
+                      onClick={() => setFiltroPlanCodigo('todos')}
+                      style={st.btnReset}
+                    >
+                      Ver todos
+                    </button>
+                  )}
+                </div>
+
+                <div style={{ fontSize: '11px', fontWeight: '900', color: '#ff441f', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Store size={12} /> PLANES DE TIENDAS
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '7px', marginBottom: '10px' }}>
+                  {resumenPlanesTienda.map((item) => {
+                    const activo = filtroPlanCodigo === item.codigo && filtroMetricas !== 'repartidores'
+                    return (
+                      <button
+                        key={item.codigo}
+                        type="button"
+                        onClick={() => {
+                          if (activo) {
+                            setFiltroPlanCodigo('todos')
+                          } else {
+                            setFiltroMetricas('tiendas')
+                            setFiltroPlanCodigo(item.codigo)
+                          }
+                        }}
+                        style={activo ? st.planSummaryCardActive : st.planSummaryCard}
+                      >
+                        <span style={{ fontSize: '18px', fontWeight: '900', color: activo ? '#ffffff' : '#0f172a' }}>
+                          {item.cantidad}
+                        </span>
+                        <span style={{ fontSize: '11px', fontWeight: '800', color: activo ? '#ffedd5' : '#475569', lineHeight: 1.2 }}>
+                          {item.nombre}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <div style={{ fontSize: '11px', fontWeight: '900', color: '#16a34a', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Bike size={12} /> PLANES DE DOMICILIARIOS
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '7px' }}>
+                  {resumenPlanesRider.map((item) => {
+                    const activo = filtroPlanCodigo === item.codigo && filtroMetricas === 'repartidores'
+                    return (
+                      <button
+                        key={item.codigo}
+                        type="button"
+                        onClick={() => {
+                          if (activo) {
+                            setFiltroPlanCodigo('todos')
+                          } else {
+                            setFiltroMetricas('repartidores')
+                            setFiltroPlanCodigo(item.codigo)
+                          }
+                        }}
+                        style={activo ? st.planSummaryCardGreenActive : st.planSummaryCard}
+                      >
+                        <span style={{ fontSize: '18px', fontWeight: '900', color: activo ? '#ffffff' : '#0f172a' }}>
+                          {item.cantidad}
+                        </span>
+                        <span style={{ fontSize: '11px', fontWeight: '800', color: activo ? '#dcfce7' : '#475569', lineHeight: 1.2 }}>
+                          {item.nombre}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div style={st.card}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+                  <div>
+                    <h3 style={st.cardTitle}>
+                      Cuentas ({usuariosMetricas.length})
+                      {filtroPlanCodigo !== 'todos' && (
+                        <span style={{ color: '#ff441f', fontSize: '12px', marginLeft: '6px' }}>
+                          - Filtro: {filtroPlanCodigo}
+                        </span>
+                      )}
+                    </h3>
+                    <p style={st.cardSub}>Regala pedidos extra a tiendas o tokens a domiciliarios.</p>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '4px' }}>
+                    {[
+                      { id: 'todos', label: 'Todos' },
+                      { id: 'tiendas', label: 'Tiendas' },
+                      { id: 'repartidores', label: 'Domis' }
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => {
+                          setFiltroMetricas(f.id)
+                          setFiltroPlanCodigo('todos')
+                        }}
+                        style={filtroMetricas === f.id ? st.filterPillActive : st.filterPill}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ ...st.searchWrap, marginBottom: '10px' }}>
+                  <Search size={15} color="#94a3b8" style={{ position: 'absolute', left: '12px' }} />
+                  <input
+                    type="text"
+                    placeholder="Filtrar por tienda, nombre o correo..."
+                    value={busquedaMetricas}
+                    onChange={(e) => setBusquedaMetricas(e.target.value)}
+                    style={st.searchInput}
+                  />
+                </div>
+
+                {usuariosMetricas.length === 0 ? (
+                  <p style={{ textAlign: 'center', fontSize: '12.5px', color: '#64748b', margin: '12px 0' }}>
+                    No se encontraron tiendas o domiciliarios con ese filtro.
+                  </p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {usuariosMetricas.map((u) => {
+                      const infoPlan = obtenerInfoPlanTienda(u.plan_tienda)
+                      const infoPlanRider = obtenerInfoPlanRepartidor(u.plan_repartidor)
+                      const usados = Number(u.pedidos_mes_actual || 0)
+                      const bonoTienda = Number(u.bono_pedidos_tienda || 0)
+                      const limiteBase = Number(infoPlan.limite_cantidad || 20)
+                      const limite = limiteBase + bonoTienda
+                      const esIlim = limiteBase >= 999999
+                      const pct = esIlim ? 100 : Math.min(100, Math.round((usados / Math.max(1, limite)) * 100))
+                      const tokens = u.tokens_repartidor ?? 0
+                      const pedidosRealesTienda = Math.max(conteoPedidosPorTiendaTotal[u.id] || 0, usados)
+                      const entregasRealesRider = conteoEntregasPorRiderTotal[u.id] || 0
+
+                      return (
+                        <div key={u.id} style={st.metricUserCard}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                            <div>
+                              <div style={{ fontSize: '13.5px', fontWeight: '900', color: '#0f172a' }}>
+                                {u.nombre_tienda || `${u.nombres || ''} ${u.apellidos || ''}`.trim()}
+                              </div>
+                              <div style={{ fontSize: '11px', color: '#64748b' }}>{u.correo}</div>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                              {u.es_tendero && (
+                                <span style={st.roleBadgeStore}>
+                                  <Store size={11} /> {infoPlan.nombre}
+                                </span>
+                              )}
+                              {u.es_repartidor && (
+                                <span style={st.roleBadgeRider}>
+                                  <Bike size={11} /> {infoPlanRider.nombre} • {tokens} tok.
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Barra de consumo de Tienda */}
+                          {u.es_tendero && (
+                            <div style={{ marginTop: '8px' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: '700', color: '#475569', marginBottom: '3px' }}>
+                                <span>
+                                  Mes actual ({infoPlan.nombre}) • Reales hist.: {pedidosRealesTienda}
+                                </span>
+                                <span>
+                                  {esIlim
+                                    ? `${usados} pedidos (Ilimitado)`
+                                    : `${usados} / ${limite} pedidos${bonoTienda > 0 ? ` (+${bonoTienda})` : ''}`}
+                                </span>
+                              </div>
+                              <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '999px', overflow: 'hidden' }}>
+                                <div
+                                  style={{
+                                    height: '100%',
+                                    width: `${pct}%`,
+                                    backgroundColor: pct >= 90 ? '#ef4444' : '#ff441f',
+                                    borderRadius: '999px'
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Regalo rápido de pedidos para Tienda */}
+                          {u.es_tendero && (
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '9px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0' }}>
+                              <span style={{ fontSize: '11px', fontWeight: '800', color: '#334155' }}>
+                                Cupo tienda: <strong style={{ color: '#ff441f' }}>{esIlim ? 'Ilimitado' : `${usados}/${limite}`}</strong>
+                              </span>
+                              {!esIlim && (
+                                <div style={{ display: 'flex', gap: '5px' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => darPedidosExtraTienda(u, 10)}
+                                    style={{ ...st.btnTokenQuick, borderColor: '#fed7aa', backgroundColor: '#fff7ed', color: '#c2410c' }}
+                                  >
+                                    <PlusCircle size={12} /> +10 ped.
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => darPedidosExtraTienda(u, 25)}
+                                    style={st.btnTokenQuickGold}
+                                  >
+                                    <PlusCircle size={12} /> +25 ped.
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Regalo rápido de tokens para Repartidor */}
+                          {(u.es_repartidor || !u.es_tendero) && (
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '9px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0' }}>
+                              <span style={{ fontSize: '11px', fontWeight: '800', color: '#334155' }}>
+                                Tokens domi: <strong style={{ color: '#16a34a' }}>{tokens}</strong>
+                                {u.es_repartidor && (
+                                  <span style={{ color: '#64748b', fontWeight: '700' }}>
+                                    {' '}• Entregas: <strong>{entregasRealesRider}</strong>
+                                  </span>
+                                )}
+                              </span>
+                              <div style={{ display: 'flex', gap: '5px' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => darTokensRapido(u, 10)}
+                                  style={st.btnTokenQuick}
+                                >
+                                  <PlusCircle size={12} /> +10 tok.
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => darTokensRapido(u, 25)}
+                                  style={st.btnTokenQuickGold}
+                                >
+                                  <PlusCircle size={12} /> +25 tok.
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
           ) : tabActiva === 'postulaciones' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <div style={st.card}>
@@ -856,7 +1593,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 })
               )}
             </div>
-          ) : tabActiva === 'precios' ? (
+          ) : (
             <form onSubmit={guardarPreciosPlanes} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={st.guideBoxCard}>
                 <Info size={15} color="#0284c7" style={{ flexShrink: 0, marginTop: '1px' }} />
@@ -865,7 +1602,6 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </span>
               </div>
 
-              {/* PLANES DE TIENDA */}
               <div style={st.card}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <Store size={17} color="#ff441f" />
@@ -927,7 +1663,6 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 )}
               </div>
 
-              {/* PAQUETES DE TOKENS PARA REPARTIDORES */}
               <div style={st.card}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <Bike size={17} color="#16a34a" />
@@ -992,151 +1727,6 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 <span>{guardandoConfig ? 'Guardando cambios...' : 'Guardar Todos los Planes y Tarifas'}</span>
               </button>
             </form>
-          ) : (
-            /* PESTAÑA DE CUENTAS Y CONSUMO */
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                <div style={st.miniStat}>
-                  <span style={st.miniStatNum}>{perfiles.length}</span>
-                  <span style={st.miniStatLbl}>Total Vecinos</span>
-                </div>
-                <div style={st.miniStat}>
-                  <span style={{ ...st.miniStatNum, color: '#ff441f' }}>
-                    {perfiles.filter((p) => p.es_tendero).length}
-                  </span>
-                  <span style={st.miniStatLbl}>Tiendas</span>
-                </div>
-                <div style={st.miniStat}>
-                  <span style={{ ...st.miniStatNum, color: '#16a34a' }}>
-                    {perfiles.filter((p) => p.es_repartidor).length}
-                  </span>
-                  <span style={st.miniStatLbl}>Domiciliarios</span>
-                </div>
-              </div>
-
-              <div style={st.card}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
-                  <div>
-                    <h3 style={st.cardTitle}>Directorio de Tiendas y Domiciliarios</h3>
-                    <p style={st.cardSub}>Filtra por rol o busca por nombre para ver consumo y sumar tokens.</p>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '4px' }}>
-                    {[
-                      { id: 'todos', label: 'Todos' },
-                      { id: 'tiendas', label: 'Tiendas' },
-                      { id: 'repartidores', label: 'Domis' }
-                    ].map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => setFiltroMetricas(f.id)}
-                        style={filtroMetricas === f.id ? st.filterPillActive : st.filterPill}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div style={{ ...st.searchWrap, marginBottom: '10px' }}>
-                  <Search size={15} color="#94a3b8" style={{ position: 'absolute', left: '12px' }} />
-                  <input
-                    type="text"
-                    placeholder="Filtrar por tienda, nombre o correo..."
-                    value={busquedaMetricas}
-                    onChange={(e) => setBusquedaMetricas(e.target.value)}
-                    style={st.searchInput}
-                  />
-                </div>
-
-                {usuariosMetricas.length === 0 ? (
-                  <p style={{ textAlign: 'center', fontSize: '12.5px', color: '#64748b', margin: '12px 0' }}>
-                    No se encontraron tiendas o domiciliarios con ese filtro.
-                  </p>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {usuariosMetricas.map((u) => {
-                      const infoPlan = obtenerInfoPlanTienda(u.plan_tienda)
-                      const usados = u.pedidos_mes_actual || 0
-                      const limite = infoPlan.limite_cantidad || 20
-                      const esIlim = limite >= 999999
-                      const pct = esIlim ? 100 : Math.min(100, Math.round((usados / limite) * 100))
-                      const tokens = u.tokens_repartidor ?? 0
-
-                      return (
-                        <div key={u.id} style={st.metricUserCard}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                            <div>
-                              <div style={{ fontSize: '13.5px', fontWeight: '900', color: '#0f172a' }}>
-                                {u.nombre_tienda || `${u.nombres || ''} ${u.apellidos || ''}`.trim()}
-                              </div>
-                              <div style={{ fontSize: '11px', color: '#64748b' }}>{u.correo}</div>
-                            </div>
-
-                            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                              {u.es_tendero && (
-                                <span style={st.roleBadgeStore}>
-                                  <Store size={11} /> {infoPlan.nombre}
-                                </span>
-                              )}
-                              {u.es_repartidor && (
-                                <span style={st.roleBadgeRider}>
-                                  <Bike size={11} /> {tokens} tokens
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Barra de consumo de Tienda */}
-                          {u.es_tendero && (
-                            <div style={{ marginTop: '8px' }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: '700', color: '#475569', marginBottom: '3px' }}>
-                                <span>Consumo mensual ({infoPlan.nombre})</span>
-                                <span>{esIlim ? `${usados} pedidos (Ilimitado)` : `${usados} / ${limite} pedidos`}</span>
-                              </div>
-                              <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '999px', overflow: 'hidden' }}>
-                                <div
-                                  style={{
-                                    height: '100%',
-                                    width: `${pct}%`,
-                                    backgroundColor: pct >= 90 ? '#ef4444' : '#ff441f',
-                                    borderRadius: '999px'
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Botones rápidos para dar tokens */}
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '9px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0' }}>
-                            <span style={{ fontSize: '11px', fontWeight: '800', color: '#334155' }}>
-                              Tokens actuales: <strong style={{ color: '#16a34a' }}>{tokens}</strong>
-                            </span>
-                            <div style={{ display: 'flex', gap: '5px' }}>
-                              <button
-                                type="button"
-                                onClick={() => darTokensRapido(u, 10)}
-                                style={st.btnTokenQuick}
-                              >
-                                <PlusCircle size={12} /> +10
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => darTokensRapido(u, 25)}
-                                style={st.btnTokenQuickGold}
-                              >
-                                <PlusCircle size={12} /> +25
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
           )}
         </div>
       </div>
@@ -1422,50 +2012,50 @@ const st = {
   },
   tabsBar: {
     display: 'flex',
-    gap: '5px',
-    padding: '10px 12px',
+    gap: '4px',
+    padding: '10px 10px',
     backgroundColor: '#ffffff',
     borderBottom: '1px solid #e2e8f0'
   },
   tab: {
     flex: 1,
-    padding: '9px 5px',
+    padding: '8px 4px',
     borderRadius: '11px',
     border: '1px solid #e2e8f0',
     backgroundColor: '#f8fafc',
     color: '#64748b',
-    fontSize: '11.5px',
+    fontSize: '11px',
     fontWeight: '800',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '4px',
+    gap: '3px',
     whiteSpace: 'nowrap'
   },
   tabActive: {
     flex: 1,
-    padding: '9px 5px',
+    padding: '8px 4px',
     borderRadius: '11px',
     border: 'none',
     background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)',
     color: '#ffffff',
-    fontSize: '11.5px',
+    fontSize: '11px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '4px',
+    gap: '3px',
     boxShadow: '0 4px 12px rgba(255, 68, 31, 0.28)',
     whiteSpace: 'nowrap'
   },
   tabBadge: {
     backgroundColor: '#ffffff',
     color: '#ff441f',
-    fontSize: '10px',
+    fontSize: '9.5px',
     fontWeight: '900',
-    padding: '1px 6px',
+    padding: '1px 5px',
     borderRadius: '999px'
   },
   body: {
@@ -1875,6 +2465,90 @@ const st = {
     padding: '2px 8px',
     borderRadius: '999px'
   },
+  thermoBox: {
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    border: '1px solid rgba(15, 23, 42, 0.08)',
+    borderRadius: '11px',
+    padding: '8px 6px',
+    textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '2px'
+  },
+  thermoNum: {
+    fontSize: '15px',
+    fontWeight: '900',
+    color: '#0f172a'
+  },
+  thermoLbl: {
+    fontSize: '10px',
+    fontWeight: '800',
+    color: '#475569'
+  },
+  rankRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
+    padding: '8px 10px',
+    borderRadius: '11px',
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0'
+  },
+  rankNum: {
+    width: '24px',
+    height: '24px',
+    borderRadius: '8px',
+    backgroundColor: '#fff1ee',
+    color: '#ff441f',
+    fontSize: '11px',
+    fontWeight: '900',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0
+  },
+  planSummaryCard: {
+    padding: '10px 6px',
+    borderRadius: '12px',
+    border: '1.5px solid #e2e8f0',
+    backgroundColor: '#f8fafc',
+    cursor: 'pointer',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '3px',
+    textAlign: 'center'
+  },
+  planSummaryCardActive: {
+    padding: '10px 6px',
+    borderRadius: '12px',
+    border: '1.5px solid #ff441f',
+    background: 'linear-gradient(135deg, #ff441f 0%, #ea580c 100%)',
+    cursor: 'pointer',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '3px',
+    textAlign: 'center',
+    boxShadow: '0 4px 10px rgba(255, 68, 31, 0.25)'
+  },
+  planSummaryCardGreenActive: {
+    padding: '10px 6px',
+    borderRadius: '12px',
+    border: '1.5px solid #16a34a',
+    background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
+    cursor: 'pointer',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '3px',
+    textAlign: 'center',
+    boxShadow: '0 4px 10px rgba(22, 163, 74, 0.25)'
+  },
   miniStat: {
     backgroundColor: '#ffffff',
     borderRadius: '15px',
@@ -1969,8 +2643,6 @@ const st = {
     alignItems: 'center',
     gap: '3px'
   },
-
-  // SUB-MODAL DAR PLAN
   subModalOverlay: {
     position: 'fixed',
     inset: 0,

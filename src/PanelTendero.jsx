@@ -413,9 +413,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       limite_cantidad: 20
     }
 
+  const bonoPedidosTienda = Number(perfilPlanVivo?.bono_pedidos_tienda || 0)
   const pedidosUsadosMes = Number(perfilPlanVivo?.pedidos_mes_actual || 0)
-  const limitePedidosMes = Number(planActualObj?.limite_cantidad || 20)
-  const esPlanIlimitado = limitePedidosMes >= 999999
+  const limitePedidosMes = Number(planActualObj?.limite_cantidad || 20) + bonoPedidosTienda
+  const esPlanIlimitado = Number(planActualObj?.limite_cantidad || 20) >= 999999
   const bloqueadoPorLimitePlan =
     sistemaCobroActivo && !esPlanIlimitado && pedidosUsadosMes >= limitePedidosMes
 

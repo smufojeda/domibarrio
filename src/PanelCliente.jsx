@@ -34,24 +34,24 @@ const METODOS_DOMICILIO = [
 ]
 
 /* ============================================================================
-   HELPER DE VALIDACIÓN DE TOKENS DE TIENDA
+   HELPER DE VALIDACIÓN DE CUPOS DE TIENDA (PLAN + BONO)
 ============================================================================ */
-function tiendaTieneTokensDisponibles(duenoPerfil, configApp) {
+function tiendaTieneTokensDisponibles(duenoPerfil, configApp, mapaPlanesTienda = {}) {
   const controlActivo =
     configApp?.modo_sistema === 'cobro_oficial' || Boolean(duenoPerfil?.modo_prueba_activo)
-  if (!controlActivo) return true
+  if (!controlActivo || !duenoPerfil) return true
 
-  // Soporta distintos nombres de columna si llegaran a existir en el objeto
-  const rawTokens =
-    duenoPerfil?.tokens_tienda ??
-    duenoPerfil?.tokens ??
-    duenoPerfil?.saldo_tokens ??
-    null
+  const usados = Number(duenoPerfil.pedidos_mes_actual || 0)
 
-  // Si aún no tienes columna de tokens creada o viene null, no bloquea el catálogo
-  if (rawTokens === null || rawTokens === undefined) return true
-  return Number(rawTokens) > 0
+  const limiteTotal =
+    duenoPerfil.limite_pedidos_tienda_total != null
+      ? Number(duenoPerfil.limite_pedidos_tienda_total)
+      : Number(mapaPlanesTienda[duenoPerfil.plan_tienda || 'semilla'] ?? 20) +
+        Number(duenoPerfil.bono_pedidos_tienda || 0)
+
+  return usados < limiteTotal
 }
+
 /* ============================================================================
    MOTOR DE SONIDOS UI (WEB AUDIO API - CERO ARCHIVOS EXTERNOS)
 ============================================================================ */
@@ -886,34 +886,30 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     latExploracion = ubicacionExploracionRef.current.lat,
     lngExploracion = ubicacionExploracionRef.current.lng
   ) {
-    const [{ data: tiendasData }, { data: resenasData }, { data: cfgData }] = await Promise.all([
+    const [{ data: tiendasData }, { data: resenasData }, { data: cfgData }, { data: planesData }] = await Promise.all([
       supabase.from('tiendas').select('*').eq('tienda_abierta', true),
       supabase
         .from('resenas')
         .select('*, cliente:cliente_id(nombres), tienda:tienda_id(nombre_tienda), repartidor:repartidor_id(nombres, apellidos)')
         .order('creado_en', { ascending: false }),
-      supabase.from('configuracion_app').select('modo_sistema').eq('id', 1).maybeSingle()
+      supabase.from('configuracion_app').select('modo_sistema').eq('id', 1).maybeSingle(),
+      supabase.from('planes_config').select('codigo, limite_cantidad').eq('rol', 'tienda')
     ])
 
-  const propietariosIds = [...new Set((tiendasData || []).map((t) => t.propietario_id).filter(Boolean))]
+    const mapaPlanesTienda = Object.fromEntries(
+      (planesData || []).map((pl) => [pl.codigo, Number(pl.limite_cantidad || 20)])
+    )
+
+    const propietariosIds = [...new Set((tiendasData || []).map((t) => t.propietario_id).filter(Boolean))]
     let mapaPropietarios = {}
     if (propietariosIds.length > 0) {
-      const { data: duenos, error: errDuenos } = await supabase
+      const { data: duenos } = await supabase
         .from('perfiles')
-        .select('id, tokens_tienda, modo_prueba_activo')
+        .select('id, plan_tienda, pedidos_mes_actual, bono_pedidos_tienda, limite_pedidos_tienda_total, modo_prueba_activo')
         .in('id', propietariosIds)
 
-      if (!errDuenos && Array.isArray(duenos)) {
+      if (Array.isArray(duenos)) {
         mapaPropietarios = Object.fromEntries(duenos.map((d) => [d.id, d]))
-      } else if (errDuenos) {
-        // Fallback si alguna columna no existe en tu tabla perfiles
-        const { data: duenosBasicos } = await supabase
-          .from('perfiles')
-          .select('id')
-          .in('id', propietariosIds)
-        if (Array.isArray(duenosBasicos)) {
-          mapaPropietarios = Object.fromEntries(duenosBasicos.map((d) => [d.id, { id: d.id }]))
-        }
       }
     }
 
@@ -941,7 +937,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       const cercanas = tiendasData
         .filter((t) => {
           const dueno = mapaPropietarios[t.propietario_id]
-          return tiendaTieneTokensDisponibles(dueno, cfgData)
+          return tiendaTieneTokensDisponibles(dueno, cfgData, mapaPlanesTienda)
         })
         .map((t) => {
           const rat = mapaTiendas[t.id]
@@ -976,11 +972,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
       setTiendas(cercanas)
 
-      // Si el cliente estaba dentro de una tienda que se quedó sin tokens, lo sacamos con aviso
       if (tiendaSelRef.current && !cercanas.some((item) => item.id === tiendaSelRef.current.id)) {
         setTiendaSel(null)
         setModalChatPrecompra(false)
-        mostrarToast('⚠️ Esta tienda no tiene cupos/tokens disponibles en este momento')
+        mostrarToast('⚠️ Esta tienda alcanzó su límite de pedidos disponibles en este momento')
       }
     }
   }
@@ -1159,7 +1154,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       return alert(motivoBloqueoPedido)
     }
 
-    // Verificación en vivo en Supabase para asegurar que la tienda tenga tokens/cupos disponibles
+    // Verificación en vivo en Supabase para asegurar que la tienda tenga cupos disponibles
     const [{ data: cfgVivo }, { data: tiendaViva }] = await Promise.all([
       supabase.from('configuracion_app').select('modo_sistema').eq('id', 1).maybeSingle(),
       supabase
@@ -1171,19 +1166,19 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
     let duenoVivo = null
     if (tiendaViva?.propietario_id) {
-      const { data: perfilDueno, error: errPerfilDueno } = await supabase
+      const { data: perfilDueno } = await supabase
         .from('perfiles')
-        .select('id, tokens_tienda, modo_prueba_activo')
+        .select('id, plan_tienda, pedidos_mes_actual, bono_pedidos_tienda, limite_pedidos_tienda_total, modo_prueba_activo')
         .eq('id', tiendaViva.propietario_id)
         .maybeSingle()
-      if (!errPerfilDueno) duenoVivo = perfilDueno
+      duenoVivo = perfilDueno || null
     }
 
     if (!tiendaViva?.tienda_abierta || !tiendaTieneTokensDisponibles(duenoVivo, cfgVivo)) {
       await cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
       setTiendaSel(null)
       setModalChatPrecompra(false)
-      return alert('Esta tienda no tiene tokens/cupos disponibles en este momento.')
+      return alert('Esta tienda alcanzó su límite de pedidos disponibles en este momento.')
     }
 
     const ofertaLimpia = Math.min(15000, Math.max(1000, Number(ofertaDomi) || 1000))

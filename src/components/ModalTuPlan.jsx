@@ -90,15 +90,22 @@ async function generarImagenComprobantePrueba(nombrePlan, monto) {
 export function BannerTuPlan({ perfil, rolActual = 'tienda', onAbrirPlanes }) {
   const [configApp, setConfigApp] = useState(null)
   const [planes, setPlanes] = useState([])
+  const [perfilVivo, setPerfilVivo] = useState(perfil)
+
+  useEffect(() => {
+    setPerfilVivo(perfil)
+  }, [perfil])
 
   const cargarDatos = async () => {
     if (!perfil?.id) return
-    const [{ data: cfg }, { data: pls }] = await Promise.all([
+    const [{ data: cfg }, { data: pls }, { data: perfFresh }] = await Promise.all([
       supabase.from('configuracion_app').select('*').eq('id', 1).maybeSingle(),
-      supabase.from('planes_config').select('*').eq('rol', rolActual).order('orden', { ascending: true })
+      supabase.from('planes_config').select('*').eq('rol', rolActual).order('orden', { ascending: true }),
+      supabase.from('perfiles').select('*').eq('id', perfil.id).maybeSingle()
     ])
     if (cfg) setConfigApp(cfg)
     if (pls) setPlanes(pls)
+    if (perfFresh) setPerfilVivo(perfFresh)
   }
 
   useEffect(() => {
@@ -107,14 +114,15 @@ export function BannerTuPlan({ perfil, rolActual = 'tienda', onAbrirPlanes }) {
       .channel(`banner_plan_${perfil?.id}_${rolActual}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'configuracion_app' }, cargarDatos)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'planes_config' }, cargarDatos)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'perfiles', filter: `id=eq.${perfil?.id}` }, cargarDatos)
       .subscribe()
     return () => supabase.removeChannel(canal)
   }, [perfil?.id, rolActual])
 
-  if (!perfil) return null
+  if (!perfilVivo) return null
 
   const cobroOficial = configApp?.modo_sistema === 'cobro_oficial'
-  const modoPrueba = Boolean(perfil?.modo_prueba_activo)
+  const modoPrueba = Boolean(perfilVivo?.modo_prueba_activo)
 
   if (!cobroOficial && !modoPrueba) {
     return null
@@ -122,18 +130,20 @@ export function BannerTuPlan({ perfil, rolActual = 'tienda', onAbrirPlanes }) {
 
   const esTienda = rolActual === 'tienda'
   const codigoActual = esTienda
-    ? (perfil.plan_tienda || 'semilla')
-    : (perfil.plan_repartidor || 'arranque')
+    ? (perfilVivo.plan_tienda || 'semilla')
+    : (perfilVivo.plan_repartidor || 'arranque')
 
   const planObj = planes.find((p) => p.codigo === codigoActual) || {
     nombre: esTienda ? 'Plan Semilla' : 'Plan Arranque',
     limite_cantidad: esTienda ? 20 : 10
   }
 
-  const usados = Number(perfil.pedidos_mes_actual || 0)
-  const limite = Number(planObj.limite_cantidad || (esTienda ? 20 : 10))
-  const tokens = Number(perfil.tokens_repartidor || 0)
-  const esIlimitado = esTienda && limite >= 999999
+  const usados = Number(perfilVivo.pedidos_mes_actual || 0)
+  const bonoTienda = esTienda ? Number(perfilVivo.bono_pedidos_tienda || 0) : 0
+  const limiteBase = Number(planObj.limite_cantidad || (esTienda ? 20 : 10))
+  const limite = esTienda ? limiteBase + bonoTienda : limiteBase
+  const tokens = Number(perfilVivo.tokens_repartidor || 0)
+  const esIlimitado = esTienda && limiteBase >= 999999
 
   const porcentaje = esTienda
     ? (esIlimitado ? 100 : Math.min(100, Math.round((usados / Math.max(1, limite)) * 100)))
@@ -149,6 +159,9 @@ export function BannerTuPlan({ perfil, rolActual = 'tienda', onAbrirPlanes }) {
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
               <strong style={stBanner.planTitle}>{planObj.nombre}</strong>
+              {bonoTienda > 0 && !esIlimitado && (
+                <span style={stBanner.bonoPill}>🎁 +{bonoTienda} regalo</span>
+              )}
               {modoPrueba && !cobroOficial && (
                 <span style={stBanner.pruebaPill}>🧪 Modo Prueba</span>
               )}
@@ -263,6 +276,7 @@ export default function ModalTuPlan({ abierto, onCerrar, perfil, rolActual = 'ti
   }
 
   const esTienda = rolActual === 'tienda'
+  const bonoTienda = esTienda ? Number(perfil.bono_pedidos_tienda || 0) : 0
   const codigoActual = esTienda
     ? (perfil.plan_tienda || 'semilla')
     : (perfil.plan_repartidor || 'arranque')
@@ -386,6 +400,7 @@ export default function ModalTuPlan({ abierto, onCerrar, perfil, rolActual = 'ti
                 const seleccionado =
                   planSeleccionado?.codigo === pl.codigo &&
                   planSeleccionado?.nombre === pl.nombre
+                const limitePl = Number(pl.limite_cantidad || 0)
 
                 return (
                   <div
@@ -413,10 +428,12 @@ export default function ModalTuPlan({ abierto, onCerrar, perfil, rolActual = 'ti
                         </div>
                         <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
                           {esTienda
-                            ? (Number(pl.limite_cantidad) >= 999999
+                            ? (limitePl >= 999999
                                 ? 'Pedidos ilimitados al mes'
-                                : `Hasta ${pl.limite_cantidad} pedidos al mes`)
-                            : `${pl.limite_cantidad} tokens para entregas`}
+                                : esActual && bonoTienda > 0
+                                  ? `Hasta ${limitePl} pedidos + ${bonoTienda} regalo = ${limitePl + bonoTienda} al mes`
+                                  : `Hasta ${limitePl} pedidos al mes`)
+                            : `${limitePl} tokens para entregas`}
                         </div>
                       </div>
 
@@ -617,6 +634,14 @@ const stBanner = {
     fontSize: '13.5px',
     fontWeight: '900',
     color: '#78350f'
+  },
+  bonoPill: {
+    backgroundColor: '#16a34a',
+    color: '#ffffff',
+    fontSize: '10px',
+    fontWeight: '900',
+    padding: '2px 7px',
+    borderRadius: '999px'
   },
   pruebaPill: {
     backgroundColor: '#18181b',
