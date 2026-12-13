@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.domibarrio.twa",
+        "sha256_cert_fingerprints": ["15:64:28:63:EC:64:16:72:F3:D6:A1:34:8C:98:B8:CB:C8:5F:44:81:61:1D:70:2A:DE:35:AD:13:90:5A:25:77"]
+      }
+    }]
