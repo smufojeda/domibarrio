@@ -3,13 +3,14 @@ import { supabase } from './supabaseClient'
 import {
   ShoppingBag, Plus, Minus, CheckCircle, Clock, Sparkles, Star,
   ChevronRight, ShieldCheck, Search, LayoutGrid, List,
-  Package, MessageSquareText, X, Edit3, XCircle, Zap, DollarSign, Heart, Lock, ArrowLeft, History, Camera, MapPin,
+  Package, MessageSquareText, X, XCircle, Zap, DollarSign, Heart, Lock, ArrowLeft, History, Camera, MapPin,
   MessageCircle, Send, Bike, Store, Volume2, VolumeX
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
+import * as MonedasLatam from './utils/monedasLatam'
 
 const MOTIVOS_CANCELACION_CLIENTE = [
   'Me arrepentí / ya no lo necesito',
@@ -26,12 +27,105 @@ const CONSEJOS_MASCOTA_GENERALES = [
   '¡Miau! Tócame si quieres otro consejo de buen vecino 🐱'
 ]
 
-const METODOS_DOMICILIO = [
-  { id: 'efectivo', label: '💵 Efectivo' },
-  { id: 'nequi', label: '📱 Nequi' },
-  { id: 'daviplata', label: '🔴 Daviplata' },
-  { id: 'cualquiera', label: '🤝 Cualquiera' }
-]
+/* ============================================================================
+   ADAPTADOR DE MONEDA LATAM (CONECTADO A src/utils/monedasLatam.js)
+============================================================================ */
+function obtenerInfoMoneda(perfil, monedaOPaisOverride = null) {
+  const codigo =
+    monedaOPaisOverride ||
+    perfil?.pais_codigo ||
+    perfil?.moneda_codigo ||
+    'CO'
+
+  const cfg =
+    (typeof MonedasLatam.obtenerConfigMoneda === 'function' && MonedasLatam.obtenerConfigMoneda(codigo)) ||
+    (typeof MonedasLatam.obtenerMoneda === 'function' && MonedasLatam.obtenerMoneda(codigo, perfil?.pais_codigo || 'CO')) ||
+    MonedasLatam.MONEDAS_LATAM?.[codigo] ||
+    MonedasLatam.PAISES_LATAM?.[codigo] ||
+    {}
+
+  const codigoPais = cfg.paisCodigo || perfil?.pais_codigo || 'CO'
+  const codigoMoneda = cfg.moneda || perfil?.moneda_codigo || 'COP'
+  const esColombia = codigoPais === 'CO' || codigoMoneda === 'COP'
+
+  const domiBase = Number(cfg.domiBase ?? cfg.base ?? (esColombia ? 1000 : 1))
+  const domiMax = Number(cfg.domiMax ?? cfg.max ?? domiBase * 15)
+  const step = Number(cfg.step ?? cfg.paso ?? (domiBase >= 100 ? 100 : domiBase >= 10 ? 5 : 0.5))
+  const decimales = Number(cfg.decimales ?? (domiBase < 1 || step < 1 ? 2 : 0))
+  const simbolo = cfg.simbolo || '$'
+  const locale = cfg.locale || (esColombia ? 'es-CO' : 'es-419')
+
+  const rawB1 = typeof cfg.billetera1 === 'object' ? cfg.billetera1?.label : cfg.billetera1
+  const rawB2 = typeof cfg.billetera2 === 'object' ? cfg.billetera2?.label : cfg.billetera2
+
+  const billetera1 = rawB1 || (esColombia ? '📱 Nequi' : '💳 Billetera Digital')
+  const billetera2 = rawB2 || (esColombia ? '🔴 Daviplata' : '🏦 Transferencia')
+  const billetera1Nombre = billetera1.replace(/^[^\p{L}\p{N}]+/u, '').trim() || billetera1
+  const billetera2Nombre = billetera2.replace(/^[^\p{L}\p{N}]+/u, '').trim() || billetera2
+
+  const billetes =
+    Array.isArray(cfg.billetes) && cfg.billetes.length > 0
+      ? cfg.billetes
+      : domiBase >= 1000
+        ? [10000, 20000, 50000, 100000]
+        : domiBase >= 200
+          ? [2000, 5000, 10000, 20000]
+          : domiBase >= 10
+            ? [100, 200, 500, 1000]
+            : domiBase >= 1
+              ? [10, 20, 50, 100]
+              : [5, 10, 20, 50]
+
+  const redondear = (n) => {
+    const factor = decimales > 0 ? 100 : 1
+    return Math.round(n * factor) / factor
+  }
+
+  const ofertasRapidas =
+    typeof MonedasLatam.generarOpcionesOfertaDomi === 'function'
+      ? MonedasLatam.generarOpcionesOfertaDomi(codigoPais)
+      : Array.from(
+          new Set([
+            redondear(domiBase),
+            redondear(domiBase * 1.5),
+            redondear(domiBase * 2),
+            redondear(domiBase * 2.5),
+            redondear(domiBase * 3)
+          ])
+        )
+
+  const fmt = (valor) => {
+    const num = Number(valor || 0)
+    if (typeof MonedasLatam.formatearMoneda === 'function') {
+      return MonedasLatam.formatearMoneda(num, codigoPais)
+    }
+    if (typeof MonedasLatam.formatearDinero === 'function') {
+      return MonedasLatam.formatearDinero(num, codigoMoneda)
+    }
+    return `${simbolo}${num.toLocaleString(locale, {
+      minimumFractionDigits: decimales,
+      maximumFractionDigits: decimales
+    })}`
+  }
+
+  return {
+    codigoMoneda,
+    codigoPais,
+    esColombia,
+    domiBase,
+    domiMax,
+    step,
+    decimales,
+    simbolo,
+    billetera1,
+    billetera2,
+    billetera1Nombre,
+    billetera2Nombre,
+    billetes,
+    ofertasRapidas,
+    fmt
+  }
+}
 
 /* ============================================================================
    HELPER DE VALIDACIÓN DE TOKENS DE TIENDA
@@ -41,26 +135,34 @@ function tiendaTieneTokensDisponibles(duenoPerfil, configApp) {
     configApp?.modo_sistema === 'cobro_oficial' || Boolean(duenoPerfil?.modo_prueba_activo)
   if (!controlActivo) return true
 
-  // Soporta distintos nombres de columna si llegaran a existir en el objeto
   const rawTokens =
     duenoPerfil?.tokens_tienda ??
     duenoPerfil?.tokens ??
     duenoPerfil?.saldo_tokens ??
     null
 
-  // Si aún no tienes columna de tokens creada o viene null, no bloquea el catálogo
-  if (rawTokens === null || rawTokens === undefined) return true
+  if (rawTokens === null || rawTokens === undefined) return false
   return Number(rawTokens) > 0
 }
+
 /* ============================================================================
-   MOTOR DE SONIDOS UI (WEB AUDIO API - CERO ARCHIVOS EXTERNOS)
+   MOTOR DE SONIDOS UI (WEB AUDIO API SINGLETON - SIN SATURAR EN ANDROID/TWA)
 ============================================================================ */
+let sharedAudioCtx = null
+
 function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
   if (silenciado || typeof window === 'undefined') return
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext
     if (!AudioCtx) return
-    const ctx = new AudioCtx()
+    if (!sharedAudioCtx) {
+      sharedAudioCtx = new AudioCtx()
+    }
+    if (sharedAudioCtx.state === 'suspended') {
+      sharedAudioCtx.resume().catch(() => {})
+    }
+
+    const ctx = sharedAudioCtx
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
     osc.connect(gain)
@@ -112,7 +214,7 @@ function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
 }
 
 /* ============================================================================
-   ESTILOS CSS GLOBALES INYECTADOS (ANIMACIONES DE MICHI Y MICROINTERACCIONES)
+   ESTILOS CSS GLOBALES INYECTADOS
 ============================================================================ */
 const ESTILOS_DINAMICOS_CLIENTE = `
 @keyframes michiFloat {
@@ -220,17 +322,10 @@ async function comprimirImagen(archivo, maxAncho = 800, calidad = 0.8) {
   })
 }
 
-function formatearMetodoDomi(metodo) {
-  if (metodo === 'nequi') return '📱 Nequi'
-  if (metodo === 'daviplata') return '🔴 Daviplata'
-  if (metodo === 'cualquiera') return '🤝 Efectivo / Nequi / Daviplata'
-  return '💵 Efectivo'
-}
-
 /* ============================================================================
-   MASCOTA INTERACTIVA MICHI (COMPACTA Y CON ACENTO NARANJA)
+   MASCOTA INTERACTIVA MICHI
 ============================================================================ */
-function MascotaVecina({ estadoContexto, nombreUsuario, silenciado }) {
+function MascotaVecina({ estadoContexto, nombreUsuario, silenciado, infoMoneda }) {
   const [indiceTip, setIndiceTip] = useState(0)
   const [saltando, setSaltando] = useState(false)
   const [parpadeando, setParpadeando] = useState(false)
@@ -239,7 +334,7 @@ function MascotaVecina({ estadoContexto, nombreUsuario, silenciado }) {
   const mensajesContextuales = {
     explorando: `¡Hola ${nombreUsuario || 'vecino'}! 🐾 Pide en tiendas de tu barrio a menos de 2 km.`,
     visitando_barrio: '📍 Estás en otro barrio: solo vista (pide desde tu casa registrada).',
-    catalogo: '🛒 Envía tu orden primero; verás Nequi/Daviplata al asignar domiciliario.',
+    catalogo: `🛒 Envía tu orden primero; verás ${infoMoneda.billetera1Nombre}/${infoMoneda.billetera2Nombre} al asignar domiciliario.`,
     negociando: '🏪 Orden recibida. Acuerda el envío y revisa los datos de pago.',
     en_camino: '🛵 ¡Tu domicilio va en camino! Quédate atento en tu casa.',
     calificando: '⭐ ¡Gracias! Tu calificación ayuda a mejorar todo el barrio.'
@@ -449,7 +544,7 @@ function verificarBloqueoDireccion(fechaUltimoCambio, fechaCreacionCuenta) {
   }
 
   const diasRestantes = Math.ceil((ms30Dias - diferencia) / (24 * 60 * 60 * 1000))
-  const fechaDisponible = new Date(ultimo + ms30Dias).toLocaleDateString('es-CO', {
+  const fechaDisponible = new Date(ultimo + ms30Dias).toLocaleDateString('es-419', {
     day: '2-digit',
     month: 'short',
     year: 'numeric'
@@ -465,6 +560,42 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   })
 
   const [silenciado, setSilenciado] = useState(false)
+  const silenciadoRef = useRef(silenciado)
+  silenciadoRef.current = silenciado
+
+  const [tiendaSel, setTiendaSel] = useState(null)
+  const [pedidoActivo, setPedidoActivo] = useState(null)
+
+  const moneda = obtenerInfoMoneda(
+    perfil,
+    pedidoActivo?.moneda_codigo || tiendaSel?.moneda_codigo || tiendaSel?.pais_codigo || null
+  )
+  const {
+    domiBase,
+    domiMax,
+    step,
+    fmt,
+    billetera1,
+    billetera2,
+    billetera1Nombre,
+    billetera2Nombre,
+    billetes,
+    ofertasRapidas
+  } = moneda
+
+  const METODOS_DOMICILIO = [
+    { id: 'efectivo', label: '💵 Efectivo' },
+    { id: 'nequi', label: billetera1 },
+    { id: 'daviplata', label: billetera2 },
+    { id: 'cualquiera', label: '🤝 Cualquiera' }
+  ]
+
+  const formatearMetodoDomi = (metodo) => {
+    if (metodo === 'nequi') return billetera1
+    if (metodo === 'daviplata') return billetera2
+    if (metodo === 'cualquiera') return `🤝 Efectivo / ${billetera1Nombre} / ${billetera2Nombre}`
+    return '💵 Efectivo'
+  }
 
   const latCasa = Number(perfil.latitud)
   const lngCasa = Number(perfil.longitud)
@@ -497,14 +628,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [soloTiendasFav, setSoloTiendasFav] = useState(false)
   const [soloProductosFav, setSoloProductosFav] = useState(false)
 
-  const [tiendaSel, setTiendaSel] = useState(null)
   const [productos, setProductos] = useState([])
   const [carrito, setCarrito] = useState({})
 
   const [metodoPago, setMetodoPago] = useState('efectivo_total')
   const [pagoConEfectivo, setPagoConEfectivo] = useState('')
   const [metodoPagoDomi, setMetodoPagoDomi] = useState('efectivo')
-  const [ofertaInicialDomi, setOfertaInicialDomi] = useState(1000)
+  const [ofertaInicialDomi, setOfertaInicialDomi] = useState(domiBase)
 
   const [modalChatPrecompra, setModalChatPrecompra] = useState(false)
   const [mensajesPrecompra, setMensajesPrecompra] = useState([])
@@ -519,8 +649,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const finChatPrecompraRef = useRef(null)
   const prevPrecompraLenRef = useRef(null)
 
-  const [pedidoActivo, setPedidoActivo] = useState(null)
-  const [contraofertaInput, setContraofertaInput] = useState(1000)
+  const [contraofertaInput, setContraofertaInput] = useState(domiBase)
   const [cambiandoModalidadDomi, setCambiandoModalidadDomi] = useState(false)
   const [pedidoPorCalificar, setPedidoPorCalificar] = useState(null)
   const [fotoEvidenciaCalificar, setFotoEvidenciaCalificar] = useState(null)
@@ -565,6 +694,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   modalCancelarRef.current = modalCancelarPedido
   modalHistorialRef.current = modalHistorial
   modalChatPrecompraRef.current = modalChatPrecompra
+
+  useEffect(() => {
+    setOfertaInicialDomi(domiBase)
+    setContraofertaInput(domiBase)
+  }, [domiBase])
 
   useEffect(() => {
     if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
@@ -675,11 +809,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `cliente_id=eq.${perfil.id}` }, (payload) => {
         if (payload.new?.estado === 'entregado' && pedidoActivoRef.current) {
           const pedidoCerrado = pedidoActivoRef.current
-          if (!silenciado) sonarPedidoEntregado()
+          if (!silenciadoRef.current) sonarPedidoEntregado()
           iniciarCalificacionObligatoria(pedidoCerrado)
           setPedidoActivo(null)
         } else if (payload.new?.estado === 'cancelado' && pedidoActivoRef.current) {
-          if (!silenciado) sonarAlertaNueva()
+          if (!silenciadoRef.current) sonarAlertaNueva()
           mostrarToast('❌ El pedido fue cancelado')
           setPedidoActivo(null)
         } else {
@@ -733,7 +867,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       if (prevPrecompraLenRef.current !== null && data.length > prevPrecompraLenRef.current) {
         const ultimo = data[data.length - 1]
         if (ultimo && ultimo.emisor_rol === 'tendero') {
-          if (!silenciado) sonarAlertaNueva()
+          if (!silenciadoRef.current) sonarAlertaNueva()
           if (!modalChatPrecompraRef.current) {
             mostrarToast(`💬 ${tiendaSelRef.current?.nombre_tienda || 'La tienda'} te respondió`)
           }
@@ -755,21 +889,21 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     const firma = `${pedidoActivo.repartidor_id}_${pedidoActivo.costo_domicilio}_${pedidoActivo.ok_tienda}_${pedidoActivo.ok_repartidor}_${pedidoActivo.ok_cliente}_${pedidoActivo.estado}_${pedidoActivo.pago_confirmado}_${pedidoActivo.domicilio_pagado_a_tienda}`
     if (prevFirmaPedidoRef.current && prevFirmaPedidoRef.current !== firma) {
       if (pedidoActivo.repartidor_id && !prevFirmaPedidoRef.current.startsWith(pedidoActivo.repartidor_id)) {
-        if (!silenciado) sonarAlertaNueva()
-        mostrarToast('🛵 ¡La tienda asignó domiciliario! Ya puedes ver Nequi y Daviplata.')
+        if (!silenciadoRef.current) sonarAlertaNueva()
+        mostrarToast(`🛵 ¡La tienda asignó domiciliario! Ya puedes ver ${billetera1Nombre} y ${billetera2Nombre}.`)
       } else if (pedidoActivo.ok_tienda && pedidoActivo.ok_repartidor && !pedidoActivo.ok_cliente) {
-        if (!silenciado) sonarAlertaNueva()
-        mostrarToast(`🛵 El repartidor propone $${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')} por el envío`)
+        if (!silenciadoRef.current) sonarAlertaNueva()
+        mostrarToast(`🛵 El repartidor propone ${fmt(pedidoActivo.costo_domicilio)} por el envío`)
       } else if (pedidoActivo.ok_tienda && pedidoActivo.ok_repartidor && pedidoActivo.ok_cliente) {
-        if (!silenciado) sonarAlertaNueva()
-        mostrarToast(`✅ ¡Tarifa acordada en $${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}!`)
+        if (!silenciadoRef.current) sonarAlertaNueva()
+        mostrarToast(`✅ ¡Tarifa acordada en ${fmt(pedidoActivo.costo_domicilio)}!`)
       } else if (pedidoActivo.pago_confirmado) {
-        if (!silenciado) sonarAlertaNueva()
+        if (!silenciadoRef.current) sonarAlertaNueva()
         mostrarToast('✅ La tienda confirmó tu transferencia')
       }
     }
     prevFirmaPedidoRef.current = firma
-  }, [pedidoActivo, silenciado])
+  }, [pedidoActivo])
 
   function mostrarToast(texto) {
     setToastAviso(texto)
@@ -895,18 +1029,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       supabase.from('configuracion_app').select('modo_sistema').eq('id', 1).maybeSingle()
     ])
 
-  const propietariosIds = [...new Set((tiendasData || []).map((t) => t.propietario_id).filter(Boolean))]
+    const propietariosIds = [...new Set((tiendasData || []).map((t) => t.propietario_id).filter(Boolean))]
     let mapaPropietarios = {}
     if (propietariosIds.length > 0) {
       const { data: duenos, error: errDuenos } = await supabase
         .from('perfiles')
-        .select('id, tokens_tienda, modo_prueba_activo')
+        .select('*')
         .in('id', propietariosIds)
 
       if (!errDuenos && Array.isArray(duenos)) {
         mapaPropietarios = Object.fromEntries(duenos.map((d) => [d.id, d]))
       } else if (errDuenos) {
-        // Fallback si alguna columna no existe en tu tabla perfiles
         const { data: duenosBasicos } = await supabase
           .from('perfiles')
           .select('id')
@@ -976,7 +1109,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
       setTiendas(cercanas)
 
-      // Si el cliente estaba dentro de una tienda que se quedó sin tokens, lo sacamos con aviso
       if (tiendaSelRef.current && !cercanas.some((item) => item.id === tiendaSelRef.current.id)) {
         setTiendaSel(null)
         setModalChatPrecompra(false)
@@ -988,7 +1120,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   async function cargarPedidoActivo(esPolling = false) {
     const { data } = await supabase
       .from('pedidos')
-      .select(`*, tienda:tienda_id(id, nombre_tienda, nequi, titular_nequi, daviplata, titular_daviplata, direccion_texto, latitud, longitud), repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url, nequi, daviplata)`)
+      .select(`*, tienda:tienda_id(id, nombre_tienda, nequi, titular_nequi, daviplata, titular_daviplata, direccion_texto, latitud, longitud), repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url, nequi_domi, daviplata_domi, acepta_efectivo_domi, nequi, daviplata)`)
       .eq('cliente_id', perfil.id)
       .neq('estado', 'entregado')
       .neq('estado', 'cancelado')
@@ -1003,17 +1135,18 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         .eq('id', pedidoActivoRef.current.id)
         .maybeSingle()
       if (recienCerrado?.estado === 'entregado') {
-        if (!silenciado) sonarPedidoEntregado()
+        if (!silenciadoRef.current) sonarPedidoEntregado()
         iniciarCalificacionObligatoria(pedidoActivoRef.current)
       } else if (recienCerrado?.estado === 'cancelado') {
-        if (!silenciado) sonarAlertaNueva()
+        if (!silenciadoRef.current) sonarAlertaNueva()
         mostrarToast('❌ Tu pedido fue cancelado')
       }
     }
 
     setPedidoActivo(data || null)
     if (data && !esPolling) {
-      setContraofertaInput(Math.max(1000, Number(data.costo_domicilio || 1000)))
+      const infoPed = obtenerInfoMoneda(perfil, data.moneda_codigo || null)
+      setContraofertaInput(Math.max(infoPed.domiBase, Number(data.costo_domicilio || infoPed.domiBase)))
     }
   }
 
@@ -1029,11 +1162,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const seleccionarTienda = async (tienda) => {
     reproducirEfectoUI('tap', silenciado)
     empujarHistorialVista('catalogo')
+    const infoTienda = obtenerInfoMoneda(perfil, tienda?.moneda_codigo || tienda?.pais_codigo || null)
     setTiendaSel(tienda)
     setCarrito({})
     setPagoConEfectivo('')
     setMetodoPagoDomi('efectivo')
-    setOfertaInicialDomi(1000)
+    setOfertaInicialDomi(infoTienda.domiBase)
     setCategoriaFiltro('Todas')
     setBusquedaProd('')
     setSoloProductosFav(false)
@@ -1079,7 +1213,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const itemsCarrito = Object.values(carrito)
   const totalUnidadesCarrito = itemsCarrito.reduce((acc, item) => acc + item.cantidad, 0)
   const totalProductos = itemsCarrito.reduce((acc, item) => acc + item.precio * item.cantidad, 0)
-  const ofertaDomiActual = Math.min(15000, Math.max(1000, Number(ofertaInicialDomi) || 1000))
+  const ofertaDomiActual = Math.min(domiMax, Math.max(domiBase, Number(ofertaInicialDomi) || domiBase))
   const totalEstimado = totalProductos + ofertaDomiActual
 
   const distanciaTiendaDesdeCasa = tiendaSel && tieneCasaRegistrada
@@ -1159,7 +1293,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       return alert(motivoBloqueoPedido)
     }
 
-    // Verificación en vivo en Supabase para asegurar que la tienda tenga tokens/cupos disponibles
     const [{ data: cfgVivo }, { data: tiendaViva }] = await Promise.all([
       supabase.from('configuracion_app').select('modo_sistema').eq('id', 1).maybeSingle(),
       supabase
@@ -1173,7 +1306,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     if (tiendaViva?.propietario_id) {
       const { data: perfilDueno, error: errPerfilDueno } = await supabase
         .from('perfiles')
-        .select('id, tokens_tienda, modo_prueba_activo')
+        .select('*')
         .eq('id', tiendaViva.propietario_id)
         .maybeSingle()
       if (!errPerfilDueno) duenoVivo = perfilDueno
@@ -1186,13 +1319,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       return alert('Esta tienda no tiene tokens/cupos disponibles en este momento.')
     }
 
-    const ofertaLimpia = Math.min(15000, Math.max(1000, Number(ofertaDomi) || 1000))
+    const ofertaLimpia = Math.min(domiMax, Math.max(domiBase, Number(ofertaDomi) || domiBase))
     const totalEst = subTotal + ofertaLimpia
     const montoBillete = Number(billeteEfectivo)
 
     if (metodoProductos === 'efectivo_total' && billeteEfectivo !== '' && montoBillete > 0 && montoBillete < totalEst) {
       return alert(
-        `El billete con el que vas a pagar ($${montoBillete.toLocaleString('es-CO')}) es menor al total estimado ($${totalEst.toLocaleString('es-CO')}).`
+        `El billete con el que vas a pagar (${fmt(montoBillete)}) es menor al total estimado (${fmt(totalEst)}).`
       )
     }
 
@@ -1217,6 +1350,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           items: itemsLista,
           total_productos: subTotal,
           costo_domicilio: ofertaLimpia,
+          moneda_codigo: tiendaSel.moneda_codigo || moneda.codigoMoneda,
           metodo_pago: metodoPagoGuardar,
           metodo_pago_domicilio: metodoDomicilio,
           domicilio_pagado_a_tienda: false,
@@ -1240,7 +1374,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           cliente_id: perfil.id,
           emisor_id: perfil.id,
           emisor_rol: 'cliente',
-          texto: `✅ Orden enviada a la tienda (Preferencia envío: ${formatearMetodoDomi(metodoDomicilio)} • Oferta base: $${ofertaLimpia.toLocaleString('es-CO')}).`
+          texto: `✅ Orden enviada a la tienda (Preferencia envío: ${formatearMetodoDomi(metodoDomicilio)} • Oferta base: ${fmt(ofertaLimpia)}).`
         }])
         setModalChatPrecompra(false)
       }
@@ -1248,14 +1382,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       if (pedidoCreado?.id) {
         const descProd = esEfectivoProd
           ? (billeteEfectivo !== '' && montoBillete > 0
-              ? `Efectivo (paga con $${montoBillete.toLocaleString('es-CO')})`
+              ? `Efectivo (paga con ${fmt(montoBillete)})`
               : 'Efectivo (monto exacto)')
-          : (metodoProductos === 'daviplata' ? 'Daviplata' : 'Nequi')
+          : (metodoProductos === 'daviplata' ? billetera2Nombre : billetera1Nombre)
 
         await registrarEventoChat({
           pedidoId: pedidoCreado.id,
           perfil,
-          texto: `🛒 Nueva orden en ${tiendaSel.nombre_tienda}. Pago productos: ${descProd} • Preferencia pago domicilio: ${formatearMetodoDomi(metodoDomicilio)} (Oferta base: $${ofertaLimpia.toLocaleString('es-CO')}). Esperando que la tienda asigne domiciliario.`
+          texto: `🛒 Nueva orden en ${tiendaSel.nombre_tienda}. Pago productos: ${descProd} • Preferencia pago domicilio: ${formatearMetodoDomi(metodoDomicilio)} (Oferta base: ${fmt(ofertaLimpia)}). Esperando que la tienda asigne domiciliario.`
         })
       }
 
@@ -1263,7 +1397,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       setCarrito({})
       setPagoConEfectivo('')
       if (!silenciado) sonarAlertaNueva()
-      mostrarToast('✅ Orden enviada. Cuando la tienda asigne domiciliario verás Nequi y Daviplata.')
+      mostrarToast(`✅ Orden enviada. Cuando la tienda asigne domiciliario verás ${billetera1Nombre} y ${billetera2Nombre}.`)
       await cargarPedidoActivo()
     } catch (err) {
       alert('No se pudo enviar el pedido a la tienda: ' + err.message)
@@ -1298,7 +1432,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       metodoProductos: pagoPropuestaSel[mensajePropuesta.id] || 'efectivo_total',
       billeteEfectivo: billetePropuestaSel[mensajePropuesta.id] || '',
       metodoDomicilio: pagoDomiPropuestaSel[mensajePropuesta.id] || 'efectivo',
-      ofertaDomi: ofertaDomiPropuestaSel[mensajePropuesta.id] || 1000,
+      ofertaDomi: ofertaDomiPropuestaSel[mensajePropuesta.id] || domiBase,
       mensajePropuestaId: mensajePropuesta.id
     })
   }
@@ -1310,7 +1444,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
     const valorDomi = Number(pedidoActivo.costo_domicilio || 0)
     const totalUnificado = Number(pedidoActivo.total_productos || 0) + valorDomi
-    const medioDigital = pedidoActivo.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'
+    const medioDigital = pedidoActivo.metodo_pago === 'daviplata' ? billetera2Nombre : billetera1Nombre
 
     setPedidoActivo((prev) => ({
       ...prev,
@@ -1329,13 +1463,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         pedidoId: pedidoActivo.id,
         perfil,
         texto: pagarATienda
-          ? `🏪➡️🛵 El cliente eligió transferir TODO junto ($${totalUnificado.toLocaleString('es-CO')}: productos + $${valorDomi.toLocaleString('es-CO')} del envío) por ${medioDigital} a la tienda, para que la tienda le entregue los $${valorDomi.toLocaleString('es-CO')} en efectivo al domiciliario.`
-          : `🔄 El cliente eligió pagar por separado: $${Number(pedidoActivo.total_productos).toLocaleString('es-CO')} a la tienda y $${valorDomi.toLocaleString('es-CO')} directo al domiciliario (${formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}).`
+          ? `🏪➡️🛵 El cliente eligió transferir TODO junto (${fmt(totalUnificado)}: productos + ${fmt(valorDomi)} del envío) por ${medioDigital} a la tienda, para que la tienda le entregue los ${fmt(valorDomi)} en efectivo al domiciliario.`
+          : `🔄 El cliente eligió pagar por separado: ${fmt(pedidoActivo.total_productos)} a la tienda y ${fmt(valorDomi)} directo al domiciliario (${formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}).`
       })
 
       mostrarToast(
         pagarATienda
-          ? `✅ Pagas $${totalUnificado.toLocaleString('es-CO')} directo a la tienda`
+          ? `✅ Pagas ${fmt(totalUnificado)} directo a la tienda`
           : '✅ Pagas productos a la tienda y envío aparte al domiciliario'
       )
     } catch (err) {
@@ -1380,7 +1514,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     if (!pedidoActivo || respondiendoTarifa) return
     reproducirEfectoUI('fav', silenciado)
     setRespondiendoTarifa(true)
-    const valorAcordado = Number(pedidoActivo.costo_domicilio || 1000)
+    const valorAcordado = Number(pedidoActivo.costo_domicilio || domiBase)
 
     setPedidoActivo((prev) => ({
       ...prev,
@@ -1399,10 +1533,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     await registrarEventoChat({
       pedidoId: pedidoActivo.id,
       perfil,
-      texto: `🤝 ¡Trato cerrado! El vecino ${perfil.nombres} aceptó $${valorAcordado.toLocaleString('es-CO')} por el domicilio.`
+      texto: `🤝 ¡Trato cerrado! El vecino ${perfil.nombres} aceptó ${fmt(valorAcordado)} por el domicilio.`
     })
 
-    mostrarToast(`✅ Aceptaste $${valorAcordado.toLocaleString('es-CO')} de domicilio`)
+    mostrarToast(`✅ Aceptaste ${fmt(valorAcordado)} de domicilio`)
     setRespondiendoTarifa(false)
     cargarPedidoActivo(true)
   }
@@ -1410,7 +1544,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const enviarContraofertaDomi = async (valorPropuesto = null) => {
     if (!pedidoActivo || respondiendoTarifa) return
     reproducirEfectoUI('add', silenciado)
-    const nuevoValor = Math.min(15000, Math.max(1000, Number(valorPropuesto ?? contraofertaInput) || 1000))
+    const nuevoValor = Math.min(domiMax, Math.max(domiBase, Number(valorPropuesto ?? contraofertaInput) || domiBase))
     setRespondiendoTarifa(true)
 
     setPedidoActivo((prev) => ({
@@ -1436,10 +1570,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     await registrarEventoChat({
       pedidoId: pedidoActivo.id,
       perfil,
-      texto: `💬 El vecino ${perfil.nombres} propuso $${nuevoValor.toLocaleString('es-CO')} por el domicilio.`
+      texto: `💬 El vecino ${perfil.nombres} propuso ${fmt(nuevoValor)} por el domicilio.`
     })
 
-    mostrarToast(`💸 Propuesta de $${nuevoValor.toLocaleString('es-CO')} enviada al repartidor`)
+    mostrarToast(`💸 Propuesta de ${fmt(nuevoValor)} enviada al repartidor`)
     setRespondiendoTarifa(false)
     cargarPedidoActivo(true)
   }
@@ -1457,7 +1591,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       ...prev,
       repartidor_id: null,
       repartidor: null,
-      costo_domicilio: 1000,
+      costo_domicilio: domiBase,
       ok_repartidor: false,
       ok_cliente: true,
       domicilio_pagado_a_tienda: false,
@@ -1469,7 +1603,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .from('pedidos')
       .update({
         repartidor_id: null,
-        costo_domicilio: 1000,
+        costo_domicilio: domiBase,
         ok_repartidor: false,
         ok_cliente: true,
         domicilio_pagado_a_tienda: false,
@@ -1802,7 +1936,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   const metodoProp = pagoPropuestaSel[m.id] || 'efectivo_total'
                   const billeteProp = billetePropuestaSel[m.id] || ''
                   const metodoDomiProp = pagoDomiPropuestaSel[m.id] || 'efectivo'
-                  const ofertaDomiProp = Math.min(15000, Math.max(1000, Number(ofertaDomiPropuestaSel[m.id] ?? 1000)))
+                  const ofertaDomiProp = Math.min(domiMax, Math.max(domiBase, Number(ofertaDomiPropuestaSel[m.id] ?? domiBase)))
                   const subTotalProp = prop ? Number(prop.precio || 0) * Math.max(1, Number(prop.cantidad || 1)) : 0
                   const totalEstProp = subTotalProp + ofertaDomiProp
 
@@ -1826,7 +1960,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             {prop.cantidad}x {prop.nombre}
                           </div>
                           <div style={{ fontSize: '13px', fontWeight: '800', color: '#ea580c', marginTop: '2px' }}>
-                            Productos: ${subTotalProp.toLocaleString('es-CO')}
+                            Productos: {fmt(subTotalProp)}
                           </div>
 
                           <div style={{ marginTop: '8px' }}>
@@ -1846,14 +1980,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                                 onClick={() => setPagoPropuestaSel({ ...pagoPropuestaSel, [m.id]: 'nequi' })}
                                 style={metodoProp === 'nequi' ? st.miniPayOn : st.miniPayOff}
                               >
-                                📱 Nequi
+                                {billetera1}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setPagoPropuestaSel({ ...pagoPropuestaSel, [m.id]: 'daviplata' })}
                                 style={metodoProp === 'daviplata' ? st.miniPayOn : st.miniPayOff}
                               >
-                                🔴 Daviplata
+                                {billetera2}
                               </button>
                             </div>
                           </div>
@@ -1868,7 +2002,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                                 >
                                   Exacto
                                 </button>
-                                {[10000, 20000, 50000, 100000]
+                                {billetes
                                   .filter((b) => b >= totalEstProp)
                                   .map((b) => (
                                     <button
@@ -1877,7 +2011,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                                       onClick={() => setBilletePropuestaSel({ ...billetePropuestaSel, [m.id]: String(b) })}
                                       style={Number(billeteProp) === b ? st.domiPillOn : st.domiPillOff}
                                     >
-                                      ${b.toLocaleString('es-CO')}
+                                      {fmt(b)}
                                     </button>
                                   ))}
                               </div>
@@ -1901,14 +2035,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                               ))}
                             </div>
                             <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                              {[1000, 1500, 2000, 3000].map((val) => (
+                              {ofertasRapidas.slice(0, 4).map((val) => (
                                 <button
                                   key={val}
                                   type="button"
                                   onClick={() => setOfertaDomiPropuestaSel({ ...ofertaDomiPropuestaSel, [m.id]: val })}
                                   style={ofertaDomiProp === val ? st.domiPillOn : st.domiPillOff}
                                 >
-                                  Envío ${val.toLocaleString('es-CO')}
+                                  Envío {fmt(val)}
                                 </button>
                               ))}
                             </div>
@@ -1928,14 +2062,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                               <ShoppingBag size={14} />{' '}
                               {confirmandoPropuestaId === m.id
                                 ? 'Creando orden...'
-                                : `Crear orden en tienda ($${totalEstProp.toLocaleString('es-CO')})`}
+                                : `Crear orden en tienda (${fmt(totalEstProp)})`}
                             </button>
                           )}
                         </div>
                       )}
 
                       <div style={{ fontSize: '9.5px', opacity: 0.72, marginTop: '3px', textAlign: 'right' }}>
-                        {new Date(m.creado_en).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}
+                        {new Date(m.creado_en).toLocaleTimeString('es-419', { hour: '2-digit', minute: '2-digit' })}
                       </div>
                     </div>
                   )
@@ -1973,7 +2107,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               style={{ flex: 1, minWidth: 0, cursor: onAbrirEditarCasa ? 'pointer' : 'default' }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={st.heroEyebrow}>Entregar en</span>
+                <span style={st.heroEyebrow}>Entregar en ({moneda.codigoMoneda})</span>
                 {onAbrirEditarCasa && (
                   <span style={bloqueoDir.bloqueado ? st.heroDirLocked : st.heroDirEdit}>
                     {bloqueoDir.bloqueado ? `🔒 ${bloqueoDir.diasRestantes}d` : 'Editar'}
@@ -2045,7 +2179,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             </div>
           )}
 
-          <MascotaVecina estadoContexto={contextoMascota} nombreUsuario={perfil.nombres} silenciado={silenciado} />
+          <MascotaVecina
+            estadoContexto={contextoMascota}
+            nombreUsuario={perfil.nombres}
+            silenciado={silenciado}
+            infoMoneda={moneda}
+          />
 
           {/* MODAL HISTORIAL DE CHATS Y EVIDENCIAS DE ENTREGA */}
           {modalHistorial && (
@@ -2083,7 +2222,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                               {h.tienda?.nombre_tienda || 'Tienda'}
                             </div>
                             <div style={{ fontSize: '10px', opacity: 0.85 }}>
-                              {new Date(h.creado_en).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })} • {h.estado === 'entregado' ? '✅' : '❌'}
+                              {new Date(h.creado_en).toLocaleDateString('es-419', { day: '2-digit', month: 'short' })} • {h.estado === 'entregado' ? '✅' : '❌'}
                             </div>
                           </button>
                         )
@@ -2103,7 +2242,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             🛵 Repartidor: <strong>{pedidoHistorialSel.repartidor ? `${pedidoHistorialSel.repartidor.nombres} ${pedidoHistorialSel.repartidor.apellidos}` : 'Sin asignar'}</strong>
                           </div>
                           <div style={{ color: '#ea580c', fontWeight: '800', marginTop: '3px' }}>
-                            Total: ${(Number(pedidoHistorialSel.total_productos || 0) + Number(pedidoHistorialSel.costo_domicilio || 0)).toLocaleString('es-CO')}
+                            Total: {obtenerInfoMoneda(perfil, pedidoHistorialSel.moneda_codigo).fmt(Number(pedidoHistorialSel.total_productos || 0) + Number(pedidoHistorialSel.costo_domicilio || 0))}
                           </div>
                         </div>
 
@@ -2208,7 +2347,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             <span style={{ fontSize: '12px' }}>{'⭐'.repeat(Number(est || 5))}</span>
                           </div>
                           <small style={{ color: '#94a3b8', fontSize: '11px' }}>
-                            {new Date(r.creado_en).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })}
+                            {new Date(r.creado_en).toLocaleDateString('es-419', { day: '2-digit', month: 'short', year: 'numeric' })}
                           </small>
                           {textoComentario ? (
                             <p style={{ margin: '5px 0 0', fontSize: '13px', color: '#334155' }}>"{textoComentario}"</p>
@@ -2259,7 +2398,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
               <div style={acuerdoListo ? st.acuerdoOkBox : st.acuerdoPendBox}>
                 <div style={{ fontSize: '13px', fontWeight: '800' }}>
-                  💵 Domicilio: <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong>{' '}
+                  💵 Domicilio: <strong>{fmt(pedidoActivo.costo_domicilio)}</strong>{' '}
                   {pedidoActivo.metodo_pago_domicilio && (
                     <span>
                       - Preferencia envío:{' '}
@@ -2301,7 +2440,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 {repartidorPropusoTarifa && (
                   <div style={{ marginTop: '10px', padding: '12px', backgroundColor: '#ffffff', borderRadius: '14px', border: '1.5px solid #f97316', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.14)' }}>
                     <div style={{ fontSize: '13px', fontWeight: '800', color: '#9a3412', marginBottom: '8px' }}>
-                      🛵 Tu domiciliario propone cobrar <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong> por el envío:
+                      🛵 Tu domiciliario propone cobrar <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> por el envío:
                     </div>
 
                     <button
@@ -2310,21 +2449,21 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       className="domi-btn-press"
                       style={{ ...st.btnPedir, width: '100%', padding: '11px', fontSize: '13px', marginBottom: '8px', background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)', boxShadow: '0 4px 12px rgba(22,163,74,0.25)' }}
                     >
-                      <ShieldCheck size={16} /> Aceptar ${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')} y cerrar trato
+                      <ShieldCheck size={16} /> Aceptar {fmt(pedidoActivo.costo_domicilio)} y cerrar trato
                     </button>
 
                     <div style={{ fontSize: '11px', fontWeight: '800', color: '#475569', marginBottom: '5px' }}>
-                      O propón otro valor ($1.000 - $15.000):
+                      O propón otro valor ({fmt(domiBase)} - {fmt(domiMax)}):
                     </div>
                     <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '7px' }}>
-                      {[1000, 1500, 2000, 2500, 3000, 4000, 5000].map((val) => (
+                      {ofertasRapidas.map((val) => (
                         <button
                           key={val}
                           type="button"
                           onClick={() => { reproducirEfectoUI('tap', silenciado); setContraofertaInput(val) }}
                           style={Number(contraofertaInput) === val ? st.domiPillOn : st.domiPillOff}
                         >
-                          ${val.toLocaleString('es-CO')}
+                          {fmt(val)}
                         </button>
                       ))}
                     </div>
@@ -2333,9 +2472,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         <DollarSign size={14} color="#ea580c" />
                         <input
                           type="number"
-                          min={1000}
-                          max={15000}
-                          step={100}
+                          min={domiBase}
+                          max={domiMax}
+                          step={step}
                           value={contraofertaInput}
                           onChange={(e) => setContraofertaInput(e.target.value)}
                           style={{ border: 'none', background: 'transparent', width: '100%', padding: '8px 0', fontSize: '14px', fontWeight: '800', outline: 'none' }}
@@ -2353,7 +2492,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
                 {pedidoActivo.repartidor_id && pedidoActivo.ok_cliente && !pedidoActivo.ok_repartidor && (
                   <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: '700', color: '#9a3412', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span>⏳ Oferta actual de domicilio: <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong>. Esperando respuesta del repartidor...</span>
+                    <span>⏳ Oferta actual de domicilio: <strong>{fmt(pedidoActivo.costo_domicilio)}</strong>. Esperando respuesta del repartidor...</span>
                     <button type="button" onClick={rechazarOfertaRepartidor} style={st.btnCancelarBusquedaMini}>
                       Pedir otro repartidor
                     </button>
@@ -2395,26 +2534,26 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 {pedidoActivo.items.map((it, idx) => (
                   <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginTop: '5px', color: '#334155' }}>
                     <span>{it.cantidad}x {it.nombre}</span>
-                    <span style={{ fontWeight: '600' }}>${(it.precio * it.cantidad).toLocaleString('es-CO')}</span>
+                    <span style={{ fontWeight: '600' }}>{fmt(it.precio * it.cantidad)}</span>
                   </div>
                 ))}
                 <hr style={{ border: 'none', borderTop: '1px solid #fed7aa', margin: '10px 0' }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569' }}>
                   <span>Domicilio barrio ({formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}):</span>
-                  <span>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</span>
+                  <span>{fmt(pedidoActivo.costo_domicilio)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '900', marginTop: '6px', fontSize: '16px', color: '#ea580c' }}>
                   <span>Total:</span>
-                  <span>${(Number(pedidoActivo.total_productos) + Number(pedidoActivo.costo_domicilio)).toLocaleString('es-CO')}</span>
+                  <span>{fmt(Number(pedidoActivo.total_productos) + Number(pedidoActivo.costo_domicilio))}</span>
                 </div>
 
                 {!cuentasDesbloqueadas ? (
                   <div style={{ marginTop: '10px', padding: '11px', backgroundColor: '#fff7ed', border: '1.5px dashed #fdba74', borderRadius: '10px', fontSize: '12px', color: '#7c2d12', lineHeight: '1.45' }}>
                     <div style={{ fontWeight: '800', color: '#9a3412', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <Lock size={14} color="#ea580c" /> Datos de Nequi y Daviplata bloqueados
+                      <Lock size={14} color="#ea580c" /> Datos de {billetera1Nombre} y {billetera2Nombre} bloqueados
                     </div>
                     <div style={{ marginTop: '4px' }}>
-                      Apenas la tienda asigne a tu domiciliario, aquí se desbloquearán los números de <strong>Nequi y Daviplata</strong> para que realices el pago y subas los comprobantes en el chat.
+                      Apenas la tienda asigne a tu domiciliario, aquí se desbloquearán los datos de <strong>{billetera1Nombre} y {billetera2Nombre}</strong> para que realices el pago y subas los comprobantes en el chat.
                     </div>
                   </div>
                 ) : (
@@ -2426,7 +2565,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     {acuerdoListo && (
                       <div style={{ padding: '10px', backgroundColor: '#f0fdf4', border: '1.5px solid #22c55e', borderRadius: '11px', fontSize: '12px' }}>
                         <div style={{ fontWeight: '800', color: '#14532d', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                          <Store size={14} color="#16a34a" /> ¿Cómo deseas pagar el envío acordado (${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')})?
+                          <Store size={14} color="#16a34a" /> ¿Cómo deseas pagar el envío acordado ({fmt(pedidoActivo.costo_domicilio)})?
                         </div>
                         <div style={{ display: 'flex', gap: '6px' }}>
                           <button
@@ -2448,7 +2587,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         </div>
                         {pedidoActivo.domicilio_pagado_a_tienda && (
                           <div style={{ marginTop: '6px', fontSize: '11.5px', color: '#166534', fontWeight: '700', lineHeight: '1.4' }}>
-                            ✅ Transfieres <strong>${montoTransferirTienda.toLocaleString('es-CO')}</strong> en un solo pago a la tienda y subes el comprobante abajo; la tienda le entregará los <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong> en efectivo al domiciliario.
+                            ✅ Transfieres <strong>{fmt(montoTransferirTienda)}</strong> en un solo pago a la tienda y subes el comprobante abajo; la tienda le entregará los <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> en efectivo al domiciliario.
                           </div>
                         )}
                       </div>
@@ -2458,15 +2597,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       <div style={{ padding: '10px', backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '10px', fontSize: '12px', color: '#166534' }}>
                         💵 <strong>Tienda (Efectivo):</strong>{' '}
                         {infoEfectivoActivo && infoEfectivoActivo !== 'exacto' && Number(infoEfectivoActivo) > 0
-                          ? `Pagas con $${Number(infoEfectivoActivo).toLocaleString('es-CO')} (Productos: $${Number(pedidoActivo.total_productos).toLocaleString('es-CO')}).`
-                          : `Pagas $${Number(pedidoActivo.total_productos).toLocaleString('es-CO')} exactos de productos.`}
+                          ? `Pagas con ${fmt(infoEfectivoActivo)} (Productos: ${fmt(pedidoActivo.total_productos)}).`
+                          : `Pagas ${fmt(pedidoActivo.total_productos)} exactos de productos.`}
                       </div>
                     )}
 
                     {(pedidoActivo.metodo_pago === 'nequi' || (pedidoActivo.domicilio_pagado_a_tienda && pedidoActivo.metodo_pago !== 'daviplata')) && (
                       <div style={{ padding: '10px', backgroundColor: '#fff7ed', border: '1px solid #fdba74', borderRadius: '10px', fontSize: '12px', color: '#9a3412', lineHeight: '1.45' }}>
                         <div>
-                          📱 <strong>Tienda (Nequi):</strong> Transfiere <strong>${montoTransferirTienda.toLocaleString('es-CO')}</strong>{' '}
+                          <strong>Tienda ({billetera1}):</strong> Transfiere <strong>{fmt(montoTransferirTienda)}</strong>{' '}
                           {pedidoActivo.domicilio_pagado_a_tienda ? '(Productos + Domicilio)' : '(Productos)'} al{' '}
                           <strong>{pedidoActivo.tienda?.nequi || 'Solicítalo en el chat'}</strong>
                         </div>
@@ -2482,7 +2621,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     {pedidoActivo.metodo_pago === 'daviplata' && (
                       <div style={{ padding: '10px', backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', fontSize: '12px', color: '#991b1b', lineHeight: '1.45' }}>
                         <div>
-                          🔴 <strong>Tienda (Daviplata):</strong> Transfiere <strong>${montoTransferirTienda.toLocaleString('es-CO')}</strong>{' '}
+                          <strong>Tienda ({billetera2}):</strong> Transfiere <strong>{fmt(montoTransferirTienda)}</strong>{' '}
                           {pedidoActivo.domicilio_pagado_a_tienda ? '(Productos + Domicilio)' : '(Productos)'} al{' '}
                           <strong>{pedidoActivo.tienda?.daviplata || 'Solicítalo en el chat'}</strong>
                         </div>
@@ -2495,35 +2634,40 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       </div>
                     )}
 
-                    {!pedidoActivo.domicilio_pagado_a_tienda && (
-                      <div style={{ padding: '10px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', fontSize: '12px', color: '#1e3a8a', lineHeight: '1.45' }}>
-                        <div>
-                          🛵 <strong>Domiciliario ({pedidoActivo.repartidor?.nombres}):</strong>{' '}
-                          <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong> vía{' '}
-                          <strong>{formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}</strong>
-                        </div>
-                        {pedidoActivo.metodo_pago_domicilio === 'efectivo' ? (
-                          <div style={{ fontSize: '11px', marginTop: '2px' }}>
-                            💵 Págale el envío en efectivo al recibir tu pedido.
+                    {!pedidoActivo.domicilio_pagado_a_tienda && (() => {
+                      const cuentaB1Rep = pedidoActivo.repartidor?.nequi_domi || pedidoActivo.repartidor?.nequi
+                      const cuentaB2Rep = pedidoActivo.repartidor?.daviplata_domi || pedidoActivo.repartidor?.daviplata
+
+                      return (
+                        <div style={{ padding: '10px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', fontSize: '12px', color: '#1e3a8a', lineHeight: '1.45' }}>
+                          <div>
+                            🛵 <strong>Domiciliario ({pedidoActivo.repartidor?.nombres}):</strong>{' '}
+                            <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> vía{' '}
+                            <strong>{formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}</strong>
                           </div>
-                        ) : (
-                          <div style={{ fontSize: '11.5px', marginTop: '3px' }}>
-                            {pedidoActivo.repartidor?.nequi && (
-                              <div>📱 Nequi Domiciliario: <strong>{pedidoActivo.repartidor.nequi}</strong></div>
-                            )}
-                            {pedidoActivo.repartidor?.daviplata && (
-                              <div>🔴 Daviplata Domiciliario: <strong>{pedidoActivo.repartidor.daviplata}</strong></div>
-                            )}
-                            {!pedidoActivo.repartidor?.nequi && !pedidoActivo.repartidor?.daviplata && (
-                              <div>💬 Pídele su número en el chat de abajo y sube el comprobante de envío.</div>
-                            )}
-                            <div style={{ fontSize: '11px', marginTop: '2px', fontWeight: '800' }}>
-                              📸 Sube el comprobante del domicilio en el chat de abajo.
+                          {pedidoActivo.metodo_pago_domicilio === 'efectivo' ? (
+                            <div style={{ fontSize: '11px', marginTop: '2px' }}>
+                              💵 Págale el envío en efectivo al recibir tu pedido.
                             </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
+                          ) : (
+                            <div style={{ fontSize: '11.5px', marginTop: '3px' }}>
+                              {cuentaB1Rep && (
+                                <div>{billetera1} Domiciliario: <strong>{cuentaB1Rep}</strong></div>
+                              )}
+                              {cuentaB2Rep && (
+                                <div>{billetera2} Domiciliario: <strong>{cuentaB2Rep}</strong></div>
+                              )}
+                              {!cuentaB1Rep && !cuentaB2Rep && (
+                                <div>💬 Pídele su cuenta en el chat de abajo y sube el comprobante de envío.</div>
+                              )}
+                              <div style={{ fontSize: '11px', marginTop: '2px', fontWeight: '800' }}>
+                                📸 Sube el comprobante del domicilio en el chat de abajo.
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })()}
                   </div>
                 )}
               </div>
@@ -2809,7 +2953,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           <div style={{ padding: '9px 10px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                             <div>
                               <div style={st.gridTitle}>{p.nombre}</div>
-                              <div style={st.gridPrice}>${Number(p.precio).toLocaleString('es-CO')}</div>
+                              <div style={st.gridPrice}>{fmt(p.precio)}</div>
                             </div>
 
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginTop: '8px' }}>
@@ -2849,7 +2993,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {p.nombre}
                             </div>
-                            <div style={{ color: '#ea580c', fontWeight: '800', fontSize: '15px' }}>${Number(p.precio).toLocaleString('es-CO')}</div>
+                            <div style={{ color: '#ea580c', fontWeight: '800', fontSize: '15px' }}>{fmt(p.precio)}</div>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <button
@@ -2897,7 +3041,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         }}
                         style={metodoPago === 'nequi' ? st.pagoBtnOn : st.pagoBtnOff}
                       >
-                        📱 Nequi
+                        {billetera1}
                       </button>
                       <button
                         type="button"
@@ -2908,7 +3052,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         }}
                         style={metodoPago === 'daviplata' ? st.pagoBtnOn : st.pagoBtnOff}
                       >
-                        🔴 Daviplata
+                        {billetera2}
                       </button>
                     </div>
                   </div>
@@ -2916,10 +3060,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   {(metodoPago === 'nequi' || metodoPago === 'daviplata') && (
                     <div style={st.digitalPreviewBox}>
                       <div style={{ fontSize: '12px', fontWeight: '800', color: '#9a3412', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <Lock size={14} color="#ea580c" /> Nequi y Daviplata se desbloquean con domiciliario
+                        <Lock size={14} color="#ea580c" /> {billetera1Nombre} y {billetera2Nombre} se desbloquean con domiciliario
                       </div>
                       <div style={{ fontSize: '11.5px', color: '#7c2d12', marginTop: '4px', lineHeight: '1.4' }}>
-                        Primero creas tu orden; cuando <strong>{tiendaSel.nombre_tienda}</strong> asigne al domiciliario según tu preferencia de pago, verás los datos de <strong>{metodoPago === 'nequi' ? 'Nequi' : 'Daviplata'}</strong> para transferir y cargar los comprobantes.
+                        Primero creas tu orden; cuando <strong>{tiendaSel.nombre_tienda}</strong> asigne al domiciliario según tu preferencia de pago, verás los datos de <strong>{metodoPago === 'nequi' ? billetera1Nombre : billetera2Nombre}</strong> para transferir y cargar los comprobantes.
                       </div>
                     </div>
                   )}
@@ -2937,7 +3081,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         >
                           Monto exacto
                         </button>
-                        {[10000, 20000, 50000, 100000]
+                        {billetes
                           .filter((billete) => billete >= totalEstimado)
                           .map((billete) => (
                             <button
@@ -2946,7 +3090,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                               onClick={() => setPagoConEfectivo(String(billete))}
                               style={Number(pagoConEfectivo) === billete ? st.domiPillOn : st.domiPillOff}
                             >
-                              ${billete.toLocaleString('es-CO')}
+                              {fmt(billete)}
                             </button>
                           ))}
                       </div>
@@ -2955,8 +3099,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         <input
                           type="number"
                           min={totalEstimado}
-                          step={500}
-                          placeholder="Ej: 20000 (deja vacío si pagas exacto)"
+                          step={step}
+                          placeholder={`Ej: ${billetes[1] || billetes[0]} (vacío = exacto)`}
                           value={pagoConEfectivo}
                           onChange={(e) => setPagoConEfectivo(e.target.value)}
                           style={{ border: 'none', background: 'transparent', width: '100%', padding: '8px 0', fontSize: '13px', fontWeight: '800', outline: 'none', color: '#0f172a' }}
@@ -2983,17 +3127,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     </div>
 
                     <label style={{ fontSize: '12px', fontWeight: '800', color: '#0f172a', display: 'block', marginBottom: '5px' }}>
-                      💸 Tu oferta inicial por el envío (Base $1.000):
+                      💸 Tu oferta inicial por el envío (Base {fmt(domiBase)}):
                     </label>
                     <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '6px' }}>
-                      {[1000, 1500, 2000, 2500, 3000].map((val) => (
+                      {ofertasRapidas.map((val) => (
                         <button
                           key={val}
                           type="button"
                           onClick={() => { reproducirEfectoUI('tap', silenciado); setOfertaInicialDomi(val) }}
                           style={ofertaDomiActual === val ? st.domiPillOn : st.domiPillOff}
                         >
-                          ${val.toLocaleString('es-CO')}
+                          {fmt(val)}
                         </button>
                       ))}
                     </div>
@@ -3001,9 +3145,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       <DollarSign size={14} color="#ea580c" />
                       <input
                         type="number"
-                        min={1000}
-                        max={15000}
-                        step={100}
+                        min={domiBase}
+                        max={domiMax}
+                        step={step}
                         value={ofertaInicialDomi}
                         onChange={(e) => setOfertaInicialDomi(e.target.value)}
                         style={{ border: 'none', background: 'transparent', width: '100%', padding: '7px 0', fontSize: '13px', fontWeight: '800', outline: 'none', color: '#0f172a' }}
@@ -3012,7 +3156,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </div>
 
                   <div style={{ fontSize: '12px', color: '#7c2d12', backgroundColor: '#ffedd5', padding: '9px 11px', borderRadius: '10px', fontWeight: '600', border: '1px solid #fed7aa' }}>
-                    🏪 Primero se crea la orden en <strong>{tiendaSel.nombre_tienda}</strong>; cuando la tienda asigne domiciliario verás Nequi/Daviplata y podrás cargar los comprobantes.
+                    🏪 Primero se crea la orden en <strong>{tiendaSel.nombre_tienda}</strong>; cuando la tienda asigne domiciliario verás {billetera1Nombre}/{billetera2Nombre} y podrás cargar los comprobantes.
                   </div>
 
                   {motivoBloqueoPedido ? (
@@ -3021,7 +3165,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     </div>
                   ) : (
                     <button onClick={confirmarPedido} disabled={enviando} className="domi-btn-press domi-pulse-cta" style={st.btnPedir}>
-                      <Bike size={18} /> {enviando ? 'Creando orden...' : `Crear orden en la tienda ($${totalEstimado.toLocaleString('es-CO')})`}
+                      <Bike size={18} /> {enviando ? 'Creando orden...' : `Crear orden en la tienda (${fmt(totalEstimado)})`}
                     </button>
                   )}
                 </div>
@@ -3038,7 +3182,6 @@ const st = {
   container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', padding: '14px', backgroundColor: '#fff7ed' },
   card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '480px', borderRadius: '26px', boxShadow: '0 18px 42px rgba(234, 88, 12, 0.14)', border: '1.5px solid #fed7aa', height: 'fit-content', overflow: 'hidden' },
 
-  /* Cabecera Naranja Vibrante y Espaciada */
   heroHeader: {
     background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
     padding: '15px 18px 14px',

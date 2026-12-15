@@ -12,6 +12,13 @@ import PanelRepartidor from './PanelRepartidor'
 import SimuladorPruebas from './Simuladorpruebas'
 import PanelFundador, { BotonCentroFundador } from './components/PanelFundador'
 import ModalPlanes from './components/ModalPlanes'
+import {
+  PAISES_LATAM,
+  obtenerConfigMoneda,
+  formatearMoneda,
+  detectarPaisPorDispositivo,
+  detectarPaisPorGps
+} from './utils/monedasLatam'
 
 const STORAGE_VISTA_KEY = 'domibarrio_vista_activa'
 const STORAGE_SONIDO_KEY = 'domibarrio_sonido_activo'
@@ -199,9 +206,10 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
 }
 
 // ============================================================================
-// SELECTOR DE MÉTODOS DE COBRO DEL REPARTIDOR (EFECTIVO / NEQUI / DAVIPLATA)
+// SELECTOR DE MÉTODOS DE COBRO DEL REPARTIDOR (MULTIPAÍS LATAM)
 // ============================================================================
 function SelectorMetodosCobroDomi({
+  paisCodigo = 'CO',
   aceptaEfectivo,
   setAceptaEfectivo,
   usaNequi,
@@ -214,13 +222,18 @@ function SelectorMetodosCobroDomi({
   setDaviplataNumero,
   sonidoActivo = true
 }) {
+  const cfgMoneda = obtenerConfigMoneda(paisCodigo)
+  const esColombia = cfgMoneda.paisCodigo === 'CO'
+
   return (
     <div style={styles.cobroDomiBox}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <label style={styles.label}>
           <Banknote size={16} color="#16a34a" /> ¿Cómo te pueden pagar el domicilio?
         </label>
-        <span style={{ fontSize: '10.5px', fontWeight: '800', color: '#64748b' }}>Elige 1 o más</span>
+        <span style={{ fontSize: '10.5px', fontWeight: '800', color: '#64748b' }}>
+          {cfgMoneda.bandera} {cfgMoneda.moneda}
+        </span>
       </div>
 
       {/* Opción Efectivo */}
@@ -234,14 +247,14 @@ function SelectorMetodosCobroDomi({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Banknote size={17} color={aceptaEfectivo ? '#15803d' : '#64748b'} />
-          <span>Efectivo contra entrega</span>
+          <span>Efectivo contra entrega ({cfgMoneda.moneda})</span>
         </div>
         <span style={aceptaEfectivo ? styles.badgeOn : styles.badgeOff}>
           {aceptaEfectivo ? 'Activo' : 'Activar'}
         </span>
       </button>
 
-      {/* Opción Nequi */}
+      {/* Billetera digital 1 según país */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
         <button
           type="button"
@@ -253,7 +266,7 @@ function SelectorMetodosCobroDomi({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Smartphone size={17} color={usaNequi ? '#7e22ce' : '#64748b'} />
-            <span>Nequi</span>
+            <span>{cfgMoneda.billetera1.label}</span>
           </div>
           <span style={usaNequi ? styles.badgeOnPurple : styles.badgeOff}>
             {usaNequi ? 'Activo' : 'Activar'}
@@ -262,18 +275,28 @@ function SelectorMetodosCobroDomi({
 
         {usaNequi && (
           <input
-            type="tel"
-            inputMode="numeric"
-            maxLength={10}
-            placeholder="Número Nequi del repartidor (Ej: 3001234567)"
+            type={esColombia ? 'tel' : 'text'}
+            inputMode={esColombia ? 'numeric' : 'text'}
+            maxLength={esColombia ? 10 : 40}
+            placeholder={
+              esColombia
+                ? 'Número Nequi del repartidor (Ej: 3001234567)'
+                : `Tu cuenta / teléfono / alias para ${cfgMoneda.billetera1.label.replace(/^[^\w]+/, '')}`
+            }
             value={nequiNumero}
-            onChange={(e) => setNequiNumero(e.target.value.replace(/\D/g, '').slice(0, 10))}
+            onChange={(e) =>
+              setNequiNumero(
+                esColombia
+                  ? e.target.value.replace(/\D/g, '').slice(0, 10)
+                  : e.target.value.slice(0, 40)
+              )
+            }
             style={{ ...styles.input, borderColor: '#d8b4fe', backgroundColor: '#faf5ff' }}
           />
         )}
       </div>
 
-      {/* Opción Daviplata */}
+      {/* Billetera digital 2 según país */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
         <button
           type="button"
@@ -285,7 +308,7 @@ function SelectorMetodosCobroDomi({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Smartphone size={17} color={usaDaviplata ? '#dc2626' : '#64748b'} />
-            <span>Daviplata</span>
+            <span>{cfgMoneda.billetera2.label}</span>
           </div>
           <span style={usaDaviplata ? styles.badgeOnRed : styles.badgeOff}>
             {usaDaviplata ? 'Activo' : 'Activar'}
@@ -294,12 +317,22 @@ function SelectorMetodosCobroDomi({
 
         {usaDaviplata && (
           <input
-            type="tel"
-            inputMode="numeric"
-            maxLength={10}
-            placeholder="Número Daviplata del repartidor (Ej: 3101234567)"
+            type={esColombia ? 'tel' : 'text'}
+            inputMode={esColombia ? 'numeric' : 'text'}
+            maxLength={esColombia ? 10 : 40}
+            placeholder={
+              esColombia
+                ? 'Número Daviplata del repartidor (Ej: 3101234567)'
+                : `Tu cuenta / alias para ${cfgMoneda.billetera2.label.replace(/^[^\w]+/, '')}`
+            }
             value={daviplataNumero}
-            onChange={(e) => setDaviplataNumero(e.target.value.replace(/\D/g, '').slice(0, 10))}
+            onChange={(e) =>
+              setDaviplataNumero(
+                esColombia
+                  ? e.target.value.replace(/\D/g, '').slice(0, 10)
+                  : e.target.value.slice(0, 40)
+              )
+            }
             style={{ ...styles.input, borderColor: '#fecaca', backgroundColor: '#fef2f2' }}
           />
         )}
@@ -425,7 +458,7 @@ const BANCO_CONSEJOS_AUTH = {
   ],
   paso1_repartidor: [
     '🛵 Como Repartidor recibes alertas sonoras en vivo de pedidos listos para recoger cerca de ti.',
-    '💳 Registra tu Nequi, Daviplata o Efectivo para que los vecinos te paguen el domicilio fácil.',
+    '💳 Configura efectivo o tu billetera digital local para que los vecinos te paguen el domicilio fácil.',
     '📍 Tu GPS en tiempo real te da prioridad en las tiendas más cercanas a tu ubicación.'
   ],
   paso1_tendero: [
@@ -434,7 +467,7 @@ const BANCO_CONSEJOS_AUTH = {
     '🤝 Coordina entregas con repartidores aliados de confianza en el chat de cada pedido.'
   ],
   paso2: [
-    '📍 Capturamos tu ubicación GPS exacta para fijar tu casa o tienda oficial en el mapa.',
+    '📍 Capturamos tu ubicación GPS exacta para detectar tu país, moneda local y fijar tu punto en el mapa.',
     '📷 Puedes tomar una foto instantánea de tu fachada o elegir una de tu galería.',
     '🛡️ Una sola cuenta te da acceso a los 3 modos de DomiBarrio.'
   ],
@@ -703,7 +736,7 @@ button, a, [role="button"] {
 button:active, a:active, [role="button"]:active {
   transform: scale(0.97);
 }
-input:focus {
+input:focus, select:focus {
   border-color: #ff441f !important;
   background-color: #ffffff !important;
   box-shadow: 0 0 0 3.5px rgba(255, 68, 31, 0.14) !important;
@@ -929,7 +962,11 @@ export default function App() {
   })
 
   const [gps, setGps] = useState({ lat: null, lon: null, estado: 'Detectando ubicación GPS...' })
+  const [paisDetectado, setPaisDetectado] = useState(() => detectarPaisPorDispositivo())
   const [fotoArchivo, setFotoArchivo] = useState(null)
+
+  const cfgMonedaRegistro = obtenerConfigMoneda(paisDetectado)
+  const paisActivoUsuario = perfil?.pais_codigo || paisDetectado
 
   const modalCasaRef = useRef(false)
   const vistaActivaRef = useRef(vistaActiva)
@@ -940,25 +977,36 @@ export default function App() {
   modoRef.current = modo
   pasoRegistroRef.current = pasoRegistro
 
-  const validarMetodosCobroDomi = () => {
-    const nequiLimpio = nequiDomiNum.replace(/\D/g, '')
-    const daviLimpio = daviplataDomiNum.replace(/\D/g, '')
+  const validarMetodosCobroDomi = (paisEval = paisDetectado) => {
+    const esCol = String(paisEval || 'CO').toUpperCase() === 'CO'
+    const b1Limpio = esCol ? nequiDomiNum.replace(/\D/g, '') : nequiDomiNum.trim()
+    const b2Limpio = esCol ? daviplataDomiNum.replace(/\D/g, '') : daviplataDomiNum.trim()
 
     if (!aceptaEfectivoDomi && !usaNequiDomi && !usaDaviplataDomi) {
-      return { ok: false, error: 'Activa al menos 1 método de pago para recibir domicilios (Efectivo, Nequi o Daviplata).' }
+      return { ok: false, error: 'Activa al menos 1 método de pago para recibir domicilios.' }
     }
-    if (usaNequiDomi && nequiLimpio.length < 10) {
-      return { ok: false, error: 'Ingresa un número Nequi válido de 10 dígitos.' }
+    if (usaNequiDomi && b1Limpio.length < (esCol ? 10 : 5)) {
+      return {
+        ok: false,
+        error: esCol
+          ? 'Ingresa un número Nequi válido de 10 dígitos.'
+          : 'Ingresa un número, teléfono o alias válido para tu billetera digital.'
+      }
     }
-    if (usaDaviplataDomi && daviLimpio.length < 10) {
-      return { ok: false, error: 'Ingresa un número Daviplata válido de 10 dígitos.' }
+    if (usaDaviplataDomi && b2Limpio.length < (esCol ? 10 : 5)) {
+      return {
+        ok: false,
+        error: esCol
+          ? 'Ingresa un número Daviplata válido de 10 dígitos.'
+          : 'Ingresa un número o alias válido para tu segunda billetera digital.'
+      }
     }
     return {
       ok: true,
       payload: {
         acepta_efectivo_domi: Boolean(aceptaEfectivoDomi),
-        nequi_domi: usaNequiDomi ? nequiLimpio : null,
-        daviplata_domi: usaDaviplataDomi ? daviLimpio : null
+        nequi_domi: usaNequiDomi ? b1Limpio : null,
+        daviplata_domi: usaDaviplataDomi ? b2Limpio : null
       }
     }
   }
@@ -1000,23 +1048,43 @@ export default function App() {
         const lat = pos.coords.latitude
         const lon = pos.coords.longitude
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) return
+
+        const isoPais = await detectarPaisPorGps(lat, lon)
+        const cfg = obtenerConfigMoneda(isoPais)
+        setPaisDetectado(cfg.paisCodigo)
+
         setGps((prev) => ({
           ...prev,
           lat,
           lon,
-          estado: `Ubicación capturada (${lat.toFixed(4)}, ${lon.toFixed(4)})`
+          estado: `${cfg.bandera} ${cfg.pais} (${cfg.moneda}) • (${lat.toFixed(4)}, ${lon.toFixed(4)})`
         }))
+
         const ahoraIso = new Date().toISOString()
         const { error } = await supabase
           .from('perfiles')
           .update({
             lat_actual: lat,
             lng_actual: lon,
-            gps_actualizado_en: ahoraIso
+            gps_actualizado_en: ahoraIso,
+            pais_codigo: cfg.paisCodigo,
+            moneda_codigo: cfg.moneda
           })
           .eq('id', userId)
+
         if (!error) {
-          setPerfil((prev) => (prev ? { ...prev, lat_actual: lat, lng_actual: lon, gps_actualizado_en: ahoraIso } : prev))
+          setPerfil((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  lat_actual: lat,
+                  lng_actual: lon,
+                  gps_actualizado_en: ahoraIso,
+                  pais_codigo: cfg.paisCodigo,
+                  moneda_codigo: cfg.moneda
+                }
+              : prev
+          )
         }
       },
       () => {},
@@ -1029,16 +1097,21 @@ export default function App() {
       setGps({ lat: null, lon: null, estado: 'Tu navegador no soporta GPS.' })
       return
     }
-    setGps((prev) => ({ ...prev, estado: 'Capturando tu ubicación GPS automáticamente...' }))
+    setGps((prev) => ({ ...prev, estado: 'Capturando tu ubicación GPS y detectando país...' }))
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
+        const lat = pos.coords.latitude
+        const lon = pos.coords.longitude
         if (reproducirSonido) {
           reproducirEfectoUI('gps', !sonidoActivo)
         }
+        const isoPais = await detectarPaisPorGps(lat, lon)
+        const cfg = obtenerConfigMoneda(isoPais)
+        setPaisDetectado(cfg.paisCodigo)
         setGps({
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude,
-          estado: `Ubicación capturada (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`
+          lat,
+          lon,
+          estado: `${cfg.bandera} ${cfg.pais} (${cfg.moneda}) • GPS (${lat.toFixed(4)}, ${lon.toFixed(4)})`
         })
       },
       () => {
@@ -1232,6 +1305,9 @@ export default function App() {
 
       if (data) {
         setPerfil(data)
+        if (data.pais_codigo) {
+          setPaisDetectado(data.pais_codigo)
+        }
         if (ajustarVistaInicial) {
           let vistaGuardada = null
           try {
@@ -1354,7 +1430,7 @@ export default function App() {
     setCargando(true)
     try {
       if (rolAActivar === 'repartidor') {
-        const validacion = validarMetodosCobroDomi()
+        const validacion = validarMetodosCobroDomi(paisActivoUsuario)
         if (!validacion.ok) {
           reproducirEfectoUI('error', !sonidoActivo)
           setCargando(false)
@@ -1382,16 +1458,22 @@ export default function App() {
           fotoUrl = await subirFachada(perfil.id, fotoTiendaFile)
         }
 
+        const latTiendaFinal = gpsTienda.lat || perfil.latitud
+        const lonTiendaFinal = gpsTienda.lon || perfil.longitud
+        const isoTienda = await detectarPaisPorGps(latTiendaFinal, lonTiendaFinal)
+        const cfgTienda = obtenerConfigMoneda(isoTienda || paisActivoUsuario)
         const ahoraIso = new Date().toISOString()
 
         const { error: tiendaErr } = await supabase.from('tiendas').insert([{
           propietario_id: perfil.id,
           nombre_tienda: nuevoNombreTienda.trim(),
           direccion_texto: nuevaDirTienda.trim() || perfil.direccion_texto,
-          latitud: gpsTienda.lat || perfil.latitud,
-          longitud: gpsTienda.lon || perfil.longitud,
+          latitud: latTiendaFinal,
+          longitud: lonTiendaFinal,
           foto_fachada_url: fotoUrl,
           tienda_abierta: true,
+          pais_codigo: cfgTienda.paisCodigo,
+          moneda_codigo: cfgTienda.moneda,
           creada_en: ahoraIso,
           ultima_actualizacion_dir: ahoraIso
         }])
@@ -1505,6 +1587,8 @@ export default function App() {
         nuevaFotoUrl = await subirFachada(perfil.id, editFotoCasa)
       }
 
+      const isoCasa = await detectarPaisPorGps(editGpsCasa.lat, editGpsCasa.lon)
+      const cfgCasa = obtenerConfigMoneda(isoCasa)
       const ahoraIso = new Date().toISOString()
 
       const { error } = await supabase.from('perfiles').update({
@@ -1513,6 +1597,8 @@ export default function App() {
         longitud: editGpsCasa.lon,
         lat_actual: editGpsCasa.lat,
         lng_actual: editGpsCasa.lon,
+        pais_codigo: cfgCasa.paisCodigo,
+        moneda_codigo: cfgCasa.moneda,
         foto_fachada_url: nuevaFotoUrl,
         ultima_actualizacion_dir: ahoraIso
       }).eq('id', perfil.id)
@@ -1543,20 +1629,6 @@ export default function App() {
       return setMensaje({ tipo: 'error', texto: 'Las contraseñas no coinciden.' })
     }
 
-    let payloadCobroDomi = {
-      acepta_efectivo_domi: true,
-      nequi_domi: null,
-      daviplata_domi: null
-    }
-    if (rolRegistro === 'repartidor') {
-      const validacion = validarMetodosCobroDomi()
-      if (!validacion.ok) {
-        reproducirEfectoUI('error', !sonidoActivo)
-        return setMensaje({ tipo: 'error', texto: validacion.error })
-      }
-      payloadCobroDomi = validacion.payload
-    }
-
     let latFinal = gps.lat
     let lonFinal = gps.lon
     if (!latFinal || !lonFinal) {
@@ -1570,15 +1642,33 @@ export default function App() {
         })
         latFinal = pos.coords.latitude
         lonFinal = pos.coords.longitude
-        setGps({
-          lat: latFinal,
-          lon: lonFinal,
-          estado: `Ubicación capturada (${latFinal.toFixed(4)}, ${lonFinal.toFixed(4)})`
-        })
       } catch {
         reproducirEfectoUI('error', !sonidoActivo)
         return setMensaje({ tipo: 'error', texto: 'Activa el GPS de tu dispositivo y toca "Capturar Ubicación GPS" para continuar.' })
       }
+    }
+
+    const isoFinal = await detectarPaisPorGps(latFinal, lonFinal)
+    const cfgFinal = obtenerConfigMoneda(isoFinal)
+    setPaisDetectado(cfgFinal.paisCodigo)
+    setGps({
+      lat: latFinal,
+      lon: lonFinal,
+      estado: `${cfgFinal.bandera} ${cfgFinal.pais} (${cfgFinal.moneda}) • GPS (${latFinal.toFixed(4)}, ${lonFinal.toFixed(4)})`
+    })
+
+    let payloadCobroDomi = {
+      acepta_efectivo_domi: true,
+      nequi_domi: null,
+      daviplata_domi: null
+    }
+    if (rolRegistro === 'repartidor') {
+      const validacion = validarMetodosCobroDomi(cfgFinal.paisCodigo)
+      if (!validacion.ok) {
+        reproducirEfectoUI('error', !sonidoActivo)
+        return setMensaje({ tipo: 'error', texto: validacion.error })
+      }
+      payloadCobroDomi = validacion.payload
     }
 
     setCargando(true)
@@ -1660,6 +1750,8 @@ export default function App() {
         lat_actual: latFinal,
         lng_actual: lonFinal,
         gps_actualizado_en: ahoraIso,
+        pais_codigo: cfgFinal.paisCodigo,
+        moneda_codigo: cfgFinal.moneda,
         creado_en: ahoraIso,
         ultima_actualizacion_dir: ahoraIso,
         foto_fachada_url: fotoPublicUrl,
@@ -1676,6 +1768,8 @@ export default function App() {
           longitud: lonFinal,
           foto_fachada_url: fotoPublicUrl,
           tienda_abierta: true,
+          pais_codigo: cfgFinal.paisCodigo,
+          moneda_codigo: cfgFinal.moneda,
           creada_en: ahoraIso,
           ultima_actualizacion_dir: ahoraIso
         }])
@@ -1798,6 +1892,7 @@ export default function App() {
 
   if (session && perfil) {
     const emailActual = (session?.user?.email || perfil?.correo || '').toLowerCase()
+    const cfgPaisActual = obtenerConfigMoneda(paisActivoUsuario)
 
     return (
       <div style={{ backgroundColor: '#f8fafc', minHeight: '100vh', position: 'relative', overflowX: 'hidden', width: '100%' }}>
@@ -1818,7 +1913,7 @@ export default function App() {
                 </div>
                 <div style={styles.liveTagRow}>
                   <span style={styles.liveRadarDot} />
-                  <span>2 KM</span>
+                  <span>2 KM • {cfgPaisActual.bandera} {cfgPaisActual.moneda}</span>
                 </div>
               </div>
             </div>
@@ -2032,10 +2127,11 @@ export default function App() {
                   <div style={styles.iconCircle}><Bike size={30} color="#ff441f" /></div>
                   <h2 style={{ textAlign: 'center', margin: '12px 0 6px', color: '#0f172a', fontWeight: '900' }}>Activar modo Repartidor</h2>
                   <p style={{ fontSize: '13.5px', color: '#475569', textAlign: 'center', lineHeight: '1.45', marginBottom: '14px' }}>
-                    Usaremos tu cédula ({perfil.cedula}) y datos verificados. Configura cómo te pagarán los clientes:
+                    Usaremos tu documento ({perfil.cedula}) y datos verificados. Configura cómo te pagarán los clientes:
                   </p>
 
                   <SelectorMetodosCobroDomi
+                    paisCodigo={paisActivoUsuario}
                     aceptaEfectivo={aceptaEfectivoDomi}
                     setAceptaEfectivo={setAceptaEfectivoDomi}
                     usaNequi={usaNequiDomi}
@@ -2420,7 +2516,7 @@ export default function App() {
 
             <div style={styles.rolDescBox}>
               {rolRegistro === 'cliente' && '🛒 Pide mercado, pan o lo que necesites en las tiendas de tu barrio con entrega directa.'}
-              {rolRegistro === 'repartidor' && '🛵 Recibe alertas de domicilios cercanos, configura tu Nequi/Daviplata/Efectivo y gana en tu sector.'}
+              {rolRegistro === 'repartidor' && '🛵 Recibe alertas de domicilios cercanos, configura tus medios de pago locales y gana en tu sector.'}
               {rolRegistro === 'tendero' && '🏪 Publica tus productos gratis y recibe pedidos de vecinos a menos de 2 km.'}
             </div>
 
@@ -2453,7 +2549,7 @@ export default function App() {
               <input type="text" name="nombreTienda" value={form.nombreTienda} placeholder="Nombre de tu tienda" required onChange={handleChange} style={styles.input} />
             )}
 
-            <input type="text" name="cedula" value={form.cedula} placeholder="Número de Cédula" required onChange={handleChange} style={styles.input} />
+            <input type="text" name="cedula" value={form.cedula} placeholder="Número de Identificación / Cédula / DNI / CURP" required onChange={handleChange} style={styles.input} />
             <div style={{ display: 'flex', gap: '10px' }}>
               <input type="text" name="nombres" value={form.nombres} placeholder="Nombres" required onChange={handleChange} style={styles.input} />
               <input type="text" name="apellidos" value={form.apellidos} placeholder="Apellidos" required onChange={handleChange} style={styles.input} />
@@ -2494,6 +2590,7 @@ export default function App() {
 
             {rolRegistro === 'repartidor' && (
               <SelectorMetodosCobroDomi
+                paisCodigo={paisDetectado}
                 aceptaEfectivo={aceptaEfectivoDomi}
                 setAceptaEfectivo={setAceptaEfectivoDomi}
                 usaNequi={usaNequiDomi}
@@ -2512,7 +2609,7 @@ export default function App() {
               type="text"
               name="direccionTexto"
               value={form.direccionTexto}
-              placeholder={rolRegistro === 'tendero' ? 'Dirección de la tienda y barrio' : 'Dirección de tu casa y barrio'}
+              placeholder={rolRegistro === 'tendero' ? 'Dirección de la tienda y barrio/colonia' : 'Dirección de tu casa y barrio/colonia'}
               required
               onChange={handleChange}
               style={styles.input}
@@ -2523,6 +2620,29 @@ export default function App() {
               {gps.lat ? 'GPS Capturado con éxito (Actualizar)' : 'Capturar Ubicación GPS'}
             </button>
             <small style={{ color: '#64748b', textAlign: 'center', fontSize: '11.5px' }}>{gps.estado}</small>
+
+            {/* Tarjeta de país y moneda detectados por GPS */}
+            <div style={styles.paisDetectadoBox}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '12px', fontWeight: '800', color: '#166534' }}>
+                  {cfgMonedaRegistro.bandera} País y moneda detectados:
+                </span>
+                <select
+                  value={paisDetectado}
+                  onChange={(e) => setPaisDetectado(e.target.value)}
+                  style={styles.selectPais}
+                >
+                  {Object.entries(PAISES_LATAM).map(([code, info]) => (
+                    <option key={code} value={code}>
+                      {info.bandera} {info.pais} ({info.moneda})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#15803d' }}>
+                🛵 Domicilio inicial en tu zona: <strong>{formatearMoneda(cfgMonedaRegistro.domiBase, paisDetectado)}</strong>
+              </span>
+            </div>
 
             <SelectorFotoFachada
               etiqueta={rolRegistro === 'tendero' ? 'Foto fachada tienda (opcional):' : 'Foto fachada de tu casa (opcional):'}
@@ -2875,6 +2995,26 @@ const styles = {
     cursor: 'pointer',
     padding: 0,
     textDecoration: 'underline'
+  },
+
+  paisDetectadoBox: {
+    backgroundColor: '#f0fdf4',
+    border: '1.5px solid #86efac',
+    borderRadius: '14px',
+    padding: '10px 12px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px'
+  },
+  selectPais: {
+    border: '1px solid #86efac',
+    borderRadius: '8px',
+    padding: '4px 8px',
+    fontSize: '12px',
+    fontWeight: '800',
+    backgroundColor: '#ffffff',
+    color: '#0f172a',
+    outline: 'none'
   },
 
   // MÉTODOS DE COBRO DEL REPARTIDOR

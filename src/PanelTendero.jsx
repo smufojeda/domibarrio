@@ -1,3 +1,4 @@
+// src/PanelTendero.jsx
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from './supabaseClient'
 import {
@@ -13,6 +14,12 @@ import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
 import ModalTuPlan, { BannerTuPlan } from './components/ModalTuPlan'
+import {
+  obtenerConfigMoneda,
+  formatearMoneda,
+  detectarPaisPorDispositivo,
+  detectarPaisPorGps
+} from './utils/monedasLatam'
 
 const CATEGORIAS_TIENDA = [
   'General',
@@ -42,6 +49,10 @@ const CONSEJOS_TENDERO_GENERALES = [
   'Avisa rápido en el chat si un producto se agotó y ofrece un reemplazo amable 🏪',
   '¡Miau! Tócame para ver otro consejo de atención al vecino y repartidores 🐱'
 ]
+
+function limpiarNombreBilletera(label = '') {
+  return String(label).replace(/^[^\p{L}\p{N}]+/u, '').trim() || label
+}
 
 async function comprimirImagen(archivo, maxAncho = 800, calidad = 0.8) {
   if (!archivo || !archivo.type?.startsWith('image/')) return archivo
@@ -97,7 +108,7 @@ async function comprimirImagen(archivo, maxAncho = 800, calidad = 0.8) {
   })
 }
 
-function MascotaTendero({ contexto, nombreTienda, pedidosCount, solicitudesCount }) {
+function MascotaTendero({ contexto, nombreTienda, pedidosCount, solicitudesCount, nombreBilletera1, nombreBilletera2 }) {
   const [indiceTip, setIndiceTip] = useState(0)
   const [minimizado, setMinimizado] = useState(false)
   const [animando, setAnimando] = useState(false)
@@ -113,7 +124,7 @@ function MascotaTendero({ contexto, nombreTienda, pedidosCount, solicitudesCount
     ventas: '📊 ¡Excelente trabajo! Cada venta bien atendida construye la reputación de tu negocio.',
     repartidores: '🤝 Cuidar y respetar a tus domiciliarios garantiza entregas rápidas y vecinos felices.',
     resenas: '⭐ Las opiniones de tus vecinos son oro: agradece las buenas y aprende de cada sugerencia.',
-    ajustes: '📱 Mantén al día tu Nequi, Daviplata y el nombre del titular para dar total confianza al cliente.'
+    ajustes: `📱 Mantén al día tu ${nombreBilletera1}, ${nombreBilletera2} y el nombre del titular para dar total confianza al cliente.`
   }
 
   const totalTips = CONSEJOS_TENDERO_GENERALES.length + 1
@@ -338,7 +349,7 @@ const stMascota = {
   }
 }
 
-function verificarBloqueoDireccion(fechaUltimoCambio) {
+function verificarBloqueoDireccion(fechaUltimoCambio, locale = 'es-CO') {
   if (!fechaUltimoCambio) {
     return { bloqueado: false, diasRestantes: 0, fechaDisponible: null }
   }
@@ -353,7 +364,7 @@ function verificarBloqueoDireccion(fechaUltimoCambio) {
   }
 
   const diasRestantes = Math.ceil((ms30Dias - diferencia) / (24 * 60 * 60 * 1000))
-  const fechaDisponible = new Date(ultimo + ms30Dias).toLocaleDateString('es-CO', {
+  const fechaDisponible = new Date(ultimo + ms30Dias).toLocaleDateString(locale, {
     day: '2-digit',
     month: 'short',
     year: 'numeric'
@@ -367,6 +378,34 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     perfilId: perfil.id,
     activo: true
   })
+
+  // ============================================================================
+  // DETECCIÓN DE PAÍS Y MONEDA LATAM
+  // ============================================================================
+  const [paisDetectado, setPaisDetectado] = useState(
+    () => perfil?.pais_codigo || detectarPaisPorDispositivo()
+  )
+
+  useEffect(() => {
+    let activo = true
+    const latRef = coordsGps?.lat ?? perfil?.latitud
+    const lonRef = coordsGps?.lon ?? perfil?.longitud
+
+    if (perfil?.pais_codigo) {
+      setPaisDetectado(perfil.pais_codigo)
+      return
+    }
+
+    if (Number.isFinite(Number(latRef)) && Number.isFinite(Number(lonRef))) {
+      detectarPaisPorGps(Number(latRef), Number(lonRef)).then((iso) => {
+        if (activo && iso) setPaisDetectado(iso)
+      })
+    }
+
+    return () => {
+      activo = false
+    }
+  }, [perfil?.pais_codigo, perfil?.latitud, perfil?.longitud, coordsGps?.lat, coordsGps?.lon])
 
   // ============================================================================
   // CONTROL DE PLANES Y CUPOS DE TIENDA (EN VIVO CON SUPABASE)
@@ -428,6 +467,17 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   // Gestión de múltiples tiendas del propietario
   const [misTiendas, setMisTiendas] = useState([])
   const [tiendaActiva, setTiendaActiva] = useState(null)
+
+  // Configuración regional / moneda activa de la tienda
+  const paisActivoCodigo = tiendaActiva?.pais_codigo || perfilPlanVivo?.pais_codigo || paisDetectado || 'CO'
+  const cfgMoneda = obtenerConfigMoneda(paisActivoCodigo)
+  const fmt = (valor) => formatearMoneda(valor, cfgMoneda.paisCodigo)
+  const labelBilletera1 = cfgMoneda.billetera1?.label || '📱 Billetera 1'
+  const labelBilletera2 = cfgMoneda.billetera2?.label || '🏦 Billetera 2'
+  const nombreBilletera1 = limpiarNombreBilletera(labelBilletera1)
+  const nombreBilletera2 = limpiarNombreBilletera(labelBilletera2)
+  const pasoMinimoMoneda = cfgMoneda.step || (cfgMoneda.decimales > 0 ? 0.01 : 1)
+
   const [modalNuevaTienda, setModalNuevaTienda] = useState(false)
   const [nuevaNombre, setNuevaNombre] = useState('')
   const [nuevaDireccion, setNuevaDireccion] = useState('')
@@ -735,6 +785,14 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     setDaviplata(tiendaActiva.daviplata || '')
     setTitularDaviplata(tiendaActiva.titular_daviplata || '')
 
+    if (tiendaActiva.pais_codigo) {
+      setPaisDetectado(tiendaActiva.pais_codigo)
+    } else if (Number.isFinite(Number(tiendaActiva.latitud)) && Number.isFinite(Number(tiendaActiva.longitud))) {
+      detectarPaisPorGps(Number(tiendaActiva.latitud), Number(tiendaActiva.longitud)).then((iso) => {
+        if (iso) setPaisDetectado(iso)
+      })
+    }
+
     firmaPedidosRef.current = null
     solicitudesPendientesIdsRef.current = null
     resenasCountRef.current = null
@@ -1035,7 +1093,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
   const confirmarPagoDigitalPedido = async (pedido) => {
     if (!pedido) return
-    const metodoLabel = pedido.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'
+    const metodoLabel = pedido.metodo_pago === 'daviplata' ? nombreBilletera2 : nombreBilletera1
     const incluyeEnvio = Boolean(pedido.domicilio_pagado_a_tienda)
     const montoTotal = Number(pedido.total_productos || 0) + (incluyeEnvio ? Number(pedido.costo_domicilio || 0) : 0)
 
@@ -1058,8 +1116,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       pedidoId: pedido.id,
       perfil,
       texto: incluyeEnvio
-        ? `✅ La tienda confirmó el pago por ${metodoLabel} ($${montoTotal.toLocaleString('es-CO')}, incluye $${Number(pedido.costo_domicilio).toLocaleString('es-CO')} del domicilio que la tienda entregará al repartidor).`
-        : `✅ La tienda confirmó la recepción del pago de productos por ${metodoLabel} ($${montoTotal.toLocaleString('es-CO')}).`
+        ? `✅ La tienda confirmó el pago por ${metodoLabel} (${fmt(montoTotal)}, incluye ${fmt(pedido.costo_domicilio)} del domicilio que la tienda entregará al repartidor).`
+        : `✅ La tienda confirmó la recepción del pago de productos por ${metodoLabel} (${fmt(montoTotal)}).`
     })
 
     mostrarToast(`✅ Pago por ${metodoLabel} confirmado`)
@@ -1304,6 +1362,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
       const latFinal = nuevaGps.capturado ? nuevaGps.lat : (coordsGps?.lat ?? perfil.latitud)
       const lonFinal = nuevaGps.capturado ? nuevaGps.lon : (coordsGps?.lon ?? perfil.longitud)
+      const paisNuevaTienda = await detectarPaisPorGps(Number(latFinal), Number(lonFinal))
 
       const { data, error } = await supabase
         .from('tiendas')
@@ -1311,6 +1370,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           propietario_id: perfil.id,
           nombre_tienda: nuevaNombre.trim(),
           direccion_texto: nuevaDireccion.trim(),
+          pais_codigo: paisNuevaTienda || cfgMoneda.paisCodigo,
           nequi: nuevaNequi.trim() || null,
           titular_nequi: nuevaTitularNequi.trim() || null,
           daviplata: nuevaDaviplata.trim() || null,
@@ -1361,7 +1421,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       Number(editGpsTienda.lat) !== Number(tiendaActiva.latitud) ||
       Number(editGpsTienda.lon) !== Number(tiendaActiva.longitud)
 
-    const estadoBloqueo = verificarBloqueoDireccion(tiendaActiva.ultima_actualizacion_dir)
+    const estadoBloqueo = verificarBloqueoDireccion(tiendaActiva.ultima_actualizacion_dir, cfgMoneda.locale)
 
     if (cambioDireccion && estadoBloqueo.bloqueado) {
       return alert(
@@ -1384,9 +1444,11 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       }
 
       if (cambioDireccion) {
+        const paisActualizado = await detectarPaisPorGps(Number(editGpsTienda.lat), Number(editGpsTienda.lon))
         payloadUpdate.direccion_texto = editDirTienda.trim()
         payloadUpdate.latitud = editGpsTienda.lat
         payloadUpdate.longitud = editGpsTienda.lon
+        payloadUpdate.pais_codigo = paisActualizado || cfgMoneda.paisCodigo
         payloadUpdate.ultima_actualizacion_dir = new Date().toISOString()
       }
 
@@ -1562,7 +1624,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               ...p,
               repartidor_id: repId,
               repartidor: repObj,
-              costo_domicilio: Number(p.costo_domicilio || 1000),
+              costo_domicilio: Number(p.costo_domicilio || cfgMoneda.domiBase),
               ok_tienda: true,
               ok_repartidor: false,
               ok_cliente: false,
@@ -1965,7 +2027,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         cliente_id: clientePrecompraSel.id,
         emisor_id: perfil.id,
         emisor_rol: 'tendero',
-        texto: `🛍️ Producto/Pedido listo para ordenar: ${cantNum}x ${chatItemNombre.trim()} ($${(precioNum * cantNum).toLocaleString('es-CO')})`,
+        texto: `🛍️ Producto/Pedido listo para ordenar: ${cantNum}x ${chatItemNombre.trim()} (${fmt(precioNum * cantNum)})`,
         propuesta_pedido: propuesta
       }])
       if (errMsg) throw errMsg
@@ -2022,7 +2084,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const totalCajaDigital = ventasFiltradas
     .filter((v) => !v.metodo_pago?.startsWith('efectivo_total'))
     .reduce((acc, v) => acc + Number(v.total_productos || 0), 0)
-  const ticketPromedio = ventasFiltradas.length > 0 ? Math.round(totalIngresosTienda / ventasFiltradas.length) : 0
+  const ticketPromedio = ventasFiltradas.length > 0 ? totalIngresosTienda / ventasFiltradas.length : 0
 
   const resumenPorProducto = Object.values(
     ventasFiltradas.reduce((acc, v) => {
@@ -2044,14 +2106,18 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const exportarVentasCSV = () => {
     if (ventasFiltradas.length === 0) return alert('No hay ventas para exportar en este filtro.')
     const filas = [
-      ['Fecha y Hora', 'Cliente', 'Direccion', 'Repartidor', 'Metodo Pago', 'Detalle Productos', 'Valor Productos', 'Costo Domicilio', 'Total General']
+      ['Fecha y Hora', 'Cliente', 'Direccion', 'Repartidor', 'Metodo Pago', `Detalle Productos (${cfgMoneda.moneda})`, 'Valor Productos', 'Costo Domicilio', 'Total General']
     ]
     ventasFiltradas.forEach((v) => {
-      const fechaFmt = new Date(v.creado_en).toLocaleString('es-CO')
+      const fechaFmt = new Date(v.creado_en).toLocaleString(cfgMoneda.locale)
       const clienteFmt = `${v.cliente?.nombres || ''} ${v.cliente?.apellidos || ''}`.trim()
       const repFmt = v.repartidor ? `${v.repartidor.nombres} ${v.repartidor.apellidos}` : 'Sin repartidor'
-      const metodoFmt = v.metodo_pago?.startsWith('efectivo_total') ? 'Efectivo' : v.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'
-      const detalleFmt = (v.items || []).map((i) => `${i.cantidad}x ${i.nombre} ($${i.precio})`).join(' | ')
+      const metodoFmt = v.metodo_pago?.startsWith('efectivo_total')
+        ? 'Efectivo'
+        : v.metodo_pago === 'daviplata'
+          ? nombreBilletera2
+          : nombreBilletera1
+      const detalleFmt = (v.items || []).map((i) => `${i.cantidad}x ${i.nombre} (${fmt(i.precio)})`).join(' | ')
       const valProd = Number(v.total_productos || 0)
       const valDomi = Number(v.costo_domicilio || 0)
       filas.push([
@@ -2072,7 +2138,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     const urlDescarga = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = urlDescarga
-    link.setAttribute('download', `ventas_${tiendaActiva.nombre_tienda.replace(/\s+/g, '_')}_${filtroPeriodoVentas}.csv`)
+    link.setAttribute('download', `ventas_${tiendaActiva.nombre_tienda.replace(/\s+/g, '_')}_${cfgMoneda.moneda}_${filtroPeriodoVentas}.csv`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
@@ -2152,10 +2218,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   }
 
   const abierta = Boolean(tiendaActiva.tienda_abierta)
-  const bloqueoDir = verificarBloqueoDireccion(tiendaActiva.ultima_actualizacion_dir)
+  const bloqueoDir = verificarBloqueoDireccion(tiendaActiva.ultima_actualizacion_dir, cfgMoneda.locale)
 
   const titulosSeccion = {
-    ventas: 'Reporte de Ventas',
+    ventas: `Reporte de Ventas (${cfgMoneda.moneda})`,
     repartidores: 'Equipo de Repartidores',
     resenas: 'Reseñas y Calificaciones',
     ajustes: 'Configuración de Tienda'
@@ -2328,7 +2394,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     </button>
                   </div>
                   <small style={{ color: '#ffedd5', fontWeight: '600', display: 'block', marginTop: '1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    📍 {tiendaActiva.direccion_texto}
+                    {cfgMoneda.bandera} {cfgMoneda.moneda} • 📍 {tiendaActiva.direccion_texto}
                   </small>
                 </div>
               </div>
@@ -2403,7 +2469,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
                     <button type="button" onClick={() => seleccionarSeccion('ajustes')} style={pestana === 'ajustes' ? st.menuItemActive : st.menuItem}>
                       <div style={st.menuIconBox}><Store size={15} color="#ea580c" /></div>
-                      <span style={{ flex: 1 }}>Perfil, Nequi y Daviplata</span>
+                      <span style={{ flex: 1 }}>Perfil, {nombreBilletera1} y {nombreBilletera2}</span>
                     </button>
 
                     <div style={st.menuDivider} />
@@ -2520,6 +2586,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             nombreTienda={tiendaActiva.nombre_tienda}
             pedidosCount={pedidosActivos.length}
             solicitudesCount={solicitudesPendientes.length}
+            nombreBilletera1={nombreBilletera1}
+            nombreBilletera2={nombreBilletera2}
           />
 
           {solicitudesPendientes.length > 0 && pestana !== 'repartidores' && (
@@ -2560,7 +2628,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               <form onSubmit={crearProductoYPedidoDesdeChat} className="anim-card" style={st.modalBox}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <div>
-                    <span style={st.badge}>CREAR DESDE EL CHAT</span>
+                    <span style={st.badge}>CREAR DESDE EL CHAT • {cfgMoneda.moneda}</span>
                     <h3 style={{ margin: '5px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
                       Cotizar / Armar pedido para {clientePrecompraSel.nombres}
                     </h3>
@@ -2571,7 +2639,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 </div>
 
                 <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 10px', lineHeight: '1.4' }}>
-                  Al enviarlo, al vecino le saldrá en el chat listo para elegir su método de pago (Efectivo, Nequi o Daviplata) y pedir domicilio.
+                  Al enviarlo, al vecino le saldrá en el chat listo para elegir su método de pago (Efectivo, {nombreBilletera1} o {nombreBilletera2}) y pedir domicilio.
                 </p>
 
                 <label style={st.fieldLabel}>Nombre del producto o encargo *</label>
@@ -2586,11 +2654,12 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
                 <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
                   <div style={{ flex: 1.3 }}>
-                    <label style={st.fieldLabel}>Precio unitario ($) *</label>
+                    <label style={st.fieldLabel}>Precio unitario ({cfgMoneda.simbolo}) *</label>
                     <input
                       type="number"
-                      min="100"
-                      placeholder="Ej: 4500"
+                      step={pasoMinimoMoneda}
+                      min={pasoMinimoMoneda}
+                      placeholder={`Ej: ${cfgMoneda.billetes?.[0] || 10}`}
                       value={chatItemPrecio}
                       onChange={(e) => setChatItemPrecio(e.target.value)}
                       required
@@ -2634,10 +2703,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   </div>
                 )}
 
-                {chatItemPrecio > 0 && (
+                {Number(chatItemPrecio) > 0 && (
                   <div style={{ marginTop: '10px', padding: '8px 10px', borderRadius: '10px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', fontSize: '12.5px', fontWeight: '800', color: '#15803d', display: 'flex', justifyContent: 'space-between' }}>
                     <span>Total productos para el cliente:</span>
-                    <span>${(Number(chatItemPrecio) * Math.max(1, Number(chatItemCantidad || 1))).toLocaleString('es-CO')}</span>
+                    <span>{fmt(Number(chatItemPrecio) * Math.max(1, Number(chatItemCantidad || 1)))}</span>
                   </div>
                 )}
 
@@ -2687,7 +2756,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                               {h.cliente?.nombres || 'Vecino'}
                             </div>
                             <div style={{ fontSize: '10px', opacity: 0.85 }}>
-                              {new Date(h.creado_en).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })} • {h.estado === 'entregado' ? '✅' : '❌'}
+                              {new Date(h.creado_en).toLocaleDateString(cfgMoneda.locale, { day: '2-digit', month: 'short' })} • {h.estado === 'entregado' ? '✅' : '❌'}
                             </div>
                           </button>
                         )
@@ -2707,7 +2776,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                             🛵 Repartidor: <strong>{pedidoChatHistorialSel.repartidor ? `${pedidoChatHistorialSel.repartidor.nombres} ${pedidoChatHistorialSel.repartidor.apellidos}` : 'Sin asignar'}</strong>
                           </div>
                           <div style={{ color: '#ea580c', fontWeight: '800', marginTop: '3px' }}>
-                            Venta tienda: ${Number(pedidoChatHistorialSel.total_productos || 0).toLocaleString('es-CO')}
+                            Venta tienda: {fmt(pedidoChatHistorialSel.total_productos || 0)}
                           </div>
                         </div>
 
@@ -2766,7 +2835,9 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             <div style={st.modalOverlay}>
               <form onSubmit={crearNuevaTienda} className="anim-card" style={{ ...st.modalBox, maxHeight: '90vh', overflowY: 'auto' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>Agregar nueva tienda</h3>
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                    Agregar nueva tienda ({cfgMoneda.bandera} {cfgMoneda.moneda})
+                  </h3>
                   <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
                     <X size={16} />
                   </button>
@@ -2795,20 +2866,20 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                       <CreditCard size={14} color="#ea580c" /> Cuentas de pago digital (Opcionales)
                     </div>
                     <p style={{ margin: '4px 0 8px', fontSize: '11px', color: '#9a3412', lineHeight: '1.35' }}>
-                      ℹ️ Estos datos son opcionales. El cliente verá el número y el nombre del titular únicamente cuando elija pagar su orden por Nequi o Daviplata y se asigne repartidor.
+                      ℹ️ Estos datos son opcionales. El cliente verá el número/alias y el nombre del titular únicamente cuando elija pagar su orden por {nombreBilletera1} o {nombreBilletera2} y se asigne repartidor.
                     </p>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '8px' }}>
                       <input
                         type="text"
-                        placeholder="📱 Número Nequi (Opcional)"
+                        placeholder={`${labelBilletera1} - Número / Alias / Clave (Opcional)`}
                         value={nuevaNequi}
                         onChange={(e) => setNuevaNequi(e.target.value)}
                         style={st.input}
                       />
                       <input
                         type="text"
-                        placeholder="Nombre a quien corresponde el Nequi (Ej: Carlos Pérez)"
+                        placeholder={`Nombre del titular (${nombreBilletera1})`}
                         value={nuevaTitularNequi}
                         onChange={(e) => setNuevaTitularNequi(e.target.value)}
                         style={st.input}
@@ -2818,14 +2889,14 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       <input
                         type="text"
-                        placeholder="🔴 Número Daviplata (Opcional)"
+                        placeholder={`${labelBilletera2} - Número / Alias / Cuenta (Opcional)`}
                         value={nuevaDaviplata}
                         onChange={(e) => setNuevaDaviplata(e.target.value)}
                         style={st.input}
                       />
                       <input
                         type="text"
-                        placeholder="Nombre a quien corresponde el Daviplata (Ej: María Gómez)"
+                        placeholder={`Nombre del titular (${nombreBilletera2})`}
                         value={nuevaTitularDaviplata}
                         onChange={(e) => setNuevaTitularDaviplata(e.target.value)}
                         style={st.input}
@@ -3000,6 +3071,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   : 0
                 const esEfectivo = ped.metodo_pago?.startsWith('efectivo_total')
                 const esDigital = !esEfectivo
+                const metodoDigitalLabel = ped.metodo_pago === 'daviplata' ? nombreBilletera2 : nombreBilletera1
                 const pagoPendienteConfirmar = esDigital && !ped.pago_confirmado
                 const alertaEsperaRep = !ped.repartidor_id && ped.estado === 'buscando_repartidor' && minutosEsperando >= 3
                 const billeteEfectivo = esEfectivo ? ped.metodo_pago.split(':')[1] : null
@@ -3047,7 +3119,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                           <BellRing size={18} color="#ea580c" />
                           <div style={{ fontSize: '13px', color: '#7c2d12' }}>
-                            <strong>{ped.repartidor.nombres} {ped.repartidor.apellidos}</strong> (CC {ped.repartidor.cedula}) solicita entregar este pedido.{' '}
+                            <strong>{ped.repartidor.nombres} {ped.repartidor.apellidos}</strong> (ID {ped.repartidor.cedula}) solicita entregar este pedido.{' '}
                             <button
                               type="button"
                               onClick={() => abrirReputacionUsuario(ped.repartidor.id, `${ped.repartidor.nombres} ${ped.repartidor.apellidos}`, 'repartidor')}
@@ -3059,7 +3131,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                         </div>
 
                         <div style={{ backgroundColor: '#ffffff', border: '1px solid #fdba74', borderRadius: '8px', padding: '7px 9px', marginBottom: '8px', fontSize: '12px', color: '#7c2d12' }}>
-                          <strong>Base mínima inicial:</strong> ${Number(ped.costo_domicilio || 1000).toLocaleString('es-CO')} (Al aprobarlo, negociará el envío con el vecino)
+                          <strong>Base mínima inicial:</strong> {fmt(ped.costo_domicilio || cfgMoneda.domiBase)} (Al aprobarlo, negociará el envío con el vecino)
                         </div>
 
                         <div style={{ display: 'flex', gap: '8px' }}>
@@ -3098,8 +3170,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                         {ped.repartidor && ped.ok_tienda && (
                           <div style={{ fontSize: '11px', marginBottom: '6px', padding: '6px 8px', borderRadius: '8px', backgroundColor: tratoCerrado ? '#dcfce7' : '#ffedd5', color: tratoCerrado ? '#14532d' : '#9a3412', fontWeight: '700' }}>
                             {tratoCerrado
-                              ? `✅ Domicilio acordado: $${Number(ped.costo_domicilio).toLocaleString('es-CO')}`
-                              : `💬 Negociando domicilio (Oferta actual: $${Number(ped.costo_domicilio).toLocaleString('es-CO')})`}
+                              ? `✅ Domicilio acordado: ${fmt(ped.costo_domicilio)}`
+                              : `💬 Negociando domicilio (Oferta actual: ${fmt(ped.costo_domicilio)})`}
                           </div>
                         )}
 
@@ -3129,7 +3201,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                       </div>
                     )}
 
-                    {/* BLOQUE VERIFICACIÓN DE TRANSFERENCIA NEQUI / DAVIPLATA */}
+                    {/* BLOQUE VERIFICACIÓN DE TRANSFERENCIA DIGITAL LOCAL */}
                     {esDigital && ped.repartidor_id && (
                       <div style={pagoPendienteConfirmar ? st.alertaPagoBox : st.pagoOkBox}>
                         {pagoPendienteConfirmar ? (
@@ -3137,23 +3209,23 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: '800', color: '#92400e' }}>
                               <CreditCard size={16} color="#d97706" />
                               <span>
-                                Transferencia {ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'} esperada: ${totalTransferenciaEsperada.toLocaleString('es-CO')}
+                                Transferencia {metodoDigitalLabel} esperada: {fmt(totalTransferenciaEsperada)}
                               </span>
                             </div>
                             {incluyeEnvioEnTienda && (
                               <p style={{ margin: '4px 0', fontSize: '11.5px', color: '#14532d', fontWeight: '800', backgroundColor: '#dcfce7', padding: '5px 8px', borderRadius: '8px' }}>
-                                🛵 Incluye ${Number(ped.costo_domicilio).toLocaleString('es-CO')} del domicilio: entrégalos en efectivo al repartidor al recoger.
+                                🛵 Incluye {fmt(ped.costo_domicilio)} del domicilio: entrégalos en efectivo al repartidor al recoger.
                               </p>
                             )}
                             <p style={{ margin: '4px 0 8px', fontSize: '11.5px', color: '#78350f', lineHeight: '1.35' }}>
-                              El vecino ya tiene habilitados tus datos de pago. Cuando veas el comprobante en el chat y el dinero en tu app, confirma aquí:
+                              El vecino ya tiene habilitados tus datos de pago. Cuando veas el comprobante en el chat y el dinero en tu cuenta, confirma aquí:
                             </p>
                             <button
                               type="button"
                               onClick={() => confirmarPagoDigitalPedido(ped)}
                               style={st.btnConfirmarPago}
                             >
-                              <ShieldCheck size={16} /> Confirmar pago recibido (${totalTransferenciaEsperada.toLocaleString('es-CO')})
+                              <ShieldCheck size={16} /> Confirmar pago recibido ({fmt(totalTransferenciaEsperada)})
                             </button>
                           </>
                         ) : (
@@ -3161,12 +3233,12 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                               <ShieldCheck size={15} color="#16a34a" />
                               <span>
-                                Transferencia {ped.metodo_pago === 'daviplata' ? 'Daviplata' : 'Nequi'} verificada (${totalTransferenciaEsperada.toLocaleString('es-CO')})
+                                Transferencia {metodoDigitalLabel} verificada ({fmt(totalTransferenciaEsperada)})
                               </span>
                             </div>
                             {incluyeEnvioEnTienda && (
                               <div style={{ marginTop: '4px', fontSize: '11px', color: '#166534' }}>
-                                💵 Recuerda entregar ${Number(ped.costo_domicilio).toLocaleString('es-CO')} en efectivo al repartidor por su envío.
+                                💵 Recuerda entregar {fmt(ped.costo_domicilio)} en efectivo al repartidor por su envío.
                               </div>
                             )}
                           </div>
@@ -3209,18 +3281,16 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                       {ped.items.map((it, i) => (
                         <div key={i} style={{ display: 'flex', justifyContent: 'space-between', color: '#334155', marginBottom: '2px' }}>
                           <span>{it.cantidad}x {it.nombre}</span>
-                          <span style={{ fontWeight: '600' }}>${(it.precio * it.cantidad).toLocaleString('es-CO')}</span>
+                          <span style={{ fontWeight: '600' }}>{fmt(Number(it.precio) * Number(it.cantidad))}</span>
                         </div>
                       ))}
                       <div style={{ fontWeight: '800', marginTop: '6px', borderTop: '1px solid #fed7aa', paddingTop: '6px', color: '#ea580c' }}>
-                        Total tienda: ${Number(ped.total_productos).toLocaleString('es-CO')} (
+                        Total tienda: {fmt(ped.total_productos)} (
                         {esEfectivo
                           ? (billeteEfectivo && billeteEfectivo !== 'exacto' && Number(billeteEfectivo) > 0
-                              ? `Efectivo • Paga con $${Number(billeteEfectivo).toLocaleString('es-CO')}`
+                              ? `Efectivo • Paga con ${fmt(billeteEfectivo)}`
                               : 'Efectivo • Exacto')
-                          : ped.metodo_pago === 'daviplata'
-                            ? 'Daviplata'
-                            : 'Nequi'}
+                          : metodoDigitalLabel}
                         )
                       </div>
                     </div>
@@ -3451,12 +3521,12 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                                 🧾 Orden enviada al vecino
                               </div>
                               <div style={{ fontSize: '12px', color: '#0f172a', marginTop: '2px' }}>
-                                {m.propuesta_pedido.cantidad}x <strong>{m.propuesta_pedido.nombre}</strong> — ${(Number(m.propuesta_pedido.precio) * Number(m.propuesta_pedido.cantidad)).toLocaleString('es-CO')}
+                                {m.propuesta_pedido.cantidad}x <strong>{m.propuesta_pedido.nombre}</strong> — {fmt(Number(m.propuesta_pedido.precio) * Number(m.propuesta_pedido.cantidad))}
                               </div>
                             </div>
                           )}
                           <div style={{ fontSize: '9.5px', opacity: 0.7, marginTop: '3px', textAlign: 'right' }}>
-                            {new Date(m.creado_en).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}
+                            {new Date(m.creado_en).toLocaleTimeString(cfgMoneda.locale, { hour: '2-digit', minute: '2-digit' })}
                           </div>
                         </div>
                       )
@@ -3504,7 +3574,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               <div style={st.kpiBanner}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <span style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.5px', color: '#ffedd5', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <TrendingUp size={14} /> INGRESOS NETOS
+                    <TrendingUp size={14} /> INGRESOS NETOS ({cfgMoneda.moneda})
                   </span>
                   <button onClick={exportarVentasCSV} style={st.btnExportCsv} title="Descargar en Excel/CSV">
                     <Download size={13} /> Excel
@@ -3512,7 +3582,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 </div>
 
                 <div style={{ fontSize: '28px', fontWeight: '900', color: '#ffffff', lineHeight: '1.1' }}>
-                  ${totalIngresosTienda.toLocaleString('es-CO')}
+                  {fmt(totalIngresosTienda)}
                 </div>
                 <div style={{ fontSize: '12px', color: '#ffedd5', marginTop: '3px', fontWeight: '600' }}>
                   {ventasFiltradas.length} {ventasFiltradas.length === 1 ? 'venta entregada' : 'ventas entregadas'}
@@ -3521,7 +3591,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 <div style={st.kpiGrid}>
                   <div style={st.kpiMiniBox}>
                     <span style={st.kpiMiniLabel}>Ticket promedio</span>
-                    <strong style={st.kpiMiniVal}>${ticketPromedio.toLocaleString('es-CO')}</strong>
+                    <strong style={st.kpiMiniVal}>{fmt(ticketPromedio)}</strong>
                   </div>
                   <div style={st.kpiMiniBox}>
                     <span style={st.kpiMiniLabel}>Producto estrella</span>
@@ -3539,11 +3609,11 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                   <div style={st.cajaCard}>
                     <span style={{ fontSize: '11px', color: '#15803d', fontWeight: '800' }}>💵 Efectivo</span>
-                    <strong style={{ fontSize: '14px', color: '#0f172a' }}>${totalCajaEfectivo.toLocaleString('es-CO')}</strong>
+                    <strong style={{ fontSize: '14px', color: '#0f172a' }}>{fmt(totalCajaEfectivo)}</strong>
                   </div>
                   <div style={st.cajaCard}>
-                    <span style={{ fontSize: '11px', color: '#c2410c', fontWeight: '800' }}>📱 Nequi / Daviplata</span>
-                    <strong style={{ fontSize: '14px', color: '#0f172a' }}>${totalCajaDigital.toLocaleString('es-CO')}</strong>
+                    <span style={{ fontSize: '11px', color: '#c2410c', fontWeight: '800' }}>📱 {nombreBilletera1} / {nombreBilletera2}</span>
+                    <strong style={{ fontSize: '14px', color: '#0f172a' }}>{fmt(totalCajaDigital)}</strong>
                   </div>
                 </div>
               </div>
@@ -3606,7 +3676,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                       </div>
                       <div style={{ textAlign: 'right' }}>
                         <div style={{ fontSize: '15px', fontWeight: '900', color: '#ea580c' }}>
-                          ${prod.dineroTotal.toLocaleString('es-CO')}
+                          {fmt(prod.dineroTotal)}
                         </div>
                         <div style={{ fontSize: '10px', color: '#64748b', fontWeight: '700' }}>
                           {totalIngresosTienda > 0 ? Math.round((prod.dineroTotal / totalIngresosTienda) * 100) : 0}%
@@ -3619,8 +3689,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {ventasFiltradas.map((v) => {
                     const fechaObj = new Date(v.creado_en)
-                    const fechaTexto = fechaObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })
-                    const horaTexto = fechaObj.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })
+                    const fechaTexto = fechaObj.toLocaleDateString(cfgMoneda.locale, { day: '2-digit', month: 'short', year: 'numeric' })
+                    const horaTexto = fechaObj.toLocaleTimeString(cfgMoneda.locale, { hour: '2-digit', minute: '2-digit' })
                     const totalPagadoCliente = Number(v.total_productos || 0) + Number(v.costo_domicilio || 0)
                     const resenaPedido = todasResenas.find((r) => r.pedido_id === v.id)
                     const esEfectivoVenta = v.metodo_pago?.startsWith('efectivo_total')
@@ -3632,7 +3702,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                             <Calendar size={12} color="#ea580c" /> {fechaTexto} • {horaTexto}
                           </span>
                           <span style={esEfectivoVenta ? st.badgeEfectivo : st.badgeNequi}>
-                            {esEfectivoVenta ? '💵 Efectivo' : v.metodo_pago === 'daviplata' ? '🔴 Daviplata' : '📱 Nequi'}
+                            {esEfectivoVenta ? '💵 Efectivo' : v.metodo_pago === 'daviplata' ? labelBilletera2 : labelBilletera1}
                           </span>
                         </div>
 
@@ -3671,14 +3741,14 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                             <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', color: '#334155', marginBottom: '3px' }}>
                               <span><strong>{it.cantidad}x</strong> {it.nombre}</span>
                               <span style={{ fontWeight: '700', color: '#0f172a' }}>
-                                ${(Number(it.precio) * Number(it.cantidad)).toLocaleString('es-CO')}
+                                {fmt(Number(it.precio) * Number(it.cantidad))}
                               </span>
                             </div>
                           ))}
 
                           <div style={{ borderTop: '1px dashed #fdba74', marginTop: '6px', paddingTop: '6px', display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#ea580c', fontWeight: '800' }}>
-                            <span>Recibido tienda (Total cliente: ${totalPagadoCliente.toLocaleString('es-CO')}):</span>
-                            <span>${Number(v.total_productos).toLocaleString('es-CO')}</span>
+                            <span>Recibido tienda (Total cliente: {fmt(totalPagadoCliente)}):</span>
+                            <span>{fmt(v.total_productos)}</span>
                           </div>
                         </div>
                       </div>
@@ -3689,7 +3759,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
               {totalDomiciliosGenerados > 0 && (
                 <div style={{ fontSize: '11px', color: '#7c2d12', textAlign: 'center', backgroundColor: '#fff7ed', padding: '8px', borderRadius: '10px', border: '1px solid #fed7aa' }}>
-                  Domicilios generados para repartidores: <strong>${totalDomiciliosGenerados.toLocaleString('es-CO')}</strong>
+                  Domicilios generados para repartidores: <strong>{fmt(totalDomiciliosGenerados)}</strong>
                 </div>
               )}
             </div>
@@ -3706,7 +3776,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   }}
                   style={st.btnNuevoProd}
                 >
-                  <Plus size={18} /> Agregar producto
+                  <Plus size={18} /> Agregar producto ({cfgMoneda.moneda})
                 </button>
               ) : (
                 <form onSubmit={agregarProducto} className="anim-card" style={st.formBox}>
@@ -3729,7 +3799,9 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <input
                       type="number"
-                      placeholder="Precio ($)"
+                      step={pasoMinimoMoneda}
+                      min={pasoMinimoMoneda}
+                      placeholder={`Precio (${cfgMoneda.simbolo})`}
                       value={precioProd}
                       onChange={(e) => setPrecioProd(e.target.value)}
                       required
@@ -3845,7 +3917,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                         <div style={{ padding: '8px 10px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                           <div>
                             <div style={st.gridTitle}>{p.nombre}</div>
-                            <div style={st.gridPrice}>${Number(p.precio).toLocaleString('es-CO')}</div>
+                            <div style={st.gridPrice}>{fmt(p.precio)}</div>
                           </div>
 
                           <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
@@ -3884,7 +3956,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                           <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {p.nombre}
                           </div>
-                          <div style={{ color: '#ea580c', fontWeight: '800', fontSize: '14px' }}>${Number(p.precio).toLocaleString('es-CO')}</div>
+                          <div style={{ color: '#ea580c', fontWeight: '800', fontSize: '14px' }}>{fmt(p.precio)}</div>
                         </div>
                         <button
                           type="button"
@@ -3961,8 +4033,16 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
                 <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
                   <div style={{ flex: 1 }}>
-                    <label style={st.fieldLabel}>Precio ($)</label>
-                    <input type="number" value={editPrecio} onChange={(e) => setEditPrecio(e.target.value)} required style={st.input} />
+                    <label style={st.fieldLabel}>Precio ({cfgMoneda.simbolo})</label>
+                    <input
+                      type="number"
+                      step={pasoMinimoMoneda}
+                      min={pasoMinimoMoneda}
+                      value={editPrecio}
+                      onChange={(e) => setEditPrecio(e.target.value)}
+                      required
+                      style={st.input}
+                    />
                   </div>
                   <div style={{ flex: 1.2 }}>
                     <label style={st.fieldLabel}>Categoría</label>
@@ -4015,7 +4095,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                             {estaOcupado ? '🟠 Ocupado' : sol.repartidor.disponible ? '🟢 Libre' : '⚪ Offline'}
                           </span>
                         </div>
-                        <div style={{ fontSize: '12px', color: '#64748b' }}>CC: {sol.repartidor.cedula}</div>
+                        <div style={{ fontSize: '12px', color: '#64748b' }}>ID: {sol.repartidor.cedula}</div>
                         <div style={{ fontSize: '12px', color: '#64748b' }}>{sol.repartidor.direccion_texto}</div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
                           <span style={sol.estado === 'aprobado' ? st.tagOk : st.tagPend}>
@@ -4101,7 +4181,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           {pestana === 'ajustes' && (
             <div key="ajustes" className="anim-card">
               <form onSubmit={guardarDatosTiendaActiva} style={st.formBox}>
-                <label style={st.fieldLabel}>Nombre de la tienda:</label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label style={st.fieldLabel}>Nombre de la tienda:</label>
+                  <span style={st.badge}>{cfgMoneda.bandera} {cfgMoneda.pais} ({cfgMoneda.moneda})</span>
+                </div>
                 <input type="text" value={editNombreTienda} onChange={(e) => setEditNombreTienda(e.target.value)} required style={st.input} />
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -4148,18 +4231,24 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
                 <div style={st.pagosConfigBox}>
                   <div style={{ fontSize: '12px', fontWeight: '800', color: '#7c2d12', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <CreditCard size={14} color="#ea580c" /> Cuentas para transferencias (Opcionales)
+                    <CreditCard size={14} color="#ea580c" /> Cuentas para transferencias en {cfgMoneda.pais} (Opcionales)
                   </div>
                   <p style={{ margin: '4px 0 8px', fontSize: '11px', color: '#9a3412', lineHeight: '1.35' }}>
-                    ℹ️ Estos números son opcionales. El cliente los verá junto al nombre del titular cuando elija pagar por Nequi o Daviplata y se asigne repartidor.
+                    ℹ️ Estos datos son opcionales. El cliente los verá junto al nombre del titular cuando elija pagar por {nombreBilletera1} o {nombreBilletera2} y se asigne repartidor.
                   </p>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
-                    <label style={st.fieldLabel}>📱 Número Nequi (Opcional):</label>
-                    <input type="text" placeholder="Ej: 3101234567" value={nequi} onChange={(e) => setNequi(e.target.value)} style={st.input} />
+                    <label style={st.fieldLabel}>{labelBilletera1} (Opcional):</label>
                     <input
                       type="text"
-                      placeholder="Nombre del titular de este Nequi (Ej: Carlos Pérez)"
+                      placeholder={`Número, alias o clave para ${nombreBilletera1}`}
+                      value={nequi}
+                      onChange={(e) => setNequi(e.target.value)}
+                      style={st.input}
+                    />
+                    <input
+                      type="text"
+                      placeholder={`Nombre del titular de ${nombreBilletera1}`}
                       value={titularNequi}
                       onChange={(e) => setTitularNequi(e.target.value)}
                       style={st.input}
@@ -4167,11 +4256,17 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <label style={st.fieldLabel}>🔴 Número Daviplata (Opcional):</label>
-                    <input type="text" placeholder="Ej: 3159876543" value={daviplata} onChange={(e) => setDaviplata(e.target.value)} style={st.input} />
+                    <label style={st.fieldLabel}>{labelBilletera2} (Opcional):</label>
                     <input
                       type="text"
-                      placeholder="Nombre del titular de este Daviplata (Ej: María Gómez)"
+                      placeholder={`Número, alias o cuenta para ${nombreBilletera2}`}
+                      value={daviplata}
+                      onChange={(e) => setDaviplata(e.target.value)}
+                      style={st.input}
+                    />
+                    <input
+                      type="text"
+                      placeholder={`Nombre del titular de ${nombreBilletera2}`}
                       value={titularDaviplata}
                       onChange={(e) => setTitularDaviplata(e.target.value)}
                       style={st.input}
@@ -4488,6 +4583,6 @@ const st = {
   tagPend: { display: 'inline-block', marginTop: '4px', fontSize: '11px', backgroundColor: '#ffedd5', color: '#c2410c', padding: '3px 9px', borderRadius: '10px', fontWeight: '800' },
   btnApprove: { flex: 1, padding: '9px', backgroundColor: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', fontSize: '12px' },
   btnReject: { padding: '9px 12px', backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' },
-  btnFiadoOn: { flex: 1, padding: '8px', backgroundColor: '#ffedd5', color: '#9a3412', border: '1.5px solid #f97316', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
-  btnFiadoOff: { flex: 1, padding: '8px', backgroundColor: '#ffffff', color: '#475569', border: '1.5px solid #cbd5e1', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }
+  btnFiadoOn: { flex: 1, padding: '8px', backgroundColor: '#ffedd5', color: '#9a3412', border: '1px solid #fdba74', borderRadius: '10px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
+  btnFiadoOff: { flex: 1, padding: '8px', backgroundColor: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', borderRadius: '10px', fontSize: '11px', cursor: 'pointer' }
 }

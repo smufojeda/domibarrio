@@ -3,13 +3,15 @@ import { supabase } from './supabaseClient'
 import {
   Bike, Send, CheckCircle, Clock, Power, Navigation, PackageCheck,
   Hand, Star, ShieldAlert, DollarSign, XCircle, MessageSquare, Zap, X, ArrowLeft,
-  Camera, MapPin, Wallet, AlertTriangle, History, Sparkles, ChevronRight, CreditCard, Crown
+  Camera, MapPin, Wallet, AlertTriangle, History, Sparkles, ChevronRight, CreditCard, Crown,
+  Volume2, VolumeX
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat, subirFotoEvidenciaChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
 import ModalTuPlan, { BannerTuPlan } from './components/ModalTuPlan'
+import * as MonedasLatam from './utils/monedasLatam'
 
 const MOTIVOS_CANCELACION_REPARTIDOR = [
   'Problema mecánico con la moto / bicicleta',
@@ -39,6 +41,74 @@ const CONSEJOS_REPARTIDOR_GENERALES = [
   'Carga buen sencillo en efectivo para dar vueltas rápido al llegar donde el cliente 💵',
   '¡Tócame para ver otro consejo de ruta, tiendas y atención al vecino! 🛵'
 ]
+
+/* ============================================================================
+   ADAPTADOR DE MONEDA LATAM (ALINEADO CON monedasLatam.js Y PanelCliente.jsx)
+============================================================================ */
+function obtenerInfoMoneda(perfil, monedaOPaisOverride = null) {
+  const codigo =
+    monedaOPaisOverride ||
+    perfil?.pais_codigo ||
+    perfil?.moneda_codigo ||
+    'CO'
+
+  const cfg =
+    (typeof MonedasLatam.obtenerConfigMoneda === 'function' && MonedasLatam.obtenerConfigMoneda(codigo)) ||
+    (typeof MonedasLatam.obtenerMoneda === 'function' && MonedasLatam.obtenerMoneda(codigo, perfil?.pais_codigo || 'CO')) ||
+    (typeof MonedasLatam.getMoneda === 'function' && MonedasLatam.getMoneda(codigo, perfil?.pais_codigo || 'CO')) ||
+    MonedasLatam.MONEDAS_LATAM?.[codigo] ||
+    MonedasLatam.PAISES_LATAM?.[codigo] ||
+    {}
+
+  const codigoPais = cfg.paisCodigo || perfil?.pais_codigo || 'CO'
+  const codigoMoneda = cfg.moneda || perfil?.moneda_codigo || 'COP'
+  const esColombia = codigoPais === 'CO' || codigoMoneda === 'COP'
+
+  const domiBase = Number(cfg.domiBase ?? cfg.base ?? (esColombia ? 1000 : 1))
+  const domiMax = Number(cfg.domiMax ?? cfg.max ?? domiBase * 15)
+  const step = Number(cfg.step ?? cfg.paso ?? (domiBase >= 100 ? 100 : domiBase >= 10 ? 5 : 0.5))
+  const decimales = Number(cfg.decimales ?? (domiBase < 1 || step < 1 ? 2 : 0))
+  const simbolo = cfg.simbolo || '$'
+  const locale = cfg.locale || (esColombia ? 'es-CO' : 'es-419')
+
+  const rawB1 = typeof cfg.billetera1 === 'object' ? cfg.billetera1?.label : cfg.billetera1
+  const rawB2 = typeof cfg.billetera2 === 'object' ? cfg.billetera2?.label : cfg.billetera2
+
+  const billetera1ConIcono = rawB1 || (esColombia ? '📱 Nequi' : '💳 Billetera Digital')
+  const billetera2ConIcono = rawB2 || (esColombia ? '🔴 Daviplata' : '🏦 Transferencia')
+  const billetera1 = billetera1ConIcono.replace(/^[^\p{L}\p{N}]+/u, '').trim() || billetera1ConIcono
+  const billetera2 = billetera2ConIcono.replace(/^[^\p{L}\p{N}]+/u, '').trim() || billetera2ConIcono
+
+  const fmt = (valor) => {
+    const num = Number(valor || 0)
+    if (typeof MonedasLatam.formatearMoneda === 'function') {
+      return MonedasLatam.formatearMoneda(num, codigoPais)
+    }
+    if (typeof MonedasLatam.formatearDinero === 'function') {
+      return MonedasLatam.formatearDinero(num, codigoMoneda)
+    }
+    return `${simbolo}${num.toLocaleString(locale, {
+      minimumFractionDigits: decimales,
+      maximumFractionDigits: decimales
+    })}`
+  }
+
+  return {
+    codigoMoneda,
+    codigoPais,
+    esColombia,
+    domiBase,
+    domiMax,
+    step,
+    decimales,
+    simbolo,
+    billetera1,
+    billetera2,
+    billetera1ConIcono,
+    billetera2ConIcono,
+    fmt
+  }
+}
 
 /**
  * Comprime fotos de evidencia en cliente antes de subirlas para ahorrar datos y tiempo en ruta
@@ -97,7 +167,7 @@ async function comprimirImagenEvidencia(archivo, maxAncho = 850, calidad = 0.78)
   })
 }
 
-function MascotaRepartidor({ contexto, nombreRepartidor, libresCount }) {
+function MascotaRepartidor({ contexto, nombreRepartidor, libresCount, infoMoneda }) {
   const [indiceTip, setIndiceTip] = useState(0)
   const [minimizado, setMinimizado] = useState(false)
   const [animando, setAnimando] = useState(false)
@@ -106,7 +176,7 @@ function MascotaRepartidor({ contexto, nombreRepartidor, libresCount }) {
     sin_tokens: `👑 ¡Ey ${nombreRepartidor}! Te quedaste sin tokens disponibles. Recarga tu paquete en "Tu Plan" para volver a rodar.`,
     offline: `¡Hola ${nombreRepartidor}! ⚪ Estás Offline. Activa "En turno" cuando estés listo para rodar y ganar domicilios.`,
     esperando_tienda: '⏳ Postulación enviada. Ten paciencia mientras la tienda revisa y te asigna el pedido.',
-    negociando: '🤝 Elige cómo deseas cobrar tu envío (Efectivo, Nequi o Daviplata) y negocia con respeto con el vecino.',
+    negociando: `🤝 Elige cómo deseas cobrar tu envío (Efectivo, ${infoMoneda.billetera1} o ${infoMoneda.billetera2}) y negocia con respeto con el vecino.`,
     comprando: '🏪 Ya estás en la tienda. Saluda con amabilidad y verifica que el pedido esté completo.',
     en_camino: '🚦 ¡Vas en camino! Conduce con precaución y avisa al vecino cuando estés afuera.',
     pedidos_libres: `🔔 ¡Hay ${libresCount} domicilio(s) libre(s)! Postúlate rápido y brinda un servicio de 5 estrellas.`,
@@ -378,6 +448,10 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     activo: true
   })
 
+  const [silenciado, setSilenciado] = useState(false)
+  const silenciadoRef = useRef(silenciado)
+  silenciadoRef.current = silenciado
+
   const [coordsLiveWatch, setCoordsLiveWatch] = useState(null)
   const latActual = coordsLiveWatch?.lat ?? coordsGps?.lat ?? perfil.latitud
   const lonActual = coordsLiveWatch?.lon ?? coordsGps?.lon ?? perfil.longitud
@@ -398,14 +472,18 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const [entregasHistorial, setEntregasHistorial] = useState([])
   const [periodoGanancias, setPeriodoGanancias] = useState('hoy')
 
-  // Método de cobro del domicilio (Efectivo, Nequi o Daviplata) + datos guardados del repartidor
+  // Moneda LATAM del repartidor / pedido activo
+  const moneda = obtenerInfoMoneda(perfilVivo, pedidoActivo?.moneda_codigo || null)
+  const { domiBase, domiMax, step, simbolo, fmt, billetera1, billetera2, esColombia } = moneda
+
+  // Método de cobro del domicilio + datos guardados del repartidor
   const [metodoCobroDomi, setMetodoCobroDomi] = useState('efectivo')
   const [nequiRepInput, setNequiRepInput] = useState(perfil.nequi || '')
   const [titularNequiRepInput, setTitularNequiRepInput] = useState(perfil.titular_nequi || `${perfil.nombres || ''} ${perfil.apellidos || ''}`.trim())
   const [daviplataRepInput, setDaviplataRepInput] = useState(perfil.daviplata || '')
   const [titularDaviplataRepInput, setTitularDaviplataRepInput] = useState(perfil.titular_daviplata || `${perfil.nombres || ''} ${perfil.apellidos || ''}`.trim())
 
-  // Modal dedicado para editar Nequi / Daviplata en cualquier momento
+  // Modal dedicado para editar cuentas digitales en cualquier momento
   const [modalBilleteraPerfil, setModalBilleteraPerfil] = useState(false)
   const [guardandoBilleteraPerfil, setGuardandoBilleteraPerfil] = useState(false)
 
@@ -456,6 +534,13 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     configApp?.modo_sistema === 'cobro_oficial' || Boolean(perfilVivo?.modo_prueba_activo)
   const tokensDisponibles = Number(perfilVivo?.tokens_repartidor ?? 0)
   const bloqueadoSinTokens = sistemaTokensActivo && tokensDisponibles <= 0
+
+  const formatearMetodoDomiEtiqueta = (metodo) => {
+    if (metodo === 'nequi') return billetera1
+    if (metodo === 'daviplata') return billetera2
+    if (metodo === 'cualquiera') return `Efectivo / ${billetera1} / ${billetera2}`
+    return 'Efectivo'
+  }
 
   function mostrarToast(texto) {
     setToastAviso(texto)
@@ -669,6 +754,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     const intervalo = setInterval(() => {
       cargarPedidos()
       cargarTodasResenas()
+      cargarEstadoDisponible()
     }, 15000)
 
     return () => {
@@ -690,10 +776,12 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       return
     }
 
+    const monAct = obtenerInfoMoneda(perfilVivo, pedidoActivo.moneda_codigo)
+
     if (prevPedidoIdRef.current !== pedidoActivo.id) {
       prevPedidoIdRef.current = pedidoActivo.id
       if (pedidoActivo.ok_tienda && !pedidoActivo.ok_repartidor) {
-        sonarAlertaNueva()
+        if (!silenciadoRef.current) sonarAlertaNueva()
         mostrarToast(`🛵 ¡${pedidoActivo.tienda?.nombre_tienda || 'Una tienda'} te asignó un domicilio!`)
       }
     }
@@ -701,13 +789,13 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     const firmaActual = `${pedidoActivo.costo_domicilio}_${pedidoActivo.ok_cliente}_${pedidoActivo.ok_repartidor}_${pedidoActivo.ok_tienda}_${pedidoActivo.domicilio_pagado_a_tienda}_${pedidoActivo.estado}`
     if (prevEstadoRef.current && prevEstadoRef.current !== firmaActual) {
       if (pedidoActivo.ok_cliente && !pedidoActivo.ok_repartidor && pedidoActivo.ok_tienda) {
-        sonarAlertaNueva()
-        mostrarToast(`💬 El vecino propone $${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')} por el domicilio`)
+        if (!silenciadoRef.current) sonarAlertaNueva()
+        mostrarToast(`💬 El vecino propone ${monAct.fmt(pedidoActivo.costo_domicilio)} por el domicilio`)
       } else if (pedidoActivo.ok_cliente && pedidoActivo.ok_repartidor && pedidoActivo.ok_tienda) {
-        sonarAlertaNueva()
-        mostrarToast(`✅ ¡Trato cerrado por $${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}!`)
+        if (!silenciadoRef.current) sonarAlertaNueva()
+        mostrarToast(`✅ ¡Trato cerrado por ${monAct.fmt(pedidoActivo.costo_domicilio)}!`)
       } else if (pedidoActivo.ok_tienda && !pedidoActivo.ok_repartidor && !pedidoActivo.ok_cliente) {
-        sonarAlertaNueva()
+        if (!silenciadoRef.current) sonarAlertaNueva()
         mostrarToast(`✅ ¡La tienda te escogió! Elige cómo cobrar el envío`)
       }
     }
@@ -809,7 +897,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     const { data: entregados } = await supabase
       .from('pedidos')
       .select(`
-        id, costo_domicilio, total_productos, metodo_pago, metodo_pago_domicilio, domicilio_pagado_a_tienda, estado, creado_en,
+        id, costo_domicilio, total_productos, moneda_codigo, metodo_pago, metodo_pago_domicilio, domicilio_pagado_a_tienda, estado, creado_en,
         tienda:tienda_id(nombre_tienda),
         cliente:cliente_id(nombres, apellidos)
       `)
@@ -847,7 +935,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         .order('creado_en', { ascending: true })
 
       const listaLibres = Array.isArray(libres) ? libres : []
-      if (listaLibres.length > prevLibresCountRef.current && disponible) {
+      if (listaLibres.length > prevLibresCountRef.current && disponible && !silenciadoRef.current) {
         sonarAlertaNueva()
       }
       prevLibresCountRef.current = listaLibres.length
@@ -1004,7 +1092,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       return
     }
 
-    const costoInicial = Number(pedido.costo_domicilio || 1000)
+    const monPed = obtenerInfoMoneda(perfilVivo, pedido.moneda_codigo)
+    const costoInicial = Number(pedido.costo_domicilio || monPed.domiBase)
 
     setPedidoActivo({
       ...pedido,
@@ -1034,14 +1123,14 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       await registrarEventoChat({
         pedidoId: pedido.id,
         perfil,
-        texto: `🛵 ${perfil.nombres} se postuló para hacer el domicilio (base $${costoInicial.toLocaleString('es-CO')}).`
+        texto: `🛵 ${perfil.nombres} se postuló para hacer el domicilio (base ${monPed.fmt(costoInicial)}).`
       })
       mostrarToast('📩 Postulación enviada a la tienda')
     }
     cargarPedidos()
   }
 
-  // Guardar Nequi y Daviplata directamente desde el modal del perfil
+  // Guardar cuentas digitales directamente desde el modal del perfil
   const guardarBilleteraEnPerfil = async (e) => {
     e.preventDefault()
     if (guardandoBilleteraPerfil) return
@@ -1052,16 +1141,16 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     const titularDaviLimpio = titularDaviplataRepInput.trim()
 
     if (nequiLimpio && nequiLimpio.length < 7) {
-      return alert('Ingresa un número de Nequi válido.')
+      return alert(`Ingresa un número/alias de ${billetera1} válido.`)
     }
     if (nequiLimpio && !titularNequiLimpio) {
-      return alert('Ingresa el nombre del titular de tu cuenta Nequi.')
+      return alert(`Ingresa el nombre del titular de tu cuenta ${billetera1}.`)
     }
     if (daviLimpio && daviLimpio.length < 7) {
-      return alert('Ingresa un número de Daviplata válido.')
+      return alert(`Ingresa un número/cuenta de ${billetera2} válido.`)
     }
     if (daviLimpio && !titularDaviLimpio) {
-      return alert('Ingresa el nombre del titular de tu cuenta Daviplata.')
+      return alert(`Ingresa el nombre del titular de tu cuenta ${billetera2}.`)
     }
 
     setGuardandoBilleteraPerfil(true)
@@ -1087,10 +1176,10 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     setDaviplataRepInput(daviLimpio)
     setTitularDaviplataRepInput(titularDaviLimpio)
     cerrarOverlayRep()
-    mostrarToast('✅ Datos de Nequi y Daviplata guardados')
+    mostrarToast(`✅ Datos de ${billetera1} y ${billetera2} guardados`)
   }
 
-  // Valida y guarda los datos de cobro del domicilio (Efectivo, Nequi o Daviplata)
+  // Valida y guarda los datos de cobro del domicilio (Efectivo, Billetera 1 o Billetera 2)
   const validarYGuardarDatosCobroDomi = async () => {
     const nequiLimpio = nequiRepInput.trim()
     const titularNequiLimpio = titularNequiRepInput.trim()
@@ -1099,22 +1188,22 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
     if (metodoCobroDomi === 'nequi') {
       if (!nequiLimpio || nequiLimpio.length < 7) {
-        alert('Ingresa tu número de Nequi para recibir el pago del domicilio.')
+        alert(`Ingresa tu número o cuenta de ${billetera1} para recibir el pago del domicilio.`)
         return null
       }
       if (!titularNequiLimpio) {
-        alert('Ingresa el nombre del titular de tu cuenta Nequi.')
+        alert(`Ingresa el nombre del titular de tu cuenta ${billetera1}.`)
         return null
       }
     }
 
     if (metodoCobroDomi === 'daviplata') {
       if (!daviLimpio || daviLimpio.length < 7) {
-        alert('Ingresa tu número de Daviplata para recibir el pago del domicilio.')
+        alert(`Ingresa tu número o cuenta de ${billetera2} para recibir el pago del domicilio.`)
         return null
       }
       if (!titularDaviLimpio) {
-        alert('Ingresa el nombre del titular de tu cuenta Daviplata.')
+        alert(`Ingresa el nombre del titular de tu cuenta ${billetera2}.`)
         return null
       }
     }
@@ -1140,12 +1229,12 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
   const construirTextoDetalleCobro = (tarifa) => {
     if (metodoCobroDomi === 'nequi') {
-      return `📱 Cobro del envío ($${tarifa.toLocaleString('es-CO')}) por Nequi: ${nequiRepInput.trim()} • Titular: ${titularNequiRepInput.trim()}`
+      return `📱 Cobro del envío (${fmt(tarifa)}) por ${billetera1}: ${nequiRepInput.trim()} • Titular: ${titularNequiRepInput.trim()}`
     }
     if (metodoCobroDomi === 'daviplata') {
-      return `🔴 Cobro del envío ($${tarifa.toLocaleString('es-CO')}) por Daviplata: ${daviplataRepInput.trim()} • Titular: ${titularDaviplataRepInput.trim()}`
+      return `🔴 Cobro del envío (${fmt(tarifa)}) por ${billetera2}: ${daviplataRepInput.trim()} • Titular: ${titularDaviplataRepInput.trim()}`
     }
-    return `💵 Cobro del envío ($${tarifa.toLocaleString('es-CO')}) en efectivo contra entrega.`
+    return `💵 Cobro del envío (${fmt(tarifa)}) en efectivo contra entrega.`
   }
 
   const aceptarTarifaActual = async () => {
@@ -1155,7 +1244,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
     setEnviandoOferta(true)
 
-    const tarifaActual = Number(pedidoActivo.costo_domicilio || 1000)
+    const tarifaActual = Number(pedidoActivo.costo_domicilio || domiBase)
     const clienteYaAcepto = Boolean(pedidoActivo.ok_cliente)
     const nuevoEstado = clienteYaAcepto ? 'aceptado' : 'negociando_domicilio'
 
@@ -1183,8 +1272,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         pedidoId: pedidoActivo.id,
         perfil,
         texto: clienteYaAcepto
-          ? `✅ ${perfil.nombres} aceptó el domicilio por $${tarifaActual.toLocaleString('es-CO')}. ¡Trato cerrado!\n${detalleCobro}`
-          : `✅ ${perfil.nombres} aceptó la tarifa de $${tarifaActual.toLocaleString('es-CO')} por el domicilio.\n${detalleCobro}`
+          ? `✅ ${perfil.nombres} aceptó el domicilio por ${fmt(tarifaActual)}. ¡Trato cerrado!\n${detalleCobro}`
+          : `✅ ${perfil.nombres} aceptó la tarifa de ${fmt(tarifaActual)} por el domicilio.\n${detalleCobro}`
       })
     }
 
@@ -1196,8 +1285,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     e.preventDefault()
     if (!pedidoActivo || enviandoOferta) return
     const valor = Number(precioManual)
-    if (!valor || valor < 1000 || valor > 15000) {
-      return alert('Escribe un valor válido entre $1.000 y $15.000')
+    if (!valor || valor < domiBase || valor > domiMax) {
+      return alert(`Escribe un valor válido entre ${fmt(domiBase)} y ${fmt(domiMax)}`)
     }
 
     const datosCobro = await validarYGuardarDatosCobroDomi()
@@ -1233,9 +1322,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       await registrarEventoChat({
         pedidoId: pedidoActivo.id,
         perfil,
-        texto: `💸 ${perfil.nombres} propone $${valor.toLocaleString('es-CO')} por el domicilio.\n${detalleCobro}`
+        texto: `💸 ${perfil.nombres} propone ${fmt(valor)} por el domicilio.\n${detalleCobro}`
       })
-      mostrarToast(`💸 Oferta de $${valor.toLocaleString('es-CO')} enviada al vecino`)
+      mostrarToast(`💸 Oferta de ${fmt(valor)} enviada al vecino`)
     }
 
     setEnviandoOferta(false)
@@ -1248,6 +1337,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     setCancelandoDomi(true)
 
     const idPed = pedidoActivo.id
+    const monPed = obtenerInfoMoneda(perfilVivo, pedidoActivo.moneda_codigo)
+
     try {
       await registrarEventoChat({
         pedidoId: idPed,
@@ -1259,7 +1350,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         .from('pedidos')
         .update({
           repartidor_id: null,
-          costo_domicilio: 1000,
+          costo_domicilio: monPed.domiBase,
           metodo_pago_domicilio: 'efectivo',
           domicilio_pagado_a_tienda: false,
           nequi_repartidor: null,
@@ -1321,6 +1412,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const abrirModalEvidencia = (nuevoEstado) => {
     if (!pedidoActivo) return
     empujarHistorialRep('evidencia_foto')
+    if (previewEvidencia && previewEvidencia.startsWith('blob:')) {
+      URL.revokeObjectURL(previewEvidencia)
+    }
     setFotoEvidencia(null)
     setPreviewEvidencia(null)
     setNotaEvidencia('')
@@ -1343,6 +1437,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const manejarFotoEvidencia = (e) => {
     const file = e.target.files?.[0]
     if (!file) return
+    if (previewEvidencia && previewEvidencia.startsWith('blob:')) {
+      URL.revokeObjectURL(previewEvidencia)
+    }
     setFotoEvidencia(file)
     setPreviewEvidencia(URL.createObjectURL(file))
     e.target.value = ''
@@ -1375,16 +1472,18 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
       await supabase.from('pedidos').update({ estado: nuevoEstado }).eq('id', copiaPedido.id)
 
+      if (previewEvidencia && previewEvidencia.startsWith('blob:')) {
+        URL.revokeObjectURL(previewEvidencia)
+      }
       setModalEvidencia(null)
       setFotoEvidencia(null)
       setPreviewEvidencia(null)
       setNotaEvidencia('')
 
       if (nuevoEstado === 'entregado') {
-        // Sincronizamos el perfil desde Supabase (el trigger SQL descuenta el token atómicamente)
         await cargarEstadoDisponible()
 
-        sonarPedidoEntregado()
+        if (!silenciadoRef.current) sonarPedidoEntregado()
         setPedidoActivo(null)
         setPedidoParaCalificar(copiaPedido)
         setPasoCalificacion('cliente')
@@ -1607,7 +1706,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const mostrarAvisoGpsSoloError =
     !coordsLiveWatch && (estadoGps === 'denegado' || estadoGps === 'error' || estadoGps === 'no_soportado')
 
-  // Componente reutilizable para elegir Efectivo / Nequi / Daviplata del domicilio
+  // Componente reutilizable para elegir Efectivo / Billetera 1 / Billetera 2 del domicilio
   const renderSelectorCobroDomicilio = () => (
     <div style={st.cobroDomiBox}>
       <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#7c2d12', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
@@ -1626,29 +1725,29 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           onClick={() => setMetodoCobroDomi('nequi')}
           style={metodoCobroDomi === 'nequi' ? st.payMethodOn : st.payMethodOff}
         >
-          📱 Nequi
+          📱 {billetera1}
         </button>
         <button
           type="button"
           onClick={() => setMetodoCobroDomi('daviplata')}
           style={metodoCobroDomi === 'daviplata' ? st.payMethodOn : st.payMethodOff}
         >
-          🔴 Daviplata
+          🔴 {billetera2}
         </button>
       </div>
 
       {metodoCobroDomi === 'nequi' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
           <input
-            type="tel"
-            placeholder="Tu número Nequi (Ej: 3001234567)"
+            type="text"
+            placeholder={esColombia ? 'Tu número Nequi (Ej: 3001234567)' : `Tu número / alias ${billetera1}`}
             value={nequiRepInput}
             onChange={(e) => setNequiRepInput(e.target.value)}
             style={st.inputBilletera}
           />
           <input
             type="text"
-            placeholder="Nombre del titular Nequi"
+            placeholder={`Nombre del titular ${billetera1}`}
             value={titularNequiRepInput}
             onChange={(e) => setTitularNequiRepInput(e.target.value)}
             style={st.inputBilletera}
@@ -1659,15 +1758,15 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       {metodoCobroDomi === 'daviplata' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
           <input
-            type="tel"
-            placeholder="Tu número Daviplata (Ej: 3001234567)"
+            type="text"
+            placeholder={esColombia ? 'Tu número Daviplata (Ej: 3001234567)' : `Tu cuenta / CLABE / alias ${billetera2}`}
             value={daviplataRepInput}
             onChange={(e) => setDaviplataRepInput(e.target.value)}
             style={st.inputBilletera}
           />
           <input
             type="text"
-            placeholder="Nombre del titular Daviplata"
+            placeholder={`Nombre del titular ${billetera2}`}
             value={titularDaviplataRepInput}
             onChange={(e) => setTitularDaviplataRepInput(e.target.value)}
             style={st.inputBilletera}
@@ -1696,15 +1795,15 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         rolActual="repartidor"
       />
 
-      {/* MODAL PARA CONFIGURAR / ACTUALIZAR NEQUI Y DAVIPLATA EN CUALQUIER MOMENTO */}
+      {/* MODAL PARA CONFIGURAR / ACTUALIZAR CUENTAS DIGITALES EN CUALQUIER MOMENTO */}
       {modalBilleteraPerfil && (
         <div style={st.intrusiveOverlay}>
           <form onSubmit={guardarBilleteraEnPerfil} className="anim-card" style={{ ...st.intrusiveBox, maxWidth: '410px', textAlign: 'left' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
               <div>
-                <span style={st.badge}>MIS DATOS DE COBRO</span>
+                <span style={st.badge}>MIS DATOS DE COBRO ({moneda.codigoMoneda})</span>
                 <h3 style={{ margin: '5px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
-                  Nequi y Daviplata
+                  {billetera1} y {billetera2}
                 </h3>
               </div>
               <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}>
@@ -1713,24 +1812,24 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
             </div>
 
             <p style={{ margin: '0 0 12px', fontSize: '12px', color: '#64748b' }}>
-              Guarda o actualiza tus cuentas para recibir pagos digitales cuando elijas Nequi o Daviplata en un domicilio.
+              Guarda o actualiza tus cuentas para recibir pagos digitales cuando elijas {billetera1} o {billetera2} en un domicilio.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <div style={st.cobroDomiBox}>
                 <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#7c2d12', marginBottom: '6px' }}>
-                  📱 Cuenta Nequi
+                  📱 Cuenta {billetera1}
                 </div>
                 <input
-                  type="tel"
-                  placeholder="Número Nequi (Ej: 3001234567)"
+                  type="text"
+                  placeholder={esColombia ? 'Número Nequi (Ej: 3001234567)' : `Número / alias ${billetera1}`}
                   value={nequiRepInput}
                   onChange={(e) => setNequiRepInput(e.target.value)}
                   style={st.inputBilletera}
                 />
                 <input
                   type="text"
-                  placeholder="Nombre del titular Nequi"
+                  placeholder={`Nombre del titular ${billetera1}`}
                   value={titularNequiRepInput}
                   onChange={(e) => setTitularNequiRepInput(e.target.value)}
                   style={{ ...st.inputBilletera, marginTop: '6px' }}
@@ -1739,18 +1838,18 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
               <div style={st.cobroDomiBox}>
                 <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#7c2d12', marginBottom: '6px' }}>
-                  🔴 Cuenta Daviplata
+                  🔴 Cuenta {billetera2}
                 </div>
                 <input
-                  type="tel"
-                  placeholder="Número Daviplata (Ej: 3001234567)"
+                  type="text"
+                  placeholder={esColombia ? 'Número Daviplata (Ej: 3001234567)' : `Cuenta / CLABE / alias ${billetera2}`}
                   value={daviplataRepInput}
                   onChange={(e) => setDaviplataRepInput(e.target.value)}
                   style={st.inputBilletera}
                 />
                 <input
                   type="text"
-                  placeholder="Nombre del titular Daviplata"
+                  placeholder={`Nombre del titular ${billetera2}`}
                   value={titularDaviplataRepInput}
                   onChange={(e) => setTitularDaviplataRepInput(e.target.value)}
                   style={{ ...st.inputBilletera, marginTop: '6px' }}
@@ -1808,7 +1907,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                           {h.tienda?.nombre_tienda || 'Tienda'}
                         </div>
                         <div style={{ fontSize: '10px', opacity: 0.85 }}>
-                          {new Date(h.creado_en).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })} • {h.estado === 'entregado' ? '✅' : '❌'}
+                          {new Date(h.creado_en).toLocaleDateString('es-419', { day: '2-digit', month: 'short' })} • {h.estado === 'entregado' ? '✅' : '❌'}
                         </div>
                       </button>
                     )
@@ -1828,7 +1927,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                         👤 Vecino: <strong>{pedidoChatHistorialSel.cliente?.nombres} {pedidoChatHistorialSel.cliente?.apellidos}</strong>
                       </div>
                       <div style={{ color: '#15803d', fontWeight: '800', marginTop: '3px' }}>
-                        Ganancia domicilio: ${Number(pedidoChatHistorialSel.costo_domicilio || 0).toLocaleString('es-CO')}
+                        Ganancia domicilio: {obtenerInfoMoneda(perfilVivo, pedidoChatHistorialSel.moneda_codigo).fmt(pedidoChatHistorialSel.costo_domicilio || 0)}
                       </div>
                     </div>
 
@@ -2094,13 +2193,13 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               {pedidoActivo.cliente?.nombres} propone:
             </h3>
             <div style={st.intrusivePrice}>
-              ${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}
+              {fmt(pedidoActivo.costo_domicilio)}
             </div>
             <p style={{ margin: '0 0 10px', fontSize: '13px', color: '#475569' }}>
               Elige cómo cobrar tu domicilio y decide si aceptas o contraofertas:
             </p>
 
-            {/* SELECTOR DE COBRO DEL DOMICILIO (EFECTIVO / NEQUI / DAVIPLATA) */}
+            {/* SELECTOR DE COBRO DEL DOMICILIO (EFECTIVO / BILLETERA 1 / BILLETERA 2) */}
             <div style={{ textAlign: 'left', marginBottom: '12px' }}>
               {renderSelectorCobroDomicilio()}
             </div>
@@ -2108,7 +2207,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
             {!mostrarInputNegociar ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <button onClick={aceptarTarifaActual} disabled={enviandoOferta} style={st.btnApproveBig}>
-                  <CheckCircle size={17} /> Aceptar ${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}
+                  <CheckCircle size={17} /> Aceptar {fmt(pedidoActivo.costo_domicilio)}
                 </button>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button
@@ -2137,14 +2236,14 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
             ) : (
               <form onSubmit={enviarPropuestaManual} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div style={st.manualInputWrap}>
-                  <span style={{ fontSize: '18px', fontWeight: '900', color: '#ea580c' }}>$</span>
+                  <span style={{ fontSize: '16px', fontWeight: '900', color: '#ea580c' }}>{simbolo}</span>
                   <input
                     type="number"
-                    min={1000}
-                    max={15000}
-                    step={100}
+                    min={domiBase}
+                    max={domiMax}
+                    step={step}
                     autoFocus
-                    placeholder="Ej: 2500"
+                    placeholder={`Ej: ${domiBase * 2}`}
                     value={precioManual}
                     onChange={(e) => setPrecioManual(e.target.value)}
                     required
@@ -2169,7 +2268,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         <div style={st.header}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-              <span style={st.badge}>REPARTIDOR</span>
+              <span style={st.badge}>REPARTIDOR • {moneda.codigoMoneda}</span>
               <button
                 type="button"
                 onClick={() => abrirReputacion(perfil.id, `${perfil.nombres} ${perfil.apellidos}`, 'repartidor')}
@@ -2185,9 +2284,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   setModalBilleteraPerfil(true)
                 }}
                 style={st.btnHistorialTop}
-                title="Configurar o modificar tu Nequi y Daviplata"
+                title={`Configurar o modificar tu ${billetera1} y ${billetera2}`}
               >
-                <CreditCard size={12} /> Mi Nequi / Daviplata
+                <CreditCard size={12} /> {esColombia ? 'Mi Nequi / Daviplata' : 'Mis Cuentas'}
               </button>
               <button
                 type="button"
@@ -2196,6 +2295,14 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                 title="Ver historial de chats y fotos de entrega"
               >
                 <History size={12} /> Chats y fotos
+              </button>
+              <button
+                type="button"
+                onClick={() => setSilenciado((s) => !s)}
+                style={st.btnSoundTop}
+                title={silenciado ? 'Activar sonido de alertas' : 'Silenciar alertas'}
+              >
+                {silenciado ? <VolumeX size={13} color="#dc2626" /> : <Volume2 size={13} color="#ea580c" />}
               </button>
             </div>
             <h2 style={{ margin: '6px 0 2px', fontSize: '21px', fontWeight: '800', color: '#0f172a' }}>{perfil.nombres} {perfil.apellidos}</h2>
@@ -2263,6 +2370,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           contexto={contextoMascota}
           nombreRepartidor={perfil.nombres}
           libresCount={pedidosLibres.length}
+          infoMoneda={moneda}
         />
 
         {/* RESUMEN DE GANANCIAS (HOY / AYER / 7 DÍAS / 1 MES) */}
@@ -2285,7 +2393,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               <Wallet size={15} color="#16a34a" /> Ganancias {etiquetaPeriodo} ({entregasFiltradas.length} {entregasFiltradas.length === 1 ? 'entrega' : 'entregas'})
             </span>
             <strong style={{ fontSize: '17px', fontWeight: '900', color: '#15803d' }}>
-              ${totalGanadoPeriodo.toLocaleString('es-CO')}
+              {fmt(totalGanadoPeriodo)}
             </strong>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', fontSize: '11.5px', color: '#166534', fontWeight: '700' }}>
@@ -2309,6 +2417,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               🔔 ¡Nuevo domicilio disponible en tu zona!
             </strong>
             {pedidosLibres.map((p) => {
+              const monPed = obtenerInfoMoneda(perfilVivo, p.moneda_codigo)
               const distTienda = calcularDistanciaKm(latActual, lonActual, p.tienda?.latitud, p.tienda?.longitud)
               const distEntrega = calcularDistanciaKm(
                 p.tienda?.latitud,
@@ -2337,11 +2446,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
                     Preferencia cliente envío:{' '}
                     <strong style={{ color: '#0f172a' }}>
-                      {(p.metodo_pago_domicilio || 'efectivo').toUpperCase()}
+                      {formatearMetodoDomiEtiqueta(p.metodo_pago_domicilio).toUpperCase()}
                     </strong>
                   </div>
                   <div style={{ fontSize: '13px', color: '#15803d', fontWeight: '800', margin: '4px 0 8px' }}>
-                    Base mínima: ${Number(p.costo_domicilio || 1000).toLocaleString('es-CO')} • Compra: ${Number(p.total_productos).toLocaleString('es-CO')}
+                    Base mínima: {monPed.fmt(p.costo_domicilio || monPed.domiBase)} • Compra: {monPed.fmt(p.total_productos)}
                   </div>
 
                   <button onClick={() => postularseAlPedido(p)} style={st.btnTomar}>
@@ -2361,13 +2470,16 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               <span style={st.estadoTag}>{pedidoActivo.estado.replace('_', ' ').toUpperCase()}</span>
             </div>
 
-            {/* MAPA EN VIVO DEL PEDIDO */}
+            {/* MAPA EN VIVO DEL PEDIDO (CON PROPS COMPLETAS) */}
             <MapaPedido
+              pedidoId={pedidoActivo.id}
+              usuarioActualId={perfil.id}
               tienda={pedidoActivo.tienda}
               cliente={clienteMapaActivo}
+              clienteId={pedidoActivo.cliente_id}
               repartidorId={pedidoActivo.repartidor_id}
-              latCliente={pedidoActivo.latitud_entrega}
-              lngCliente={pedidoActivo.longitud_entrega}
+              latCliente={pedidoActivo.latitud_entrega ?? pedidoActivo.cliente?.latitud}
+              lngCliente={pedidoActivo.longitud_entrega ?? pedidoActivo.cliente?.longitud}
               estadoPedido={pedidoActivo.estado}
             />
 
@@ -2400,7 +2512,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   🏪 ¡Envío pagado directo a la tienda!
                 </strong>
                 <span style={{ fontSize: '11.5px', color: '#166534' }}>
-                  El cliente transfirió tus <strong>${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}</strong> a la tienda. Pídelos en efectivo al tendero al recoger y <strong>no se los cobres al cliente</strong>.
+                  El cliente transfirió tus <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> a la tienda. Pídelos en efectivo al tendero al recoger y <strong>no se los cobres al cliente</strong>.
                 </span>
               </div>
             )}
@@ -2408,17 +2520,17 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
             <div style={{ marginTop: '8px', padding: '11px', borderRadius: '14px', backgroundColor: '#ffffff', border: '1.5px solid #fdba74', fontSize: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 <span style={{ fontWeight: '800', color: '#15803d', fontSize: '14px' }}>
-                  💵 Domicilio: ${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}
+                  💵 Domicilio: {fmt(pedidoActivo.costo_domicilio)}
                 </span>
                 <span style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>
                   Productos:{' '}
                   {esEfectivoProductos
                     ? (billeteEfectivoActivo && billeteEfectivoActivo !== 'exacto' && Number(billeteEfectivoActivo) > 0
-                        ? `Efectivo ($${Number(billeteEfectivoActivo).toLocaleString('es-CO')})`
+                        ? `Efectivo (${fmt(billeteEfectivoActivo)})`
                         : 'Efectivo exacto')
                     : pedidoActivo.metodo_pago === 'daviplata'
-                      ? (pedidoActivo.pago_confirmado ? 'Daviplata (Confirmado ✅)' : 'Daviplata (Por confirmar)')
-                      : (pedidoActivo.pago_confirmado ? 'Nequi (Confirmado ✅)' : 'Nequi (Por confirmar)')}
+                      ? (pedidoActivo.pago_confirmado ? `${billetera2} (Confirmado ✅)` : `${billetera2} (Por confirmar)`)
+                      : (pedidoActivo.pago_confirmado ? `${billetera1} (Confirmado ✅)` : `${billetera1} (Por confirmar)`)}
                 </span>
               </div>
 
@@ -2444,7 +2556,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
                         {!pedidoActivo.ok_repartidor && (
                           <button onClick={aceptarTarifaActual} disabled={enviandoOferta} style={st.btnApproveBig}>
-                            <CheckCircle size={15} /> Aceptar ${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')} ({metodoCobroDomi === 'nequi' ? 'Nequi' : metodoCobroDomi === 'daviplata' ? 'Daviplata' : 'Efectivo'})
+                            <CheckCircle size={15} /> Aceptar {fmt(pedidoActivo.costo_domicilio)} ({metodoCobroDomi === 'nequi' ? billetera1 : metodoCobroDomi === 'daviplata' ? billetera2 : 'Efectivo'})
                           </button>
                         )}
 
@@ -2475,17 +2587,17 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                     ) : (
                       <form onSubmit={enviarPropuestaManual} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         <label style={{ fontSize: '11px', fontWeight: '800', color: '#7c2d12' }}>
-                          Escribe el valor que pides por el domicilio:
+                          Escribe el valor que pides por el domicilio ({fmt(domiBase)} - {fmt(domiMax)}):
                         </label>
                         <div style={st.manualInputWrap}>
-                          <span style={{ fontSize: '16px', fontWeight: '900', color: '#ea580c' }}>$</span>
+                          <span style={{ fontSize: '15px', fontWeight: '900', color: '#ea580c' }}>{simbolo}</span>
                           <input
                             type="number"
-                            min={1000}
-                            max={15000}
-                            step={100}
+                            min={domiBase}
+                            max={domiMax}
+                            step={step}
                             autoFocus
-                            placeholder="Ej: 1500 o 2000"
+                            placeholder={`Ej: ${domiBase * 1.5} o ${domiBase * 2}`}
                             value={precioManual}
                             onChange={(e) => setPrecioManual(e.target.value)}
                             required
@@ -2513,7 +2625,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                 <div>
                   <strong>1. Esperando que la tienda te escoja</strong>
                   <div style={{ fontSize: '12px', marginTop: '2px' }}>
-                    <strong>{pedidoActivo.tienda?.nombre_tienda}</strong> recibió tu postulación. Apenas te autorice podrás elegir si cobras en Efectivo, Nequi o Daviplata y acordar el valor.
+                    <strong>{pedidoActivo.tienda?.nombre_tienda}</strong> recibió tu postulación. Apenas te autorice podrás elegir si cobras en Efectivo, {billetera1} o {billetera2} y acordar el valor.
                   </div>
                 </div>
               </div>
@@ -2533,7 +2645,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   </div>
                   <div style={{ fontSize: '12px', marginTop: '2px' }}>
                     {pedidoActivo.ok_repartidor && !pedidoActivo.ok_cliente
-                      ? `Ya enviaste tu oferta de $${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')} (${metodoDomiAcordado.toUpperCase()}). Esperando respuesta del vecino...`
+                      ? `Ya enviaste tu oferta de ${fmt(pedidoActivo.costo_domicilio)} (${formatearMetodoDomiEtiqueta(metodoDomiAcordado).toUpperCase()}). Esperando respuesta del vecino...`
                       : `Elige tu medio de cobro arriba y toca "Aceptar" o "Negociar precio".`}
                   </div>
                 </div>
@@ -2553,27 +2665,27 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                     </button>
                   </div>
                   <div>
-                    <strong>Productos:</strong> ${Number(pedidoActivo.total_productos).toLocaleString('es-CO')} •{' '}
-                    <strong>Domi:</strong> ${Number(pedidoActivo.costo_domicilio).toLocaleString('es-CO')}{' '}
+                    <strong>Productos:</strong> {fmt(pedidoActivo.total_productos)} •{' '}
+                    <strong>Domi:</strong> {fmt(pedidoActivo.costo_domicilio)}{' '}
                     <span style={{ backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '800', padding: '1px 7px', borderRadius: '6px' }}>
                       {domiPagadoATienda
                         ? '🏪 PAGADO EN TIENDA (RECOGER EN EFECTIVO)'
                         : metodoDomiAcordado === 'nequi'
-                          ? '📱 NEQUI'
+                          ? `📱 ${billetera1.toUpperCase()}`
                           : metodoDomiAcordado === 'daviplata'
-                            ? '🔴 DAVIPLATA'
+                            ? `🔴 ${billetera2.toUpperCase()}`
                             : '💵 EFECTIVO'}
                     </span>
                   </div>
                   <div style={{ color: '#ea580c', fontWeight: '800' }}>
-                    Total pedido + domi: ${totalCobrarActivo.toLocaleString('es-CO')}
+                    Total pedido + domi: {fmt(totalCobrarActivo)}
                   </div>
                 </div>
 
                 <div style={{ backgroundColor: '#ffffff', padding: '10px', borderRadius: '12px', fontSize: '13px', border: '1.5px solid #fed7aa' }}>
                   <strong style={{ color: '#0f172a' }}>Lista de productos:</strong>
                   {itemsPedidoActivo.map((it, idx) => (
-                    <div key={idx} style={{ color: '#334155', marginTop: '3px' }}>• {it.cantidad}x {it.nombre} (${(it.precio * it.cantidad).toLocaleString('es-CO')})</div>
+                    <div key={idx} style={{ color: '#334155', marginTop: '3px' }}>• {it.cantidad}x {it.nombre} ({fmt(it.precio * it.cantidad)})</div>
                   ))}
                 </div>
 
@@ -2709,6 +2821,7 @@ const st = {
   badge: { backgroundColor: '#fef3c7', color: '#b45309', padding: '4px 11px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', border: '1px solid #fde68a' },
   starPillBtn: { backgroundColor: '#fffbeb', color: '#92400e', padding: '4px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: '1px solid #fde68a', cursor: 'pointer' },
   btnHistorialTop: { backgroundColor: '#fff7ed', color: '#ea580c', padding: '4px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '4px', border: '1px solid #fed7aa', cursor: 'pointer' },
+  btnSoundTop: { backgroundColor: '#fff7ed', padding: '4px 7px', borderRadius: '20px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #fed7aa', cursor: 'pointer' },
   btnMiniChatHist: { backgroundColor: '#ffffff', color: '#15803d', border: '1px solid #86efac', padding: '3px 8px', borderRadius: '8px', fontSize: '10.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
   histChipOn: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
   histChipOff: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },

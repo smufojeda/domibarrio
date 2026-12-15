@@ -1,20 +1,21 @@
+// src/components/PanelFundador.jsx
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../supabaseClient'
 import {
   Crown, X, Check, Ban, RefreshCw, Bike, Store, Search,
   Sliders, Users, DollarSign, BarChart3, ShieldCheck,
   Sparkles, Wallet, RotateCcw, FlaskConical, CheckCircle2,
-  Gift, ArrowLeft, PlusCircle, Award, Info, ExternalLink, Image as ImageIcon
+  Gift, ArrowLeft, PlusCircle, Award, Info, ExternalLink, Image as ImageIcon,
+  Globe
 } from 'lucide-react'
+import {
+  PAISES_LATAM,
+  obtenerConfigMoneda,
+  formatearMoneda,
+  detectarPaisPorDispositivo
+} from '../utils/monedasLatam'
 
 const EMAIL_FUNDADOR = 'marlon.ojeda@gmail.com'
-
-const formatoCOP = (valor) =>
-  new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0
-  }).format(valor || 0)
 
 export function esCorreoFundador(email) {
   return String(email || '').trim().toLowerCase() === EMAIL_FUNDADOR
@@ -80,10 +81,23 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
   const [guardandoConfig, setGuardandoConfig] = useState(false)
   const [toast, setToast] = useState('')
 
+  // País/Moneda seleccionado en el Centro de Mando
+  const [paisEditor, setPaisEditor] = useState(() => {
+    const det = detectarPaisPorDispositivo()
+    return PAISES_LATAM[det] ? det : 'CO'
+  })
+
+  const cfgMoneda = obtenerConfigMoneda(paisEditor)
+  const pasoMoneda = cfgMoneda.step || (cfgMoneda.decimales > 0 ? 0.01 : 1)
+  const fmt = (valor, iso = cfgMoneda.paisCodigo) => formatearMoneda(valor, iso)
+  const nombreBilletera1 = String(cfgMoneda.billetera1?.label || 'Billetera 1').replace(/^[^\p{L}\p{N}]+/u, '').trim()
+  const nombreBilletera2 = String(cfgMoneda.billetera2?.label || 'Billetera 2').replace(/^[^\p{L}\p{N}]+/u, '').trim()
+
   // Configuración global (tabla: configuracion_app)
   const [modoSistema, setModoSistema] = useState('gratis_ilimitado')
   const [nequiRecargas, setNequiRecargas] = useState('')
   const [titularRecargas, setTitularRecargas] = useState('')
+  const [recaudosPorPais, setRecaudosPorPais] = useState({})
 
   // Planes y paquetes (tabla: planes_config)
   const [planesConfig, setPlanesConfig] = useState([])
@@ -128,6 +142,25 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     )
   }
 
+  const obtenerPrecioPlanEnPais = (plan, iso = paisEditor) => {
+    const mapa = plan?.precios_pais && typeof plan.precios_pais === 'object' ? plan.precios_pais : {}
+    if (mapa[iso] && mapa[iso].precio_actual !== undefined) {
+      return Number(mapa[iso].precio_actual)
+    }
+    return Number(plan?.precio_actual ?? plan?.precio ?? 0)
+  }
+
+  const obtenerPrecioAnteriorPlanEnPais = (plan, iso = paisEditor) => {
+    const mapa = plan?.precios_pais && typeof plan.precios_pais === 'object' ? plan.precios_pais : {}
+    if (mapa[iso] && mapa[iso].precio_anterior !== undefined) {
+      return Number(mapa[iso].precio_anterior)
+    }
+    if (iso === 'CO') {
+      return Number(plan?.precio_anterior ?? 0)
+    }
+    return 0
+  }
+
   const cargarTodo = useCallback(async () => {
     if (!autorizado) return
     setCargando(true)
@@ -154,8 +187,11 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
       if (cfg) {
         setModoSistema(cfg.modo_sistema || 'gratis_ilimitado')
-        setNequiRecargas(cfg.nequi_recargas || '')
-        setTitularRecargas(cfg.titular_recargas || '')
+        const mapaRecaudos = cfg.recaudos_pais && typeof cfg.recaudos_pais === 'object' ? cfg.recaudos_pais : {}
+        setRecaudosPorPais(mapaRecaudos)
+        const recPaisActual = mapaRecaudos[paisEditor]
+        setNequiRecargas(recPaisActual?.cuenta ?? (paisEditor === 'CO' ? cfg.nequi_recargas || '' : ''))
+        setTitularRecargas(recPaisActual?.titular ?? (paisEditor === 'CO' ? cfg.titular_recargas || '' : ''))
       }
       setPlanesConfig(pls || [])
       setPerfiles(listaPerfiles || [])
@@ -164,13 +200,25 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     } finally {
       setCargando(false)
     }
-  }, [autorizado])
+  }, [autorizado, paisEditor])
 
   useEffect(() => {
     if (abierto && autorizado) {
       cargarTodo()
     }
   }, [abierto, autorizado, cargarTodo])
+
+  const cambiarPaisEditor = (nuevoIso) => {
+    setPaisEditor(nuevoIso)
+    const rec = recaudosPorPais[nuevoIso]
+    if (rec) {
+      setNequiRecargas(rec.cuenta || '')
+      setTitularRecargas(rec.titular || '')
+    } else if (nuevoIso !== 'CO') {
+      setNequiRecargas('')
+      setTitularRecargas('')
+    }
+  }
 
   if (!abierto || !autorizado) return null
 
@@ -180,8 +228,8 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
       {
         id: 1,
         modo_sistema: nuevoModo,
-        nequi_recargas: nequiRecargas.trim(),
-        titular_recargas: titularRecargas.trim()
+        nequi_recargas: paisEditor === 'CO' ? nequiRecargas.trim() : (recaudosPorPais.CO?.cuenta || nequiRecargas.trim()),
+        titular_recargas: paisEditor === 'CO' ? titularRecargas.trim() : (recaudosPorPais.CO?.titular || titularRecargas.trim())
       }
     ])
     if (error) {
@@ -199,16 +247,42 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     e.preventDefault()
     setGuardandoConfig(true)
     try {
-      const { error } = await supabase.from('configuracion_app').upsert([
-        {
-          id: 1,
-          modo_sistema: modoSistema,
-          nequi_recargas: nequiRecargas.trim(),
-          titular_recargas: titularRecargas.trim()
+      const nuevoMapaRecaudos = {
+        ...recaudosPorPais,
+        [paisEditor]: {
+          cuenta: nequiRecargas.trim(),
+          titular: titularRecargas.trim(),
+          moneda: cfgMoneda.moneda
         }
-      ])
-      if (error) throw error
-      mostrarAviso('✅ Cuenta de recaudo guardada y visible en Mi Plan')
+      }
+
+      const payload = {
+        id: 1,
+        modo_sistema: modoSistema,
+        recaudos_pais: nuevoMapaRecaudos
+      }
+
+      if (paisEditor === 'CO') {
+        payload.nequi_recargas = nequiRecargas.trim()
+        payload.titular_recargas = titularRecargas.trim()
+      }
+
+      const { error } = await supabase.from('configuracion_app').upsert([payload])
+      if (error) {
+        const { error: errFallback } = await supabase.from('configuracion_app').upsert([
+          {
+            id: 1,
+            modo_sistema: modoSistema,
+            nequi_recargas: nequiRecargas.trim(),
+            titular_recargas: titularRecargas.trim()
+          }
+        ])
+        if (errFallback) throw errFallback
+      } else {
+        setRecaudosPorPais(nuevoMapaRecaudos)
+      }
+
+      mostrarAviso(`✅ Cuenta de recaudo (${cfgMoneda.bandera} ${cfgMoneda.moneda}) guardada`)
     } catch (err) {
       alert('Error guardando recaudo: ' + err.message)
     } finally {
@@ -218,7 +292,35 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
   const actualizarCampoPlan = (codigo, campo, valor) => {
     setPlanesConfig((prev) =>
-      prev.map((p) => (p.codigo === codigo ? { ...p, [campo]: valor } : p))
+      prev.map((p) => {
+        if (p.codigo !== codigo) return p
+
+        if (campo === 'precio_actual' || campo === 'precio_anterior') {
+          const mapaPrev = p.precios_pais && typeof p.precios_pais === 'object' ? p.precios_pais : {}
+          const actualPais = mapaPrev[paisEditor] || {
+            precio_actual: obtenerPrecioPlanEnPais(p, paisEditor),
+            precio_anterior: obtenerPrecioAnteriorPlanEnPais(p, paisEditor),
+            moneda: cfgMoneda.moneda
+          }
+
+          const nuevoMapaPais = {
+            ...mapaPrev,
+            [paisEditor]: {
+              ...actualPais,
+              [campo]: valor,
+              moneda: cfgMoneda.moneda
+            }
+          }
+
+          return {
+            ...p,
+            precios_pais: nuevoMapaPais,
+            ...(paisEditor === 'CO' ? { [campo]: valor } : {})
+          }
+        }
+
+        return { ...p, [campo]: valor }
+      })
     )
   }
 
@@ -227,21 +329,52 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     setGuardandoConfig(true)
     try {
       for (const p of planesConfig) {
-        const precioNum = Number(p.precio_actual ?? p.precio ?? 0)
+        const precioEnPais = Number(obtenerPrecioPlanEnPais(p, paisEditor) || 0)
+        const precioAntEnPais = Number(obtenerPrecioAnteriorPlanEnPais(p, paisEditor) || 0)
+
+        const mapaActualizado = {
+          ...(p.precios_pais && typeof p.precios_pais === 'object' ? p.precios_pais : {}),
+          [paisEditor]: {
+            precio_actual: precioEnPais,
+            precio_anterior: precioAntEnPais,
+            moneda: cfgMoneda.moneda
+          }
+        }
+
+        const updatePayload = {
+          nombre: p.nombre,
+          limite_cantidad: Number(p.limite_cantidad) || 0,
+          activo: Boolean(p.activo),
+          precios_pais: mapaActualizado
+        }
+
+        if (paisEditor === 'CO') {
+          updatePayload.precio_actual = precioEnPais
+          updatePayload.precio = precioEnPais
+          updatePayload.precio_anterior = precioAntEnPais
+        }
+
         const { error } = await supabase
           .from('planes_config')
-          .update({
-            nombre: p.nombre,
-            precio_actual: precioNum,
-            precio: precioNum,
-            precio_anterior: Number(p.precio_anterior) || 0,
-            limite_cantidad: Number(p.limite_cantidad) || 0,
-            activo: Boolean(p.activo)
-          })
+          .update(updatePayload)
           .eq('codigo', p.codigo)
-        if (error) throw error
+
+        if (error) {
+          const { error: errFallback } = await supabase
+            .from('planes_config')
+            .update({
+              nombre: p.nombre,
+              precio_actual: precioEnPais,
+              precio: precioEnPais,
+              precio_anterior: precioAntEnPais,
+              limite_cantidad: Number(p.limite_cantidad) || 0,
+              activo: Boolean(p.activo)
+            })
+            .eq('codigo', p.codigo)
+          if (errFallback) throw errFallback
+        }
       }
-      mostrarAviso('✅ Tarifas y cupos actualizados en vivo')
+      mostrarAviso(`✅ Tarifas (${cfgMoneda.bandera} ${cfgMoneda.moneda}) y cupos actualizados en vivo`)
       cargarTodo()
     } catch (err) {
       alert('Error actualizando planes: ' + err.message)
@@ -550,7 +683,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
   const completadosPorTienda = domiciliosCompletados.filter((p) => !p.repartidor_id)
 
   const volumenVentasCompletadas = domiciliosCompletados.reduce(
-    (acc, p) => acc + Number(p.total || p.valor_total || 0),
+    (acc, p) => acc + Number(p.total || p.valor_total || p.total_productos || 0),
     0
   )
 
@@ -686,6 +819,11 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
       )
     })
 
+  const listaPaisesLatam = Object.entries(PAISES_LATAM).map(([codigo, datos]) => ({
+    paisCodigo: codigo,
+    ...datos
+  }))
+
   return (
     <div style={st.overlay}>
       <div style={st.shell}>
@@ -711,6 +849,25 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
               <X size={17} />
             </button>
           </div>
+        </div>
+
+        {/* BARRA SELECTORA DE PAÍS Y MONEDA LATAM */}
+        <div style={st.countryBar}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: '800', color: '#e2e8f0' }}>
+            <Globe size={14} color="#fde047" />
+            <span>País / Tarifa:</span>
+          </div>
+          <select
+            value={paisEditor}
+            onChange={(e) => cambiarPaisEditor(e.target.value)}
+            style={st.countrySelect}
+          >
+            {listaPaisesLatam.map((item) => (
+              <option key={item.paisCodigo} value={item.paisCodigo}>
+                {item.bandera} {item.pais} ({item.moneda} · {item.simbolo})
+              </option>
+            ))}
+          </select>
         </div>
 
         {/* NOTIFICACIÓN */}
@@ -836,29 +993,33 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
               </div>
 
-              {/* BLOQUE 2: CUENTA DE RECAUDO */}
+              {/* BLOQUE 2: CUENTA DE RECAUDO POR PAÍS */}
               <form onSubmit={guardarRecaudo} style={st.card}>
                 <div style={st.cardHeader}>
                   <span style={st.stepNumber}>2</span>
                   <div>
-                    <h3 style={st.cardTitle}>Cuenta Oficial de Recaudo</h3>
-                    <p style={st.cardSub}>Número donde tiendas y domiciliarios transferirán el valor de su plan.</p>
+                    <h3 style={st.cardTitle}>
+                      Cuenta Oficial de Recaudo ({cfgMoneda.bandera} {cfgMoneda.moneda})
+                    </h3>
+                    <p style={st.cardSub}>
+                      Cuenta donde tiendas y domiciliarios de {cfgMoneda.pais} transferirán el valor de su plan.
+                    </p>
                   </div>
                 </div>
 
                 <div style={st.guideBox}>
                   <Info size={14} color="#0284c7" style={{ flexShrink: 0, marginTop: '1px' }} />
                   <span>
-                    Este número y titular aparecen automáticamente en el Paso 2 cuando un usuario abre <strong>"Mi Plan"</strong> y selecciona un paquete pago.
+                    Esta cuenta ({nombreBilletera1} / {nombreBilletera2}) y titular aparecen automáticamente cuando un usuario de <strong>{cfgMoneda.pais}</strong> abre <strong>"Tu Plan"</strong> y selecciona un paquete pago.
                   </span>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
                   <div>
-                    <label style={st.label}>Número Nequi / Daviplata *</label>
+                    <label style={st.label}>Cuenta {nombreBilletera1} / {nombreBilletera2} *</label>
                     <input
-                      type="tel"
-                      placeholder="Ej: 3001234567"
+                      type="text"
+                      placeholder="Número, alias o cuenta"
                       value={nequiRecargas}
                       onChange={(e) => setNequiRecargas(e.target.value)}
                       style={st.input}
@@ -880,7 +1041,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
                 <button type="submit" disabled={guardandoConfig} style={st.btnPrimary}>
                   <Wallet size={15} />
-                  <span>{guardandoConfig ? 'Guardando...' : 'Guardar Cuenta de Recaudo'}</span>
+                  <span>{guardandoConfig ? 'Guardando...' : `Guardar Recaudo (${cfgMoneda.moneda})`}</span>
                 </button>
               </form>
 
@@ -1080,10 +1241,10 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
                     <div style={{ fontSize: '11px', fontWeight: '900', color: '#64748b', textTransform: 'uppercase' }}>
-                      Ventas completadas generadas a tiendas
+                      Ventas completadas generadas a tiendas ({cfgMoneda.moneda})
                     </div>
                     <div style={{ fontSize: '21px', fontWeight: '900', color: '#16a34a', marginTop: '2px' }}>
-                      {formatoCOP(volumenVentasCompletadas)}
+                      {fmt(volumenVentasCompletadas)}
                     </div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
@@ -1286,7 +1447,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                       Cuentas ({usuariosMetricas.length})
                       {filtroPlanCodigo !== 'todos' && (
                         <span style={{ color: '#ff441f', fontSize: '12px', marginLeft: '6px' }}>
-                          - Filtro: {filtroPlanCodigo}
+                          • Filtro: {filtroPlanCodigo}
                         </span>
                       )}
                     </h3>
@@ -1463,7 +1624,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <div>
                     <h3 style={st.cardTitle}>Verificación de Comprobantes</h3>
-                    <p style={st.cardSub}>Revisa el pago en tu Nequi/Daviplata antes de aprobar.</p>
+                    <p style={st.cardSub}>Revisa el pago en tu cuenta de recaudo antes de aprobar.</p>
                   </div>
                   <div style={{ display: 'flex', gap: '5px' }}>
                     <button
@@ -1496,6 +1657,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 solicitudesMostrar.map((sol) => {
                   const usuarioSol = perfiles.find((p) => p.id === sol.usuario_id)
                   const rolSol = sol.rol || sol.rol_solicitado
+                  const cfgSol = obtenerConfigMoneda(sol.pais_codigo || usuarioSol?.pais_codigo || paisEditor)
                   const nombreMostrar =
                     sol.nombre_titular ||
                     usuarioSol?.nombre_tienda ||
@@ -1516,7 +1678,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                           <div>
                             <strong style={{ fontSize: '14px', color: '#0f172a', display: 'block' }}>{nombreMostrar}</strong>
                             <span style={{ fontSize: '10.5px', fontWeight: '800', color: '#64748b' }}>
-                              {rolSol === 'repartidor' ? 'REPARTIDOR' : 'TIENDA'} • {new Date(sol.creado_en).toLocaleString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                              {cfgSol.bandera} {rolSol === 'repartidor' ? 'REPARTIDOR' : 'TIENDA'} • {new Date(sol.creado_en).toLocaleString(cfgSol.locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                             </span>
                           </div>
                         </div>
@@ -1549,10 +1711,10 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <span>Plan: <strong>{sol.plan_nombre || sol.plan_codigo}</strong></span>
                           <span style={{ color: '#16a34a', fontWeight: '900', fontSize: '15px' }}>
-                            {formatoCOP(montoMostrar)}
+                            {formatearMoneda(montoMostrar, cfgSol.paisCodigo)} ({cfgSol.moneda})
                           </span>
                         </div>
-                        <div>📱 WhatsApp: <strong>{sol.telefono_whatsapp}</strong> • 🪪 Cédula: <strong>{sol.cedula}</strong></div>
+                        <div>📱 WhatsApp: <strong>{sol.telefono_whatsapp}</strong> • 🪪 Documento: <strong>{sol.cedula}</strong></div>
                         {sol.mensaje_usuario && (
                           <div style={{ marginTop: '4px', padding: '5px 8px', backgroundColor: '#fffbeb', borderRadius: '8px', color: '#78350f', fontSize: '12px' }}>
                             💬 "{sol.mensaje_usuario}"
@@ -1594,11 +1756,12 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
               )}
             </div>
           ) : (
+            /* PESTAÑA DE TARIFAS Y PLANES MULTI-PAÍS */
             <form onSubmit={guardarPreciosPlanes} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={st.guideBoxCard}>
                 <Info size={15} color="#0284c7" style={{ flexShrink: 0, marginTop: '1px' }} />
                 <span>
-                  Edita los precios en pesos (COP) y los límites de cada plan. Para pedidos ilimitados en tiendas, escribe <strong>999999</strong> en el campo <em>Cupo Pedidos</em>.
+                  Editando tarifas para <strong>{cfgMoneda.bandera} {cfgMoneda.pais} ({cfgMoneda.moneda} · {cfgMoneda.simbolo})</strong>. Cambia el país arriba para configurar precios locales por país. Para pedidos ilimitados en tiendas, escribe <strong>999999</strong> en <em>Cupo Pedidos</em>.
                 </span>
               </div>
 
@@ -1606,7 +1769,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <Store size={17} color="#ff441f" />
                   <div>
-                    <h3 style={st.cardTitle}>Suscripciones Mensuales para Tiendas</h3>
+                    <h3 style={st.cardTitle}>Suscripciones Mensuales para Tiendas ({cfgMoneda.moneda})</h3>
                     <p style={st.cardSub}>Controla cuántos pedidos puede recibir una tienda al mes.</p>
                   </div>
                 </div>
@@ -1630,19 +1793,23 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
                           <div>
-                            <label style={st.label}>Precio ($)</label>
+                            <label style={st.label}>Precio ({cfgMoneda.simbolo})</label>
                             <input
                               type="number"
-                              value={plan.precio_actual ?? plan.precio ?? 0}
+                              step={pasoMoneda}
+                              min="0"
+                              value={obtenerPrecioPlanEnPais(plan, paisEditor)}
                               onChange={(e) => actualizarCampoPlan(plan.codigo, 'precio_actual', e.target.value)}
                               style={st.input}
                             />
                           </div>
                           <div>
-                            <label style={st.label}>Antes ($)</label>
+                            <label style={st.label}>Antes ({cfgMoneda.simbolo})</label>
                             <input
                               type="number"
-                              value={plan.precio_anterior || 0}
+                              step={pasoMoneda}
+                              min="0"
+                              value={obtenerPrecioAnteriorPlanEnPais(plan, paisEditor)}
                               onChange={(e) => actualizarCampoPlan(plan.codigo, 'precio_anterior', e.target.value)}
                               style={st.input}
                             />
@@ -1667,7 +1834,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <Bike size={17} color="#16a34a" />
                   <div>
-                    <h3 style={st.cardTitle}>Paquetes de Tokens para Domiciliarios</h3>
+                    <h3 style={st.cardTitle}>Paquetes de Tokens para Domiciliarios ({cfgMoneda.moneda})</h3>
                     <p style={st.cardSub}>Cada domicilio entregado consume 1 token del saldo del repartidor.</p>
                   </div>
                 </div>
@@ -1689,19 +1856,23 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
                           <div>
-                            <label style={st.label}>Precio ($)</label>
+                            <label style={st.label}>Precio ({cfgMoneda.simbolo})</label>
                             <input
                               type="number"
-                              value={pack.precio_actual ?? pack.precio ?? 0}
+                              step={pasoMoneda}
+                              min="0"
+                              value={obtenerPrecioPlanEnPais(pack, paisEditor)}
                               onChange={(e) => actualizarCampoPlan(pack.codigo, 'precio_actual', e.target.value)}
                               style={st.input}
                             />
                           </div>
                           <div>
-                            <label style={st.label}>Antes ($)</label>
+                            <label style={st.label}>Antes ({cfgMoneda.simbolo})</label>
                             <input
                               type="number"
-                              value={pack.precio_anterior || 0}
+                              step={pasoMoneda}
+                              min="0"
+                              value={obtenerPrecioAnteriorPlanEnPais(pack, paisEditor)}
                               onChange={(e) => actualizarCampoPlan(pack.codigo, 'precio_anterior', e.target.value)}
                               style={st.input}
                             />
@@ -1724,7 +1895,11 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
               <button type="submit" disabled={guardandoConfig} style={st.btnPrimary}>
                 <DollarSign size={15} />
-                <span>{guardandoConfig ? 'Guardando cambios...' : 'Guardar Todos los Planes y Tarifas'}</span>
+                <span>
+                  {guardandoConfig
+                    ? 'Guardando cambios...'
+                    : `Guardar Planes y Tarifas (${cfgMoneda.bandera} ${cfgMoneda.moneda})`}
+                </span>
               </button>
             </form>
           )}
@@ -1826,40 +2001,41 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
               </div>
             ) : pasoDarPlan === 2 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '9px', maxHeight: '60vh', overflowY: 'auto' }}>
-                {(rolDarPlan === 'tienda' ? planesTienda : planesRepartidor).map((plan) => (
-                  <button
-                    key={plan.codigo}
-                    type="button"
-                    onClick={() => {
-                      setPlanElegidoDar(plan)
-                      setPasoDarPlan(3)
-                    }}
-                    style={st.planChoiceBtn}
-                  >
-                    <div style={{ textAlign: 'left' }}>
-                      <div style={{ fontSize: '14px', fontWeight: '900', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <Award size={15} color="#ff441f" />
-                        <span>{plan.nombre}</span>
+                {(rolDarPlan === 'tienda' ? planesTienda : planesRepartidor).map((plan) => {
+                  const precioMostrar = obtenerPrecioPlanEnPais(plan, paisEditor)
+                  return (
+                    <button
+                      key={plan.codigo}
+                      type="button"
+                      onClick={() => {
+                        setPlanElegidoDar(plan)
+                        setPasoDarPlan(3)
+                      }}
+                      style={st.planChoiceBtn}
+                    >
+                      <div style={{ textAlign: 'left' }}>
+                        <div style={{ fontSize: '14px', fontWeight: '900', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <Award size={15} color="#ff441f" />
+                          <span>{plan.nombre}</span>
+                        </div>
+                        <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                          {rolDarPlan === 'tienda'
+                            ? Number(plan.limite_cantidad) >= 999999
+                              ? 'Pedidos mensuales ilimitados'
+                              : `Cupo de ${plan.limite_cantidad} pedidos al mes`
+                            : `Suma +${plan.limite_cantidad} tokens de domicilio`}
+                        </div>
                       </div>
-                      <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
-                        {rolDarPlan === 'tienda'
-                          ? Number(plan.limite_cantidad) >= 999999
-                            ? 'Pedidos mensuales ilimitados'
-                            : `Cupo de ${plan.limite_cantidad} pedidos al mes`
-                          : `Suma +${plan.limite_cantidad} tokens de domicilio`}
-                      </div>
-                    </div>
 
-                    <div style={{ textAlign: 'right' }}>
-                      <span style={{ fontSize: '13px', fontWeight: '900', color: '#16a34a', display: 'block' }}>
-                        {Number(plan.precio_actual ?? plan.precio ?? 0) === 0
-                          ? 'GRATIS'
-                          : formatoCOP(plan.precio_actual ?? plan.precio)}
-                      </span>
-                      <span style={{ fontSize: '10.5px', fontWeight: '800', color: '#ff441f' }}>Seleccionar →</span>
-                    </div>
-                  </button>
-                ))}
+                      <div style={{ textAlign: 'right' }}>
+                        <span style={{ fontSize: '13px', fontWeight: '900', color: '#16a34a', display: 'block' }}>
+                          {precioMostrar === 0 ? 'GRATIS' : fmt(precioMostrar)}
+                        </span>
+                        <span style={{ fontSize: '10.5px', fontWeight: '800', color: '#ff441f' }}>Seleccionar →</span>
+                      </div>
+                    </button>
+                  )
+                })}
               </div>
             ) : (
               <div>
@@ -1867,7 +2043,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                   <Search size={15} color="#94a3b8" style={{ position: 'absolute', left: '12px' }} />
                   <input
                     type="text"
-                    placeholder="Escribe nombre, tienda, cédula o correo..."
+                    placeholder="Escribe nombre, tienda, documento o correo..."
                     value={busquedaDarPlan}
                     onChange={(e) => setBusquedaDarPlan(e.target.value)}
                     style={st.searchInput}
@@ -1940,11 +2116,30 @@ const st = {
   },
   header: {
     background: 'linear-gradient(135deg, #111827 0%, #1e293b 100%)',
-    padding: '15px 18px',
+    padding: '14px 18px 11px',
     display: 'flex',
     justifyContent: 'space-between',
+    alignItems: 'center'
+  },
+  countryBar: {
+    backgroundColor: '#0f172a',
+    padding: '7px 18px',
+    display: 'flex',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
     borderBottom: '2px solid #f59e0b'
+  },
+  countrySelect: {
+    backgroundColor: '#1e293b',
+    color: '#fde047',
+    border: '1px solid #475569',
+    borderRadius: '9px',
+    padding: '5px 9px',
+    fontSize: '11.5px',
+    fontWeight: '800',
+    outline: 'none',
+    cursor: 'pointer'
   },
   crownBox: {
     width: '38px',
