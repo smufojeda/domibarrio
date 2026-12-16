@@ -24,6 +24,8 @@ const STORAGE_VISTA_KEY = 'domibarrio_vista_activa'
 const STORAGE_SONIDO_KEY = 'domibarrio_sonido_activo'
 const STORAGE_ULTIMO_CORREO_KEY = 'domibarrio_ultimo_correo'
 const STORAGE_RANKING_LOCAL_KEY = 'domibarrio_capi_ranking_local_v1'
+const STORAGE_NOMBRE_JUGADOR_KEY = 'domibarrio_capi_nombre_jugador_v1'
+const STORAGE_MEJOR_PERSONAL_KEY = 'domibarrio_capi_mejor_personal_v1'
 
 function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
   if (![lat1, lon1, lat2, lon2].every((v) => typeof v === 'number' && Number.isFinite(v))) {
@@ -564,6 +566,34 @@ function guardarRankingLocal(lista) {
   } catch {}
 }
 
+function leerNombreGuardado() {
+  try {
+    return localStorage.getItem(STORAGE_NOMBRE_JUGADOR_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+function guardarNombreEnDispositivo(nombre) {
+  try {
+    if (nombre) localStorage.setItem(STORAGE_NOMBRE_JUGADOR_KEY, nombre)
+  } catch {}
+}
+
+function leerMejorPersonal() {
+  try {
+    return Number(localStorage.getItem(STORAGE_MEJOR_PERSONAL_KEY)) || 0
+  } catch {
+    return 0
+  }
+}
+
+function guardarMejorPersonal(pts) {
+  try {
+    localStorage.setItem(STORAGE_MEJOR_PERSONAL_KEY, String(pts))
+  } catch {}
+}
+
 function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
   const canvasRef = useRef(null)
   const [segundosRestantes, setSegundosRestantes] = useState(60)
@@ -572,12 +602,13 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
 
   // Ranking Top 5 (Supabase + respaldo local)
   const [ranking, setRanking] = useState(() => leerRankingLocal())
-  const [nuevoRecordPendiente, setNuevoRecordPendiente] = useState(null) // { puntaje, esTop1 }
+  const [nombreGuardado, setNombreGuardado] = useState(() => leerNombreGuardado())
+  const [mejorPersonal, setMejorPersonal] = useState(() => leerMejorPersonal())
+  const [nuevoRecordMundialPendiente, setNuevoRecordMundialPendiente] = useState(null) // { puntaje }
   const [nombreJugador, setNombreJugador] = useState('')
   const [guardandoRecord, setGuardandoRecord] = useState(false)
 
   const top1Puntaje = ranking.length > 0 ? ranking[0].puntaje : 0
-  const top5Minimo = ranking.length >= 5 ? ranking[4].puntaje : 0
 
   const cargarRanking = useCallback(async () => {
     try {
@@ -600,11 +631,46 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
     cargarRanking()
   }, [cargarRanking])
 
+  const registrarPuntajeEnRanking = useCallback(async (nombreFinal, puntajeNuevo) => {
+    const nombreLimpio = (nombreFinal.trim() || 'Tester Anónimo').slice(0, 22)
+    setGuardandoRecord(true)
+
+    setRanking((prev) => {
+      const filtrados = prev.filter(
+        (item) => item.nombre.toLowerCase() !== nombreLimpio.toLowerCase() || item.puntaje > puntajeNuevo
+      )
+      const yaTieneMayor = prev.some(
+        (item) => item.nombre.toLowerCase() === nombreLimpio.toLowerCase() && item.puntaje >= puntajeNuevo
+      )
+      const nuevaLista = (
+        yaTieneMayor
+          ? prev
+          : [...filtrados, { id: `local_${Date.now()}`, nombre: nombreLimpio, puntaje: puntajeNuevo }]
+      )
+        .sort((a, b) => b.puntaje - a.puntaje)
+        .slice(0, 5)
+
+      guardarRankingLocal(nuevaLista)
+      return nuevaLista
+    })
+
+    try {
+      await supabase.from('ranking_capi_runner').insert([
+        { nombre: nombreLimpio, puntaje: puntajeNuevo }
+      ])
+      await cargarRanking()
+    } catch {
+      // Mantiene guardado local si la tabla aún no fue creada
+    } finally {
+      setGuardandoRecord(false)
+    }
+  }, [cargarRanking])
+
   const gameRef = useRef({
     capiY: 0,
     velY: 0,
     enSuelo: true,
-    bufferSalto: 0, // frames de anticipación si toca antes de tocar el piso
+    bufferSalto: 0,
     manteniendoToque: false,
     obstaculos: [],
     nubes: [
@@ -633,7 +699,6 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
     g.manteniendoToque = true
 
     if (!g.activo) {
-      // Evita reinicio accidental 350ms justo después de chocar
       if (Date.now() - g.ultimoGameOverTs < 350) return
       g.capiY = 0
       g.velY = 0
@@ -645,7 +710,7 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
       g.score = 0
       g.activo = true
       setPuntaje(0)
-      setNuevoRecordPendiente(null)
+      setNuevoRecordMundialPendiente(null)
       setEstadoJuego('jugando')
       reproducirEfectoUI('salto_runner', !sonidoActivo)
       return
@@ -657,7 +722,6 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
       g.bufferSalto = 0
       reproducirEfectoUI('salto_runner', !sonidoActivo)
     } else {
-      // Guarda intención de salto por 10 frames para respuesta ultra fluida en celular
       g.bufferSalto = 10
     }
   }, [sonidoActivo])
@@ -665,7 +729,6 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
   const soltarToque = useCallback(() => {
     const g = gameRef.current
     g.manteniendoToque = false
-    // Salto corto si levanta el dedo rápido
     if (g.activo && !g.enSuelo && g.velY > 5.5) {
       g.velY = 5.5
     }
@@ -750,7 +813,6 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
 
         if (g.bufferSalto > 0) g.bufferSalto -= 1
 
-        // Física de salto del Capibara
         if (!g.enSuelo) {
           g.capiY += g.velY
           const gravedad = g.manteniendoToque && g.velY > 0 ? 0.56 : 0.72
@@ -759,7 +821,6 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
             g.capiY = 0
             g.velY = 0
             g.enSuelo = true
-            // Ejecuta salto inmediato si tocó justo antes de aterrizar
             if (g.bufferSalto > 0) {
               g.velY = 12.2
               g.enSuelo = false
@@ -769,7 +830,6 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
           }
         }
 
-        // Generar obstáculos
         if (
           g.obstaculos.length === 0 ||
           g.obstaculos[g.obstaculos.length - 1].x < ancho - (175 + Math.random() * 115)
@@ -784,7 +844,6 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
           })
         }
 
-        // Mover y dibujar obstáculos
         for (let i = g.obstaculos.length - 1; i >= 0; i--) {
           const obs = g.obstaculos[i]
           obs.x -= g.velocidad
@@ -823,7 +882,6 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
             ctx.fillRect(obs.x + 7, obsTop + 4, obs.w - 14, 4)
           }
 
-          // Hitbox justa (perdona bordes suaves para que sea divertido en móvil)
           const capiX = 46
           const capiW = 36
           const capiH = 34
@@ -840,31 +898,41 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
             const finalScore = Math.floor(g.score)
             setPuntaje(finalScore)
 
-            // Revisar si superó el Top 1 o entró al Top 5 del ranking
-            if (finalScore > 0 && (finalScore > top1Puntaje || ranking.length < 5 || finalScore > top5Minimo)) {
+            // Actualiza récord personal
+            if (finalScore > mejorPersonal) {
+              setMejorPersonal(finalScore)
+              guardarMejorPersonal(finalScore)
+            }
+
+            // SOLO pide nombre en grande si supera el RÉCORD #1 y aún no tiene nombre guardado
+            if (finalScore > top1Puntaje) {
               reproducirEfectoUI('capi_salto_gigante', !sonidoActivo)
-              setNuevoRecordPendiente({
-                puntaje: finalScore,
-                esTop1: finalScore > top1Puntaje
-              })
+              if (nombreGuardado) {
+                registrarPuntajeEnRanking(nombreGuardado, finalScore)
+              } else {
+                setNuevoRecordMundialPendiente({ puntaje: finalScore })
+              }
             } else {
+              // Si ya tiene nombre guardado y mejoró su marca dentro del Top 5, actualiza silenciosamente
+              const minimoTop5 = ranking.length >= 5 ? ranking[4].puntaje : 0
+              if (nombreGuardado && finalScore > mejorPersonal && finalScore > minimoTop5) {
+                registrarPuntajeEnRanking(nombreGuardado, finalScore)
+              }
               reproducirEfectoUI('error', !sonidoActivo)
             }
           }
         }
       }
 
-      // Dibujar Capibara corredor más grande y expresivo
+      // Dibujar Capibara corredor
       const cx = 44
       const cy = sueloY - 34 - g.capiY
       const pasoPata = g.activo && g.enSuelo ? Math.sin(g.frames * 0.45) * 3.5 : 0
 
-      // Patitas
       ctx.fillStyle = '#78350f'
       ctx.fillRect(cx + 8, cy + 28 + pasoPata, 6, 6)
       ctx.fillRect(cx + 25, cy + 28 - pasoPata, 6, 6)
 
-      // Cuerpo + Chaleco DomiBarrio
       ctx.fillStyle = '#b86827'
       ctx.beginPath()
       ctx.roundRect(cx, cy + 9, 38, 21, 10)
@@ -872,13 +940,11 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
       ctx.fillStyle = '#ff441f'
       ctx.fillRect(cx + 10, cy + 11, 15, 17)
 
-      // Cabeza
       ctx.fillStyle = '#cf8238'
       ctx.beginPath()
       ctx.roundRect(cx + 19, cy, 24, 19, 9)
       ctx.fill()
 
-      // Gorra roja + visera amarilla
       ctx.fillStyle = '#ff441f'
       ctx.beginPath()
       ctx.roundRect(cx + 20, cy - 4, 21, 7, 3.5)
@@ -886,7 +952,6 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
       ctx.fillStyle = '#facc15'
       ctx.fillRect(cx + 32, cy + 1, 13, 3)
 
-      // Ojo y nariz
       ctx.fillStyle = '#0f172a'
       ctx.beginPath()
       ctx.arc(cx + 35, cy + 7, 2.2, 0, Math.PI * 2)
@@ -900,41 +965,21 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
 
     animId = requestAnimationFrame(dibujarEscena)
     return () => cancelAnimationFrame(animId)
-  }, [sonidoActivo, top1Puntaje, top5Minimo, ranking.length])
+  }, [sonidoActivo, top1Puntaje, mejorPersonal, nombreGuardado, ranking, registrarPuntajeEnRanking])
 
   const guardarNombreEnRanking = async (e) => {
     e.preventDefault()
-    if (!nuevoRecordPendiente) return
+    if (!nuevoRecordMundialPendiente) return
     const nombreLimpio = (nombreJugador.trim() || 'Tester Anónimo').slice(0, 22)
-    const puntajeNuevo = nuevoRecordPendiente.puntaje
+    const puntajeNuevo = nuevoRecordMundialPendiente.puntaje
 
-    setGuardandoRecord(true)
     reproducirEfectoUI('exito', !sonidoActivo)
-
-    // Actualiza ranking local inmediatamente
-    const listaActualizada = [
-      ...ranking,
-      { id: `local_${Date.now()}`, nombre: nombreLimpio, puntaje: puntajeNuevo }
-    ]
-      .sort((a, b) => b.puntaje - a.puntaje)
-      .slice(0, 5)
-
-    setRanking(listaActualizada)
-    guardarRankingLocal(listaActualizada)
-    setNuevoRecordPendiente(null)
+    setNombreGuardado(nombreLimpio)
+    guardarNombreEnDispositivo(nombreLimpio)
+    setNuevoRecordMundialPendiente(null)
     setNombreJugador('')
 
-    // Guarda en Supabase si está disponible
-    try {
-      await supabase.from('ranking_capi_runner').insert([
-        { nombre: nombreLimpio, puntaje: puntajeNuevo }
-      ])
-      await cargarRanking()
-    } catch {
-      // Mantiene guardado local si la tabla aún no fue creada
-    } finally {
-      setGuardandoRecord(false)
-    }
+    await registrarPuntajeEnRanking(nombreLimpio, puntajeNuevo)
   }
 
   const minStr = String(Math.floor(segundosRestantes / 60)).padStart(2, '0')
@@ -957,13 +1002,18 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
           Si estás por el testeo de Play Store, <strong>espera 60 segundos</strong> y disfruta este juego si no quieres registrarte 😄
         </p>
 
-        {/* Marcador en vivo */}
+        {/* Marcador en vivo + jugador activo si ya tiene nombre */}
         <div style={stTesterPlayStore.scoreRow}>
           <span>Puntos: <strong style={{ fontSize: '15px', color: '#ff441f' }}>{puntaje}</strong></span>
+          {nombreGuardado && (
+            <span style={{ fontSize: '11px', fontWeight: '800', color: '#15803d', backgroundColor: '#dcfce7', padding: '2px 8px', borderRadius: '999px' }}>
+              🦫 {nombreGuardado} (Mejor: {mejorPersonal})
+            </span>
+          )}
           <span>Récord #1: <strong>👑 {top1Puntaje}</strong></span>
         </div>
 
-        {/* Área táctil ampliada y de respuesta instantánea (onPointerDown) */}
+        {/* Área táctil ampliada */}
         <div
           onPointerDown={iniciarSaltoTactil}
           onPointerUp={soltarToque}
@@ -994,32 +1044,33 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
           )}
         </div>
 
-        {/* Formulario para poner nombre cuando rompe récord o entra al Top 5 */}
-        {nuevoRecordPendiente && (
-          <form onSubmit={guardarNombreEnRanking} style={stTesterPlayStore.recordForm}>
-            <div style={stTesterPlayStore.recordTitle}>
-              <Crown size={16} color="#b45309" />
-              <span>
-                {nuevoRecordPendiente.esTop1
-                  ? `¡NUEVO RÉCORD MUNDIAL (${nuevoRecordPendiente.puntaje} pts)! Pon tu nombre:`
-                  : `¡Entraste al Top 5 (${nuevoRecordPendiente.puntaje} pts)! Pon tu nombre:`}
-              </span>
+        {/* BANNER GRANDE: Solo aparece cuando superas el RÉCORD #1 y aún no pusiste tu nombre */}
+        {nuevoRecordMundialPendiente && (
+          <form onSubmit={guardarNombreEnRanking} style={stTesterPlayStore.recordFormGrande}>
+            <div style={stTesterPlayStore.recordBadgeGrande}>
+              <Crown size={20} color="#fef08a" />
+              <span>¡NUEVO RÉCORD MUNDIAL #1!</span>
             </div>
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <input
-                type="text"
-                maxLength={22}
-                placeholder="Tu nombre o apodo..."
-                value={nombreJugador}
-                onChange={(e) => setNombreJugador(e.target.value)}
-                onPointerDown={(e) => e.stopPropagation()}
-                required
-                style={stTesterPlayStore.recordInput}
-              />
-              <button type="submit" disabled={guardandoRecord} style={stTesterPlayStore.recordSaveBtn}>
-                {guardandoRecord ? '...' : 'Guardar 🏆'}
-              </button>
+            <div style={stTesterPlayStore.recordPuntajeGrande}>
+              {nuevoRecordMundialPendiente.puntaje} PUNTOS
             </div>
+            <p style={stTesterPlayStore.recordSubGrande}>
+              Superaste el récord del barrio. Escribe tu nombre para coronarte en el puesto #1 (se guardará automáticamente para tus próximas partidas):
+            </p>
+            <input
+              type="text"
+              maxLength={22}
+              autoFocus
+              placeholder="Escribe tu nombre o apodo aquí..."
+              value={nombreJugador}
+              onChange={(e) => setNombreJugador(e.target.value)}
+              onPointerDown={(e) => e.stopPropagation()}
+              required
+              style={stTesterPlayStore.recordInputGrande}
+            />
+            <button type="submit" disabled={guardandoRecord} style={stTesterPlayStore.recordSaveBtnGrande}>
+              {guardandoRecord ? 'Guardando récord...' : '🏆 GUARDAR MI RÉCORD #1'}
+            </button>
           </form>
         )}
 
@@ -1029,7 +1080,7 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
               <Trophy size={13} color="#d97706" /> TOP JUGADORES CAPIBARRIO
             </span>
-            <span style={{ fontSize: '10px', color: '#92400e' }}>¡Supera el #1!</span>
+            <span style={{ fontSize: '10px', color: '#92400e' }}>¡Supera los {top1Puntaje} pts!</span>
           </div>
           <div style={stTesterPlayStore.rankingList}>
             {ranking.slice(0, 5).map((item, idx) => (
@@ -1122,6 +1173,8 @@ const stTesterPlayStore = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '6px',
     fontSize: '12.5px',
     color: '#92400e',
     marginBottom: '6px',
@@ -1156,44 +1209,70 @@ const stTesterPlayStore = {
     borderRadius: '999px',
     boxShadow: '0 6px 18px rgba(0,0,0,0.32)'
   },
-  recordForm: {
-    marginTop: '10px',
-    padding: '10px',
-    borderRadius: '14px',
-    backgroundColor: '#fef3c7',
-    border: '1.5px solid #f59e0b',
+  recordFormGrande: {
+    marginTop: '12px',
+    padding: '18px 16px',
+    borderRadius: '20px',
+    background: 'linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%)',
+    border: '2.5px solid #f59e0b',
+    boxShadow: '0 12px 28px rgba(245, 158, 11, 0.28)',
     display: 'flex',
     flexDirection: 'column',
-    gap: '7px'
-  },
-  recordTitle: {
-    display: 'flex',
     alignItems: 'center',
-    gap: '6px',
-    fontSize: '12px',
-    fontWeight: '900',
-    color: '#92400e'
+    textAlign: 'center',
+    gap: '10px',
+    animation: 'cinematicaPop 0.35s ease forwards'
   },
-  recordInput: {
-    flex: 1,
-    padding: '9px 11px',
-    borderRadius: '10px',
-    border: '1.5px solid #f59e0b',
-    fontSize: '13px',
-    fontWeight: '700',
-    backgroundColor: '#ffffff',
-    color: '#0f172a',
-    outline: 'none'
-  },
-  recordSaveBtn: {
-    padding: '9px 14px',
-    borderRadius: '10px',
-    border: 'none',
-    backgroundColor: '#16a34a',
+  recordBadgeGrande: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '7px',
+    backgroundColor: '#b45309',
     color: '#ffffff',
     fontSize: '12.5px',
     fontWeight: '900',
-    cursor: 'pointer'
+    padding: '6px 14px',
+    borderRadius: '999px',
+    letterSpacing: '0.4px'
+  },
+  recordPuntajeGrande: {
+    fontSize: '28px',
+    fontWeight: '900',
+    color: '#ff441f',
+    lineHeight: '1.1',
+    letterSpacing: '-0.5px'
+  },
+  recordSubGrande: {
+    margin: 0,
+    fontSize: '13px',
+    fontWeight: '700',
+    color: '#78350f',
+    lineHeight: '1.4'
+  },
+  recordInputGrande: {
+    width: '100%',
+    padding: '14px 16px',
+    borderRadius: '14px',
+    border: '2px solid #f59e0b',
+    fontSize: '16px',
+    fontWeight: '800',
+    textAlign: 'center',
+    backgroundColor: '#ffffff',
+    color: '#0f172a',
+    boxSizing: 'border-box',
+    outline: 'none'
+  },
+  recordSaveBtnGrande: {
+    width: '100%',
+    padding: '15px 18px',
+    borderRadius: '14px',
+    border: 'none',
+    background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
+    color: '#ffffff',
+    fontSize: '15px',
+    fontWeight: '900',
+    cursor: 'pointer',
+    boxShadow: '0 8px 20px rgba(22, 163, 74, 0.32)'
   },
   rankingBox: {
     marginTop: '10px',
