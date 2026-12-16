@@ -62,52 +62,51 @@ const EFECTOS_MSN = [
 const ESTILOS_MSN_CHAT = `
 @keyframes msnZumbido {
   0%, 100% { transform: translate(0, 0) rotate(0deg); }
-  10% { transform: translate(-8px, -4px) rotate(-1.5deg); }
-  20% { transform: translate(8px, 3px) rotate(1.5deg); }
-  30% { transform: translate(-7px, 4px) rotate(-1deg); }
-  40% { transform: translate(7px, -3px) rotate(1deg); }
-  50% { transform: translate(-6px, -2px) rotate(-1.2deg); }
-  60% { transform: translate(6px, 2px) rotate(1.2deg); }
-  70% { transform: translate(-4px, 3px) rotate(-0.8deg); }
-  80% { transform: translate(4px, -2px) rotate(0.8deg); }
+  10% { transform: translate(-10px, -5px) rotate(-2deg); }
+  20% { transform: translate(10px, 4px) rotate(2deg); }
+  30% { transform: translate(-9px, 5px) rotate(-1.5deg); }
+  40% { transform: translate(9px, -4px) rotate(1.5deg); }
+  50% { transform: translate(-7px, -3px) rotate(-1.2deg); }
+  60% { transform: translate(7px, 3px) rotate(1.2deg); }
+  70% { transform: translate(-5px, 4px) rotate(-0.8deg); }
+  80% { transform: translate(5px, -3px) rotate(0.8deg); }
   90% { transform: translate(-2px, 1px) rotate(0deg); }
 }
 
 @keyframes msnSplashPop {
-  0% { transform: scale(0.2) translateY(-60px); opacity: 0; }
-  35% { transform: scale(1.25) translateY(0); opacity: 1; }
-  55% { transform: scale(0.95); opacity: 1; }
-  80% { transform: scale(1.08); opacity: 1; }
-  100% { transform: scale(1.35); opacity: 0; }
+  0% { transform: scale(0.2) translateY(-80px); opacity: 0; }
+  30% { transform: scale(1.35) translateY(0); opacity: 1; }
+  50% { transform: scale(0.95); opacity: 1; }
+  78% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1.4); opacity: 0; }
 }
 
 @keyframes msnLatido {
   0% { transform: scale(0.3); opacity: 0; }
-  25% { transform: scale(1.3); opacity: 1; }
+  25% { transform: scale(1.35); opacity: 1; }
   45% { transform: scale(0.95); opacity: 1; }
-  65% { transform: scale(1.25); opacity: 1; }
+  65% { transform: scale(1.3); opacity: 1; }
   100% { transform: scale(0.8); opacity: 0; }
 }
 
 @keyframes msnCohete {
-  0% { transform: translate(-40px, 60px) scale(0.5); opacity: 0; }
-  30% { transform: translate(0, 0) scale(1.2); opacity: 1; }
-  70% { transform: translate(15px, -15px) scale(1.15); opacity: 1; }
-  100% { transform: translate(65px, -85px) scale(0.8); opacity: 0; }
+  0% { transform: translate(-50px, 80px) scale(0.5); opacity: 0; }
+  30% { transform: translate(0, 0) scale(1.25); opacity: 1; }
+  70% { transform: translate(20px, -20px) scale(1.2); opacity: 1; }
+  100% { transform: translate(85px, -110px) scale(0.8); opacity: 0; }
 }
 
 @keyframes msnCampana {
   0%, 100% { transform: rotate(0deg) scale(1); opacity: 1; }
-  15% { transform: rotate(24deg) scale(1.2); }
-  30% { transform: rotate(-22deg) scale(1.2); }
-  45% { transform: rotate(18deg) scale(1.15); }
-  60% { transform: rotate(-14deg) scale(1.1); }
-  75% { transform: rotate(8deg) scale(1.05); }
+  15% { transform: rotate(26deg) scale(1.25); }
+  30% { transform: rotate(-24deg) scale(1.25); }
+  45% { transform: rotate(20deg) scale(1.2); }
+  60% { transform: rotate(-16deg) scale(1.15); }
+  75% { transform: rotate(10deg) scale(1.05); }
   95% { opacity: 0; }
 }
 `
 
-// Comprime la imagen en el navegador antes de subirla (~150 KB en lugar de 5 MB)
 async function comprimirImagenChat(archivo, maxLado = 1080, calidad = 0.78) {
   if (!archivo.type.startsWith('image/') || archivo.size < 280 * 1024) {
     return archivo
@@ -151,7 +150,6 @@ async function comprimirImagenChat(archivo, maxLado = 1080, calidad = 0.78) {
   })
 }
 
-// Sonidos sintetizados estilo MSN Messenger
 function reproducirSonidoMsn(tipo = 'mensaje') {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext
@@ -211,7 +209,6 @@ function reproducirSonidoMsn(tipo = 'mensaje') {
       return
     }
 
-    // Sonido suave de mensaje o guiño general
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
     osc.type = 'sine'
@@ -225,7 +222,7 @@ function reproducirSonidoMsn(tipo = 'mensaje') {
     osc.stop(ahora + 0.18)
     if (navigator.vibrate) navigator.vibrate(100)
   } catch {
-    // Ignorar si el navegador bloquea audio sin interacción previa
+    // Ignorar bloqueo de audio sin interacción previa
   }
 }
 
@@ -295,6 +292,12 @@ function detectarEfectoMsn(m) {
   return EFECTOS_MSN.find((ef) => txt.startsWith(ef.emoji) || txt === ef.textoChat) || null
 }
 
+function esMensajeReciente(fechaIso, ventanaSegundos = 14) {
+  if (!fechaIso) return false
+  const ms = Date.now() - new Date(fechaIso).getTime()
+  return ms >= -5000 && ms <= ventanaSegundos * 1000
+}
+
 function esMensajeAlertaSeguridad(m) {
   if (m.remitente_rol === 'alerta_seguridad') return true
   return (m.texto || '').trim().startsWith('🚨')
@@ -340,13 +343,12 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
   const [mostrarEfectosMsn, setMostrarEfectosMsn] = useState(false)
   const [mostrarMenuFoto, setMostrarMenuFoto] = useState(false)
 
-  // Estados para animaciones MSN en vivo
   const [zumbando, setZumbando] = useState(false)
   const [guinoActivo, setGuinoActivo] = useState(null)
 
   const listaRef = useRef(null)
   const prevCountRef = useRef(0)
-  const ultimoIdConocidoRef = useRef(null)
+  const idsProcesadosRef = useRef(new Set())
   const camaraInputRef = useRef(null)
   const galeriaInputRef = useRef(null)
   const inputTextoRef = useRef(null)
@@ -365,38 +367,47 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
       timerEfectoRef.current = setTimeout(() => {
         setZumbando(false)
         setGuinoActivo(null)
-      }, 1600)
+      }, 1700)
     } else {
       setGuinoActivo({ ...efecto, autor: autorNombre })
       timerEfectoRef.current = setTimeout(() => {
         setGuinoActivo(null)
-      }, 2200)
+      }, 2300)
     }
   }, [])
 
+  const procesarNotificacionMensaje = useCallback((msg) => {
+    if (!msg || !msg.id || String(msg.id).startsWith('temp_')) return
+    if (idsProcesadosRef.current.has(msg.id)) return
+    idsProcesadosRef.current.add(msg.id)
+
+    if (!esMensajeReciente(msg.creado_en, 14)) return
+
+    const efectoMsn = detectarEfectoMsn(msg)
+    if (efectoMsn) {
+      activarAnimacionMsn(efectoMsn, msg.remitente_nombre)
+    } else if (msg.remitente_id !== perfil?.id) {
+      reproducirSonidoMsn('mensaje')
+    }
+  }, [activarAnimacionMsn, perfil?.id])
+
   useEffect(() => {
     prevCountRef.current = 0
-    ultimoIdConocidoRef.current = null
+    idsProcesadosRef.current = new Set()
     if (!pedidoId) return
     cargarMensajes(true)
 
     if (soloLectura) return
 
     const canal = supabase
-      .channel(`chat_${pedidoId}_${Date.now()}`)
+      .channel(`chat_${pedidoId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`)
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'mensajes', filter: `pedido_id=eq.${pedidoId}` },
         (payload) => {
           const nuevo = payload.new
-          if (nuevo && nuevo.remitente_id !== perfil?.id && ultimoIdConocidoRef.current !== nuevo.id) {
-            ultimoIdConocidoRef.current = nuevo.id
-            const efectoMsn = detectarEfectoMsn(nuevo)
-            if (efectoMsn) {
-              activarAnimacionMsn(efectoMsn, nuevo.remitente_nombre)
-            } else {
-              reproducirSonidoMsn('mensaje')
-            }
+          if (nuevo) {
+            procesarNotificacionMensaje(nuevo)
           }
           setMensajes((prev) => {
             if (prev.some((item) => item.id === nuevo.id)) return prev
@@ -409,14 +420,14 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
       )
       .subscribe()
 
-    const polling = setInterval(() => cargarMensajes(false), 2500)
+    const polling = setInterval(() => cargarMensajes(false), 2000)
 
     return () => {
       supabase.removeChannel(canal)
       clearInterval(polling)
       if (timerEfectoRef.current) clearTimeout(timerEfectoRef.current)
     }
-  }, [pedidoId, soloLectura, perfil?.id, activarAnimacionMsn])
+  }, [pedidoId, soloLectura, procesarNotificacionMensaje])
 
   useEffect(() => {
     if (mensajes.length > prevCountRef.current && listaRef.current) {
@@ -445,23 +456,10 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
       .order('creado_en', { ascending: true })
 
     if (data) {
-      const ultimo = data[data.length - 1]
-      if (
-        !esCargaInicial &&
-        !soloLectura &&
-        ultimo &&
-        ultimo.remitente_id !== perfil?.id &&
-        ultimoIdConocidoRef.current !== ultimo.id
-      ) {
-        ultimoIdConocidoRef.current = ultimo.id
-        const efectoMsn = detectarEfectoMsn(ultimo)
-        if (efectoMsn) {
-          activarAnimacionMsn(efectoMsn, ultimo.remitente_nombre)
-        } else {
-          reproducirSonidoMsn('mensaje')
-        }
-      } else if (esCargaInicial && ultimo) {
-        ultimoIdConocidoRef.current = ultimo.id
+      if (esCargaInicial) {
+        data.forEach((m) => idsProcesadosRef.current.add(m.id))
+      } else if (!soloLectura) {
+        data.forEach((m) => procesarNotificacionMensaje(m))
       }
       setMensajes(data)
     }
@@ -594,7 +592,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
         if (typeof textoDirecto !== 'string') setTexto(msg)
         alert('Error enviando mensaje: ' + error.message)
       } else if (data) {
-        ultimoIdConocidoRef.current = data.id
+        idsProcesadosRef.current.add(data.id)
         setMensajes((prev) => prev.map((item) => (item.id === tempId ? data : item)))
       }
     } catch (err) {
@@ -615,20 +613,46 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
   }
 
   const obtenerAnimacionCssGuino = (id) => {
-    if (id === 'corazon') return 'msnLatido 2.1s ease-out forwards'
-    if (id === 'cohete') return 'msnCohete 2.1s ease-in-out forwards'
-    if (id === 'timbre') return 'msnCampana 2.1s ease-in-out forwards'
-    return 'msnSplashPop 2.1s ease-out forwards'
+    if (id === 'corazon') return 'msnLatido 2.2s ease-out forwards'
+    if (id === 'cohete') return 'msnCohete 2.2s ease-in-out forwards'
+    if (id === 'timbre') return 'msnCampana 2.2s ease-in-out forwards'
+    if (id === 'zumbido') return 'msnZumbido 0.45s ease-in-out 3'
+    return 'msnSplashPop 2.2s ease-out forwards'
   }
 
   return (
     <div
       style={{
         ...st.box,
-        animation: zumbando ? 'msnZumbido 0.55s ease-in-out 2' : 'none'
+        animation: zumbando ? 'msnZumbido 0.5s ease-in-out 3' : 'none'
       }}
     >
       <style>{ESTILOS_MSN_CHAT}</style>
+
+      {/* OVERLAY GLOBAL DE GUIÑOS Y ZUMBIDOS EN TODA LA PANTALLA */}
+      {guinoActivo && (
+        <div style={st.globalWinkOverlay}>
+          <div
+            style={{
+              fontSize: '88px',
+              lineHeight: 1,
+              animation: obtenerAnimacionCssGuino(guinoActivo.id),
+              filter: 'drop-shadow(0 12px 24px rgba(0,0,0,0.32))'
+            }}
+          >
+            {guinoActivo.emoji}
+          </div>
+          {guinoActivo.id === 'globo_agua' && (
+            <div style={{ fontSize: '28px', marginTop: '6px', letterSpacing: '10px' }}>
+              💧💦💧
+            </div>
+          )}
+          <div style={st.winkLabel}>
+            {guinoActivo.autor ? `${guinoActivo.autor}: ` : ''}
+            {guinoActivo.titulo}
+          </div>
+        </div>
+      )}
 
       {fotoAmpliada && (
         <div onClick={() => setFotoAmpliada(null)} style={st.lightboxOverlay}>
@@ -665,179 +689,153 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
         <span style={st.countPill}>{mensajes.length}</span>
       </div>
 
-      {/* ZONA DE MENSAJES CON OVERLAY DE GUIÑOS MSN */}
-      <div style={{ position: 'relative' }}>
-        {guinoActivo && (
-          <div style={st.winkOverlay}>
-            <div
-              style={{
-                fontSize: '64px',
-                lineHeight: 1,
-                animation: obtenerAnimacionCssGuino(guinoActivo.id),
-                filter: 'drop-shadow(0 8px 18px rgba(0,0,0,0.25))'
-              }}
-            >
-              {guinoActivo.emoji}
-            </div>
-            {guinoActivo.id === 'globo_agua' && (
-              <div style={{ fontSize: '22px', marginTop: '4px', letterSpacing: '6px' }}>
-                💧💦💧
-              </div>
+      {/* ZONA DE MENSAJES */}
+      <div ref={listaRef} style={soloLectura ? { ...st.lista, height: '290px' } : st.lista}>
+        {mensajes.length === 0 && (
+          <div style={st.emptyState}>
+            <div style={{ fontSize: '28px', marginBottom: '4px' }}>👋🚶</div>
+            <strong style={{ fontSize: '12.5px', color: '#475569' }}>
+              {soloLectura ? 'Sin mensajes guardados en este pedido' : '¡Inicia la conversación!'}
+            </strong>
+            {!soloLectura && (
+              <span style={{ fontSize: '11.5px', color: '#94a3b8' }}>
+                Coordina el pedido o manda un zumbido ⚡ estilo Messenger.
+              </span>
             )}
-            <div style={st.winkLabel}>
-              {guinoActivo.autor ? `${guinoActivo.autor}: ` : ''}
-              {guinoActivo.titulo}
-            </div>
           </div>
         )}
 
-        <div ref={listaRef} style={soloLectura ? { ...st.lista, height: '290px' } : st.lista}>
-          {mensajes.length === 0 && (
-            <div style={st.emptyState}>
-              <div style={{ fontSize: '28px', marginBottom: '4px' }}>👋🚶</div>
-              <strong style={{ fontSize: '12.5px', color: '#475569' }}>
-                {soloLectura ? 'Sin mensajes guardados en este pedido' : '¡Inicia la conversación!'}
-              </strong>
-              {!soloLectura && (
-                <span style={{ fontSize: '11.5px', color: '#94a3b8' }}>
-                  Coordina el pedido o manda un zumbido ⚡ estilo Messenger.
-                </span>
-              )}
-            </div>
-          )}
+        {mensajes.map((m, idx) => {
+          const hora = formatearHora(m.creado_en)
+          const anterior = idx > 0 ? mensajes[idx - 1] : null
+          const mismoRemitenteQueAnterior =
+            anterior &&
+            !esMensajeAlertaSeguridad(anterior) &&
+            !esMensajeNegociacion(anterior) &&
+            !detectarEfectoMsn(anterior) &&
+            anterior.remitente_id === m.remitente_id
 
-          {mensajes.map((m, idx) => {
-            const hora = formatearHora(m.creado_en)
-            const anterior = idx > 0 ? mensajes[idx - 1] : null
-            const mismoRemitenteQueAnterior =
-              anterior &&
-              !esMensajeAlertaSeguridad(anterior) &&
-              !esMensajeNegociacion(anterior) &&
-              !detectarEfectoMsn(anterior) &&
-              anterior.remitente_id === m.remitente_id
-
-            if (esMensajeAlertaSeguridad(m)) {
-              return (
-                <div key={m.id} style={st.msgAlertaSeguridad}>
-                  <div style={st.systemTopRow}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#991b1b' }}>
-                      <AlertTriangle size={12} /> {m.remitente_nombre || 'Alerta de Ubicación'}
-                    </span>
-                    {hora && <span>{hora}</span>}
-                  </div>
-                  <div style={{ fontWeight: '900', fontSize: '12.5px', lineHeight: '1.35' }}>
-                    {m.texto}
-                  </div>
-                </div>
-              )
-            }
-
-            const efectoMsn = detectarEfectoMsn(m)
-            if (efectoMsn) {
-              return (
-                <div
-                  key={m.id}
-                  onClick={() => activarAnimacionMsn(efectoMsn, m.remitente_nombre)}
-                  title="Toca para repetir efecto"
-                  style={{
-                    ...st.msgEfectoMsn,
-                    backgroundColor: efectoMsn.bg,
-                    borderColor: efectoMsn.color,
-                    color: efectoMsn.color
-                  }}
-                >
-                  <div style={st.systemTopRow}>
-                    <span>{m.remitente_nombre || 'Usuario'}</span>
-                    {hora && <span>{hora}</span>}
-                  </div>
-                  <div style={{ fontWeight: '900', fontSize: '12.5px' }}>
-                    {m.texto}
-                  </div>
-                </div>
-              )
-            }
-
-            if (esMensajeNegociacion(m)) {
-              const esCierre = (m.texto || '').includes('Trato cerrado') || (m.texto || '').includes('aceptó')
-              return (
-                <div key={m.id} style={esCierre ? st.msgAcuerdo : st.msgNegocio}>
-                  <div style={st.systemTopRow}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <Sparkles size={11} /> {m.remitente_nombre || 'Sistema'}
-                    </span>
-                    {hora && <span>{hora}</span>}
-                  </div>
-                  {m.imagen_url && (
-                    <img
-                      src={m.imagen_url}
-                      alt="Evidencia del envío"
-                      onClick={() => setFotoAmpliada(m.imagen_url)}
-                      style={st.chatImg}
-                    />
-                  )}
-                  <div style={{ fontWeight: '800', fontSize: '12.5px', lineHeight: '1.35' }}>{m.texto}</div>
-                </div>
-              )
-            }
-
-            const esMio = m.remitente_id === perfil?.id
-            const infoRol = obtenerInfoRol(m.remitente_rol)
-
-            if (esMio) {
-              return (
-                <div key={m.id} style={st.rowMio}>
-                  <div style={st.msgMio}>
-                    {m.imagen_url && (
-                      <img
-                        src={m.imagen_url}
-                        alt="Foto enviada"
-                        onClick={() => setFotoAmpliada(m.imagen_url)}
-                        style={st.chatImg}
-                      />
-                    )}
-                    <div style={{ lineHeight: '1.4', wordBreak: 'break-word' }}>{m.texto}</div>
-                    <div style={st.metaMio}>
-                      <span>{hora}</span>
-                      <CheckCheck size={13} color={String(m.id).startsWith('temp_') ? '#fed7aa' : '#fef08a'} />
-                    </div>
-                  </div>
-                </div>
-              )
-            }
-
+          if (esMensajeAlertaSeguridad(m)) {
             return (
-              <div key={m.id} style={st.rowOtro}>
-                {mismoRemitenteQueAnterior ? (
-                  <div style={{ width: '28px', flexShrink: 0 }} />
-                ) : (
-                  <div style={{ ...st.avatarRol, backgroundColor: infoRol.bg, color: infoRol.color }}>
-                    {infoRol.icono}
-                  </div>
-                )}
-                <div style={st.msgOtro}>
-                  {!mismoRemitenteQueAnterior && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '2px' }}>
-                      <strong style={{ fontSize: '11.5px', color: '#0f172a' }}>{m.remitente_nombre}</strong>
-                      <span style={{ ...st.rolTag, backgroundColor: infoRol.bg, color: infoRol.color }}>
-                        {infoRol.etiqueta}
-                      </span>
-                    </div>
-                  )}
-                  {m.imagen_url && (
-                    <img
-                      src={m.imagen_url}
-                      alt="Foto recibida"
-                      onClick={() => setFotoAmpliada(m.imagen_url)}
-                      style={st.chatImg}
-                    />
-                  )}
-                  <div style={{ lineHeight: '1.4', color: '#1e293b', wordBreak: 'break-word' }}>{m.texto}</div>
-                  {hora && <div style={st.metaOtro}>{hora}</div>}
+              <div key={m.id} style={st.msgAlertaSeguridad}>
+                <div style={st.systemTopRow}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#991b1b' }}>
+                    <AlertTriangle size={12} /> {m.remitente_nombre || 'Alerta de Ubicación'}
+                  </span>
+                  {hora && <span>{hora}</span>}
+                </div>
+                <div style={{ fontWeight: '900', fontSize: '12.5px', lineHeight: '1.35' }}>
+                  {m.texto}
                 </div>
               </div>
             )
-          })}
-        </div>
+          }
+
+          const efectoMsn = detectarEfectoMsn(m)
+          if (efectoMsn) {
+            return (
+              <div
+                key={m.id}
+                onClick={() => activarAnimacionMsn(efectoMsn, m.remitente_nombre)}
+                title="Toca para repetir efecto"
+                style={{
+                  ...st.msgEfectoMsn,
+                  backgroundColor: efectoMsn.bg,
+                  borderColor: efectoMsn.color,
+                  color: efectoMsn.color
+                }}
+              >
+                <div style={st.systemTopRow}>
+                  <span>{m.remitente_nombre || 'Usuario'}</span>
+                  {hora && <span>{hora}</span>}
+                </div>
+                <div style={{ fontWeight: '900', fontSize: '12.5px' }}>
+                  {m.texto}
+                </div>
+              </div>
+            )
+          }
+
+          if (esMensajeNegociacion(m)) {
+            const esCierre = (m.texto || '').includes('Trato cerrado') || (m.texto || '').includes('aceptó')
+            return (
+              <div key={m.id} style={esCierre ? st.msgAcuerdo : st.msgNegocio}>
+                <div style={st.systemTopRow}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <Sparkles size={11} /> {m.remitente_nombre || 'Sistema'}
+                  </span>
+                  {hora && <span>{hora}</span>}
+                </div>
+                {m.imagen_url && (
+                  <img
+                    src={m.imagen_url}
+                    alt="Evidencia del envío"
+                    onClick={() => setFotoAmpliada(m.imagen_url)}
+                    style={st.chatImg}
+                  />
+                )}
+                <div style={{ fontWeight: '800', fontSize: '12.5px', lineHeight: '1.35' }}>{m.texto}</div>
+              </div>
+            )
+          }
+
+          const esMio = m.remitente_id === perfil?.id
+          const infoRol = obtenerInfoRol(m.remitente_rol)
+
+          if (esMio) {
+            return (
+              <div key={m.id} style={st.rowMio}>
+                <div style={st.msgMio}>
+                  {m.imagen_url && (
+                    <img
+                      src={m.imagen_url}
+                      alt="Foto enviada"
+                      onClick={() => setFotoAmpliada(m.imagen_url)}
+                      style={st.chatImg}
+                    />
+                  )}
+                  <div style={{ lineHeight: '1.4', wordBreak: 'break-word' }}>{m.texto}</div>
+                  <div style={st.metaMio}>
+                    <span>{hora}</span>
+                    <CheckCheck size={13} color={String(m.id).startsWith('temp_') ? '#fed7aa' : '#fef08a'} />
+                  </div>
+                </div>
+              </div>
+            )
+          }
+
+          return (
+            <div key={m.id} style={st.rowOtro}>
+              {mismoRemitenteQueAnterior ? (
+                <div style={{ width: '28px', flexShrink: 0 }} />
+              ) : (
+                <div style={{ ...st.avatarRol, backgroundColor: infoRol.bg, color: infoRol.color }}>
+                  {infoRol.icono}
+                </div>
+              )}
+              <div style={st.msgOtro}>
+                {!mismoRemitenteQueAnterior && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '2px' }}>
+                    <strong style={{ fontSize: '11.5px', color: '#0f172a' }}>{m.remitente_nombre}</strong>
+                    <span style={{ ...st.rolTag, backgroundColor: infoRol.bg, color: infoRol.color }}>
+                      {infoRol.etiqueta}
+                    </span>
+                  </div>
+                )}
+                {m.imagen_url && (
+                  <img
+                    src={m.imagen_url}
+                    alt="Foto recibida"
+                    onClick={() => setFotoAmpliada(m.imagen_url)}
+                    style={st.chatImg}
+                  />
+                )}
+                <div style={{ lineHeight: '1.4', color: '#1e293b', wordBreak: 'break-word' }}>{m.texto}</div>
+                {hora && <div style={st.metaOtro}>{hora}</div>}
+              </div>
+            </div>
+          )
+        })}
       </div>
 
       {/* BANDEJA DE GUIÑOS Y ZUMBIDOS ESTILO MSN MESSENGER */}
@@ -1045,27 +1043,27 @@ const st = {
     padding: '2px 8px',
     borderRadius: '999px'
   },
-  winkOverlay: {
-    position: 'absolute',
+  globalWinkOverlay: {
+    position: 'fixed',
     inset: 0,
-    zIndex: 30,
+    zIndex: 9999,
     pointerEvents: 'none',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 250, 245, 0.55)',
-    backdropFilter: 'blur(1.5px)'
+    backgroundColor: 'rgba(15, 23, 42, 0.14)',
+    backdropFilter: 'blur(1px)'
   },
   winkLabel: {
-    marginTop: '8px',
+    marginTop: '12px',
     backgroundColor: '#18181b',
     color: '#ffffff',
-    fontSize: '11.5px',
-    fontWeight: '800',
-    padding: '4px 12px',
+    fontSize: '13px',
+    fontWeight: '900',
+    padding: '6px 16px',
     borderRadius: '999px',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.25)'
+    boxShadow: '0 6px 18px rgba(0,0,0,0.3)'
   },
   lista: {
     height: '220px',
