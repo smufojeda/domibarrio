@@ -6,16 +6,18 @@ import {
   Sliders, Users, DollarSign, BarChart3, ShieldCheck,
   Sparkles, Wallet, RotateCcw, FlaskConical, CheckCircle2,
   Gift, ArrowLeft, PlusCircle, Award, Info, ExternalLink, Image as ImageIcon,
-  Globe
+  Globe, Database, Edit3, Save, Trash2, Package, Star, Clock
 } from 'lucide-react'
 import {
   PAISES_LATAM,
   obtenerConfigMoneda,
   formatearMoneda,
-  detectarPaisPorDispositivo
+  detectarPaisPorDispositivo,
+  convertirEntreMonedas
 } from '../utils/monedasLatam'
 
 const EMAIL_FUNDADOR = 'marlon.ojeda@gmail.com'
+const TREINTA_DIAS_MS = 30 * 24 * 60 * 60 * 1000
 
 export function esCorreoFundador(email) {
   return String(email || '').trim().toLowerCase() === EMAIL_FUNDADOR
@@ -102,9 +104,12 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
   // Planes y paquetes (tabla: planes_config)
   const [planesConfig, setPlanesConfig] = useState([])
 
-  // Listas de datos
+  // Listas de datos de Supabase
   const [perfiles, setPerfiles] = useState([])
   const [pedidos, setPedidos] = useState([])
+  const [productos, setProductos] = useState([])
+  const [resenasCount, setResenasCount] = useState(0)
+  const [solicitudesDomiCount, setSolicitudesDomiCount] = useState(0)
   const [busquedaLab, setBusquedaLab] = useState('')
   const [solicitudes, setSolicitudes] = useState([])
   const [filtroSolicitudes, setFiltroSolicitudes] = useState('pendiente')
@@ -122,6 +127,12 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
   const [filtroMetricas, setFiltroMetricas] = useState('todos')
   const [filtroPlanCodigo, setFiltroPlanCodigo] = useState('todos')
   const [busquedaMetricas, setBusquedaMetricas] = useState('')
+
+  // Estados de la pestaña "Tablas" (Editor Supabase en vivo)
+  const [subTablaActiva, setSubTablaActiva] = useState('perfiles')
+  const [busquedaTabla, setBusquedaTabla] = useState('')
+  const [perfilEditando, setPerfilEditando] = useState(null)
+  const [guardandoPerfilEditado, setGuardandoPerfilEditado] = useState(false)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -147,7 +158,9 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     if (mapa[iso] && mapa[iso].precio_actual !== undefined) {
       return Number(mapa[iso].precio_actual)
     }
-    return Number(plan?.precio_actual ?? plan?.precio ?? 0)
+    const baseCop = Number(plan?.precio_actual ?? plan?.precio ?? 0)
+    if (!baseCop || iso === 'CO') return baseCop
+    return convertirEntreMonedas(baseCop, 'CO', iso)
   }
 
   const obtenerPrecioAnteriorPlanEnPais = (plan, iso = paisEditor) => {
@@ -155,10 +168,16 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     if (mapa[iso] && mapa[iso].precio_anterior !== undefined) {
       return Number(mapa[iso].precio_anterior)
     }
-    if (iso === 'CO') {
-      return Number(plan?.precio_anterior ?? 0)
-    }
-    return 0
+    const baseAntCop = Number(plan?.precio_anterior ?? 0)
+    if (!baseAntCop || iso === 'CO') return baseAntCop
+    return convertirEntreMonedas(baseAntCop, 'CO', iso)
+  }
+
+  const calcularDiasRestantesPlan = (venceEn) => {
+    if (!venceEn) return null
+    const diff = new Date(venceEn).getTime() - Date.now()
+    if (Number.isNaN(diff)) return null
+    return Math.max(0, Math.ceil(diff / (24 * 60 * 60 * 1000)))
   }
 
   const cargarTodo = useCallback(async () => {
@@ -170,13 +189,19 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
         { data: pls },
         { data: listaPerfiles },
         { data: listaSols },
-        { data: listaPedidos }
+        { data: listaPedidos },
+        { data: listaProductos },
+        { count: totalResenas },
+        { count: totalSolDomi }
       ] = await Promise.all([
         supabase.from('configuracion_app').select('*').eq('id', 1).maybeSingle(),
         supabase.from('planes_config').select('*').order('orden', { ascending: true }),
         supabase.from('perfiles').select('*').order('creado_en', { ascending: false }).limit(500),
-        supabase.from('solicitudes_planes').select('*').order('creado_en', { ascending: false }).limit(100),
-        supabase.from('pedidos').select('*').order('creado_en', { ascending: false }).limit(2000)
+        supabase.from('solicitudes_planes').select('*').order('creado_en', { ascending: false }).limit(150),
+        supabase.from('pedidos').select('*').order('creado_en', { ascending: false }).limit(2000),
+        supabase.from('productos').select('*').order('creado_en', { ascending: false }).limit(500),
+        supabase.from('resenas').select('*', { count: 'exact', head: true }),
+        supabase.from('solicitudes_domicilio').select('*', { count: 'exact', head: true })
       ])
 
       let pedidosData = listaPedidos
@@ -197,6 +222,9 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
       setPerfiles(listaPerfiles || [])
       setSolicitudes(listaSols || [])
       setPedidos(pedidosData || [])
+      setProductos(listaProductos || [])
+      setResenasCount(totalResenas || 0)
+      setSolicitudesDomiCount(totalSolDomi || 0)
     } finally {
       setCargando(false)
     }
@@ -324,6 +352,48 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     )
   }
 
+  const sincronizarTodosLosPaisesDesdeCOP = async () => {
+    if (!window.confirm('¿Convertir automáticamente los precios de Colombia (COP) a los demás países de LATAM y guardarlos en la base de datos?')) {
+      return
+    }
+    setGuardandoConfig(true)
+    try {
+      const codigosPaises = Object.keys(PAISES_LATAM)
+      for (const p of planesConfig) {
+        const baseCop = Number(obtenerPrecioPlanEnPais(p, 'CO') || p.precio_actual || p.precio || 0)
+        const baseAntCop = Number(obtenerPrecioAnteriorPlanEnPais(p, 'CO') || p.precio_anterior || 0)
+        const mapaNuevo = { ...(p.precios_pais && typeof p.precios_pais === 'object' ? p.precios_pais : {}) }
+
+        codigosPaises.forEach((iso) => {
+          const cfgIso = obtenerConfigMoneda(iso)
+          mapaNuevo[iso] = {
+            precio_actual: iso === 'CO' ? baseCop : convertirEntreMonedas(baseCop, 'CO', iso),
+            precio_anterior: iso === 'CO' ? baseAntCop : convertirEntreMonedas(baseAntCop, 'CO', iso),
+            moneda: cfgIso.moneda
+          }
+        })
+
+        const { error } = await supabase
+          .from('planes_config')
+          .update({
+            precio_actual: baseCop,
+            precio: baseCop,
+            precio_anterior: baseAntCop,
+            precios_pais: mapaNuevo
+          })
+          .eq('codigo', p.codigo)
+
+        if (error) throw error
+      }
+      mostrarAviso('🌎 Tarifas convertidas y guardadas para todos los países de LATAM')
+      cargarTodo()
+    } catch (err) {
+      alert('Error sincronizando países: ' + err.message)
+    } finally {
+      setGuardandoConfig(false)
+    }
+  }
+
   const guardarPreciosPlanes = async (e) => {
     e.preventDefault()
     setGuardandoConfig(true)
@@ -418,7 +488,8 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
           pedidos_mes_actual: 0,
           bono_pedidos_tienda: 0,
           tokens_repartidor: 10,
-          plan_tienda: 'semilla'
+          plan_tienda: 'semilla',
+          plan_tienda_vence_en: null
         })
         .eq('id', u.id)
       notificarCambioPerfil(u.id)
@@ -428,7 +499,107 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
   }
 
   // ============================================================================
-  // DAR PLAN / REGALAR PEDIDOS O TOKENS DIRECTAMENTE A UN USUARIO
+  // EDICIÓN DIRECTA DE TABLAS DE SUPABASE (PERFILES, PEDIDOS, PRODUCTOS)
+  // ============================================================================
+  const guardarEdicionPerfilSupabase = async (e) => {
+    e.preventDefault()
+    if (!perfilEditando?.id) return
+    setGuardandoPerfilEditado(true)
+    try {
+      const payload = {
+        nombres: (perfilEditando.nombres || '').trim(),
+        apellidos: (perfilEditando.apellidos || '').trim(),
+        cedula: (perfilEditando.cedula || '').trim(),
+        correo: (perfilEditando.correo || '').trim(),
+        nombre_tienda: (perfilEditando.nombre_tienda || '').trim() || null,
+        direccion_texto: (perfilEditando.direccion_texto || '').trim() || null,
+        nequi: (perfilEditando.nequi || '').trim() || null,
+        titular_nequi: (perfilEditando.titular_nequi || '').trim() || null,
+        daviplata: (perfilEditando.daviplata || '').trim() || null,
+        titular_daviplata: (perfilEditando.titular_daviplata || '').trim() || null,
+        es_cliente: Boolean(perfilEditando.es_cliente),
+        es_tendero: Boolean(perfilEditando.es_tendero),
+        es_repartidor: Boolean(perfilEditando.es_repartidor),
+        tienda_abierta: Boolean(perfilEditando.tienda_abierta),
+        disponible: Boolean(perfilEditando.disponible),
+        modo_prueba_activo: Boolean(perfilEditando.modo_prueba_activo),
+        plan_tienda: perfilEditando.plan_tienda || 'semilla',
+        pedidos_mes_actual: Number(perfilEditando.pedidos_mes_actual) || 0,
+        bono_pedidos_tienda: Number(perfilEditando.bono_pedidos_tienda) || 0,
+        tokens_repartidor: Number(perfilEditando.tokens_repartidor) || 0,
+        pais_codigo: (perfilEditando.pais_codigo || 'CO').toUpperCase(),
+        moneda_codigo: (perfilEditando.moneda_codigo || 'COP').toUpperCase(),
+        plan_tienda_vence_en: perfilEditando.plan_tienda === 'semilla'
+          ? null
+          : (perfilEditando.plan_tienda_vence_en || new Date(Date.now() + TREINTA_DIAS_MS).toISOString())
+      }
+
+      const { error } = await supabase
+        .from('perfiles')
+        .update(payload)
+        .eq('id', perfilEditando.id)
+
+      if (error) throw error
+
+      setPerfiles((prev) =>
+        prev.map((p) => (p.id === perfilEditando.id ? { ...p, ...payload } : p))
+      )
+      notificarCambioPerfil(perfilEditando.id)
+      mostrarAviso(`✅ Perfil de ${payload.nombre_tienda || payload.nombres} actualizado en Supabase`)
+      setPerfilEditando(null)
+    } catch (err) {
+      alert('Error actualizando perfil en Supabase: ' + err.message)
+    } finally {
+      setGuardandoPerfilEditado(false)
+    }
+  }
+
+  const cambiarEstadoPedidoDirecto = async (pedidoId, nuevoEstado) => {
+    const { error } = await supabase
+      .from('pedidos')
+      .update({ estado: nuevoEstado })
+      .eq('id', pedidoId)
+    if (error) {
+      alert('Error actualizando estado del pedido: ' + error.message)
+      return
+    }
+    setPedidos((prev) =>
+      prev.map((p) => (p.id === pedidoId ? { ...p, estado: nuevoEstado } : p))
+    )
+    mostrarAviso(`📦 Pedido actualizado a "${nuevoEstado}"`)
+  }
+
+  const eliminarRegistroTabla = async (tabla, id, etiqueta) => {
+    if (!window.confirm(`¿Eliminar permanentemente "${etiqueta}" de la tabla ${tabla}?`)) return
+    const { error } = await supabase.from(tabla).delete().eq('id', id)
+    if (error) {
+      alert(`Error eliminando en ${tabla}: ` + error.message)
+      return
+    }
+    if (tabla === 'pedidos') setPedidos((prev) => prev.filter((x) => x.id !== id))
+    if (tabla === 'productos') setProductos((prev) => prev.filter((x) => x.id !== id))
+    mostrarAviso(`🗑️ Registro eliminado de ${tabla}`)
+  }
+
+  const alternarDisponibilidadProducto = async (prod) => {
+    const campoBool = prod.disponible !== undefined ? 'disponible' : 'activo'
+    const nuevoVal = !Boolean(prod[campoBool])
+    const { error } = await supabase
+      .from('productos')
+      .update({ [campoBool]: nuevoVal })
+      .eq('id', prod.id)
+    if (error) {
+      alert('Error actualizando producto: ' + error.message)
+      return
+    }
+    setProductos((prev) =>
+      prev.map((x) => (x.id === prod.id ? { ...x, [campoBool]: nuevoVal } : x))
+    )
+    mostrarAviso(`🛍️ Producto ${nuevoVal ? 'activado' : 'pausado'}`)
+  }
+
+  // ============================================================================
+  // DAR PLAN / REGALAR PEDIDOS O TOKENS DIRECTAMENTE A UN USUARIO (30 DÍAS)
   // ============================================================================
   const abrirFlujoDarPlan = () => {
     setPasoDarPlan(1)
@@ -443,16 +614,26 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     setAsignandoPlan(true)
     try {
       if (rolDarPlan === 'tienda') {
+        const esSemilla = planElegidoDar.codigo === 'semilla'
+        const venceEn = esSemilla
+          ? null
+          : new Date(Date.now() + TREINTA_DIAS_MS).toISOString()
+
         const { error } = await supabase
           .from('perfiles')
           .update({
             es_tendero: true,
             plan_tienda: planElegidoDar.codigo,
-            pedidos_mes_actual: 0
+            pedidos_mes_actual: 0,
+            plan_tienda_vence_en: venceEn
           })
           .eq('id', usuario.id)
         if (error) throw error
-        mostrarAviso(`🏪 Plan "${planElegidoDar.nombre}" activado en ${usuario.nombre_tienda || usuario.nombres}`)
+        mostrarAviso(
+          esSemilla
+            ? `🌱 Plan "${planElegidoDar.nombre}" asignado a ${usuario.nombre_tienda || usuario.nombres}`
+            : `🏪 Plan "${planElegidoDar.nombre}" activado por 30 días en ${usuario.nombre_tienda || usuario.nombres}`
+        )
       } else {
         const actuales = Number(usuario.tokens_repartidor ?? 0)
         const sumar = Number(planElegidoDar.limite_cantidad || 0)
@@ -557,12 +738,18 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
             })
             .eq('id', sol.usuario_id)
         } else {
+          const codigoPlan = sol.plan_codigo || 'vecino_pro'
+          const venceEn = codigoPlan === 'semilla'
+            ? null
+            : new Date(Date.now() + TREINTA_DIAS_MS).toISOString()
+
           await supabase
             .from('perfiles')
             .update({
               es_tendero: true,
-              plan_tienda: sol.plan_codigo || 'vecino_pro',
-              pedidos_mes_actual: 0
+              plan_tienda: codigoPlan,
+              pedidos_mes_actual: 0,
+              plan_tienda_vence_en: venceEn
             })
             .eq('id', sol.usuario_id)
         }
@@ -571,7 +758,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
       mostrarAviso(
         nuevoEstado === 'aprobado'
-          ? '✅ Solicitud aprobada y beneficios acreditados'
+          ? '✅ Solicitud aprobada y plan activado por 30 días'
           : '❌ Solicitud rechazada'
       )
       cargarTodo()
@@ -592,7 +779,8 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
       (p.apellidos || '').toLowerCase().includes(q) ||
       (p.correo || '').toLowerCase().includes(q) ||
       (p.nombre_tienda || '').toLowerCase().includes(q) ||
-      (p.cedula || '').toLowerCase().includes(q)
+      (p.cedula || '').toLowerCase().includes(q) ||
+      (p.id || '').toLowerCase().includes(q)
     )
   }
 
@@ -631,11 +819,11 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
   }
 
   // ============================================================================
-  // ESTADÍSTICAS DE FLUJO EN TIENDA Y DOMICILIOS COMPLETADOS
+  // ESTADÍSTICAS DETALLADAS DE FLUJO EN TIENDA Y DOMICILIOS COMPLETADOS
   // ============================================================================
   const ahora = new Date()
   const inicioHoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate())
-  const hace30Dias = new Date(ahora.getTime() - 30 * 24 * 60 * 60 * 1000)
+  const hace30Dias = new Date(ahora.getTime() - TREINTA_DIAS_MS)
   const hace7Dias = new Date(ahora.getTime() - 7 * 24 * 60 * 60 * 1000)
 
   const obtenerFechaPedido = (p) => {
@@ -656,6 +844,13 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
   const pedidosCancelados = pedidos.filter((p) => esPedidoCancelado(p))
   const pedidosEnCurso = pedidosValidos.filter((p) => !esPedidoCompletado(p))
   const domiciliosCompletados = pedidos.filter((p) => esPedidoCompletado(p))
+
+  // Desglose por estado exacto de la tabla pedidos
+  const conteoEstadosPedidos = pedidos.reduce((acc, p) => {
+    const est = String(p?.estado || 'sin_estado').toLowerCase()
+    acc[est] = (acc[est] || 0) + 1
+    return acc
+  }, {})
 
   const pedidosHoy = pedidosValidos.filter((p) => {
     const f = obtenerFechaPedido(p)
@@ -686,6 +881,13 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     (acc, p) => acc + Number(p.total || p.valor_total || p.total_productos || 0),
     0
   )
+  const volumenDomiciliosCompletados = domiciliosCompletados.reduce(
+    (acc, p) => acc + Number(p.valor_domicilio || p.costo_envio || p.tarifa_domicilio || 0),
+    0
+  )
+  const ticketPromedio = domiciliosCompletados.length > 0
+    ? volumenVentasCompletadas / domiciliosCompletados.length
+    : 0
 
   const conteoPedidosPorTiendaTotal = {}
   const conteoPedidosPorTienda30d = {}
@@ -712,7 +914,10 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
   })
 
   const tiendasLista = perfiles.filter((p) => p.es_tendero)
+  const tiendasAbiertasAhora = tiendasLista.filter((t) => t.tienda_abierta)
   const repartidoresLista = perfiles.filter((p) => p.es_repartidor)
+  const repartidoresDisponiblesAhora = repartidoresLista.filter((r) => r.disponible)
+  const clientesLista = perfiles.filter((p) => p.es_cliente)
 
   const tiendasSobreCupoGratis = tiendasLista.filter(
     (t) => Math.max(conteoPedidosPorTienda30d[t.id] || 0, Number(t.pedidos_mes_actual || 0)) >= 20
@@ -738,7 +943,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     }))
     .filter((t) => t.pedidosHist > 0)
     .sort((a, b) => b.pedidos30 - a.pedidos30 || b.pedidosHist - a.pedidosHist)
-    .slice(0, 5)
+    .slice(0, 6)
 
   const topRiders = [...repartidoresLista]
     .map((r) => ({
@@ -748,7 +953,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     }))
     .filter((r) => r.entregasHist > 0)
     .sort((a, b) => b.entregas30 - a.entregas30 || b.entregasHist - a.entregasHist)
-    .slice(0, 5)
+    .slice(0, 6)
 
   // ============================================================================
   // DESGLOSE DE USUARIOS POR PLAN
@@ -819,6 +1024,38 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
       )
     })
 
+  // Filtrados para pestaña "Tablas"
+  const perfilesTablaFiltrados = busquedaTabla.trim()
+    ? filtrarListaUsuarios(busquedaTabla).slice(0, 30)
+    : perfiles.slice(0, 25)
+
+  const pedidosTablaFiltrados = pedidos
+    .filter((p) => {
+      const q = busquedaTabla.trim().toLowerCase()
+      if (!q) return true
+      const tienda = perfiles.find((u) => u.id === obtenerIdTiendaPedido(p))
+      return (
+        String(p.id || '').toLowerCase().includes(q) ||
+        String(p.estado || '').toLowerCase().includes(q) ||
+        String(p.direccion_entrega || p.direccion || '').toLowerCase().includes(q) ||
+        String(tienda?.nombre_tienda || '').toLowerCase().includes(q)
+      )
+    })
+    .slice(0, 25)
+
+  const productosTablaFiltrados = productos
+    .filter((pr) => {
+      const q = busquedaTabla.trim().toLowerCase()
+      if (!q) return true
+      const tienda = perfiles.find((u) => u.id === (pr.tienda_id || pr.tendero_id || pr.usuario_id))
+      return (
+        String(pr.nombre || pr.titulo || '').toLowerCase().includes(q) ||
+        String(pr.categoria || '').toLowerCase().includes(q) ||
+        String(tienda?.nombre_tienda || '').toLowerCase().includes(q)
+      )
+    })
+    .slice(0, 25)
+
   const listaPaisesLatam = Object.entries(PAISES_LATAM).map(([codigo, datos]) => ({
     paisCodigo: codigo,
     ...datos
@@ -878,35 +1115,42 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
           </div>
         )}
 
-        {/* PESTAÑAS */}
+        {/* PESTAÑAS (6 PESTAÑAS COMPACTAS) */}
         <div style={st.tabsBar}>
           <button
             type="button"
             onClick={() => setTabActiva('control')}
             style={tabActiva === 'control' ? st.tabActive : st.tab}
           >
-            <Sliders size={13} /> Control
+            <Sliders size={12} /> Control
           </button>
           <button
             type="button"
             onClick={() => setTabActiva('flujo')}
             style={tabActiva === 'flujo' ? st.tabActive : st.tab}
           >
-            <BarChart3 size={13} /> Flujo
+            <BarChart3 size={12} /> Flujo
+          </button>
+          <button
+            type="button"
+            onClick={() => setTabActiva('tablas')}
+            style={tabActiva === 'tablas' ? st.tabActive : st.tab}
+          >
+            <Database size={12} /> Tablas
           </button>
           <button
             type="button"
             onClick={() => setTabActiva('stats')}
             style={tabActiva === 'stats' ? st.tabActive : st.tab}
           >
-            <Award size={13} /> Planes
+            <Award size={12} /> Planes
           </button>
           <button
             type="button"
             onClick={() => setTabActiva('postulaciones')}
             style={tabActiva === 'postulaciones' ? st.tabActive : st.tab}
           >
-            <Users size={13} /> Pagos
+            <Users size={12} /> Pagos
             {pendientesCount > 0 && <span style={st.tabBadge}>{pendientesCount}</span>}
           </button>
           <button
@@ -914,14 +1158,14 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
             onClick={() => setTabActiva('precios')}
             style={tabActiva === 'precios' ? st.tabActive : st.tab}
           >
-            <DollarSign size={13} /> Tarifas
+            <DollarSign size={12} /> Tarifas
           </button>
         </div>
 
         {/* CUERPO */}
         <div style={st.body}>
           {cargando ? (
-            <div style={st.emptyState}>Sincronizando configuración y métricas del barrio...</div>
+            <div style={st.emptyState}>Sincronizando tablas de Supabase y métricas del barrio...</div>
           ) : tabActiva === 'control' ? (
             <>
               {/* ACCIÓN RÁPIDA: DAR PLAN O TOKENS */}
@@ -931,7 +1175,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                     <Gift size={16} color="#fde047" /> Asignación Directa (Sin comprobante)
                   </div>
                   <p style={{ margin: '4px 0 0', fontSize: '11.5px', color: '#cbd5e1', lineHeight: '1.4' }}>
-                    Activa al instante un plan mensual a una tienda o acredita tokens a un domiciliario como cortesía, promoción o pago recibido por fuera.
+                    Activa al instante un plan por 30 días a una tienda o acredita tokens a un domiciliario como cortesía, promoción o pago recibido por fuera.
                   </p>
                 </div>
                 <button type="button" onClick={abrirFlujoDarPlan} style={st.btnDarPlanMain}>
@@ -1132,8 +1376,8 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
               </div>
             </>
-          ) : tabActiva === 'flujo' ? (
-            /* PESTAÑA DE ESTADÍSTICAS DE FLUJO EN TIENDA Y DOMICILIOS COMPLETADOS */
+     ) : tabActiva === 'flujo' ? (
+            /* PESTAÑA DE ESTADÍSTICAS DETALLADAS DE FLUJO Y AUDITORÍA EN VIVO */
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div
                 style={{
@@ -1144,12 +1388,18 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                       : nivelFlujo === 'creciendo'
                         ? '2px solid #f59e0b'
                         : '1.5px solid #cbd5e1',
-                  background:
+                  backgroundColor:
+                    nivelFlujo === 'listo'
+                      ? '#f0fdf4'
+                      : nivelFlujo === 'creciendo'
+                        ? '#fffbeb'
+                        : '#ffffff',
+                  backgroundImage:
                     nivelFlujo === 'listo'
                       ? 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)'
                       : nivelFlujo === 'creciendo'
                         ? 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)'
-                        : '#ffffff'
+                        : 'none'
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
@@ -1203,6 +1453,46 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
               </div>
 
+              {/* RADIOLOGÍA EN TIEMPO REAL DE LA APP */}
+              <div style={st.card}>
+                <div style={{ marginBottom: '8px' }}>
+                  <h3 style={st.cardTitle}>📡 Radiografía de Tablas en Tiempo Real</h3>
+                  <p style={st.cardSub}>Conteo exacto extraído de perfiles, productos, reseñas y solicitudes.</p>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '7px' }}>
+                  <div style={st.radBox}>
+                    <span style={{ ...st.radNum, color: '#0f172a' }}>{clientesLista.length}</span>
+                    <span style={st.radLbl}>Clientes</span>
+                  </div>
+                  <div style={st.radBox}>
+                    <span style={{ ...st.radNum, color: '#ff441f' }}>
+                      {tiendasAbiertasAhora.length} / {tiendasLista.length}
+                    </span>
+                    <span style={st.radLbl}>Tiendas Abiertas</span>
+                  </div>
+                  <div style={st.radBox}>
+                    <span style={{ ...st.radNum, color: '#16a34a' }}>
+                      {repartidoresDisponiblesAhora.length} / {repartidoresLista.length}
+                    </span>
+                    <span style={st.radLbl}>Domis Online</span>
+                  </div>
+                  <div style={st.radBox}>
+                    <span style={{ ...st.radNum, color: '#0284c7' }}>{productos.length}</span>
+                    <span style={st.radLbl}>Productos Catálogo</span>
+                  </div>
+                  <div style={st.radBox}>
+                    <span style={{ ...st.radNum, color: '#d97706' }}>{resenasCount}</span>
+                    <span style={st.radLbl}>Reseñas</span>
+                  </div>
+                  <div style={st.radBox}>
+                    <span style={{ ...st.radNum, color: '#7c3aed' }}>{solicitudesDomiCount}</span>
+                    <span style={st.radLbl}>Sol. Domicilio</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* TARJETAS PRINCIPALES DE PEDIDOS Y DOMICILIOS */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px' }}>
                 <div style={{ ...st.card, borderTop: '3px solid #ff441f' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
@@ -1237,14 +1527,37 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
               </div>
 
+              {/* DESGLOSE POR ESTADO DE LA TABLA PEDIDOS */}
               <div style={st.card}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ marginBottom: '8px' }}>
+                  <h3 style={st.cardTitle}>📊 Desglose de la Tabla `pedidos` por Estado</h3>
+                  <p style={st.cardSub}>Total de filas registradas: {pedidos.length}</p>
+                </div>
+                {Object.keys(conteoEstadosPedidos).length === 0 ? (
+                  <div style={st.cleanEmptyBox}>Sin registros en la tabla pedidos.</div>
+                ) : (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    {Object.entries(conteoEstadosPedidos).map(([estado, cant]) => (
+                      <span key={estado} style={st.stateChip}>
+                        <strong style={{ textTransform: 'uppercase' }}>{estado}:</strong> {cant}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* MÉTRICAS ECONÓMICAS DETALLADAS */}
+              <div style={st.card}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
                   <div>
-                    <div style={{ fontSize: '11px', fontWeight: '900', color: '#64748b', textTransform: 'uppercase' }}>
-                      Ventas completadas generadas a tiendas ({cfgMoneda.moneda})
+                    <div style={{ fontSize: '10.5px', fontWeight: '900', color: '#64748b', textTransform: 'uppercase' }}>
+                      Ventas completadas a tiendas ({cfgMoneda.moneda})
                     </div>
                     <div style={{ fontSize: '21px', fontWeight: '900', color: '#16a34a', marginTop: '2px' }}>
                       {fmt(volumenVentasCompletadas)}
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#475569', marginTop: '3px' }}>
+                      Ticket promedio: <strong>{fmt(ticketPromedio)}</strong> • Envíos: <strong>{fmt(volumenDomiciliosCompletados)}</strong>
                     </div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
@@ -1253,13 +1566,14 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                         ? `${Math.round((domiciliosCompletados.length / pedidosValidos.length) * 100)}% efectividad`
                         : 'Sin pedidos aún'}
                     </span>
-                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
+                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '5px' }}>
                       {tiendasLista.length} tiendas • {repartidoresLista.length} domis
                     </div>
                   </div>
                 </div>
               </div>
 
+              {/* TOP TIENDAS */}
               <div style={st.card}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '8px' }}>
                   <Store size={16} color="#ff441f" />
@@ -1301,6 +1615,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 )}
               </div>
 
+              {/* TOP DOMICILIARIOS */}
               <div style={st.card}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '8px' }}>
                   <Bike size={16} color="#16a34a" />
@@ -1337,6 +1652,228 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                   </div>
                 )}
               </div>
+
+              {/* ACTIVIDAD EN VIVO: ÚLTIMOS 12 PEDIDOS */}
+              <div style={st.card}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '8px' }}>
+                  <Clock size={16} color="#0284c7" />
+                  <div>
+                    <h3 style={st.cardTitle}>Actividad Reciente (Últimos 12 Pedidos)</h3>
+                    <p style={st.cardSub}>Movimiento cronológico directo de la tabla `pedidos`.</p>
+                  </div>
+                </div>
+
+                {pedidos.length === 0 ? (
+                  <div style={st.cleanEmptyBox}>No hay pedidos registrados todavía.</div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {pedidos.slice(0, 12).map((ped) => {
+                      const tiendaObj = perfiles.find((u) => u.id === obtenerIdTiendaPedido(ped))
+                      const riderObj = perfiles.find((u) => u.id === ped.repartidor_id)
+                      const fechaPed = obtenerFechaPedido(ped)
+                      const totalPed = Number(ped.total || ped.valor_total || ped.total_productos || 0)
+                      return (
+                        <div key={ped.id} style={st.feedRow}>
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ fontSize: '12px', fontWeight: '900', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              🏪 {tiendaObj?.nombre_tienda || 'Tienda'} • <span style={{ color: '#16a34a' }}>{fmt(totalPed)}</span>
+                            </div>
+                            <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+                              {fechaPed ? fechaPed.toLocaleString(cfgMoneda.locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}
+                              {riderObj ? ` • 🛵 ${riderObj.nombres}` : ' • Reparto propio'}
+                            </div>
+                          </div>
+                          <span style={st.stateChipMini}>
+                            {String(ped.estado || 'pendiente').toUpperCase()}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : tabActiva === 'tablas' ? (
+            /* PESTAÑA DE EDICIÓN DIRECTA DE TABLAS DE SUPABASE */
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={st.card}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                  <Database size={17} color="#ff441f" />
+                  <div>
+                    <h3 style={st.cardTitle}>Explorador y Editor de Tablas Supabase</h3>
+                    <p style={st.cardSub}>Modifica columnas, roles, saldos y estados directamente sin abrir Supabase.</p>
+                  </div>
+                </div>
+
+                {/* Selector de tabla */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', marginBottom: '10px' }}>
+                  <button
+                    type="button"
+                    onClick={() => { setSubTablaActiva('perfiles'); setBusquedaTabla('') }}
+                    style={subTablaActiva === 'perfiles' ? st.filterPillActive : st.filterPill}
+                  >
+                    👤 perfiles ({perfiles.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setSubTablaActiva('pedidos'); setBusquedaTabla('') }}
+                    style={subTablaActiva === 'pedidos' ? st.filterPillActive : st.filterPill}
+                  >
+                    📦 pedidos ({pedidos.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setSubTablaActiva('productos'); setBusquedaTabla('') }}
+                    style={subTablaActiva === 'productos' ? st.filterPillActive : st.filterPill}
+                  >
+                    🛍️ productos ({productos.length})
+                  </button>
+                </div>
+
+                <div style={st.searchWrap}>
+                  <Search size={15} color="#94a3b8" style={{ position: 'absolute', left: '12px' }} />
+                  <input
+                    type="text"
+                    placeholder={
+                      subTablaActiva === 'perfiles'
+                        ? 'Buscar por nombre, tienda, correo, cédula o ID...'
+                        : subTablaActiva === 'pedidos'
+                          ? 'Buscar pedido por tienda, estado, dirección o ID...'
+                          : 'Buscar producto por nombre, categoría o tienda...'
+                    }
+                    value={busquedaTabla}
+                    onChange={(e) => setBusquedaTabla(e.target.value)}
+                    style={st.searchInput}
+                  />
+                  {busquedaTabla && (
+                    <button type="button" onClick={() => setBusquedaTabla('')} style={st.clearSearchBtn}>
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {subTablaActiva === 'perfiles' ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {perfilesTablaFiltrados.map((u) => (
+                    <div key={u.id} style={st.card}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>
+                              {u.nombre_tienda || `${u.nombres || ''} ${u.apellidos || ''}`.trim() || 'Sin nombre'}
+                            </strong>
+                            {u.es_tendero && <span style={st.roleBadgeStore}>Tienda</span>}
+                            {u.es_repartidor && <span style={st.roleBadgeRider}>Domi</span>}
+                          </div>
+                          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                            {u.correo} • ID: <code>{String(u.id).slice(0, 8)}...</code>
+                          </div>
+                          <div style={{ fontSize: '11px', color: '#334155', marginTop: '4px' }}>
+                            Plan: <strong>{u.plan_tienda || 'semilla'}</strong> ({u.pedidos_mes_actual || 0} ped, +{u.bono_pedidos_tienda || 0} bono) • Tokens: <strong>{u.tokens_repartidor ?? 0}</strong> • {u.pais_codigo || 'CO'}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setPerfilEditando({ ...u })}
+                          style={st.btnEditRow}
+                        >
+                          <Edit3 size={13} /> Editar fila
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : subTablaActiva === 'pedidos' ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {pedidosTablaFiltrados.map((ped) => {
+                    const tiendaObj = perfiles.find((u) => u.id === obtenerIdTiendaPedido(ped))
+                    const clienteObj = perfiles.find((u) => u.id === (ped.cliente_id || ped.usuario_id))
+                    const totalPed = Number(ped.total || ped.valor_total || ped.total_productos || 0)
+                    return (
+                      <div key={ped.id} style={st.card}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                          <div>
+                            <strong style={{ fontSize: '13px', color: '#0f172a' }}>
+                              🏪 {tiendaObj?.nombre_tienda || 'Tienda'}
+                            </strong>
+                            <span style={{ fontSize: '10.5px', color: '#64748b', display: 'block' }}>
+                              Cliente: {clienteObj ? `${clienteObj.nombres || ''} ${clienteObj.apellidos || ''}`.trim() : 'N/A'} • Total: <strong style={{ color: '#16a34a' }}>{fmt(totalPed)}</strong>
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => eliminarRegistroTabla('pedidos', ped.id, `Pedido ${String(ped.id).slice(0, 6)}`)}
+                            style={st.btnDeleteMini}
+                            title="Eliminar pedido"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', paddingTop: '6px', borderTop: '1px dashed #e2e8f0' }}>
+                          <span style={{ fontSize: '11px', fontWeight: '800', color: '#475569' }}>
+                            Cambiar estado en DB:
+                          </span>
+                          <select
+                            value={ped.estado || 'pendiente'}
+                            onChange={(e) => cambiarEstadoPedidoDirecto(ped.id, e.target.value)}
+                            style={st.miniSelect}
+                          >
+                            <option value="pendiente">pendiente</option>
+                            <option value="aceptado">aceptado</option>
+                            <option value="preparando">preparando</option>
+                            <option value="en_camino">en_camino</option>
+                            <option value="entregado">entregado</option>
+                            <option value="cancelado">cancelado</option>
+                          </select>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {productosTablaFiltrados.map((pr) => {
+                    const tiendaObj = perfiles.find((u) => u.id === (pr.tienda_id || pr.tendero_id || pr.usuario_id))
+                    const activo = pr.disponible !== undefined ? Boolean(pr.disponible) : Boolean(pr.activo ?? true)
+                    return (
+                      <div key={pr.id} style={st.card}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ fontSize: '13px', fontWeight: '900', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              <Package size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                              {pr.nombre || pr.titulo || 'Producto'}
+                            </div>
+                            <div style={{ fontSize: '11px', color: '#64748b' }}>
+                              Tienda: <strong>{tiendaObj?.nombre_tienda || 'N/A'}</strong> • Precio: <strong style={{ color: '#16a34a' }}>{fmt(pr.precio || 0)}</strong>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', gap: '5px', flexShrink: 0 }}>
+                            <button
+                              type="button"
+                              onClick={() => alternarDisponibilidadProducto(pr)}
+                              style={activo ? st.btnTokenQuick : st.btnReject}
+                            >
+                              {activo ? 'Activo' : 'Pausado'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => eliminarRegistroTabla('productos', pr.id, pr.nombre || 'producto')}
+                              style={st.btnDeleteMini}
+                              title="Eliminar producto"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           ) : tabActiva === 'stats' ? (
             /* PESTAÑA DE PLANES Y CUENTAS */
@@ -1447,7 +1984,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                       Cuentas ({usuariosMetricas.length})
                       {filtroPlanCodigo !== 'todos' && (
                         <span style={{ color: '#ff441f', fontSize: '12px', marginLeft: '6px' }}>
-                          • Filtro: {filtroPlanCodigo}
+                          - Filtro: {filtroPlanCodigo}
                         </span>
                       )}
                     </h3>
@@ -1504,6 +2041,9 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                       const tokens = u.tokens_repartidor ?? 0
                       const pedidosRealesTienda = Math.max(conteoPedidosPorTiendaTotal[u.id] || 0, usados)
                       const entregasRealesRider = conteoEntregasPorRiderTotal[u.id] || 0
+                      const diasRestantes = (u.plan_tienda && u.plan_tienda !== 'semilla')
+                        ? calcularDiasRestantesPlan(u.plan_tienda_vence_en)
+                        : null
 
                       return (
                         <div key={u.id} style={st.metricUserCard}>
@@ -1519,6 +2059,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                               {u.es_tendero && (
                                 <span style={st.roleBadgeStore}>
                                   <Store size={11} /> {infoPlan.nombre}
+                                  {diasRestantes !== null ? ` (${diasRestantes}d)` : ''}
                                 </span>
                               )}
                               {u.es_repartidor && (
@@ -1761,7 +2302,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
               <div style={st.guideBoxCard}>
                 <Info size={15} color="#0284c7" style={{ flexShrink: 0, marginTop: '1px' }} />
                 <span>
-                  Editando tarifas para <strong>{cfgMoneda.bandera} {cfgMoneda.pais} ({cfgMoneda.moneda} · {cfgMoneda.simbolo})</strong>. Cambia el país arriba para configurar precios locales por país. Para pedidos ilimitados en tiendas, escribe <strong>999999</strong> en <em>Cupo Pedidos</em>.
+                  Editando tarifas para <strong>{cfgMoneda.bandera} {cfgMoneda.pais} ({cfgMoneda.moneda} · {cfgMoneda.simbolo})</strong>. Se calculan automáticamente desde Colombia (COP) o puedes ajustarlos manualmente. Para pedidos ilimitados en tiendas, escribe <strong>999999</strong> en <em>Cupo Pedidos</em>.
                 </span>
               </div>
 
@@ -1901,10 +2442,247 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                     : `Guardar Planes y Tarifas (${cfgMoneda.bandera} ${cfgMoneda.moneda})`}
                 </span>
               </button>
+
+              <button
+                type="button"
+                disabled={guardandoConfig}
+                onClick={sincronizarTodosLosPaisesDesdeCOP}
+                style={st.btnSyncAll}
+              >
+                <Globe size={15} />
+                <span>Convertir precios de COP a todos los países y guardar</span>
+              </button>
             </form>
           )}
         </div>
       </div>
+
+      {/* MODAL EDITOR DE FILA COMPLETA DE PERFIL EN SUPABASE */}
+      {perfilEditando && (
+        <div style={st.subModalOverlay} onClick={() => setPerfilEditando(null)}>
+          <form
+            onSubmit={guardarEdicionPerfilSupabase}
+            style={{ ...st.subModalBox, maxWidth: '490px', maxHeight: '88vh', overflowY: 'auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <div>
+                <span style={{ fontSize: '10px', fontWeight: '900', color: '#ff441f', textTransform: 'uppercase' }}>
+                  Tabla `perfiles` • ID: {String(perfilEditando.id).slice(0, 12)}...
+                </span>
+                <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: '900', color: '#0f172a' }}>
+                  Editar Registro en Supabase
+                </h3>
+              </div>
+              <button type="button" onClick={() => setPerfilEditando(null)} style={st.closeBtn}>
+                <X size={15} />
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+              <div>
+                <label style={st.label}>Nombres</label>
+                <input
+                  type="text"
+                  value={perfilEditando.nombres || ''}
+                  onChange={(e) => setPerfilEditando({ ...perfilEditando, nombres: e.target.value })}
+                  style={st.input}
+                />
+              </div>
+              <div>
+                <label style={st.label}>Apellidos</label>
+                <input
+                  type="text"
+                  value={perfilEditando.apellidos || ''}
+                  onChange={(e) => setPerfilEditando({ ...perfilEditando, apellidos: e.target.value })}
+                  style={st.input}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+              <div>
+                <label style={st.label}>Nombre Tienda</label>
+                <input
+                  type="text"
+                  value={perfilEditando.nombre_tienda || ''}
+                  onChange={(e) => setPerfilEditando({ ...perfilEditando, nombre_tienda: e.target.value })}
+                  style={st.input}
+                />
+              </div>
+              <div>
+                <label style={st.label}>Cédula / Documento</label>
+                <input
+                  type="text"
+                  value={perfilEditando.cedula || ''}
+                  onChange={(e) => setPerfilEditando({ ...perfilEditando, cedula: e.target.value })}
+                  style={st.input}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+              <div>
+                <label style={st.label}>Correo</label>
+                <input
+                  type="email"
+                  value={perfilEditando.correo || ''}
+                  onChange={(e) => setPerfilEditando({ ...perfilEditando, correo: e.target.value })}
+                  style={st.input}
+                />
+              </div>
+              <div>
+                <label style={st.label}>Dirección</label>
+                <input
+                  type="text"
+                  value={perfilEditando.direccion_texto || ''}
+                  onChange={(e) => setPerfilEditando({ ...perfilEditando, direccion_texto: e.target.value })}
+                  style={st.input}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+              <div>
+                <label style={st.label}>Nequi</label>
+                <input
+                  type="text"
+                  value={perfilEditando.nequi || ''}
+                  onChange={(e) => setPerfilEditando({ ...perfilEditando, nequi: e.target.value })}
+                  style={st.input}
+                />
+              </div>
+              <div>
+                <label style={st.label}>Daviplata</label>
+                <input
+                  type="text"
+                  value={perfilEditando.daviplata || ''}
+                  onChange={(e) => setPerfilEditando({ ...perfilEditando, daviplata: e.target.value })}
+                  style={st.input}
+                />
+              </div>
+            </div>
+
+            {/* Roles y Estados Booleanos */}
+            <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '10px', marginBottom: '8px' }}>
+              <div style={{ fontSize: '11px', fontWeight: '900', color: '#334155', marginBottom: '6px' }}>
+                Roles y Estados Activos:
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', fontSize: '11.5px', fontWeight: '700' }}>
+                <label style={st.checkLabel}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(perfilEditando.es_cliente)}
+                    onChange={(e) => setPerfilEditando({ ...perfilEditando, es_cliente: e.target.checked })}
+                  />
+                  es_cliente
+                </label>
+                <label style={st.checkLabel}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(perfilEditando.es_tendero)}
+                    onChange={(e) => setPerfilEditando({ ...perfilEditando, es_tendero: e.target.checked })}
+                  />
+                  es_tendero
+                </label>
+                <label style={st.checkLabel}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(perfilEditando.es_repartidor)}
+                    onChange={(e) => setPerfilEditando({ ...perfilEditando, es_repartidor: e.target.checked })}
+                  />
+                  es_repartidor
+                </label>
+                <label style={st.checkLabel}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(perfilEditando.tienda_abierta)}
+                    onChange={(e) => setPerfilEditando({ ...perfilEditando, tienda_abierta: e.target.checked })}
+                  />
+                  tienda_abierta
+                </label>
+                <label style={st.checkLabel}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(perfilEditando.disponible)}
+                    onChange={(e) => setPerfilEditando({ ...perfilEditando, disponible: e.target.checked })}
+                  />
+                  disponible
+                </label>
+                <label style={st.checkLabel}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(perfilEditando.modo_prueba_activo)}
+                    onChange={(e) => setPerfilEditando({ ...perfilEditando, modo_prueba_activo: e.target.checked })}
+                  />
+                  modo_prueba
+                </label>
+              </div>
+            </div>
+
+            {/* Suscripciones, Cupos, Tokens y País */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+              <div>
+                <label style={st.label}>plan_tienda</label>
+                <select
+                  value={perfilEditando.plan_tienda || 'semilla'}
+                  onChange={(e) => setPerfilEditando({ ...perfilEditando, plan_tienda: e.target.value })}
+                  style={st.input}
+                >
+                  <option value="semilla">semilla (Gratis)</option>
+                  <option value="vecino_pro">vecino_pro</option>
+                  <option value="lider_barrio">lider_barrio</option>
+                </select>
+              </div>
+              <div>
+                <label style={st.label}>tokens_repartidor</label>
+                <input
+                  type="number"
+                  value={perfilEditando.tokens_repartidor ?? 0}
+                  onChange={(e) => setPerfilEditando({ ...perfilEditando, tokens_repartidor: e.target.value })}
+                  style={st.input}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '12px' }}>
+              <div>
+                <label style={st.label}>pedidos_mes_actual</label>
+                <input
+                  type="number"
+                  value={perfilEditando.pedidos_mes_actual ?? 0}
+                  onChange={(e) => setPerfilEditando({ ...perfilEditando, pedidos_mes_actual: e.target.value })}
+                  style={st.input}
+                />
+              </div>
+              <div>
+                <label style={st.label}>bono_pedidos_tienda</label>
+                <input
+                  type="number"
+                  value={perfilEditando.bono_pedidos_tienda ?? 0}
+                  onChange={(e) => setPerfilEditando({ ...perfilEditando, bono_pedidos_tienda: e.target.value })}
+                  style={st.input}
+                />
+              </div>
+              <div>
+                <label style={st.label}>pais_codigo</label>
+                <input
+                  type="text"
+                  maxLength={2}
+                  value={perfilEditando.pais_codigo || 'CO'}
+                  onChange={(e) => setPerfilEditando({ ...perfilEditando, pais_codigo: e.target.value.toUpperCase() })}
+                  style={st.input}
+                />
+              </div>
+            </div>
+
+            <button type="submit" disabled={guardandoPerfilEditado} style={st.btnPrimary}>
+              <Save size={15} />
+              <span>{guardandoPerfilEditado ? 'Guardando en Supabase...' : 'Guardar Cambios en Supabase'}</span>
+            </button>
+          </form>
+        </div>
+      )}
 
       {/* MODAL PARA VER CAPTURA DEL COMPROBANTE EN GRANDE */}
       {comprobanteModalUrl && (
@@ -1978,7 +2756,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                   </div>
                   <div style={{ fontSize: '15px', fontWeight: '900', color: '#0f172a' }}>Tienda</div>
                   <p style={{ margin: 0, fontSize: '11.5px', color: '#64748b' }}>
-                    Activar suscripción mensual y reiniciar contador de pedidos
+                    Activar suscripción por 30 días y reiniciar contador de pedidos
                   </p>
                 </button>
 
@@ -2021,8 +2799,8 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                         <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
                           {rolDarPlan === 'tienda'
                             ? Number(plan.limite_cantidad) >= 999999
-                              ? 'Pedidos mensuales ilimitados'
-                              : `Cupo de ${plan.limite_cantidad} pedidos al mes`
+                              ? 'Pedidos mensuales ilimitados (30 días)'
+                              : `Cupo de ${plan.limite_cantidad} pedidos por 30 días`
                             : `Suma +${plan.limite_cantidad} tokens de domicilio`}
                         </div>
                       </div>
@@ -2104,7 +2882,7 @@ const st = {
   },
   shell: {
     width: '100%',
-    maxWidth: '540px',
+    maxWidth: '550px',
     maxHeight: '92vh',
     backgroundColor: '#f1f5f9',
     borderRadius: '26px',
@@ -2207,19 +2985,20 @@ const st = {
   },
   tabsBar: {
     display: 'flex',
-    gap: '4px',
-    padding: '10px 10px',
+    gap: '3px',
+    padding: '9px 8px',
     backgroundColor: '#ffffff',
-    borderBottom: '1px solid #e2e8f0'
+    borderBottom: '1px solid #e2e8f0',
+    overflowX: 'auto'
   },
   tab: {
     flex: 1,
-    padding: '8px 4px',
-    borderRadius: '11px',
+    padding: '7px 4px',
+    borderRadius: '10px',
     border: '1px solid #e2e8f0',
     backgroundColor: '#f8fafc',
     color: '#64748b',
-    fontSize: '11px',
+    fontSize: '10.5px',
     fontWeight: '800',
     cursor: 'pointer',
     display: 'flex',
@@ -2230,12 +3009,12 @@ const st = {
   },
   tabActive: {
     flex: 1,
-    padding: '8px 4px',
-    borderRadius: '11px',
+    padding: '7px 4px',
+    borderRadius: '10px',
     border: 'none',
     background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)',
     color: '#ffffff',
-    fontSize: '11px',
+    fontSize: '10.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
@@ -2248,9 +3027,9 @@ const st = {
   tabBadge: {
     backgroundColor: '#ffffff',
     color: '#ff441f',
-    fontSize: '9.5px',
+    fontSize: '9px',
     fontWeight: '900',
-    padding: '1px 5px',
+    padding: '1px 4px',
     borderRadius: '999px'
   },
   body: {
@@ -2461,6 +3240,22 @@ const st = {
     boxSizing: 'border-box',
     outline: 'none'
   },
+  miniSelect: {
+    padding: '5px 8px',
+    borderRadius: '8px',
+    border: '1.5px solid #cbd5e1',
+    fontSize: '11.5px',
+    fontWeight: '800',
+    backgroundColor: '#ffffff',
+    color: '#0f172a'
+  },
+  checkLabel: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '5px',
+    cursor: 'pointer',
+    color: '#0f172a'
+  },
   btnPrimary: {
     width: '100%',
     padding: '12px 14px',
@@ -2469,6 +3264,21 @@ const st = {
     backgroundColor: '#111827',
     color: '#ffffff',
     fontSize: '13px',
+    fontWeight: '900',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '7px'
+  },
+  btnSyncAll: {
+    width: '100%',
+    padding: '11px 14px',
+    borderRadius: '13px',
+    border: '1.5px solid #0284c7',
+    backgroundColor: '#e0f2fe',
+    color: '#0369a1',
+    fontSize: '12.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
@@ -2489,6 +3299,31 @@ const st = {
     alignItems: 'center',
     gap: '4px',
     flexShrink: 0
+  },
+  btnEditRow: {
+    padding: '6px 10px',
+    borderRadius: '9px',
+    border: '1px solid #cbd5e1',
+    backgroundColor: '#f8fafc',
+    color: '#0f172a',
+    fontSize: '11.5px',
+    fontWeight: '800',
+    cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    flexShrink: 0
+  },
+  btnDeleteMini: {
+    padding: '6px 8px',
+    borderRadius: '8px',
+    border: 'none',
+    backgroundColor: '#fee2e2',
+    color: '#dc2626',
+    cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   searchWrap: {
     position: 'relative',
@@ -2625,18 +3460,18 @@ const st = {
     gap: '5px'
   },
   btnReject: {
-    padding: '9px 12px',
-    borderRadius: '10px',
+    padding: '6px 10px',
+    borderRadius: '8px',
     border: 'none',
     backgroundColor: '#fee2e2',
     color: '#dc2626',
-    fontSize: '12.5px',
+    fontSize: '11.5px',
     fontWeight: '900',
     cursor: 'pointer',
-    display: 'flex',
+    display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '5px'
+    gap: '4px'
   },
   planEditCard: {
     backgroundColor: '#f8fafc',
@@ -2679,6 +3514,52 @@ const st = {
     fontSize: '10px',
     fontWeight: '800',
     color: '#475569'
+  },
+  radBox: {
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0',
+    borderRadius: '11px',
+    padding: '8px 6px',
+    textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '2px'
+  },
+  radNum: {
+    fontSize: '15px',
+    fontWeight: '900'
+  },
+  radLbl: {
+    fontSize: '10px',
+    fontWeight: '800',
+    color: '#64748b'
+  },
+  stateChip: {
+    backgroundColor: '#f1f5f9',
+    border: '1px solid #cbd5e1',
+    color: '#0f172a',
+    fontSize: '11px',
+    padding: '4px 9px',
+    borderRadius: '999px'
+  },
+  stateChipMini: {
+    backgroundColor: '#e2e8f0',
+    color: '#0f172a',
+    fontSize: '9.5px',
+    fontWeight: '900',
+    padding: '3px 7px',
+    borderRadius: '999px',
+    flexShrink: 0
+  },
+  feedRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
+    padding: '7px 10px',
+    borderRadius: '10px',
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0'
   },
   rankRow: {
     display: 'flex',

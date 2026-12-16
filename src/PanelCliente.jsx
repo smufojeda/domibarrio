@@ -30,23 +30,44 @@ const CONSEJOS_MASCOTA_GENERALES = [
 /* ============================================================================
    ADAPTADOR DE MONEDA LATAM (CONECTADO A src/utils/monedasLatam.js)
 ============================================================================ */
+const MAPA_MONEDA_A_PAIS = {
+  COP: 'CO',
+  MXN: 'MX',
+  ARS: 'AR',
+  VES: 'VE',
+  PEN: 'PE',
+  CLP: 'CL',
+  BRL: 'BR',
+  DOP: 'DO',
+  CRC: 'CR',
+  GTQ: 'GT',
+  BOB: 'BO',
+  PYG: 'PY',
+  UYU: 'UY'
+}
+
+function normalizarCodigoPais(codigoRaw, fallbackPais = 'CO') {
+  const clean = String(codigoRaw || '').trim().toUpperCase()
+  if (!clean) return fallbackPais
+  if (MonedasLatam.PAISES_LATAM?.[clean]) return clean
+  if (MAPA_MONEDA_A_PAIS[clean]) return MAPA_MONEDA_A_PAIS[clean]
+  return fallbackPais
+}
+
 function obtenerInfoMoneda(perfil, monedaOPaisOverride = null) {
-  const codigo =
-    monedaOPaisOverride ||
-    perfil?.pais_codigo ||
-    perfil?.moneda_codigo ||
-    'CO'
+  const paisPerfil = normalizarCodigoPais(
+    perfil?.pais_codigo || perfil?.moneda_codigo,
+    MonedasLatam.detectarPaisPorDispositivo?.() || 'CO'
+  )
+  const codigoPais = normalizarCodigoPais(monedaOPaisOverride, paisPerfil)
 
   const cfg =
-    (typeof MonedasLatam.obtenerConfigMoneda === 'function' && MonedasLatam.obtenerConfigMoneda(codigo)) ||
-    (typeof MonedasLatam.obtenerMoneda === 'function' && MonedasLatam.obtenerMoneda(codigo, perfil?.pais_codigo || 'CO')) ||
-    MonedasLatam.MONEDAS_LATAM?.[codigo] ||
-    MonedasLatam.PAISES_LATAM?.[codigo] ||
+    (typeof MonedasLatam.obtenerConfigMoneda === 'function' && MonedasLatam.obtenerConfigMoneda(codigoPais)) ||
+    MonedasLatam.PAISES_LATAM?.[codigoPais] ||
     {}
 
-  const codigoPais = cfg.paisCodigo || perfil?.pais_codigo || 'CO'
-  const codigoMoneda = cfg.moneda || perfil?.moneda_codigo || 'COP'
-  const esColombia = codigoPais === 'CO' || codigoMoneda === 'COP'
+  const codigoMoneda = cfg.moneda || 'COP'
+  const esColombia = codigoPais === 'CO'
 
   const domiBase = Number(cfg.domiBase ?? cfg.base ?? (esColombia ? 1000 : 1))
   const domiMax = Number(cfg.domiMax ?? cfg.max ?? domiBase * 15)
@@ -568,7 +589,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   const moneda = obtenerInfoMoneda(
     perfil,
-    pedidoActivo?.moneda_codigo || tiendaSel?.moneda_codigo || tiendaSel?.pais_codigo || null
+    pedidoActivo?.tienda?.pais_codigo ||
+      pedidoActivo?.moneda_codigo ||
+      tiendaSel?.pais_codigo ||
+      tiendaSel?.moneda_codigo ||
+      null
   )
   const {
     domiBase,
@@ -919,7 +944,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
     const { data } = await supabase
       .from('pedidos')
-      .select(`*, tienda:tienda_id(nombre_tienda), repartidor:repartidor_id(nombres, apellidos)`)
+      .select(`*, tienda:tienda_id(nombre_tienda, pais_codigo), repartidor:repartidor_id(nombres, apellidos)`)
       .eq('cliente_id', perfil.id)
       .in('estado', ['entregado', 'cancelado'])
       .order('creado_en', { ascending: false })
@@ -1120,7 +1145,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   async function cargarPedidoActivo(esPolling = false) {
     const { data } = await supabase
       .from('pedidos')
-      .select(`*, tienda:tienda_id(id, nombre_tienda, nequi, titular_nequi, daviplata, titular_daviplata, direccion_texto, latitud, longitud), repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url, nequi_domi, daviplata_domi, acepta_efectivo_domi, nequi, daviplata)`)
+      .select(`*, tienda:tienda_id(id, nombre_tienda, pais_codigo, moneda_codigo, nequi, titular_nequi, daviplata, titular_daviplata, direccion_texto, latitud, longitud), repartidor:repartidor_id(id, nombres, apellidos, foto_fachada_url, nequi_domi, daviplata_domi, acepta_efectivo_domi, nequi, daviplata)`)
       .eq('cliente_id', perfil.id)
       .neq('estado', 'entregado')
       .neq('estado', 'cancelado')
@@ -1145,7 +1170,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
     setPedidoActivo(data || null)
     if (data && !esPolling) {
-      const infoPed = obtenerInfoMoneda(perfil, data.moneda_codigo || null)
+      const infoPed = obtenerInfoMoneda(perfil, data.tienda?.pais_codigo || data.moneda_codigo || null)
       setContraofertaInput(Math.max(infoPed.domiBase, Number(data.costo_domicilio || infoPed.domiBase)))
     }
   }
@@ -1162,7 +1187,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const seleccionarTienda = async (tienda) => {
     reproducirEfectoUI('tap', silenciado)
     empujarHistorialVista('catalogo')
-    const infoTienda = obtenerInfoMoneda(perfil, tienda?.moneda_codigo || tienda?.pais_codigo || null)
+    const infoTienda = obtenerInfoMoneda(perfil, tienda?.pais_codigo || tienda?.moneda_codigo || null)
     setTiendaSel(tienda)
     setCarrito({})
     setPagoConEfectivo('')
@@ -2242,7 +2267,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             🛵 Repartidor: <strong>{pedidoHistorialSel.repartidor ? `${pedidoHistorialSel.repartidor.nombres} ${pedidoHistorialSel.repartidor.apellidos}` : 'Sin asignar'}</strong>
                           </div>
                           <div style={{ color: '#ea580c', fontWeight: '800', marginTop: '3px' }}>
-                            Total: {obtenerInfoMoneda(perfil, pedidoHistorialSel.moneda_codigo).fmt(Number(pedidoHistorialSel.total_productos || 0) + Number(pedidoHistorialSel.costo_domicilio || 0))}
+                            Total: {obtenerInfoMoneda(perfil, pedidoHistorialSel.tienda?.pais_codigo || pedidoHistorialSel.moneda_codigo).fmt(Number(pedidoHistorialSel.total_productos || 0) + Number(pedidoHistorialSel.costo_domicilio || 0))}
                           </div>
                         </div>
 
@@ -2927,11 +2952,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     {productosFiltrados.map((p) => {
                       const cant = carrito[p.id]?.cantidad || 0
                       const esProdFav = productosFavIds.has(p.id)
+                      const imgProd = p.imagen_url || p.foto_url
                       return (
                         <div key={p.id} className="domi-store-card" style={cant > 0 ? st.gridCardSelected : st.gridCard}>
                           <div style={st.gridImgWrapper}>
-                            {p.foto_url ? (
-                              <img src={p.foto_url} alt={p.nombre} style={st.gridImg} />
+                            {imgProd ? (
+                              <img src={imgProd} alt={p.nombre} style={st.gridImg} />
                             ) : (
                               <div style={st.gridPlaceholder}><Package size={26} color="#fb923c" /></div>
                             )}
@@ -2979,10 +3005,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     {productosFiltrados.map((p) => {
                       const cant = carrito[p.id]?.cantidad || 0
                       const esProdFav = productosFavIds.has(p.id)
+                      const imgProd = p.imagen_url || p.foto_url
                       return (
                         <div key={p.id} className="domi-store-card" style={st.prodRow}>
-                          {p.foto_url ? (
-                            <img src={p.foto_url} alt={p.nombre} style={st.prodImg} />
+                          {imgProd ? (
+                            <img src={imgProd} alt={p.nombre} style={st.prodImg} />
                           ) : (
                             <div style={{ ...st.prodImg, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff7ed', flexShrink: 0 }}>
                               <Package size={20} color="#fb923c" />

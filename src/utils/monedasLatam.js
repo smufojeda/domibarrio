@@ -227,12 +227,90 @@ export const PAISES_LATAM = {
   }
 }
 
+// Tasas aproximadas por 1 USD para conversión rápida de tarifas entre países
+export const TASAS_POR_USD = {
+  CO: 4200,   // Colombia (COP)
+  MX: 20,     // México (MXN)
+  AR: 1150,   // Argentina (ARS)
+  VE: 50,     // Venezuela (VES)
+  PE: 3.75,   // Perú (PEN)
+  CL: 980,    // Chile (CLP)
+  EC: 1,      // Ecuador (USD)
+  PA: 1,      // Panamá (USD)
+  SV: 1,      // El Salvador (USD)
+  BR: 5.8,    // Brasil (BRL)
+  DO: 60.5,   // Rep. Dominicana (DOP)
+  CR: 510,    // Costa Rica (CRC)
+  GT: 7.75,   // Guatemala (GTQ)
+  BO: 6.96,   // Bolivia (BOB)
+  PY: 7800,   // Paraguay (PYG)
+  UY: 43      // Uruguay (UYU)
+}
+
+const ALIAS_MONEDA_A_PAIS = {
+  COP: 'CO',
+  MXN: 'MX',
+  ARS: 'AR',
+  VES: 'VE',
+  PEN: 'PE',
+  CLP: 'CL',
+  USD: 'EC',
+  BRL: 'BR',
+  DOP: 'DO',
+  CRC: 'CR',
+  GTQ: 'GT',
+  BOB: 'BO',
+  PYG: 'PY',
+  UYU: 'UY'
+}
+
 export function obtenerConfigMoneda(paisCodigo = 'CO') {
-  const code = String(paisCodigo || 'CO').toUpperCase()
+  const raw = String(paisCodigo || 'CO').trim().toUpperCase()
+  const code = PAISES_LATAM[raw] ? raw : ALIAS_MONEDA_A_PAIS[raw] || 'CO'
   return {
-    paisCodigo: PAISES_LATAM[code] ? code : 'CO',
-    ...(PAISES_LATAM[code] || PAISES_LATAM.CO)
+    paisCodigo: code,
+    ...PAISES_LATAM[code]
   }
+}
+
+export function redondearComercialMoneda(monto, paisDestino = 'CO') {
+  const n = Number(monto) || 0
+  if (n <= 0) return 0
+
+  const cfg = obtenerConfigMoneda(paisDestino)
+  const tasa = TASAS_POR_USD[cfg.paisCodigo] || 1
+
+  // Monedas de denominación alta (miles): redondear a centenas o múltiplos de 500
+  if (tasa >= 1000) {
+    if (n < 5000) return Math.round(n / 100) * 100
+    return Math.round(n / 500) * 500
+  }
+  // Monedas de denominación media (cientos): redondear a decenas
+  if (tasa >= 100) {
+    return Math.round(n / 10) * 10
+  }
+  // Monedas con decimales bajos (USD, PEN, BRL, BOB, GTQ): 2 decimales limpios
+  if (cfg.decimales > 0 && tasa < 15) {
+    return Number(n.toFixed(2))
+  }
+  // Resto (MXN, UYU, DOP, VES): entero limpio
+  return Math.round(n)
+}
+
+export function convertirEntreMonedas(monto, paisOrigen = 'CO', paisDestino = 'CO') {
+  const valor = Number(monto) || 0
+  if (valor <= 0) return 0
+
+  const codOrigen = obtenerConfigMoneda(paisOrigen).paisCodigo
+  const codDestino = obtenerConfigMoneda(paisDestino).paisCodigo
+  if (codOrigen === codDestino) return valor
+
+  const tasaOrigen = TASAS_POR_USD[codOrigen] || 1
+  const tasaDestino = TASAS_POR_USD[codDestino] || 1
+  const enUsd = valor / tasaOrigen
+  const convertido = enUsd * tasaDestino
+
+  return redondearComercialMoneda(convertido, codDestino)
 }
 
 export function formatearMoneda(valor, paisCodigo = 'CO') {
@@ -252,6 +330,32 @@ export function generarOpcionesOfertaDomi(paisCodigo = 'CO') {
     const val = domiBase * m
     return decimales === 0 ? Math.round(val) : Number(val.toFixed(2))
   })
+}
+
+export function obtenerOpcionesPagoPais(paisCodigo = 'CO') {
+  const cfg = obtenerConfigMoneda(paisCodigo)
+  return [
+    { id: 'efectivo', label: '💵 Efectivo' },
+    { id: cfg.billetera1.id, label: cfg.billetera1.label },
+    { id: cfg.billetera2.id, label: cfg.billetera2.label }
+  ]
+}
+
+export function obtenerEtiquetaMetodoPago(metodoId, paisCodigo = 'CO') {
+  const cfg = obtenerConfigMoneda(paisCodigo)
+  const raw = String(metodoId || '').trim()
+  const lower = raw.toLowerCase()
+
+  if (!lower || lower === 'efectivo' || lower.includes('efectivo')) {
+    return '💵 Efectivo'
+  }
+  if (lower === 'nequi' || lower === 'billetera1' || lower.includes('nequi')) {
+    return cfg.billetera1.label
+  }
+  if (lower === 'daviplata' || lower === 'billetera2' || lower.includes('daviplata')) {
+    return cfg.billetera2.label
+  }
+  return raw
 }
 
 export function detectarPaisPorDispositivo() {
