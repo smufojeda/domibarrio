@@ -22,6 +22,7 @@ import {
 
 const STORAGE_VISTA_KEY = 'domibarrio_vista_activa'
 const STORAGE_SONIDO_KEY = 'domibarrio_sonido_activo'
+const STORAGE_ULTIMO_CORREO_KEY = 'domibarrio_ultimo_correo'
 
 function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
   if (![lat1, lon1, lat2, lon2].every((v) => typeof v === 'number' && Number.isFinite(v))) {
@@ -86,7 +87,7 @@ function getAudioContext() {
   return sharedAudioCtx
 }
 
-export function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
+export function reproducirEfectoUI(tipo = 'tap', silenciado = false, combo = 1) {
   if (silenciado) return
   try {
     const ctx = getAudioContext()
@@ -105,6 +106,61 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
       gain.connect(ctx.destination)
       osc.start(ahora)
       osc.stop(ahora + 0.04)
+    } else if (tipo === 'salto_runner') {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(340, ahora)
+      osc.frequency.exponentialRampToValueAtTime(760, ahora + 0.12)
+      gain.gain.setValueAtTime(0.11, ahora)
+      gain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.13)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(ahora)
+      osc.stop(ahora + 0.13)
+    } else if (tipo === 'punto_runner') {
+      [784, 1046.5].forEach((freq, idx) => {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'triangle'
+        const t = ahora + idx * 0.06
+        osc.frequency.setValueAtTime(freq, t)
+        gain.gain.setValueAtTime(0.09, t)
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start(t)
+        osc.stop(t + 0.14)
+      })
+    } else if (tipo === 'capi_juego') {
+      const escala = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66]
+      const baseFreq = escala[(Math.max(1, combo) - 1) % escala.length]
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(baseFreq, ahora)
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.35, ahora + 0.13)
+      gain.gain.setValueAtTime(0.14, ahora)
+      gain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.15)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(ahora)
+      osc.stop(ahora + 0.15)
+    } else if (tipo === 'capi_salto_gigante') {
+      const notas = [523.25, 659.25, 783.99, 1046.5, 1318.5]
+      notas.forEach((freq, idx) => {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'triangle'
+        const t = ahora + idx * 0.07
+        osc.frequency.setValueAtTime(freq, t)
+        gain.gain.setValueAtTime(0.16, t)
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start(t)
+        osc.stop(t + 0.29)
+      })
     } else if (tipo === 'pop') {
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
@@ -187,23 +243,726 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
         osc.stop(t + 0.16)
       })
     } else if (tipo === 'cinematica') {
-      const notas = [523.25, 659.25, 783.99, 1046.5]
+      const notas = [523.25, 659.25, 783.99, 1046.5, 1318.5]
       notas.forEach((freq, idx) => {
         const osc = ctx.createOscillator()
         const gain = ctx.createGain()
         osc.type = 'triangle'
-        const inicio = ahora + idx * 0.1
+        const inicio = ahora + idx * 0.09
         osc.frequency.setValueAtTime(freq, inicio)
-        gain.gain.setValueAtTime(0.15, inicio)
-        gain.gain.exponentialRampToValueAtTime(0.001, inicio + 0.36)
+        gain.gain.setValueAtTime(0.16, inicio)
+        gain.gain.exponentialRampToValueAtTime(0.001, inicio + 0.38)
         osc.connect(gain)
         gain.connect(ctx.destination)
         osc.start(inicio)
-        osc.stop(inicio + 0.37)
+        osc.stop(inicio + 0.39)
       })
     }
   } catch (e) {}
 }
+
+// ============================================================================
+// ILUSTRACIÓN SVG DE ALTA CALIDAD DE CAPIBARRIO (CON REACCIONES EN VIVO)
+// ============================================================================
+function IlustracionCapiBarrio({
+  size = 64,
+  gesto = 'normal', // 'normal' | 'clave_oculta' | 'clave_visible' | 'error' | 'salto' | 'giro' | 'guino' | 'fiesta' | 'correo' | 'usuario' | 'direccion' | 'tienda' | 'turbo'
+  uid = 'capi'
+}) {
+  const ojosCerrados = gesto === 'salto' || gesto === 'fiesta'
+  const guinando = gesto === 'guino' || gesto === 'usuario'
+  const ojosEstrella = gesto === 'giro' || gesto === 'tienda' || gesto === 'turbo'
+  const ojosGrandesSorpresa = gesto === 'clave_visible' || gesto === 'correo'
+  const preocupado = gesto === 'error'
+  const tapandoOjos = gesto === 'clave_oculta'
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 100 100"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ display: 'block', overflow: 'visible' }}
+    >
+      <defs>
+        <radialGradient id={`${uid}_pelaje`} cx="40%" cy="32%" r="68%">
+          <stop offset="0%" stopColor="#e89c48" />
+          <stop offset="55%" stopColor="#b86827" />
+          <stop offset="100%" stopColor="#7a3e11" />
+        </radialGradient>
+        <radialGradient id={`${uid}_hocico`} cx="45%" cy="28%" r="72%">
+          <stop offset="0%" stopColor="#f6c47e" />
+          <stop offset="70%" stopColor="#cf8238" />
+          <stop offset="100%" stopColor="#99531b" />
+        </radialGradient>
+        <linearGradient id={`${uid}_gorra`} x1="18" y1="10" x2="82" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#ff7847" />
+          <stop offset="50%" stopColor="#ff441f" />
+          <stop offset="100%" stopColor="#b91c1c" />
+        </linearGradient>
+        <linearGradient id={`${uid}_visera`} x1="16" y1="29" x2="84" y2="36" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#fef08a" />
+          <stop offset="55%" stopColor="#facc15" />
+          <stop offset="100%" stopColor="#ea580c" />
+        </linearGradient>
+        <linearGradient id={`${uid}_chaleco`} x1="25" y1="68" x2="75" y2="90" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#ff5722" />
+          <stop offset="100%" stopColor="#c2410c" />
+        </linearGradient>
+      </defs>
+
+      {/* Sombra suave en el suelo */}
+      <ellipse cx="50" cy="92" rx="28" ry="5.5" fill="rgba(124, 45, 18, 0.24)" />
+
+      {/* Destellos decorativos alrededor cuando celebra o entra en modo turbo */}
+      {(gesto === 'fiesta' || gesto === 'salto' || gesto === 'giro' || gesto === 'turbo' || gesto === 'tienda') && (
+        <g>
+          <path d="M10 18L12 12L14 18L20 20L14 22L12 28L10 22L4 20Z" fill="#facc15" />
+          <path d="M86 14L87.5 9L89 14L94 15.5L89 17L87.5 22L86 17L81 15.5Z" fill="#ff441f" />
+          <circle cx="14" cy="64" r="3" fill="#4ade80" />
+          <circle cx="88" cy="62" r="3.2" fill="#38bdf8" />
+        </g>
+      )}
+
+      {/* Cuerpo / Chaleco repartidor DomiBarrio */}
+      <path
+        d="M26 75C26 67 36 64 50 64C64 64 74 67 74 75L78 88H22L26 75Z"
+        fill={`url(#${uid}_chaleco)`}
+        stroke="#451a03"
+        strokeWidth="2.6"
+        strokeLinejoin="round"
+      />
+      <path d="M35 67V87M65 67V87" stroke="#fef08a" strokeWidth="2.8" strokeLinecap="round" />
+      <path d="M41 72L50 81L59 72" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+
+      {/* Orejas redondeadas con movimiento */}
+      <g style={{ transformOrigin: '24px 34px', animation: 'capiOrejaIzq 3.2s ease-in-out infinite' }}>
+        <ellipse cx="23" cy="34" rx="7.5" ry="10" transform="rotate(-24 23 34)" fill="#8c4a19" stroke="#451a03" strokeWidth="2.5" />
+        <ellipse cx="23.8" cy="34.5" rx="3.8" ry="5.5" transform="rotate(-24 23.8 34.5)" fill="#592b0c" />
+      </g>
+      <g style={{ transformOrigin: '76px 34px', animation: 'capiOrejaDer 3.2s ease-in-out infinite' }}>
+        <ellipse cx="77" cy="34" rx="7.5" ry="10" transform="rotate(24 77 34)" fill="#8c4a19" stroke="#451a03" strokeWidth="2.5" />
+        <ellipse cx="76.2" cy="34.5" rx="3.8" ry="5.5" transform="rotate(24 76.2 34.5)" fill="#592b0c" />
+      </g>
+
+      {/* Cabeza principal */}
+      <rect x="18" y="25" width="64" height="52" rx="26" fill={`url(#${uid}_pelaje)`} stroke="#451a03" strokeWidth="2.8" />
+
+      {/* Mechones laterales de pelaje */}
+      <path d="M21 47L16.5 49.5L21.5 52.5L17 55.5L22.5 57.5" stroke="#5c2c0c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M79 47L83.5 49.5L78.5 52.5L83 55.5L77.5 57.5" stroke="#5c2c0c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+
+      {/* Cejas expresivas */}
+      <path
+        d={preocupado ? 'M32 39C34 36.5 37 36 39 37.5' : ojosGrandesSorpresa ? 'M32 35C35 33 38 33 40 35' : 'M33 37C35 35.2 38 35.2 40 37'}
+        stroke="#451a03"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+      <path
+        d={preocupado ? 'M68 39C66 36.5 63 36 61 37.5' : ojosGrandesSorpresa ? 'M68 35C65 33 62 33 60 35' : 'M67 37C65 35.2 62 35.2 60 37'}
+        stroke="#451a03"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+
+      {/* Gorra deportiva DomiBarrio */}
+      <path d="M22 30C22 16.5 34 11 50 11C66 11 78 16.5 78 30H22Z" fill={`url(#${uid}_gorra)`} stroke="#451a03" strokeWidth="2.6" />
+      <path d="M38 13C36.8 18.5 36.2 24 36.2 30M62 13C63.2 18.5 63.8 24 63.8 30" stroke="#9a3412" strokeWidth="1.6" />
+      <circle cx="50" cy="20.5" r="5.6" fill="#ffffff" stroke="#7c2d12" strokeWidth="1.6" />
+      <path d="M50.8 16.8L47.8 20.8H50.3L49.2 24.2L52.4 20.1H49.9L50.8 16.8Z" fill="#ff441f" />
+      <path d="M18 29.5H82L76.5 35.2H23.5L18 29.5Z" fill={`url(#${uid}_visera)`} stroke="#451a03" strokeWidth="2.2" strokeLinejoin="round" />
+
+      {/* OJOS SEGÚN EL GESTO */}
+      {ojosCerrados ? (
+        <g>
+          <path d="M31 46.5C33.5 43 38.5 43 41 46.5" stroke="#0f172a" strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M59 46.5C61.5 43 66.5 43 69 46.5" stroke="#0f172a" strokeWidth="2.8" strokeLinecap="round" />
+        </g>
+      ) : ojosEstrella ? (
+        <g>
+          <path d="M36 41L37.4 44.2L41 44.6L38.2 47L39 50.5L36 48.6L33 50.5L33.8 47L31 44.6L34.6 44.2Z" fill="#facc15" stroke="#451a03" strokeWidth="1.3" />
+          <path d="M64 41L65.4 44.2L69 44.6L66.2 47L67 50.5L64 48.6L61 50.5L61.8 47L59 44.6L62.6 44.2Z" fill="#facc15" stroke="#451a03" strokeWidth="1.3" />
+        </g>
+      ) : (
+        <g>
+          <ellipse cx="36" cy="46" rx={ojosGrandesSorpresa ? '5.1' : '4.2'} ry={ojosGrandesSorpresa ? '5.5' : '4.7'} fill="#0f172a" />
+          <circle cx="37.4" cy="44.3" r="1.7" fill="#ffffff" />
+          <circle cx="34.9" cy="47.3" r="0.8" fill="#ffffff" opacity="0.85" />
+
+          {guinando ? (
+            <path d="M59 46.2C61.5 43.2 66.5 43.2 69 46.2" stroke="#0f172a" strokeWidth="2.8" strokeLinecap="round" />
+          ) : (
+            <>
+              <ellipse cx="64" cy="46" rx={ojosGrandesSorpresa ? '5.1' : '4.2'} ry={ojosGrandesSorpresa ? '5.5' : '4.7'} fill="#0f172a" />
+              <circle cx="65.4" cy="44.3" r="1.7" fill="#ffffff" />
+              <circle cx="62.9" cy="47.3" r="0.8" fill="#ffffff" opacity="0.85" />
+            </>
+          )}
+        </g>
+      )}
+
+      {/* Mejillas sonrojadas */}
+      <ellipse cx="27.5" cy="53" rx="4.5" ry="2.4" fill="#fb7185" opacity="0.65" />
+      <ellipse cx="72.5" cy="53" rx="4.5" ry="2.4" fill="#fb7185" opacity="0.65" />
+
+      {/* Hocico tierno */}
+      <ellipse cx="50" cy="59.5" rx="16" ry="11.2" fill={`url(#${uid}_hocico)`} stroke="#451a03" strokeWidth="2.3" />
+      <ellipse cx="44" cy="55.3" rx="2.3" ry="1.6" transform="rotate(-15 44 55.3)" fill="#3b1604" />
+      <ellipse cx="56" cy="55.3" rx="2.3" ry="1.6" transform="rotate(15 56 55.3)" fill="#3b1604" />
+      <path d="M50 58.8V63.2" stroke="#451a03" strokeWidth="2.1" strokeLinecap="round" />
+
+      {/* Boca según expresión */}
+      {gesto === 'fiesta' || gesto === 'salto' || gesto === 'turbo' ? (
+        <path d="M42.5 63.2C44.5 68.5 55.5 68.5 57.5 63.2Z" fill="#e11d48" stroke="#451a03" strokeWidth="1.9" strokeLinejoin="round" />
+      ) : ojosGrandesSorpresa ? (
+        <ellipse cx="50" cy="65.2" rx="3.4" ry="3.8" fill="#e11d48" stroke="#451a03" strokeWidth="1.8" />
+      ) : preocupado ? (
+        <path d="M43.5 66C46 63.3 54 63.3 56.5 66" stroke="#451a03" strokeWidth="2.3" strokeLinecap="round" />
+      ) : (
+        <path d="M43 63.5C45.8 66.8 54.2 66.8 57 63.5" stroke="#451a03" strokeWidth="2.3" strokeLinecap="round" />
+      )}
+
+      {/* Patitas levantadas saludando cuando salta, celebra o saluda */}
+      {(gesto === 'salto' || gesto === 'fiesta' || gesto === 'usuario' || gesto === 'turbo') && (
+        <g>
+          <ellipse cx="16" cy="68" rx="6.5" ry="8" transform="rotate(-28 16 68)" fill="#b86827" stroke="#451a03" strokeWidth="2.3" />
+          <ellipse cx="84" cy="68" rx="6.5" ry="8" transform="rotate(28 84 68)" fill="#b86827" stroke="#451a03" strokeWidth="2.3" />
+        </g>
+      )}
+
+      {/* Sobre de correo cuando toca el input de email */}
+      {gesto === 'correo' && (
+        <g transform="translate(66, 62)">
+          <rect x="0" y="0" width="24" height="17" rx="4" fill="#ffffff" stroke="#ff441f" strokeWidth="2.2" />
+          <path d="M2 2L12 10L22 2" stroke="#ff441f" strokeWidth="2" strokeLinecap="round" />
+        </g>
+      )}
+
+      {/* Pin GPS cuando toca dirección */}
+      {gesto === 'direccion' && (
+        <g transform="translate(68, 56)">
+          <path d="M11 0C5.5 0 1 4.5 1 10C1 17.5 11 26 11 26C11 26 21 17.5 21 10C21 4.5 16.5 0 11 0Z" fill="#16a34a" stroke="#ffffff" strokeWidth="2" />
+          <circle cx="11" cy="10" r="3.5" fill="#ffffff" />
+        </g>
+      )}
+
+      {/* Patitas tapando los ojos cuando se escribe la contraseña oculta */}
+      {tapandoOjos && (
+        <g>
+          <rect x="25" y="38" width="20" height="15" rx="7.5" fill="#b86827" stroke="#451a03" strokeWidth="2.4" />
+          <path d="M31 38V43M38 38V43" stroke="#451a03" strokeWidth="1.8" strokeLinecap="round" />
+          <rect x="55" y="38" width="20" height="15" rx="7.5" fill="#b86827" stroke="#451a03" strokeWidth="2.4" />
+          <path d="M62 38V43M69 38V43" stroke="#451a03" strokeWidth="1.8" strokeLinecap="round" />
+        </g>
+      )}
+    </svg>
+  )
+}
+
+// ============================================================================
+// OVERLAY GIGANTE CUANDO CAPIBARRIO SALTA FUERA DE SU RECUADRO A TODA PANTALLA
+// ============================================================================
+function CapiSaltoPantallaCompleta({ evento, onCerrar }) {
+  if (!evento) return null
+
+  return (
+    <div onClick={onCerrar} style={stCapiGigante.overlay}>
+      <div style={stCapiGigante.rayosFondo} />
+
+      <div style={stCapiGigante.contenido}>
+        <div style={stCapiGigante.badgeTop}>
+          <Sparkles size={15} color="#ff441f" />
+          <span>{evento.etiqueta || '¡CAPIBARRIO AL RESCATE!'}</span>
+        </div>
+
+        <div style={stCapiGigante.capiHeroWrapper}>
+          <IlustracionCapiBarrio size={196} gesto="fiesta" uid="capiGigante" />
+        </div>
+
+        <h2 style={stCapiGigante.titulo}>{evento.titulo}</h2>
+        <p style={stCapiGigante.subtitulo}>{evento.subtitulo}</p>
+      </div>
+    </div>
+  )
+}
+
+const stCapiGigante = {
+  overlay: {
+    position: 'fixed',
+    inset: 0,
+    zIndex: 2500,
+    background: 'radial-gradient(circle at center, rgba(255, 107, 53, 0.96) 0%, rgba(220, 38, 38, 0.97) 55%, rgba(15, 23, 42, 0.98) 100%)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '24px',
+    cursor: 'pointer',
+    backdropFilter: 'blur(6px)',
+    animation: 'fadeOverlayRapido 0.25s ease forwards'
+  },
+  rayosFondo: {
+    position: 'absolute',
+    width: '340px',
+    height: '340px',
+    borderRadius: '50%',
+    background: 'radial-gradient(circle, rgba(254, 240, 138, 0.42) 0%, transparent 70%)',
+    animation: 'pulsarRadar 1.2s ease-in-out infinite',
+    pointerEvents: 'none'
+  },
+  contenido: {
+    position: 'relative',
+    zIndex: 2,
+    textAlign: 'center',
+    maxWidth: '380px',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center'
+  },
+  badgeTop: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    backgroundColor: '#ffffff',
+    color: '#ff441f',
+    fontSize: '12px',
+    fontWeight: '900',
+    padding: '6px 14px',
+    borderRadius: '999px',
+    boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
+    marginBottom: '14px'
+  },
+  capiHeroWrapper: {
+    animation: 'capiSaltoGiganteAnim 0.85s cubic-bezier(0.34, 1.56, 0.64, 1) forwards',
+    filter: 'drop-shadow(0 20px 30px rgba(0, 0, 0, 0.38))'
+  },
+  titulo: {
+    margin: '14px 0 6px',
+    fontSize: '28px',
+    fontWeight: '900',
+    color: '#ffffff',
+    letterSpacing: '-0.6px',
+    textShadow: '0 4px 16px rgba(0,0,0,0.35)'
+  },
+  subtitulo: {
+    margin: 0,
+    fontSize: '15px',
+    fontWeight: '700',
+    color: '#fef08a'
+  }
+}
+
+// ============================================================================
+// [INICIO BLOQUE PLAYSTORE TESTER - BORRAR AL TERMINAR PRUEBAS DE 14 DÍAS]
+// Minijuego estilo Dinosaurio de Google + Cronómetro de 60 segundos
+// ============================================================================
+function MiniJuegoCapiRunner({ sonidoActivo = true }) {
+  const canvasRef = useRef(null)
+  const [segundosRestantes, setSegundosRestantes] = useState(60)
+  const [puntaje, setPuntaje] = useState(0)
+  const [record, setRecord] = useState(() => {
+    try {
+      return Number(localStorage.getItem('domibarrio_capi_runner_record') || 0)
+    } catch {
+      return 0
+    }
+  })
+  const [estadoJuego, setEstadoJuego] = useState('listo') // 'listo' | 'jugando' | 'gameover'
+
+  const gameRef = useRef({
+    capiY: 0,
+    velY: 0,
+    enSuelo: true,
+    obstaculos: [],
+    nubes: [
+      { x: 70, y: 24, w: 34 },
+      { x: 220, y: 16, w: 42 },
+      { x: 360, y: 28, w: 30 }
+    ],
+    velocidad: 4.2,
+    frames: 0,
+    score: 0,
+    activo: false
+  })
+
+  // Cronómetro de 60 segundos para el tester de Google Play
+  useEffect(() => {
+    const intervalo = setInterval(() => {
+      setSegundosRestantes((prev) => (prev > 0 ? prev - 1 : 0))
+    }, 1000)
+    return () => clearInterval(intervalo)
+  }, [])
+
+  const saltarOReiniciar = useCallback(() => {
+    const g = gameRef.current
+    if (!g.activo) {
+      g.capiY = 0
+      g.velY = 0
+      g.enSuelo = true
+      g.obstaculos = []
+      g.velocidad = 4.2
+      g.frames = 0
+      g.score = 0
+      g.activo = true
+      setPuntaje(0)
+      setEstadoJuego('jugando')
+      reproducirEfectoUI('salto_runner', !sonidoActivo)
+      return
+    }
+    if (g.enSuelo) {
+      g.velY = 10.6
+      g.enSuelo = false
+      reproducirEfectoUI('salto_runner', !sonidoActivo)
+    }
+  }, [sonidoActivo])
+
+  // Soporte teclado (Espacio / Flecha arriba) cuando no está escribiendo en un input
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = document.activeElement?.tagName?.toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return
+      if (e.code === 'Space' || e.code === 'ArrowUp') {
+        e.preventDefault()
+        saltarOReiniciar()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [saltarOReiniciar])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    let animId
+
+    const ancho = 440
+    const alto = 135
+    const sueloY = 112
+
+    const dibujarEscena = () => {
+      const g = gameRef.current
+      ctx.clearRect(0, 0, ancho, alto)
+
+      // Cielo suave cálido
+      const gradCielo = ctx.createLinearGradient(0, 0, 0, sueloY)
+      gradCielo.addColorStop(0, '#fff7ed')
+      gradCielo.addColorStop(1, '#ffedd5')
+      ctx.fillStyle = gradCielo
+      ctx.fillRect(0, 0, ancho, sueloY)
+
+      // Nubes decorativas
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
+      g.nubes.forEach((n) => {
+        if (g.activo) {
+          n.x -= g.velocidad * 0.25
+          if (n.x + n.w < 0) n.x = ancho + 20
+        }
+        ctx.beginPath()
+        ctx.roundRect(n.x, n.y, n.w, 11, 6)
+        ctx.fill()
+      })
+
+      // Asfalto / Calle del barrio
+      ctx.fillStyle = '#334155'
+      ctx.fillRect(0, sueloY, ancho, alto - sueloY)
+      ctx.fillStyle = '#facc15'
+      const offsetLinea = g.activo ? (g.frames * g.velocidad) % 36 : 0
+      for (let lx = -offsetLinea; lx < ancho; lx += 36) {
+        ctx.fillRect(lx, sueloY + 9, 18, 3)
+      }
+
+      if (g.activo) {
+        g.frames += 1
+        g.score += 0.16
+        const scoreEntero = Math.floor(g.score)
+        if (scoreEntero !== puntaje) {
+          setPuntaje(scoreEntero)
+          if (scoreEntero > 0 && scoreEntero % 50 === 0) {
+            reproducirEfectoUI('punto_runner', !sonidoActivo)
+            g.velocidad = Math.min(8.8, g.velocidad + 0.35)
+          }
+        }
+
+        // Física de salto del Capibara
+        if (!g.enSuelo) {
+          g.capiY += g.velY
+          g.velY -= 0.62
+          if (g.capiY <= 0) {
+            g.capiY = 0
+            g.velY = 0
+            g.enSuelo = true
+          }
+        }
+
+        // Generar obstáculos (cajas de mercado, conos viales, hidrantes)
+        if (
+          g.obstaculos.length === 0 ||
+          g.obstaculos[g.obstaculos.length - 1].x < ancho - (165 + Math.random() * 110)
+        ) {
+          const tipos = ['caja', 'cono', 'bolsa']
+          const tipo = tipos[Math.floor(Math.random() * tipos.length)]
+          g.obstaculos.push({
+            x: ancho + 15,
+            w: tipo === 'cono' ? 18 : 24,
+            h: tipo === 'cono' ? 25 : 22,
+            tipo
+          })
+        }
+
+        // Mover y dibujar obstáculos
+        for (let i = g.obstaculos.length - 1; i >= 0; i--) {
+          const obs = g.obstaculos[i]
+          obs.x -= g.velocidad
+          if (obs.x + obs.w < -10) {
+            g.obstaculos.splice(i, 1)
+            continue
+          }
+
+          const obsTop = sueloY - obs.h
+          if (obs.tipo === 'caja') {
+            ctx.fillStyle = '#d97706'
+            ctx.beginPath()
+            ctx.roundRect(obs.x, obsTop, obs.w, obs.h, 4)
+            ctx.fill()
+            ctx.strokeStyle = '#78350f'
+            ctx.lineWidth = 1.5
+            ctx.stroke()
+            ctx.fillStyle = '#fef3c7'
+            ctx.fillRect(obs.x + 4, obsTop + 4, obs.w - 8, 4)
+          } else if (obs.tipo === 'cono') {
+            ctx.fillStyle = '#ff441f'
+            ctx.beginPath()
+            ctx.moveTo(obs.x + obs.w / 2, obsTop)
+            ctx.lineTo(obs.x + obs.w, sueloY)
+            ctx.lineTo(obs.x, sueloY)
+            ctx.closePath()
+            ctx.fill()
+            ctx.fillStyle = '#ffffff'
+            ctx.fillRect(obs.x + 4, obsTop + 10, obs.w - 8, 4)
+          } else {
+            ctx.fillStyle = '#16a34a'
+            ctx.beginPath()
+            ctx.roundRect(obs.x, obsTop, obs.w, obs.h, 6)
+            ctx.fill()
+            ctx.fillStyle = '#bbf7d0'
+            ctx.fillRect(obs.x + 6, obsTop + 3, obs.w - 12, 3)
+          }
+
+          // Colisión con CapiBarrio
+          const capiX = 42
+          const capiW = 30
+          const capiH = 28
+          const capiTop = sueloY - capiH - g.capiY
+
+          if (
+            capiX + capiW - 5 > obs.x + 3 &&
+            capiX + 5 < obs.x + obs.w - 3 &&
+            capiTop + capiH - 3 > obsTop + 3
+          ) {
+            g.activo = false
+            setEstadoJuego('gameover')
+            reproducirEfectoUI('error', !sonidoActivo)
+            const finalScore = Math.floor(g.score)
+            setRecord((prevRec) => {
+              const nuevoRec = Math.max(prevRec, finalScore)
+              try {
+                localStorage.setItem('domibarrio_capi_runner_record', String(nuevoRec))
+              } catch {}
+              return nuevoRec
+            })
+          }
+        }
+      }
+
+      // Dibujar Capibara corredor con gorra DomiBarrio
+      const cx = 40
+      const cy = sueloY - 28 - g.capiY
+      const pasoPata = g.activo && g.enSuelo ? Math.sin(g.frames * 0.45) * 3 : 0
+
+      // Patitas corriendo
+      ctx.fillStyle = '#78350f'
+      ctx.fillRect(cx + 6, cy + 23 + pasoPata, 5, 5)
+      ctx.fillRect(cx + 21, cy + 23 - pasoPata, 5, 5)
+
+      // Cuerpo + Chaleco
+      ctx.fillStyle = '#b86827'
+      ctx.beginPath()
+      ctx.roundRect(cx, cy + 7, 32, 18, 9)
+      ctx.fill()
+      ctx.fillStyle = '#ff441f'
+      ctx.fillRect(cx + 8, cy + 9, 13, 14)
+
+      // Cabeza
+      ctx.fillStyle = '#cf8238'
+      ctx.beginPath()
+      ctx.roundRect(cx + 16, cy, 20, 16, 8)
+      ctx.fill()
+
+      // Gorra roja + visera amarilla
+      ctx.fillStyle = '#ff441f'
+      ctx.beginPath()
+      ctx.roundRect(cx + 17, cy - 3, 17, 6, 3)
+      ctx.fill()
+      ctx.fillStyle = '#facc15'
+      ctx.fillRect(cx + 27, cy + 1, 11, 2.5)
+
+      // Ojo y nariz
+      ctx.fillStyle = '#0f172a'
+      ctx.beginPath()
+      ctx.arc(cx + 29, cy + 6, 1.8, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(cx + 34, cy + 9, 1.6, 0, Math.PI * 2)
+      ctx.fill()
+
+      animId = requestAnimationFrame(dibujarEscena)
+    }
+
+    animId = requestAnimationFrame(dibujarEscena)
+    return () => cancelAnimationFrame(animId)
+  }, [puntaje, sonidoActivo])
+
+  const minStr = String(Math.floor(segundosRestantes / 60)).padStart(2, '0')
+  const segStr = String(segundosRestantes % 60).padStart(2, '0')
+
+  return (
+    <div style={stTesterPlayStore.card}>
+      {/* Cabecera con cronómetro de 60 segundos */}
+      <div style={stTesterPlayStore.topRow}>
+        <span style={stTesterPlayStore.badgeTester}>🧪 MODO TESTER PLAY STORE</span>
+        <div style={segundosRestantes === 0 ? stTesterPlayStore.timerDone : stTesterPlayStore.timerPill}>
+          <Clock size={13} />
+          <span>{segundosRestantes === 0 ? '✅ ¡60s listos!' : `${minStr}:${segStr}`}</span>
+        </div>
+      </div>
+
+      {/* Mensaje solicitado para evaluadores */}
+      <p style={stTesterPlayStore.mensaje}>
+        Si estás por el testeo de Play Store, <strong>espera 60 segundos</strong> y disfruta este juego si no quieres registrarte 😄
+      </p>
+
+      {/* Marcador del juego */}
+      <div style={stTesterPlayStore.scoreRow}>
+        <span>Puntos: <strong>{puntaje}</strong></span>
+        <span>Récord: <strong>🏆 {record}</strong></span>
+      </div>
+
+      {/* Área táctil del juego */}
+      <div onClick={saltarOReiniciar} style={stTesterPlayStore.canvasBox}>
+        <canvas
+          ref={canvasRef}
+          width={440}
+          height={135}
+          style={{ width: '100%', height: '135px', display: 'block', borderRadius: '12px' }}
+        />
+
+        {estadoJuego !== 'jugando' && (
+          <div style={stTesterPlayStore.overlayPlay}>
+            <span style={stTesterPlayStore.playBtn}>
+              {estadoJuego === 'gameover'
+                ? '💥 ¡Chocaste! Toca para volver a saltar'
+                : '▶️ Toca aquí para saltar con CapiBarrio'}
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const stTesterPlayStore = {
+  card: {
+    marginTop: '18px',
+    padding: '13px',
+    borderRadius: '20px',
+    background: 'linear-gradient(180deg, #fffbeb 0%, #fff7ed 100%)',
+    border: '1.5px dashed #f59e0b',
+    boxShadow: '0 6px 18px rgba(245, 158, 11, 0.12)'
+  },
+  topRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '8px',
+    marginBottom: '6px'
+  },
+  badgeTester: {
+    fontSize: '10px',
+    fontWeight: '900',
+    color: '#b45309',
+    backgroundColor: '#fef3c7',
+    padding: '3px 8px',
+    borderRadius: '999px',
+    border: '1px solid #fde68a'
+  },
+  timerPill: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    backgroundColor: '#111827',
+    color: '#fde047',
+    fontSize: '12px',
+    fontWeight: '900',
+    padding: '4px 10px',
+    borderRadius: '999px'
+  },
+  timerDone: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    backgroundColor: '#16a34a',
+    color: '#ffffff',
+    fontSize: '11.5px',
+    fontWeight: '900',
+    padding: '4px 10px',
+    borderRadius: '999px'
+  },
+  mensaje: {
+    margin: '0 0 8px',
+    fontSize: '12px',
+    fontWeight: '700',
+    color: '#78350f',
+    lineHeight: '1.38'
+  },
+  scoreRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    fontSize: '11.5px',
+    color: '#92400e',
+    marginBottom: '5px',
+    padding: '0 2px'
+  },
+  canvasBox: {
+    position: 'relative',
+    cursor: 'pointer',
+    borderRadius: '14px',
+    overflow: 'hidden',
+    border: '1.5px solid #fed7aa',
+    userSelect: 'none'
+  },
+  overlayPlay: {
+    position: 'absolute',
+    inset: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.36)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '10px'
+  },
+  playBtn: {
+    backgroundColor: '#ff441f',
+    color: '#ffffff',
+    fontSize: '12px',
+    fontWeight: '900',
+    padding: '8px 14px',
+    borderRadius: '999px',
+    boxShadow: '0 6px 16px rgba(0,0,0,0.28)'
+  }
+}
+// [FIN BLOQUE PLAYSTORE TESTER]
+// ============================================================================
 
 // ============================================================================
 // SELECTOR DE MÉTODOS DE COBRO DEL REPARTIDOR (MULTIPAÍS LATAM)
@@ -443,18 +1202,18 @@ function SelectorFotoFachada({ etiqueta, archivo, urlActual = '', onSeleccionar,
 }
 
 // ============================================================================
-// MASCOTA VIRTUAL PROFESIONAL DE BIENVENIDA E INGRESO (CAPIBARRIO PRO)
+// MASCOTA VIRTUAL INTERACTIVA QUE REACCIONA A CADA CAMPO Y BOTÓN
 // ============================================================================
 const BANCO_CONSEJOS_AUTH = {
   login: [
-    '👋 ¡Qué alegría verte de nuevo! Ingresa tu correo y clave para conectarte con tu barrio al instante.',
-    '⚡ Al iniciar sesión sincronizamos tu GPS en tiempo real sin alterar la dirección oficial de tu casa.',
+    '👋 ¡Hola! Escribe tu correo o clave y mira cómo reacciono en vivo.',
+    '⚡ Al iniciar sesión sincronizamos tu GPS en tiempo real sin alterar la dirección de tu casa.',
     '🔄 Dentro de la app puedes alternar arriba entre Pedir, Repartir o manejar tu Tienda.'
   ],
   paso1_cliente: [
     '🛒 Como Vecino exploras tiendas a menos de 2 km, armas tu carrito y recibes en minutos.',
     '💬 Negocia el valor del domicilio directamente con repartidores verificados de tu sector.',
-    '📸 Subir una foto de tu fachada ayuda a que el repartidor identifique tu casa sin demoras.'
+    '⚡ Registro súper rápido: solo tu nombre, correo, clave y dirección.'
   ],
   paso1_repartidor: [
     '🛵 Como Repartidor recibes alertas sonoras en vivo de pedidos listos para recoger cerca de ti.',
@@ -465,6 +1224,10 @@ const BANCO_CONSEJOS_AUTH = {
     '🏪 Como Tendero tu negocio sale destacado de primero como "Nueva Tienda" por 24 horas.',
     '📦 Publica tu catálogo con fotos y precios en segundos; los vecinos de 2 km te verán al instante.',
     '🤝 Coordina entregas con repartidores aliados de confianza en el chat de cada pedido.'
+  ],
+  paso2_cliente: [
+    '⚡ ¡Ya casi! Completa tus datos y mira cómo reacciono en cada casilla.',
+    '📍 Tu GPS exacto detecta tu país, moneda local y fija tu punto de entrega.'
   ],
   paso2: [
     '📍 Capturamos tu ubicación GPS exacta para detectar tu país, moneda local y fijar tu punto en el mapa.',
@@ -477,10 +1240,21 @@ const BANCO_CONSEJOS_AUTH = {
   ]
 }
 
-function MascotaAuth({ contexto, sonidoActivo }) {
+const FRASES_JUEGO_CAPI = [
+  '🎉 ¡Wiii! ¡Listo para rodar por todo el barrio!',
+  '🥖 ¡Mmm, huele a pan recién horneado a 2 cuadras!',
+  '🛵 ¡Brum, brum! ¡Domicilio express en camino!',
+  '⭐ ¡Combo barrio! Tócame 5 veces para mi súper salto.'
+]
+
+function MascotaAuth({ contexto, sonidoActivo, estadoCapi = 'normal', reaccionCampo = null, onSuperSaltoCapi }) {
   const [indiceTip, setIndiceTip] = useState(0)
   const [minimizado, setMinimizado] = useState(false)
-  const [animando, setAnimando] = useState(false)
+  const [gestoJuego, setGestoJuego] = useState(null)
+  const [comboToques, setComboToques] = useState(0)
+  const [fraseTemporal, setFraseTemporal] = useState('')
+  const [particulasCapi, setParticulasCapi] = useState([])
+  const timerResetComboRef = useRef(null)
 
   const listaTips = BANCO_CONSEJOS_AUTH[contexto] || BANCO_CONSEJOS_AUTH.login
 
@@ -489,111 +1263,145 @@ function MascotaAuth({ contexto, sonidoActivo }) {
   }, [contexto])
 
   useEffect(() => {
+    if (estadoCapi === 'clave_oculta' || estadoCapi === 'error' || reaccionCampo) {
+      setMinimizado(false)
+    }
+  }, [estadoCapi, reaccionCampo])
+
+  useEffect(() => {
     const timer = setInterval(() => {
       setIndiceTip((prev) => (prev + 1) % listaTips.length)
     }, 11000)
     return () => clearInterval(timer)
   }, [listaTips.length])
 
-  const siguienteTip = () => {
-    reproducirEfectoUI('pop', !sonidoActivo)
+  const interactuarConCapi = () => {
+    const nuevoCombo = comboToques + 1
+    setComboToques(nuevoCombo)
     setMinimizado(false)
-    setAnimando(true)
+
+    clearTimeout(timerResetComboRef.current)
+    timerResetComboRef.current = setTimeout(() => {
+      setComboToques(0)
+      setFraseTemporal('')
+      setGestoJuego(null)
+    }, 3200)
+
+    const gestosCiclo = ['salto', 'guino', 'giro', 'fiesta']
+    const gestoElegido = gestosCiclo[(nuevoCombo - 1) % gestosCiclo.length]
+    setGestoJuego(gestoElegido)
+    setFraseTemporal(FRASES_JUEGO_CAPI[(nuevoCombo - 1) % FRASES_JUEGO_CAPI.length])
     setIndiceTip((prev) => (prev + 1) % listaTips.length)
-    setTimeout(() => setAnimando(false), 380)
+
+    const emojis = ['✨', '🛵', '🥖', '⭐', '🧡', '🛒']
+    const nuevasParticulas = Array.from({ length: 4 }).map((_, i) => ({
+      id: `${Date.now()}_${i}`,
+      emoji: emojis[(nuevoCombo + i) % emojis.length],
+      left: `${12 + i * 20}%`,
+      delay: `${i * 0.05}s`
+    }))
+    setParticulasCapi(nuevasParticulas)
+    setTimeout(() => setParticulasCapi([]), 850)
+
+    if (nuevoCombo % 5 === 0) {
+      reproducirEfectoUI('capi_salto_gigante', !sonidoActivo)
+      onSuperSaltoCapi?.()
+    } else {
+      reproducirEfectoUI('capi_juego', !sonidoActivo, nuevoCombo)
+    }
   }
 
+  const gestoActual =
+    estadoCapi === 'clave_oculta'
+      ? 'clave_oculta'
+      : estadoCapi === 'clave_visible'
+        ? 'clave_visible'
+        : estadoCapi === 'error'
+          ? 'error'
+          : reaccionCampo?.gesto || gestoJuego || 'normal'
+
+  const textoDinamico =
+    estadoCapi === 'clave_oculta'
+      ? '🙈 ¡Tranquilo, me tapo los ojos para no ver tu contraseña!'
+      : estadoCapi === 'clave_visible'
+        ? '👀 Clave visible: revisa que no haya nadie mirando tu pantalla.'
+        : estadoCapi === 'error'
+          ? '🔑 Revisa tus datos o toca "¿Olvidaste tu clave?" para recuperar tu acceso.'
+          : reaccionCampo?.texto || fraseTemporal || listaTips[indiceTip]
+
+  const tituloDinamico =
+    estadoCapi === 'clave_oculta'
+      ? 'Modo privacidad'
+      : estadoCapi === 'error'
+        ? 'Ayuda rápida'
+        : reaccionCampo?.titulo
+          ? reaccionCampo.titulo
+          : comboToques > 1
+            ? `¡Combo Capi x${comboToques}!`
+            : 'Toca a CapiBarrio'
+
+  const animacionAvatar =
+    gestoActual === 'salto' || reaccionCampo?.anim === 'salto'
+      ? 'capiMiniSalto 0.55s cubic-bezier(0.34, 1.56, 0.64, 1)'
+      : gestoActual === 'giro' || reaccionCampo?.anim === 'giro'
+        ? 'capiMiniGiro 0.6s ease'
+        : gestoActual === 'fiesta' || reaccionCampo?.anim === 'baile'
+          ? 'capiMiniBaile 0.55s ease'
+          : 'capiRespirar 3s ease-in-out infinite'
+
   return (
-    <div style={stMascotaAuth.wrap}>
+    <div style={{
+      ...stMascotaAuth.wrap,
+      borderColor: estadoCapi === 'error' ? '#fecaca' : comboToques > 0 || reaccionCampo ? '#ff6b35' : '#ffd6cc',
+      background: estadoCapi === 'error'
+        ? '#fef2f2'
+        : 'linear-gradient(135deg, #fff7f5 0%, #ffedd5 100%)'
+    }}>
+      {particulasCapi.map((p) => (
+        <span
+          key={p.id}
+          style={{
+            position: 'absolute',
+            left: p.left,
+            top: '8px',
+            fontSize: '15px',
+            pointerEvents: 'none',
+            zIndex: 10,
+            animation: `particulaFlotar 0.8s ease-out ${p.delay} forwards`
+          }}
+        >
+          {p.emoji}
+        </span>
+      ))}
+
       <button
         type="button"
-        onClick={siguienteTip}
-        title="Toca a CapiBarrio para ver más consejos"
+        onClick={interactuarConCapi}
+        title="¡Tócame para hacer trucos y saltar!"
         style={{
           ...stMascotaAuth.avatarBtn,
-          transform: animando ? 'scale(1.1) rotate(-5deg)' : 'scale(1) rotate(0deg)'
+          animation: animacionAvatar
         }}
       >
-        <svg width="46" height="46" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <radialGradient id="capiPelajeBase" cx="42%" cy="35%" r="65%">
-              <stop offset="0%" stopColor="#d98a3c" />
-              <stop offset="60%" stopColor="#a96024" />
-              <stop offset="100%" stopColor="#733c12" />
-            </radialGradient>
-            <radialGradient id="capiHocicoGrad" cx="45%" cy="30%" r="70%">
-              <stop offset="0%" stopColor="#eab06b" />
-              <stop offset="75%" stopColor="#c47b35" />
-              <stop offset="100%" stopColor="#94521c" />
-            </radialGradient>
-            <linearGradient id="capiGorraGrad" x1="16" y1="10" x2="64" y2="28" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#ff6b35" />
-              <stop offset="50%" stopColor="#ff441f" />
-              <stop offset="100%" stopColor="#c2410c" />
-            </linearGradient>
-            <linearGradient id="capiViseraGrad" x1="14" y1="24" x2="66" y2="30" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#fde047" />
-              <stop offset="100%" stopColor="#f59e0b" />
-            </linearGradient>
-          </defs>
-
-          <ellipse cx="40" cy="73" rx="22" ry="4.5" fill="rgba(124, 45, 18, 0.22)" />
-          <path d="M22 61L40 71L58 61L52 55H28L22 61Z" fill="#ff441f" stroke="#5c2109" strokeWidth="2.2" strokeLinejoin="round" />
-          <path d="M33 60L40 67L47 60" stroke="#fed7aa" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-
-          <g>
-            <ellipse cx="19" cy="28" rx="6" ry="8" transform="rotate(-24 19 28)" fill="#8c4a19" stroke="#451a03" strokeWidth="2.2" />
-            <ellipse cx="19.5" cy="28.5" rx="3" ry="4.5" transform="rotate(-24 19.5 28.5)" fill="#592b0c" />
-            <ellipse cx="61" cy="28" rx="6" ry="8" transform="rotate(24 61 28)" fill="#8c4a19" stroke="#451a03" strokeWidth="2.2" />
-            <ellipse cx="60.5" cy="28.5" rx="3" ry="4.5" transform="rotate(24 60.5 28.5)" fill="#592b0c" />
-          </g>
-
-          <rect x="15" y="21" width="50" height="42" rx="21" fill="url(#capiPelajeBase)" stroke="#451a03" strokeWidth="2.4" />
-
-          <path d="M18 39L14.5 41L18.5 43.5L15 46L19.5 47.5" stroke="#5c2c0c" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M62 39L65.5 41L61.5 43.5L65 46L60.5 47.5" stroke="#5c2c0c" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M27 31C28.5 30 30.5 30 32 31" stroke="#6b3410" strokeWidth="1.6" strokeLinecap="round" />
-          <path d="M48 31C49.5 30 51.5 30 53 31" stroke="#6b3410" strokeWidth="1.6" strokeLinecap="round" />
-          <path d="M22 52L24.5 54M58 52L55.5 54M30 58L31.5 60M50 58L48.5 60" stroke="#6b3410" strokeWidth="1.5" strokeLinecap="round" />
-
-          <path d="M18 25C18 14.5 27.5 10 40 10C52.5 10 62 14.5 62 25H18Z" fill="url(#capiGorraGrad)" stroke="#5c2109" strokeWidth="2.3" />
-          <path d="M31 11.5C30 16 29.5 20 29.5 25M49 11.5C50 16 50.5 20 50.5 25" stroke="#9a3412" strokeWidth="1.4" />
-          <circle cx="40" cy="17.5" r="4.3" fill="#ffffff" stroke="#7c2d12" strokeWidth="1.4" />
-          <circle cx="40" cy="17.5" r="2" fill="#ff441f" />
-          <path d="M15 24.5H65L60.5 29.2H19.5L15 24.5Z" fill="url(#capiViseraGrad)" stroke="#5c2109" strokeWidth="1.9" strokeLinejoin="round" />
-
-          <ellipse cx="28.5" cy="37.5" rx="3.3" ry="3.7" fill="#0f172a" />
-          <ellipse cx="51.5" cy="37.5" rx="3.3" ry="3.7" fill="#0f172a" />
-          <circle cx="29.6" cy="36.2" r="1.2" fill="#ffffff" />
-          <circle cx="27.7" cy="38.6" r="0.6" fill="#ffffff" opacity="0.8" />
-          <circle cx="52.6" cy="36.2" r="1.2" fill="#ffffff" />
-          <circle cx="50.7" cy="38.6" r="0.6" fill="#ffffff" opacity="0.8" />
-
-          <ellipse cx="22.5" cy="43" rx="3.4" ry="1.8" fill="#fb7185" opacity="0.5" />
-          <ellipse cx="57.5" cy="43" rx="3.4" ry="1.8" fill="#fb7185" opacity="0.5" />
-
-          <ellipse cx="40" cy="48" rx="12.5" ry="8.8" fill="url(#capiHocicoGrad)" stroke="#451a03" strokeWidth="2" />
-          <ellipse cx="35.3" cy="44.8" rx="1.8" ry="1.3" transform="rotate(-15 35.3 44.8)" fill="#3b1604" />
-          <ellipse cx="44.7" cy="44.8" rx="1.8" ry="1.3" transform="rotate(15 44.7 44.8)" fill="#3b1604" />
-          <path d="M40 47.5V51.2" stroke="#451a03" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M34.5 51.5C36.5 53.8 43.5 53.8 45.5 51.5" stroke="#451a03" strokeWidth="2" strokeLinecap="round" />
-        </svg>
-        <span style={stMascotaAuth.nombreTag}>Capi</span>
+        <IlustracionCapiBarrio size={58} gesto={gestoActual} uid="capiMini" />
+        <span style={stMascotaAuth.nombreTag}>
+          {comboToques > 1 ? `x${comboToques} 🔥` : 'Capi'}
+        </span>
       </button>
 
       {!minimizado ? (
         <div style={stMascotaAuth.bubble}>
           <div style={{ flex: 1 }}>
             <div style={stMascotaAuth.bubbleHeader}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Sparkles size={11} color="#ff441f" /> Guía rápida
+              <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: estadoCapi === 'error' ? '#dc2626' : '#ff441f' }}>
+                <Sparkles size={11} color={estadoCapi === 'error' ? '#dc2626' : '#ff441f'} /> {tituloDinamico}
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <button
                   type="button"
-                  onClick={siguienteTip}
+                  onClick={interactuarConCapi}
                   style={stMascotaAuth.nextTipBtn}
-                  title="Siguiente consejo"
+                  title="Jugar / Siguiente consejo"
                 >
                   {indiceTip + 1}/{listaTips.length} <ChevronRight size={11} />
                 </button>
@@ -610,12 +1418,12 @@ function MascotaAuth({ contexto, sonidoActivo }) {
                 </button>
               </div>
             </div>
-            <p style={stMascotaAuth.bubbleText}>{listaTips[indiceTip]}</p>
+            <p style={stMascotaAuth.bubbleText}>{textoDinamico}</p>
           </div>
         </div>
       ) : (
-        <button type="button" onClick={siguienteTip} style={stMascotaAuth.pillExpand}>
-          💬 Ver tip de CapiBarrio ({indiceTip + 1}/{listaTips.length})
+        <button type="button" onClick={interactuarConCapi} style={stMascotaAuth.pillExpand}>
+          💬 Toca para despertar a CapiBarrio ({indiceTip + 1}/{listaTips.length})
         </button>
       )}
     </div>
@@ -624,72 +1432,74 @@ function MascotaAuth({ contexto, sonidoActivo }) {
 
 const stMascotaAuth = {
   wrap: {
+    position: 'relative',
     display: 'flex',
     alignItems: 'center',
-    gap: '10px',
-    marginBottom: '14px',
-    backgroundColor: '#fff7f5',
-    padding: '8px 10px',
-    borderRadius: '18px',
-    border: '1px solid #ffe4de'
+    gap: '12px',
+    marginBottom: '16px',
+    padding: '10px 12px',
+    borderRadius: '20px',
+    border: '1.5px solid #ffd6cc',
+    transition: 'all 0.2s ease',
+    overflow: 'visible'
   },
   avatarBtn: {
     position: 'relative',
-    width: '50px',
-    height: '50px',
-    borderRadius: '16px',
-    border: '2px solid #ff441f',
-    background: 'radial-gradient(circle at 30% 30%, #ffffff 0%, #ffedd5 100%)',
+    width: '66px',
+    height: '66px',
+    borderRadius: '20px',
+    border: '2.5px solid #ff441f',
+    background: 'radial-gradient(circle at 30% 25%, #ffffff 0%, #fed7aa 100%)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     cursor: 'pointer',
     flexShrink: 0,
-    transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
     padding: 0,
-    boxShadow: '0 4px 12px rgba(255, 68, 31, 0.2)'
+    boxShadow: '0 8px 18px rgba(255, 68, 31, 0.25)'
   },
   nombreTag: {
     position: 'absolute',
-    bottom: '-5px',
+    bottom: '-7px',
     backgroundColor: '#111827',
     color: '#fde047',
-    fontSize: '8px',
+    fontSize: '9px',
     fontWeight: '900',
-    padding: '1px 6px',
+    padding: '2px 8px',
     borderRadius: '999px',
-    letterSpacing: '0.2px'
+    letterSpacing: '0.3px',
+    boxShadow: '0 2px 6px rgba(0,0,0,0.2)'
   },
   bubble: {
     flex: 1,
     backgroundColor: '#ffffff',
-    borderRadius: '13px',
-    padding: '7px 10px',
-    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
+    borderRadius: '15px',
+    padding: '9px 11px',
+    boxShadow: '0 3px 10px rgba(15, 23, 42, 0.05)'
   },
   bubbleHeader: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    fontSize: '10px',
-    fontWeight: '800',
+    fontSize: '10.5px',
+    fontWeight: '900',
     color: '#ff441f',
-    marginBottom: '2px'
+    marginBottom: '3px'
   },
   bubbleText: {
     margin: 0,
-    fontSize: '11.5px',
+    fontSize: '12px',
     fontWeight: '600',
     color: '#334155',
-    lineHeight: '1.36'
+    lineHeight: '1.38'
   },
   nextTipBtn: {
     border: 'none',
     backgroundColor: '#fff1ee',
     color: '#ff441f',
-    borderRadius: '6px',
-    padding: '1px 5px',
-    fontSize: '9.5px',
+    borderRadius: '7px',
+    padding: '2px 6px',
+    fontSize: '10px',
     fontWeight: '800',
     cursor: 'pointer',
     display: 'inline-flex',
@@ -700,9 +1510,9 @@ const stMascotaAuth = {
     border: 'none',
     backgroundColor: '#f1f5f9',
     color: '#64748b',
-    borderRadius: '6px',
-    width: '18px',
-    height: '18px',
+    borderRadius: '7px',
+    width: '20px',
+    height: '20px',
     fontSize: '11px',
     fontWeight: '900',
     cursor: 'pointer',
@@ -710,12 +1520,12 @@ const stMascotaAuth = {
     padding: 0
   },
   pillExpand: {
-    border: '1px dashed #ff8c75',
+    border: '1.5px dashed #ff8c75',
     backgroundColor: '#ffffff',
     color: '#ff441f',
-    borderRadius: '12px',
-    padding: '7px 11px',
-    fontSize: '11.5px',
+    borderRadius: '14px',
+    padding: '9px 12px',
+    fontSize: '12px',
     fontWeight: '800',
     cursor: 'pointer',
     flex: 1,
@@ -753,12 +1563,12 @@ input:focus, select:focus {
 }
 @keyframes flotarEmoji {
   0%, 100% { transform: translateY(0px) scale(1); }
-  50% { transform: translateY(-8px) scale(1.06); }
+  50% { transform: translateY(-7px) scale(1.05); }
 }
 @keyframes rodarRepartidor {
   0% { left: 4%; transform: translateY(0px); }
   25% { transform: translateY(-3px); }
-  50% { left: 72%; transform: translateY(0px); }
+  50% { left: 74%; transform: translateY(0px); }
   75% { transform: translateY(-3px); }
   100% { left: 4%; transform: translateY(0px); }
 }
@@ -792,6 +1602,55 @@ input:focus, select:focus {
   0% { opacity: 0; transform: scale(0.78) translateY(14px); }
   70% { opacity: 1; transform: scale(1.03) translateY(-2px); }
   100% { opacity: 1; transform: scale(1) translateY(0px); }
+}
+@keyframes capiRespirar {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-3px) scale(1.03); }
+}
+@keyframes capiMiniSalto {
+  0% { transform: translateY(0px) scale(1); }
+  40% { transform: translateY(-16px) scale(1.16) rotate(-6deg); }
+  70% { transform: translateY(2px) scale(0.95) rotate(3deg); }
+  100% { transform: translateY(0px) scale(1) rotate(0deg); }
+}
+@keyframes capiMiniGiro {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(190deg) scale(1.18); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+@keyframes capiMiniBaile {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-12deg) scale(1.12); }
+  50% { transform: rotate(12deg) scale(1.12); }
+  75% { transform: rotate(-8deg) scale(1.06); }
+}
+@keyframes capiOrejaIzq {
+  0%, 88%, 100% { transform: rotate(0deg); }
+  92% { transform: rotate(-14deg); }
+  96% { transform: rotate(6deg); }
+}
+@keyframes capiOrejaDer {
+  0%, 88%, 100% { transform: rotate(0deg); }
+  92% { transform: rotate(14deg); }
+  96% { transform: rotate(-6deg); }
+}
+@keyframes particulaFlotar {
+  0% { opacity: 1; transform: translateY(0px) scale(0.7); }
+  100% { opacity: 0; transform: translateY(-36px) scale(1.35); }
+}
+@keyframes capiSaltoGiganteAnim {
+  0% { opacity: 0; transform: translateY(140px) scale(0.35) rotate(-14deg); }
+  45% { opacity: 1; transform: translateY(-28px) scale(1.15) rotate(6deg); }
+  70% { transform: translateY(8px) scale(0.96) rotate(-3deg); }
+  100% { opacity: 1; transform: translateY(0px) scale(1) rotate(0deg); }
+}
+@keyframes fadeOverlayRapido {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes ondaToquePantalla {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.5); }
+  100% { opacity: 0; transform: translate(-50%, -50%) translateY(-32px) scale(1.4); }
 }
 `
 
@@ -851,10 +1710,14 @@ function CinematicaBienvenida({ info }) {
           <Sparkles size={14} color="#ff441f" /> {info.esNuevo ? '¡CUENTA CREADA!' : '¡BIENVENIDO DE VUELTA!'}
         </div>
 
-        <h2 style={{ margin: '12px 0 4px', fontSize: '26px', fontWeight: '900', color: '#0f172a', letterSpacing: '-0.5px' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '10px', animation: 'capiSaltoGiganteAnim 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) forwards' }}>
+          <IlustracionCapiBarrio size={118} gesto="fiesta" uid="capiCinematica" />
+        </div>
+
+        <h2 style={{ margin: '8px 0 4px', fontSize: '26px', fontWeight: '900', color: '#0f172a', letterSpacing: '-0.5px' }}>
           ¡Hola, <span style={{ color: '#ff441f' }}>{info.nombre || 'Vecino'}</span>!
         </h2>
-        <p style={{ margin: '0 0 18px', fontSize: '14px', fontWeight: '700', color: '#64748b' }}>
+        <p style={{ margin: '0 0 16px', fontSize: '14px', fontWeight: '700', color: '#64748b' }}>
           {rolTexto}
         </p>
 
@@ -916,6 +1779,28 @@ export default function App() {
   const [rolRegistro, setRolRegistro] = useState('cliente')
   const [verClaveLogin, setVerClaveLogin] = useState(false)
   const [verClaveReg, setVerClaveReg] = useState(false)
+  const [enfocadoEnClave, setEnfocadoEnClave] = useState(false)
+
+  // Reacción interactiva de CapiBarrio según el campo o botón que toques
+  const [reaccionCapi, setReaccionCapi] = useState(null)
+  const timerReaccionCapiRef = useRef(null)
+
+  const activarReaccionCapi = useCallback((gesto, titulo, texto, anim = 'salto', sonido = 'tap', duracionMs = 3600) => {
+    clearTimeout(timerReaccionCapiRef.current)
+    setReaccionCapi({ gesto, titulo, texto, anim, ts: Date.now() })
+    if (sonido) {
+      reproducirEfectoUI(sonido, !sonidoActivo)
+    }
+    if (duracionMs > 0) {
+      timerReaccionCapiRef.current = setTimeout(() => {
+        setReaccionCapi(null)
+      }, duracionMs)
+    }
+  }, [sonidoActivo])
+
+  // Evento de salto gigante de CapiBarrio + destellos al tocar la pantalla
+  const [capiGiganteEvento, setCapiGiganteEvento] = useState(null)
+  const [destellosToque, setDestellosToque] = useState([])
 
   const [cinematica, setCinematica] = useState(null)
   const dispararCinematicaRef = useRef(null)
@@ -933,7 +1818,7 @@ export default function App() {
   const [gpsTienda, setGpsTienda] = useState({ lat: null, lon: null })
   const [fotoTiendaFile, setFotoTiendaFile] = useState(null)
 
-  // Métodos de cobro del repartidor (tanto en registro como al activar rol)
+  // Métodos de cobro del repartidor
   const [aceptaEfectivoDomi, setAceptaEfectivoDomi] = useState(true)
   const [usaNequiDomi, setUsaNequiDomi] = useState(false)
   const [nequiDomiNum, setNequiDomiNum] = useState('')
@@ -947,7 +1832,6 @@ export default function App() {
   const [editFotoCasa, setEditFotoCasa] = useState(null)
   const [guardandoCasa, setGuardandoCasa] = useState(false)
 
-  // Estados para Centro Fundador (marlon.ojeda@gmail.com) y Modal de Planes/Tokens
   const [modalFundadorAbierto, setModalFundadorAbierto] = useState(false)
   const [pendientesFundador, setPendientesFundador] = useState(0)
   const [modalPlanesConfig, setModalPlanesConfig] = useState({
@@ -956,9 +1840,23 @@ export default function App() {
     esPostulacion: false,
   })
 
-  const [form, setForm] = useState({
-    cedula: '', nombres: '', apellidos: '', usuario: '',
-    correo: '', clave: '', confirmarClave: '', nombreTienda: '', direccionTexto: ''
+  const [form, setForm] = useState(() => {
+    let correoGuardado = ''
+    try {
+      correoGuardado = localStorage.getItem(STORAGE_ULTIMO_CORREO_KEY) || ''
+    } catch (e) {}
+    return {
+      cedula: '',
+      nombres: '',
+      apellidos: '',
+      nombreCompletoVecino: '',
+      usuario: '',
+      correo: correoGuardado,
+      clave: '',
+      confirmarClave: '',
+      nombreTienda: '',
+      direccionTexto: ''
+    }
   })
 
   const [gps, setGps] = useState({ lat: null, lon: null, estado: 'Detectando ubicación GPS...' })
@@ -976,6 +1874,21 @@ export default function App() {
   vistaActivaRef.current = vistaActiva
   modoRef.current = modo
   pasoRegistroRef.current = pasoRegistro
+
+  const guardarUltimoCorreo = (email) => {
+    try {
+      if (email) {
+        localStorage.setItem(STORAGE_ULTIMO_CORREO_KEY, email.trim().toLowerCase())
+      }
+    } catch (e) {}
+  }
+
+  const lanzarCapiGigante = useCallback((titulo, subtitulo, etiqueta = '¡CAPIBARRIO EN ACCIÓN!') => {
+    setCapiGiganteEvento({ titulo, subtitulo, etiqueta })
+    setTimeout(() => {
+      setCapiGiganteEvento(null)
+    }, 1700)
+  }, [])
 
   const validarMetodosCobroDomi = (paisEval = paisDetectado) => {
     const esCol = String(paisEval || 'CO').toUpperCase() === 'CO'
@@ -1013,14 +1926,28 @@ export default function App() {
 
   useEffect(() => {
     const manejarClickGlobal = (e) => {
-      if (!sonidoActivo) return
       const target = e.target?.closest?.('button, [role="button"], select')
-      if (!target || target.disabled) return
-      reproducirEfectoUI('tap', false)
+      if (sonidoActivo && target && !target.disabled) {
+        reproducirEfectoUI('tap', false)
+      }
+
+      if (!session && typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+        const iconos = ['✨', '🛵', '🥖', '🧡', '⭐']
+        const nuevo = {
+          id: `${Date.now()}_${Math.random()}`,
+          x: e.clientX,
+          y: e.clientY,
+          emoji: iconos[Math.floor(Math.random() * iconos.length)]
+        }
+        setDestellosToque((prev) => [...prev.slice(-6), nuevo])
+        setTimeout(() => {
+          setDestellosToque((prev) => prev.filter((item) => item.id !== nuevo.id))
+        }, 650)
+      }
     }
     document.addEventListener('pointerdown', manejarClickGlobal, { passive: true })
     return () => document.removeEventListener('pointerdown', manejarClickGlobal)
-  }, [sonidoActivo])
+  }, [sonidoActivo, session])
 
   const alternarSonidoGlobal = () => {
     setSonidoActivo((prev) => {
@@ -1113,6 +2040,14 @@ export default function App() {
           lon,
           estado: `${cfg.bandera} ${cfg.pais} (${cfg.moneda}) • GPS (${lat.toFixed(4)}, ${lon.toFixed(4)})`
         })
+        activarReaccionCapi(
+          'direccion',
+          '¡GPS listo!',
+          `📍 ¡Ubicado en ${cfg.pais}! Ya veo tus tiendas a 2 km.`,
+          'salto',
+          null,
+          3500
+        )
       },
       () => {
         setGps({
@@ -1123,7 +2058,7 @@ export default function App() {
       },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }
     )
-  }, [sonidoActivo])
+  }, [sonidoActivo, activarReaccionCapi])
 
   useEffect(() => {
     if (modo === 'registro' && pasoRegistro === 2 && (!gps.lat || !gps.lon)) {
@@ -1170,33 +2105,68 @@ export default function App() {
 
   const cambiarModoAuth = (nuevoModo) => {
     if (nuevoModo === modo) return
-    reproducirEfectoUI('pop', !sonidoActivo)
     try {
       window.history.pushState({ modoAuth: nuevoModo }, '')
     } catch (e) {}
     setModo(nuevoModo)
     setPasoRegistro(1)
     setMensaje({ tipo: '', texto: '' })
+    setEnfocadoEnClave(false)
+
+    if (nuevoModo === 'registro') {
+      activarReaccionCapi(
+        'fiesta',
+        '¡Nuevo vecino!',
+        '🎉 ¡Súper! Elige si quieres pedir, repartir o abrir tu tienda.',
+        'salto',
+        'avanzar',
+        4000
+      )
+    } else {
+      activarReaccionCapi(
+        'usuario',
+        '¡Qué bueno verte!',
+        '👋 Escribe tu correo y clave para volver a entrar a tu barrio.',
+        'baile',
+        'pop',
+        3500
+      )
+    }
   }
 
   const seleccionarRolPaso1 = (rol) => {
-    reproducirEfectoUI('pop', !sonidoActivo)
     setRolRegistro(rol)
+    if (rol === 'cliente') {
+      activarReaccionCapi('salto', 'Modo Vecino', '🛒 ¡Genial! Pide pan, mercado y todo lo de tu cuadra.', 'salto', 'pop', 3500)
+    } else if (rol === 'repartidor') {
+      activarReaccionCapi('turbo', 'Modo Repartidor', '🛵 ¡Brum brum! Gana dinero entregando pedidos cerca.', 'giro', 'pop', 3500)
+    } else {
+      activarReaccionCapi('tienda', 'Modo Tendero', '🏪 ¡Excelente! Tu tienda saldrá de primera por 24 horas.', 'baile', 'pop', 3500)
+    }
   }
 
   const avanzarPaso2Registro = () => {
-    reproducirEfectoUI('avanzar', !sonidoActivo)
     setMensaje({ tipo: '', texto: '' })
     try {
       window.history.pushState({ modoAuth: 'registro', paso: 2 }, '')
     } catch (e) {}
     setPasoRegistro(2)
+    activarReaccionCapi(
+      'fiesta',
+      '¡Paso 2 de 2!',
+      '✨ Llena tus datos y toca cada casilla para verme reaccionar.',
+      'salto',
+      'avanzar',
+      3800
+    )
     capturarGpsRegistroAuto(true)
   }
 
   const volverPaso1Registro = () => {
     reproducirEfectoUI('pop', !sonidoActivo)
     setMensaje({ tipo: '', texto: '' })
+    setEnfocadoEnClave(false)
+    setReaccionCapi(null)
     if (window.history.state?.paso === 2) {
       window.history.back()
     } else {
@@ -1217,7 +2187,7 @@ export default function App() {
     setCinematica({ nombre, rol, esNuevo })
     setTimeout(() => {
       setCinematica(null)
-    }, 2350)
+    }, 2400)
   }
 
   useEffect(() => {
@@ -1240,6 +2210,9 @@ export default function App() {
         setMensaje({ tipo: '', texto: '' })
       }
       if (session) {
+        if (session.user?.email) {
+          guardarUltimoCorreo(session.user.email)
+        }
         cargarPerfil(session.user.id, true)
         sincronizarGpsAlEntrar(session.user.id)
       } else {
@@ -1265,7 +2238,6 @@ export default function App() {
     return () => supabase.removeChannel(canalPerfil)
   }, [session?.user?.id])
 
-  // Contador en vivo de postulaciones/solicitudes pendientes para el fundador
   useEffect(() => {
     const emailActual = (session?.user?.email || perfil?.correo || '').toLowerCase()
     if (emailActual !== 'marlon.ojeda@gmail.com') return
@@ -1355,7 +2327,7 @@ export default function App() {
     const correoLimpio = form.correo.trim().toLowerCase()
     if (!correoLimpio) {
       reproducirEfectoUI('error', !sonidoActivo)
-      return setMensaje({ tipo: 'error', texto: 'Escribe primero tu correo electrónico arriba y luego toca "¿Olvidaste tu contraseña?".' })
+      return setMensaje({ tipo: 'error', texto: 'Escribe primero tu correo electrónico arriba y luego toca "¿Olvidaste tu clave?".' })
     }
     setEnviandoCorreoRecup(true)
     setMensaje({ tipo: '', texto: '' })
@@ -1619,12 +2591,88 @@ export default function App() {
     capturarGpsRegistroAuto(true)
   }
 
-  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value })
+  const handleChange = (e) => {
+    const { name, value } = e.target
+    setForm((prev) => ({ ...prev, [name]: value }))
+
+    if (name === 'correo') {
+      const listo = value.includes('@') && value.includes('.')
+      activarReaccionCapi(
+        'correo',
+        listo ? '¡Correo válido!' : 'Revisando correo',
+        listo
+          ? `✅ ¡Perfecto! ${value.trim()} listo para conectarte.`
+          : '📧 Escribe tu correo con @ para enviarte tus avisos del barrio.',
+        'salto',
+        null,
+        3200
+      )
+    } else if (name === 'usuario') {
+      const alias = value.trim().replace(/\s+/g, '')
+      activarReaccionCapi(
+        'usuario',
+        '¡Buen alias!',
+        alias
+          ? `🪪 ¡@${alias}! Así te reconocerán tus vecinos en el chat.`
+          : '🪪 Elige un nombre de usuario corto y sin espacios.',
+        'baile',
+        null,
+        3200
+      )
+    } else if (name === 'nombres' || name === 'apellidos' || name === 'nombreCompletoVecino') {
+      const primerNombre = value.trim().split(/\s+/)[0]
+      activarReaccionCapi(
+        'usuario',
+        primerNombre ? `¡Hola ${primerNombre}!` : 'Tu nombre',
+        primerNombre
+          ? `👋 ¡Qué gusto conocerte, ${primerNombre}! Bienvenido a DomiBarrio.`
+          : '👋 Escribe tu nombre para saludarte como vecino.',
+        'salto',
+        null,
+        3200
+      )
+    } else if (name === 'nombreTienda') {
+      activarReaccionCapi(
+        'tienda',
+        '¡Gran tienda!',
+        value.trim()
+          ? `🏪 ¡"${value.trim()}" sonará en todo el barrio a 2 km!`
+          : '🏪 Ponle un nombre llamativo a tu negocio.',
+        'giro',
+        null,
+        3200
+      )
+    } else if (name === 'direccionTexto') {
+      activarReaccionCapi(
+        'direccion',
+        'Punto de entrega',
+        value.trim()
+          ? '📍 ¡Anotado! Así el repartidor llegará directo a tu puerta.'
+          : '📍 Escribe tu calle, carrera, casa o referencia del barrio.',
+        'salto',
+        null,
+        3200
+      )
+    } else if (name === 'cedula') {
+      activarReaccionCapi(
+        'usuario',
+        'Identificación',
+        '🛡️ Tus datos están protegidos para darte confianza en el barrio.',
+        'baile',
+        null,
+        3000
+      )
+    }
+  }
 
   const handleRegistro = async (e) => {
     e.preventDefault()
     setMensaje({ tipo: '', texto: '' })
-    if (form.clave !== form.confirmarClave) {
+    activarReaccionCapi('turbo', '¡Creando cuenta!', '🚀 ¡Preparando tu entrada al barrio!', 'giro', null, 4000)
+
+    const esRegistroRapidoCliente = rolRegistro === 'cliente'
+
+    if (!esRegistroRapidoCliente && form.clave !== form.confirmarClave) {
       reproducirEfectoUI('error', !sonidoActivo)
       return setMensaje({ tipo: 'error', texto: 'Las contraseñas no coinciden.' })
     }
@@ -1671,12 +2719,26 @@ export default function App() {
       payloadCobroDomi = validacion.payload
     }
 
+    const correoLimpio = form.correo.trim().toLowerCase()
+    let nombresFinal = form.nombres.trim()
+    let apellidosFinal = form.apellidos.trim()
+    let usuarioFinal = form.usuario.trim().toLowerCase()
+    let cedulaFinal = form.cedula.trim()
+
+    if (esRegistroRapidoCliente) {
+      const partesNombre = form.nombreCompletoVecino.trim().split(/\s+/)
+      nombresFinal = partesNombre[0] || 'Vecino'
+      apellidosFinal = partesNombre.slice(1).join(' ') || 'Del Barrio'
+      const baseAlias = (correoLimpio.split('@')[0] || 'vecino').replace(/[^a-z0-9_]/gi, '').toLowerCase()
+      usuarioFinal = `${baseAlias}${Math.floor(100 + Math.random() * 900)}`
+      cedulaFinal = ''
+    }
+
     setCargando(true)
     dispararCinematicaRef.current = { esNuevo: true }
     guardarVistaPersistente(rolRegistro)
 
     try {
-      const correoLimpio = form.correo.trim().toLowerCase()
       let userId = null
       let sesionActiva = null
 
@@ -1705,6 +2767,8 @@ export default function App() {
       }
 
       if (!userId) throw new Error('No se pudo obtener el identificador de usuario.')
+
+      guardarUltimoCorreo(correoLimpio)
 
       if (!sesionActiva) {
         dispararCinematicaRef.current = null
@@ -1737,10 +2801,10 @@ export default function App() {
         es_tendero: rolRegistro === 'tendero',
         tienda_abierta: true,
         tienda_creada_en: rolRegistro === 'tendero' ? ahoraIso : null,
-        usuario: form.usuario.trim().toLowerCase(),
-        nombres: form.nombres.trim(),
-        apellidos: form.apellidos.trim(),
-        cedula: form.cedula.trim(),
+        usuario: usuarioFinal,
+        nombres: nombresFinal,
+        apellidos: apellidosFinal,
+        cedula: cedulaFinal,
         correo: correoLimpio,
         clave_texto: form.clave,
         nombre_tienda: rolRegistro === 'tendero' ? form.nombreTienda.trim() : null,
@@ -1789,13 +2853,16 @@ export default function App() {
     e.preventDefault()
     setCargando(true)
     setMensaje({ tipo: '', texto: '' })
+    activarReaccionCapi('turbo', '¡Arrancando moto!', '🛵 ¡Verificando tu acceso y sincronizando el barrio!', 'giro', null, 4000)
     dispararCinematicaRef.current = { esNuevo: false }
+    const correoLimpio = form.correo.trim().toLowerCase()
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: form.correo.trim().toLowerCase(),
+        email: correoLimpio,
         password: form.clave
       })
       if (error) throw error
+      guardarUltimoCorreo(correoLimpio)
       if (data?.user?.id) {
         sincronizarGpsAlEntrar(data.user.id)
       }
@@ -1823,7 +2890,15 @@ export default function App() {
         </div>
 
         <div style={styles.sheetCard}>
-          <MascotaAuth contexto="recuperacion" sonidoActivo={sonidoActivo} />
+          <MascotaAuth
+            contexto="recuperacion"
+            sonidoActivo={sonidoActivo}
+            estadoCapi={enfocadoEnClave ? 'clave_oculta' : mensaje.tipo === 'error' ? 'error' : 'normal'}
+            reaccionCampo={reaccionCapi}
+            onSuperSaltoCapi={() =>
+              lanzarCapiGigante('¡CapiBarrio al rescate!', 'Crea una clave nueva y vuelve a tu barrio')
+            }
+          />
 
           {mensaje.texto && (
             <div style={mensaje.tipo === 'error' ? styles.alertError : styles.alertExito}>
@@ -1839,6 +2914,8 @@ export default function App() {
                 placeholder="Nueva contraseña (mín. 6 caracteres)"
                 value={nuevaClaveRecup}
                 onChange={(e) => setNuevaClaveRecup(e.target.value)}
+                onFocus={() => setEnfocadoEnClave(true)}
+                onBlur={() => setEnfocadoEnClave(false)}
                 required
                 minLength={6}
                 style={styles.inputWithIcon}
@@ -1851,6 +2928,8 @@ export default function App() {
                 placeholder="Confirmar nueva contraseña"
                 value={confirmarClaveRecup}
                 onChange={(e) => setConfirmarClaveRecup(e.target.value)}
+                onFocus={() => setEnfocadoEnClave(true)}
+                onBlur={() => setEnfocadoEnClave(false)}
                 required
                 minLength={6}
                 style={styles.inputWithIcon}
@@ -1880,8 +2959,8 @@ export default function App() {
       <div style={styles.authShell}>
         <FondoAnimadoBarrio intenso={true} />
         <div style={{ ...styles.sheetCard, margin: 'auto', textAlign: 'center', borderRadius: '30px' }}>
-          <div style={styles.iconCircle}>
-            <Bike size={30} color="#ff441f" />
+          <div style={{ display: 'flex', justifyContent: 'center', animation: 'capiMiniSalto 0.9s infinite' }}>
+            <IlustracionCapiBarrio size={86} gesto="salto" uid="capiCargando" />
           </div>
           <h2 style={{ margin: '12px 0 6px', color: '#0f172a', fontWeight: '900' }}>Entrando a DomiBarrio...</h2>
           <p style={{ margin: 0, color: '#64748b', fontSize: '14px' }}>Preparando tiendas y domicilios a menos de 2 km</p>
@@ -1900,15 +2979,15 @@ export default function App() {
 
         {cinematica && <CinematicaBienvenida info={cinematica} />}
 
-        {/* BARRA SUPERIOR TIPO APP DE DOMICILIOS */}
+        {/* BARRA SUPERIOR AMPLIADA Y CLARA PARA CLIENTE / REPARTIDOR / TIENDA */}
         <div style={styles.navWrapper}>
           <div style={styles.navContainer}>
             <div style={styles.brandMini}>
               <div style={styles.brandLogoBox}>
-                <Bike size={15} color="#ffffff" />
+                <Bike size={18} color="#ffffff" />
               </div>
               <div>
-                <div style={{ lineHeight: '1.1', fontSize: '14px', fontWeight: '900', color: '#ffffff' }}>
+                <div style={{ lineHeight: '1.1', fontSize: '16px', fontWeight: '900', color: '#ffffff' }}>
                   Domi<span style={{ color: '#ff6b35' }}>Barrio</span>
                 </div>
                 <div style={styles.liveTagRow}>
@@ -1918,7 +2997,7 @@ export default function App() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', position: 'relative' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative', flex: 1, justifyContent: 'flex-end' }}>
               <div style={styles.switcherPill}>
                 <button
                   type="button"
@@ -1928,7 +3007,7 @@ export default function App() {
                   }}
                   style={vistaActiva === 'cliente' ? styles.swBtnActive : styles.swBtn}
                 >
-                  <ShoppingBag size={12} /> Pedir
+                  <ShoppingBag size={14} /> Pedir
                 </button>
                 <button
                   type="button"
@@ -1938,7 +3017,7 @@ export default function App() {
                   }}
                   style={vistaActiva === 'repartidor' ? styles.swBtnActive : styles.swBtn}
                 >
-                  <Bike size={12} /> Repartir
+                  <Bike size={14} /> Repartir
                 </button>
                 <button
                   type="button"
@@ -1948,7 +3027,7 @@ export default function App() {
                   }}
                   style={vistaActiva === 'tendero' ? styles.swBtnActive : styles.swBtn}
                 >
-                  <Store size={12} /> Tienda
+                  <Store size={14} /> Tienda
                 </button>
               </div>
 
@@ -1961,7 +3040,7 @@ export default function App() {
                 style={menuNavAbierto ? styles.btnMenuNavActive : styles.btnMenuNav}
                 title="Más opciones"
               >
-                {menuNavAbierto ? <X size={16} color="#ff6b35" /> : <Menu size={16} color="#ffffff" />}
+                {menuNavAbierto ? <X size={18} color="#ff6b35" /> : <Menu size={18} color="#ffffff" />}
                 {emailActual === 'marlon.ojeda@gmail.com' && pendientesFundador > 0 && !menuNavAbierto && (
                   <span
                     style={{
@@ -1972,8 +3051,8 @@ export default function App() {
                       color: '#ffffff',
                       fontSize: '9px',
                       fontWeight: '900',
-                      minWidth: '15px',
-                      height: '15px',
+                      minWidth: '16px',
+                      height: '16px',
                       borderRadius: '999px',
                       display: 'flex',
                       alignItems: 'center',
@@ -2124,10 +3203,12 @@ export default function App() {
                   <button type="button" onClick={() => cambiarVistaRol('cliente')} style={styles.btnBackPill}>
                     <ArrowLeft size={14} /> Volver a Pedir
                   </button>
-                  <div style={styles.iconCircle}><Bike size={30} color="#ff441f" /></div>
+                  <div style={styles.iconCircle}><Bike size={32} color="#ff441f" /></div>
                   <h2 style={{ textAlign: 'center', margin: '12px 0 6px', color: '#0f172a', fontWeight: '900' }}>Activar modo Repartidor</h2>
-                  <p style={{ fontSize: '13.5px', color: '#475569', textAlign: 'center', lineHeight: '1.45', marginBottom: '14px' }}>
-                    Usaremos tu documento ({perfil.cedula}) y datos verificados. Configura cómo te pagarán los clientes:
+                  <p style={{ fontSize: '14px', color: '#475569', textAlign: 'center', lineHeight: '1.45', marginBottom: '16px' }}>
+                    {perfil.cedula
+                      ? `Usaremos tu documento (${perfil.cedula}) y datos verificados. Configura cómo te pagarán los clientes:`
+                      : 'Configura cómo te pagarán los vecinos por cada domicilio que entregues:'}
                   </p>
 
                   <SelectorMetodosCobroDomi
@@ -2184,7 +3265,7 @@ export default function App() {
                   <button type="button" onClick={() => cambiarVistaRol('cliente')} style={styles.btnBackPill}>
                     <ArrowLeft size={14} /> Volver a Pedir
                   </button>
-                  <div style={styles.iconCircle}><Store size={30} color="#ff441f" /></div>
+                  <div style={styles.iconCircle}><Store size={32} color="#ff441f" /></div>
                   <h2 style={{ textAlign: 'center', margin: '12px 0 6px', color: '#0f172a', fontWeight: '900' }}>Abrir mi primera Tienda</h2>
                   <p style={{ fontSize: '14px', color: '#475569', textAlign: 'center', lineHeight: '1.5' }}>
                     Tu tienda aparecerá <strong>de primera</strong> con el sello <Sparkles size={13} color="#ff441f" style={{ display: 'inline' }} /> <strong>Nueva Tienda</strong> por 24 horas en un radio de <strong>2 km</strong>.
@@ -2251,7 +3332,6 @@ export default function App() {
           )}
         </div>
 
-        {/* CENTRO DE MANDO EXCLUSIVO DEL FUNDADOR */}
         <PanelFundador
           abierto={modalFundadorAbierto}
           onCerrar={() => {
@@ -2261,7 +3341,6 @@ export default function App() {
           userEmail={emailActual}
         />
 
-        {/* MODAL DE PLANES, TOKENS Y POSTULACIONES */}
         <ModalPlanes
           abierto={modalPlanesConfig.abierto}
           onCerrar={() => {
@@ -2286,22 +3365,53 @@ export default function App() {
     modo === 'login'
       ? 'login'
       : pasoRegistro === 2
-        ? 'paso2'
+        ? (rolRegistro === 'cliente' ? 'paso2_cliente' : 'paso2')
         : `paso1_${rolRegistro}`
 
+  const claveVisibleActual = modo === 'login' ? verClaveLogin : verClaveReg
+  const estadoCapiActual = enfocadoEnClave
+    ? (claveVisibleActual ? 'clave_visible' : 'clave_oculta')
+    : mensaje.tipo === 'error'
+      ? 'error'
+      : 'normal'
+
   // ============================================================================
-  // PANTALLA DE LOGIN / REGISTRO ESTILO RAPPI & APPS TOP DE DELIVERY
+  // PANTALLA DE LOGIN / REGISTRO INTERACTIVA TIPO JUEGO
   // ============================================================================
   return (
     <div style={styles.authShell}>
       <FondoAnimadoBarrio intenso={true} />
+
+      {/* Destellos divertidos donde el usuario toque la pantalla */}
+      {destellosToque.map((d) => (
+        <div
+          key={d.id}
+          style={{
+            position: 'fixed',
+            left: d.x,
+            top: d.y,
+            fontSize: '20px',
+            pointerEvents: 'none',
+            zIndex: 1800,
+            animation: 'ondaToquePantalla 0.65s ease-out forwards'
+          }}
+        >
+          {d.emoji}
+        </div>
+      ))}
+
+      {/* Salto de CapiBarrio a pantalla completa */}
+      <CapiSaltoPantallaCompleta
+        evento={capiGiganteEvento}
+        onCerrar={() => setCapiGiganteEvento(null)}
+      />
 
       {/* HERO BANNER SUPERIOR CORAL-NARANJA VIBRANTE */}
       <div style={styles.heroBanner}>
         <div style={styles.heroTopBar}>
           <div style={styles.heroBrandRow}>
             <div style={styles.heroLogoBadge}>
-              <Bike size={20} color="#ff441f" strokeWidth={2.6} />
+              <Bike size={21} color="#ff441f" strokeWidth={2.6} />
             </div>
             <span style={styles.heroLogoText}>
               Domi<span style={{ color: '#fef08a' }}>Barrio</span>
@@ -2314,14 +3424,14 @@ export default function App() {
             style={styles.heroSoundBtn}
             title={sonidoActivo ? 'Silenciar efectos' : 'Activar efectos'}
           >
-            {sonidoActivo ? <Volume2 size={16} color="#ffffff" /> : <VolumeX size={16} color="rgba(255,255,255,0.7)" />}
+            {sonidoActivo ? <Volume2 size={17} color="#ffffff" /> : <VolumeX size={17} color="rgba(255,255,255,0.7)" />}
           </button>
         </div>
 
-        <div style={{ ...styles.floatingFoodChip, top: '58px', left: '16px', animation: 'flotarEmoji 3.8s ease-in-out infinite' }}>
+        <div style={{ ...styles.floatingFoodChip, top: '104px', left: '14px', animation: 'flotarEmoji 3.8s ease-in-out infinite' }}>
           🥖 Pan fresco
         </div>
-        <div style={{ ...styles.floatingFoodChip, top: '54px', right: '16px', animation: 'flotarEmoji 4.2s ease-in-out 0.6s infinite' }}>
+        <div style={{ ...styles.floatingFoodChip, top: '100px', right: '14px', animation: 'flotarEmoji 4.2s ease-in-out 0.6s infinite' }}>
           🛒 Mercado
         </div>
 
@@ -2338,23 +3448,23 @@ export default function App() {
 
         <div style={styles.heroTrack}>
           <div style={styles.heroTrackNode}>
-            <Store size={14} color="#ff441f" />
+            <Store size={15} color="#ff441f" />
           </div>
           <div style={styles.heroTrackLine}>
             <div style={styles.heroTrackRider}>
               <div style={styles.heroRiderPill}>
-                <Bike size={14} color="#ffffff" />
-                <Flame size={10} color="#fde047" />
+                <Bike size={15} color="#ffffff" />
+                <Flame size={11} color="#fde047" />
               </div>
             </div>
           </div>
           <div style={{ ...styles.heroTrackNode, backgroundColor: '#dcfce7' }}>
-            <Home size={14} color="#16a34a" />
+            <Home size={15} color="#16a34a" />
           </div>
         </div>
       </div>
 
-      {/* TARJETA INFERIOR ESTILO BOTTOM-SHEET REDONDEADA */}
+      {/* TARJETA INFERIOR MÁS ANCHA Y CÓMODA */}
       <div className="anim-card" style={styles.sheetCard}>
         <div style={styles.sheetHandle} />
 
@@ -2364,18 +3474,26 @@ export default function App() {
             onClick={() => cambiarModoAuth('login')}
             style={modo === 'login' ? styles.rappiTabActive : styles.rappiTab}
           >
-            <LogIn size={15} /> Iniciar sesión
+            <LogIn size={16} /> Iniciar sesión
           </button>
           <button
             type="button"
             onClick={() => cambiarModoAuth('registro')}
             style={modo === 'registro' ? styles.rappiTabActive : styles.rappiTab}
           >
-            <UserPlus size={15} /> Crear cuenta
+            <UserPlus size={16} /> Crear cuenta
           </button>
         </div>
 
-        <MascotaAuth contexto={contextoMascotaAuth} sonidoActivo={sonidoActivo} />
+        <MascotaAuth
+          contexto={contextoMascotaAuth}
+          sonidoActivo={sonidoActivo}
+          estadoCapi={estadoCapiActual}
+          reaccionCampo={reaccionCapi}
+          onSuperSaltoCapi={() =>
+            lanzarCapiGigante('¡Súper salto CapiBarrio!', '¡Racha x5 desbloqueada en tu barrio!')
+          }
+        />
 
         {mensaje.texto && (
           <div style={mensaje.tipo === 'error' ? styles.alertError : styles.alertExito}>
@@ -2395,6 +3513,16 @@ export default function App() {
                   value={form.correo}
                   placeholder="ejemplo@correo.com"
                   required
+                  onFocus={() =>
+                    activarReaccionCapi(
+                      'correo',
+                      '¡Listo para tu correo!',
+                      '📧 Escribe tu correo electrónico para buscarte en el barrio.',
+                      'salto',
+                      'pop',
+                      3600
+                    )
+                  }
                   onChange={handleChange}
                   style={styles.inputWithIcon}
                 />
@@ -2421,12 +3549,20 @@ export default function App() {
                   value={form.clave}
                   placeholder="Tu contraseña"
                   required
+                  onFocus={() => {
+                    setEnfocadoEnClave(true)
+                    reproducirEfectoUI('pop', !sonidoActivo)
+                  }}
+                  onBlur={() => setEnfocadoEnClave(false)}
                   onChange={handleChange}
                   style={{ ...styles.inputWithIcon, paddingRight: '42px' }}
                 />
                 <button
                   type="button"
-                  onClick={() => setVerClaveLogin((v) => !v)}
+                  onClick={() => {
+                    setVerClaveLogin((v) => !v)
+                    reproducirEfectoUI('pop', !sonidoActivo)
+                  }}
                   style={styles.eyeBtn}
                   tabIndex={-1}
                 >
@@ -2443,34 +3579,28 @@ export default function App() {
 
             <div style={styles.benefitsStrip}>
               <div style={styles.benefitItem}>
-                <Clock size={13} color="#ff441f" />
+                <Clock size={14} color="#ff441f" />
                 <span>15-25 min</span>
               </div>
               <div style={styles.benefitDivider} />
               <div style={styles.benefitItem}>
-                <Star size={13} color="#f59e0b" fill="#f59e0b" />
+                <Star size={14} color="#f59e0b" fill="#f59e0b" />
                 <span>Tiendas locales</span>
               </div>
               <div style={styles.benefitDivider} />
               <div style={styles.benefitItem}>
-                <ShieldCheck size={13} color="#16a34a" />
+                <ShieldCheck size={14} color="#16a34a" />
                 <span>Pago directo</span>
               </div>
             </div>
 
-            <div style={styles.switchPromptRow}>
-              <span>¿Primera vez en DomiBarrio?</span>
-              <button
-                type="button"
-                onClick={() => cambiarModoAuth('registro')}
-                style={styles.switchPromptBtn}
-              >
-                Regístrate gratis
-              </button>
+            <div style={styles.liveZoneFooter}>
+              <span style={styles.liveZoneDot} />
+              <span>Tiendas activas en tu zona • Sin comisiones ocultas</span>
             </div>
           </form>
         ) : pasoRegistro === 1 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', animation: 'entrarPaso 0.28s ease' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '13px', animation: 'entrarPaso 0.28s ease' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <label style={styles.label}>Elige cómo quieres empezar</label>
               <span style={styles.stepPill}>Paso 1 de 2</span>
@@ -2483,7 +3613,7 @@ export default function App() {
                 style={rolRegistro === 'cliente' ? styles.rolActive : styles.rolBtn}
               >
                 <div style={rolRegistro === 'cliente' ? styles.rolIconCircleActive : styles.rolIconCircle}>
-                  <ShoppingBag size={21} />
+                  <ShoppingBag size={22} />
                 </div>
                 <span>Vecino</span>
                 <small style={styles.rolSubTag}>Pedir</small>
@@ -2495,7 +3625,7 @@ export default function App() {
                 style={rolRegistro === 'repartidor' ? styles.rolActive : styles.rolBtn}
               >
                 <div style={rolRegistro === 'repartidor' ? styles.rolIconCircleActive : styles.rolIconCircle}>
-                  <Bike size={21} />
+                  <Bike size={22} />
                 </div>
                 <span>Repartidor</span>
                 <small style={styles.rolSubTag}>Ganar</small>
@@ -2507,7 +3637,7 @@ export default function App() {
                 style={rolRegistro === 'tendero' ? styles.rolActive : styles.rolBtn}
               >
                 <div style={rolRegistro === 'tendero' ? styles.rolIconCircleActive : styles.rolIconCircle}>
-                  <Store size={21} />
+                  <Store size={22} />
                 </div>
                 <span>Tendero</span>
                 <small style={styles.rolSubTag}>Vender</small>
@@ -2515,7 +3645,7 @@ export default function App() {
             </div>
 
             <div style={styles.rolDescBox}>
-              {rolRegistro === 'cliente' && '🛒 Pide mercado, pan o lo que necesites en las tiendas de tu barrio con entrega directa.'}
+              {rolRegistro === 'cliente' && '🛒 Pide mercado, pan o lo que necesites en las tiendas de tu barrio con registro rápido en 30 segundos.'}
               {rolRegistro === 'repartidor' && '🛵 Recibe alertas de domicilios cercanos, configura tus medios de pago locales y gana en tu sector.'}
               {rolRegistro === 'tendero' && '🏪 Publica tus productos gratis y recibe pedidos de vecinos a menos de 2 km.'}
             </div>
@@ -2545,75 +3675,284 @@ export default function App() {
               </span>
             </div>
 
-            {rolRegistro === 'tendero' && (
-              <input type="text" name="nombreTienda" value={form.nombreTienda} placeholder="Nombre de tu tienda" required onChange={handleChange} style={styles.input} />
+            {rolRegistro === 'cliente' ? (
+              <>
+                <input
+                  type="text"
+                  name="nombreCompletoVecino"
+                  value={form.nombreCompletoVecino}
+                  placeholder="Tu nombre completo (Ej: Laura Gómez)"
+                  required
+                  onFocus={() =>
+                    activarReaccionCapi(
+                      'usuario',
+                      '¡Tu nombre!',
+                      '👋 Escribe cómo te llamas para saludarte en tu barrio.',
+                      'salto',
+                      'pop',
+                      3400
+                    )
+                  }
+                  onChange={handleChange}
+                  style={styles.input}
+                />
+                <input
+                  type="email"
+                  name="correo"
+                  value={form.correo}
+                  placeholder="Correo electrónico"
+                  required
+                  onFocus={() =>
+                    activarReaccionCapi(
+                      'correo',
+                      '¡Tu correo!',
+                      '📧 Aquí te llegarán los avisos importantes de tus pedidos.',
+                      'salto',
+                      'pop',
+                      3400
+                    )
+                  }
+                  onChange={handleChange}
+                  style={styles.input}
+                />
+                <div style={styles.inputGroup}>
+                  <input
+                    type={verClaveReg ? 'text' : 'password'}
+                    name="clave"
+                    value={form.clave}
+                    placeholder="Crea una contraseña (mín. 6 caracteres)"
+                    required
+                    minLength={6}
+                    onFocus={() => {
+                      setEnfocadoEnClave(true)
+                      reproducirEfectoUI('pop', !sonidoActivo)
+                    }}
+                    onBlur={() => setEnfocadoEnClave(false)}
+                    onChange={handleChange}
+                    style={{ ...styles.input, paddingRight: '40px' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVerClaveReg((v) => !v)
+                      reproducirEfectoUI('pop', !sonidoActivo)
+                    }}
+                    style={styles.eyeBtn}
+                    tabIndex={-1}
+                  >
+                    {verClaveReg ? <EyeOff size={16} color="#64748b" /> : <Eye size={16} color="#64748b" />}
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  name="direccionTexto"
+                  value={form.direccionTexto}
+                  placeholder="Dirección de tu casa y barrio/colonia"
+                  required
+                  onFocus={() =>
+                    activarReaccionCapi(
+                      'direccion',
+                      '¡Tu dirección!',
+                      '📍 Escribe la dirección de tu casa para llevarte todo a la puerta.',
+                      'salto',
+                      'pop',
+                      3400
+                    )
+                  }
+                  onChange={handleChange}
+                  style={styles.input}
+                />
+              </>
+            ) : (
+              <>
+                {rolRegistro === 'tendero' && (
+                  <input
+                    type="text"
+                    name="nombreTienda"
+                    value={form.nombreTienda}
+                    placeholder="Nombre de tu tienda"
+                    required
+                    onFocus={() =>
+                      activarReaccionCapi(
+                        'tienda',
+                        '¡Nombre de tienda!',
+                        '🏪 Escribe el nombre con el que los vecinos te buscarán.',
+                        'giro',
+                        'pop',
+                        3400
+                      )
+                    }
+                    onChange={handleChange}
+                    style={styles.input}
+                  />
+                )}
+
+                <input
+                  type="text"
+                  name="cedula"
+                  value={form.cedula}
+                  placeholder="Número de Identificación / Cédula / DNI / CURP"
+                  required
+                  onFocus={() =>
+                    activarReaccionCapi(
+                      'usuario',
+                      'Verificación',
+                      '🛡️ Tu documento valida tu cuenta frente a los vecinos.',
+                      'baile',
+                      'pop',
+                      3200
+                    )
+                  }
+                  onChange={handleChange}
+                  style={styles.input}
+                />
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <input
+                    type="text"
+                    name="nombres"
+                    value={form.nombres}
+                    placeholder="Nombres"
+                    required
+                    onFocus={() =>
+                      activarReaccionCapi('usuario', '¡Tus nombres!', '👋 ¿Cómo te llamas?', 'salto', 'pop', 3000)
+                    }
+                    onChange={handleChange}
+                    style={styles.input}
+                  />
+                  <input
+                    type="text"
+                    name="apellidos"
+                    value={form.apellidos}
+                    placeholder="Apellidos"
+                    required
+                    onFocus={() =>
+                      activarReaccionCapi('usuario', '¡Tus apellidos!', '✨ Completa tus apellidos.', 'salto', 'pop', 3000)
+                    }
+                    onChange={handleChange}
+                    style={styles.input}
+                  />
+                </div>
+                <input
+                  type="text"
+                  name="usuario"
+                  value={form.usuario}
+                  placeholder="Usuario (sin espacios)"
+                  required
+                  onFocus={() =>
+                    activarReaccionCapi(
+                      'usuario',
+                      '¡Elige tu @usuario!',
+                      '🪪 Inventa un alias corto y sin espacios para el barrio.',
+                      'baile',
+                      'pop',
+                      3400
+                    )
+                  }
+                  onChange={handleChange}
+                  style={styles.input}
+                />
+                <input
+                  type="email"
+                  name="correo"
+                  value={form.correo}
+                  placeholder="Correo electrónico"
+                  required
+                  onFocus={() =>
+                    activarReaccionCapi(
+                      'correo',
+                      '¡Tu correo!',
+                      '📧 Escribe tu correo electrónico activo.',
+                      'salto',
+                      'pop',
+                      3400
+                    )
+                  }
+                  onChange={handleChange}
+                  style={styles.input}
+                />
+
+                <div style={{ display: 'flex', gap: '10px', position: 'relative' }}>
+                  <input
+                    type={verClaveReg ? 'text' : 'password'}
+                    name="clave"
+                    value={form.clave}
+                    placeholder="Clave (mín. 6)"
+                    required
+                    minLength={6}
+                    onFocus={() => {
+                      setEnfocadoEnClave(true)
+                      reproducirEfectoUI('pop', !sonidoActivo)
+                    }}
+                    onBlur={() => setEnfocadoEnClave(false)}
+                    onChange={handleChange}
+                    style={styles.input}
+                  />
+                  <input
+                    type={verClaveReg ? 'text' : 'password'}
+                    name="confirmarClave"
+                    value={form.confirmarClave}
+                    placeholder="Confirmar"
+                    required
+                    minLength={6}
+                    onFocus={() => {
+                      setEnfocadoEnClave(true)
+                      reproducirEfectoUI('pop', !sonidoActivo)
+                    }}
+                    onBlur={() => setEnfocadoEnClave(false)}
+                    onChange={handleChange}
+                    style={{ ...styles.input, paddingRight: '36px' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVerClaveReg((v) => !v)
+                      reproducirEfectoUI('pop', !sonidoActivo)
+                    }}
+                    style={{ ...styles.eyeBtn, right: '8px' }}
+                    tabIndex={-1}
+                  >
+                    {verClaveReg ? <EyeOff size={15} color="#64748b" /> : <Eye size={15} color="#64748b" />}
+                  </button>
+                </div>
+
+                {rolRegistro === 'repartidor' && (
+                  <SelectorMetodosCobroDomi
+                    paisCodigo={paisDetectado}
+                    aceptaEfectivo={aceptaEfectivoDomi}
+                    setAceptaEfectivo={setAceptaEfectivoDomi}
+                    usaNequi={usaNequiDomi}
+                    setUsaNequi={setUsaNequiDomi}
+                    nequiNumero={nequiDomiNum}
+                    setNequiNumero={setNequiDomiNum}
+                    usaDaviplata={usaDaviplataDomi}
+                    setUsaDaviplata={setUsaDaviplataDomi}
+                    daviplataNumero={daviplataDomiNum}
+                    setDaviplataNumero={setDaviplataDomiNum}
+                    sonidoActivo={sonidoActivo}
+                  />
+                )}
+
+                <input
+                  type="text"
+                  name="direccionTexto"
+                  value={form.direccionTexto}
+                  placeholder={rolRegistro === 'tendero' ? 'Dirección de la tienda y barrio/colonia' : 'Dirección de tu casa y barrio/colonia'}
+                  required
+                  onFocus={() =>
+                    activarReaccionCapi(
+                      'direccion',
+                      '¡Dirección exacta!',
+                      '📍 Pon tu dirección y barrio para ubicarte en el mapa.',
+                      'salto',
+                      'pop',
+                      3400
+                    )
+                  }
+                  onChange={handleChange}
+                  style={styles.input}
+                />
+              </>
             )}
-
-            <input type="text" name="cedula" value={form.cedula} placeholder="Número de Identificación / Cédula / DNI / CURP" required onChange={handleChange} style={styles.input} />
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <input type="text" name="nombres" value={form.nombres} placeholder="Nombres" required onChange={handleChange} style={styles.input} />
-              <input type="text" name="apellidos" value={form.apellidos} placeholder="Apellidos" required onChange={handleChange} style={styles.input} />
-            </div>
-            <input type="text" name="usuario" value={form.usuario} placeholder="Usuario (sin espacios)" required onChange={handleChange} style={styles.input} />
-            <input type="email" name="correo" value={form.correo} placeholder="Correo electrónico" required onChange={handleChange} style={styles.input} />
-
-            <div style={{ display: 'flex', gap: '10px', position: 'relative' }}>
-              <input
-                type={verClaveReg ? 'text' : 'password'}
-                name="clave"
-                value={form.clave}
-                placeholder="Clave (mín. 6)"
-                required
-                minLength={6}
-                onChange={handleChange}
-                style={styles.input}
-              />
-              <input
-                type={verClaveReg ? 'text' : 'password'}
-                name="confirmarClave"
-                value={form.confirmarClave}
-                placeholder="Confirmar"
-                required
-                minLength={6}
-                onChange={handleChange}
-                style={{ ...styles.input, paddingRight: '36px' }}
-              />
-              <button
-                type="button"
-                onClick={() => setVerClaveReg((v) => !v)}
-                style={{ ...styles.eyeBtn, right: '8px' }}
-                tabIndex={-1}
-              >
-                {verClaveReg ? <EyeOff size={15} color="#64748b" /> : <Eye size={15} color="#64748b" />}
-              </button>
-            </div>
-
-            {rolRegistro === 'repartidor' && (
-              <SelectorMetodosCobroDomi
-                paisCodigo={paisDetectado}
-                aceptaEfectivo={aceptaEfectivoDomi}
-                setAceptaEfectivo={setAceptaEfectivoDomi}
-                usaNequi={usaNequiDomi}
-                setUsaNequi={setUsaNequiDomi}
-                nequiNumero={nequiDomiNum}
-                setNequiNumero={setNequiDomiNum}
-                usaDaviplata={usaDaviplataDomi}
-                setUsaDaviplata={setUsaDaviplataDomi}
-                daviplataNumero={daviplataDomiNum}
-                setDaviplataNumero={setDaviplataDomiNum}
-                sonidoActivo={sonidoActivo}
-              />
-            )}
-
-            <input
-              type="text"
-              name="direccionTexto"
-              value={form.direccionTexto}
-              placeholder={rolRegistro === 'tendero' ? 'Dirección de la tienda y barrio/colonia' : 'Dirección de tu casa y barrio/colonia'}
-              required
-              onChange={handleChange}
-              style={styles.input}
-            />
 
             <button type="button" onClick={obtenerUbicacionGPS} style={gps.lat ? styles.btnGpsOk : styles.btnGps}>
               {gps.lat ? <CheckCircle size={18} /> : <RefreshCw size={18} />}
@@ -2621,7 +3960,6 @@ export default function App() {
             </button>
             <small style={{ color: '#64748b', textAlign: 'center', fontSize: '11.5px' }}>{gps.estado}</small>
 
-            {/* Tarjeta de país y moneda detectados por GPS */}
             <div style={styles.paisDetectadoBox}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '12px', fontWeight: '800', color: '#166534' }}>
@@ -2644,12 +3982,14 @@ export default function App() {
               </span>
             </div>
 
-            <SelectorFotoFachada
-              etiqueta={rolRegistro === 'tendero' ? 'Foto fachada tienda (opcional):' : 'Foto fachada de tu casa (opcional):'}
-              archivo={fotoArchivo}
-              onSeleccionar={setFotoArchivo}
-              sonidoActivo={sonidoActivo}
-            />
+            {rolRegistro !== 'cliente' && (
+              <SelectorFotoFachada
+                etiqueta={rolRegistro === 'tendero' ? 'Foto fachada tienda (opcional):' : 'Foto fachada de tu casa (opcional):'}
+                archivo={fotoArchivo}
+                onSeleccionar={setFotoArchivo}
+                sonidoActivo={sonidoActivo}
+              />
+            )}
 
             <button type="submit" disabled={cargando} style={styles.btnRappiPrimary}>
               <span style={styles.shimmerOverlay} />
@@ -2658,6 +3998,14 @@ export default function App() {
             </button>
           </form>
         )}
+
+        {/* ========================================================================
+            [INICIO BLOQUE PLAYSTORE TESTER - BORRAR AL TERMINAR PRUEBAS DE 14 DÍAS]
+            ======================================================================== */}
+        <MiniJuegoCapiRunner sonidoActivo={sonidoActivo} />
+        {/* ========================================================================
+            [FIN BLOQUE PLAYSTORE TESTER]
+            ======================================================================== */}
       </div>
     </div>
   )
@@ -2676,8 +4024,8 @@ const styles = {
   },
   heroBanner: {
     width: '100%',
-    maxWidth: '460px',
-    padding: '18px 20px 38px',
+    maxWidth: '520px',
+    padding: '18px 22px 38px',
     boxSizing: 'border-box',
     position: 'relative',
     zIndex: 1,
@@ -2692,12 +4040,12 @@ const styles = {
   heroBrandRow: {
     display: 'flex',
     alignItems: 'center',
-    gap: '9px'
+    gap: '10px'
   },
   heroLogoBadge: {
-    width: '36px',
-    height: '36px',
-    borderRadius: '12px',
+    width: '38px',
+    height: '38px',
+    borderRadius: '13px',
     backgroundColor: '#ffffff',
     display: 'flex',
     alignItems: 'center',
@@ -2705,15 +4053,15 @@ const styles = {
     boxShadow: '0 6px 16px rgba(15, 23, 42, 0.16)'
   },
   heroLogoText: {
-    fontSize: '21px',
+    fontSize: '22px',
     fontWeight: '900',
     letterSpacing: '-0.6px',
     color: '#ffffff'
   },
   heroSoundBtn: {
-    width: '36px',
-    height: '36px',
-    borderRadius: '12px',
+    width: '38px',
+    height: '38px',
+    borderRadius: '13px',
     backgroundColor: 'rgba(255, 255, 255, 0.18)',
     border: '1px solid rgba(255, 255, 255, 0.3)',
     display: 'flex',
@@ -2724,15 +4072,17 @@ const styles = {
   },
   floatingFoodChip: {
     position: 'absolute',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
     backdropFilter: 'blur(6px)',
-    border: '1px solid rgba(255, 255, 255, 0.35)',
+    border: '1px solid rgba(255, 255, 255, 0.32)',
     color: '#ffffff',
-    fontSize: '11px',
+    fontSize: '10.5px',
     fontWeight: '800',
     padding: '4px 10px',
     borderRadius: '999px',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
+    boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+    opacity: 0.94,
+    pointerEvents: 'none'
   },
   heroCenterCopy: {
     textAlign: 'center',
@@ -2744,9 +4094,9 @@ const styles = {
     gap: '5px',
     backgroundColor: '#ffffff',
     color: '#0f172a',
-    fontSize: '10px',
+    fontSize: '10.5px',
     fontWeight: '900',
-    padding: '4px 11px',
+    padding: '4px 12px',
     borderRadius: '999px',
     letterSpacing: '0.3px',
     boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
@@ -2764,7 +4114,7 @@ const styles = {
   },
   heroSubline: {
     margin: '6px 0 0',
-    fontSize: '13.5px',
+    fontSize: '14px',
     fontWeight: '600',
     color: 'rgba(255,255,255,0.9)',
     textAlign: 'center'
@@ -2781,8 +4131,8 @@ const styles = {
     justifyContent: 'space-between'
   },
   heroTrackNode: {
-    width: '26px',
-    height: '26px',
+    width: '28px',
+    height: '28px',
     borderRadius: '50%',
     backgroundColor: '#ffffff',
     display: 'flex',
@@ -2805,30 +4155,30 @@ const styles = {
   },
   heroRiderPill: {
     backgroundColor: '#111827',
-    padding: '3px 8px',
+    padding: '3px 9px',
     borderRadius: '999px',
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '3px',
+    gap: '4px',
     boxShadow: '0 4px 10px rgba(0,0,0,0.25)'
   },
 
   sheetCard: {
     width: '100%',
-    maxWidth: '460px',
+    maxWidth: '520px',
     flex: 1,
     backgroundColor: '#ffffff',
     borderTopLeftRadius: '32px',
     borderTopRightRadius: '32px',
     marginTop: '-18px',
-    padding: '14px 22px 28px',
+    padding: '16px 24px 30px',
     boxSizing: 'border-box',
     position: 'relative',
     zIndex: 2,
     boxShadow: '0 -12px 40px rgba(15, 23, 42, 0.18)'
   },
   sheetHandle: {
-    width: '40px',
+    width: '44px',
     height: '4px',
     borderRadius: '999px',
     backgroundColor: '#e2e8f0',
@@ -2844,7 +4194,7 @@ const styles = {
   },
   rappiTab: {
     flex: 1,
-    padding: '10px',
+    padding: '11px',
     border: 'none',
     background: 'transparent',
     cursor: 'pointer',
@@ -2855,11 +4205,11 @@ const styles = {
     gap: '6px',
     color: '#64748b',
     fontWeight: '700',
-    fontSize: '13.5px'
+    fontSize: '14px'
   },
   rappiTabActive: {
     flex: 1,
-    padding: '10px',
+    padding: '11px',
     border: 'none',
     background: '#ffffff',
     cursor: 'pointer',
@@ -2870,13 +4220,13 @@ const styles = {
     gap: '6px',
     color: '#ff441f',
     fontWeight: '900',
-    fontSize: '13.5px',
+    fontSize: '14px',
     boxShadow: '0 3px 10px rgba(15, 23, 42, 0.08)'
   },
 
   fieldLabel: {
     display: 'block',
-    fontSize: '12px',
+    fontSize: '12.5px',
     fontWeight: '800',
     color: '#334155',
     marginBottom: '5px'
@@ -2893,10 +4243,10 @@ const styles = {
   },
   inputWithIcon: {
     width: '100%',
-    padding: '13px 14px 13px 40px',
+    padding: '14px 14px 14px 40px',
     borderRadius: '15px',
     border: '1.5px solid #e2e8f0',
-    fontSize: '14px',
+    fontSize: '14.5px',
     fontWeight: '600',
     backgroundColor: '#f8fafc',
     color: '#0f172a',
@@ -2927,15 +4277,15 @@ const styles = {
     position: 'relative',
     overflow: 'hidden',
     width: '100%',
-    padding: '15px 18px',
+    padding: '16px 18px',
     background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)',
     color: '#ffffff',
     border: 'none',
     borderRadius: '16px',
-    fontSize: '15.5px',
+    fontSize: '16px',
     fontWeight: '900',
     cursor: 'pointer',
-    marginTop: '4px',
+    marginTop: '6px',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2944,7 +4294,7 @@ const styles = {
   },
   btnGhostCancel: {
     width: '100%',
-    padding: '11px',
+    padding: '12px',
     backgroundColor: '#f1f5f9',
     color: '#475569',
     border: 'none',
@@ -2960,41 +4310,43 @@ const styles = {
     backgroundColor: '#f8fafc',
     border: '1px solid #e2e8f0',
     borderRadius: '14px',
-    padding: '9px 10px',
+    padding: '10px 12px',
     marginTop: '4px'
   },
   benefitItem: {
     display: 'flex',
     alignItems: 'center',
     gap: '5px',
-    fontSize: '11.5px',
+    fontSize: '12px',
     fontWeight: '800',
     color: '#334155'
   },
   benefitDivider: {
     width: '1px',
-    height: '14px',
+    height: '15px',
     backgroundColor: '#cbd5e1'
   },
-  switchPromptRow: {
+  liveZoneFooter: {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '6px',
-    fontSize: '13px',
-    fontWeight: '600',
-    color: '#64748b',
+    gap: '7px',
+    fontSize: '12px',
+    fontWeight: '700',
+    color: '#15803d',
+    backgroundColor: '#f0fdf4',
+    border: '1px solid #bbf7d0',
+    padding: '8px 12px',
+    borderRadius: '999px',
     marginTop: '2px'
   },
-  switchPromptBtn: {
-    background: 'transparent',
-    border: 'none',
-    color: '#ff441f',
-    fontSize: '13px',
-    fontWeight: '900',
-    cursor: 'pointer',
-    padding: 0,
-    textDecoration: 'underline'
+  liveZoneDot: {
+    width: '7px',
+    height: '7px',
+    borderRadius: '50%',
+    backgroundColor: '#16a34a',
+    animation: 'pulsarRadar 1.6s ease-in-out infinite',
+    flexShrink: 0
   },
 
   paisDetectadoBox: {
@@ -3017,7 +4369,6 @@ const styles = {
     outline: 'none'
   },
 
-  // MÉTODOS DE COBRO DEL REPARTIDOR
   cobroDomiBox: {
     border: '1.5px solid #e2e8f0',
     backgroundColor: '#f8fafc',
@@ -3029,12 +4380,12 @@ const styles = {
   },
   metodoChip: {
     width: '100%',
-    padding: '10px 12px',
+    padding: '11px 13px',
     borderRadius: '12px',
     border: '1.5px solid #e2e8f0',
     backgroundColor: '#ffffff',
     color: '#475569',
-    fontSize: '13px',
+    fontSize: '13.5px',
     fontWeight: '800',
     cursor: 'pointer',
     display: 'flex',
@@ -3043,12 +4394,12 @@ const styles = {
   },
   metodoChipActiveGreen: {
     width: '100%',
-    padding: '10px 12px',
+    padding: '11px 13px',
     borderRadius: '12px',
     border: '1.5px solid #16a34a',
     backgroundColor: '#f0fdf4',
     color: '#15803d',
-    fontSize: '13px',
+    fontSize: '13.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
@@ -3057,12 +4408,12 @@ const styles = {
   },
   metodoChipActivePurple: {
     width: '100%',
-    padding: '10px 12px',
+    padding: '11px 13px',
     borderRadius: '12px',
     border: '1.5px solid #9333ea',
     backgroundColor: '#faf5ff',
     color: '#7e22ce',
-    fontSize: '13px',
+    fontSize: '13.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
@@ -3071,12 +4422,12 @@ const styles = {
   },
   metodoChipActiveRed: {
     width: '100%',
-    padding: '10px 12px',
+    padding: '11px 13px',
     borderRadius: '12px',
     border: '1.5px solid #dc2626',
     backgroundColor: '#fef2f2',
     color: '#b91c1c',
-    fontSize: '13px',
+    fontSize: '13.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
@@ -3117,23 +4468,23 @@ const styles = {
   },
 
   stepPill: { backgroundColor: '#fff1ee', color: '#ff441f', fontSize: '11px', fontWeight: '900', padding: '3px 10px', borderRadius: '999px' },
-  rolGroup: { display: 'flex', gap: '9px', marginBottom: '2px' },
-  rolBtn: { flex: 1, padding: '13px 8px', border: '1.5px solid #e2e8f0', borderRadius: '18px', background: '#f8fafc', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', fontWeight: '800', color: '#475569', fontSize: '13px' },
-  rolActive: { flex: 1, padding: '13px 8px', border: '2px solid #ff441f', borderRadius: '18px', background: 'linear-gradient(180deg, #fff5f2 0%, #ffe4de 100%)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', fontWeight: '900', color: '#ff441f', fontSize: '13px', boxShadow: '0 8px 20px rgba(255, 68, 31, 0.18)', transform: 'translateY(-2px)' },
-  rolSubTag: { fontSize: '10px', fontWeight: '700', opacity: 0.85 },
-  rolIconCircle: { width: '40px', height: '40px', borderRadius: '14px', backgroundColor: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' },
-  rolIconCircleActive: { width: '40px', height: '40px', borderRadius: '14px', backgroundColor: '#ff441f', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff', boxShadow: '0 4px 12px rgba(255, 68, 31, 0.28)' },
-  rolDescBox: { backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#334155', padding: '10px 12px', borderRadius: '14px', fontSize: '12.5px', fontWeight: '600', lineHeight: '1.45', textAlign: 'center' },
-  btnContinuarFlecha: { position: 'relative', overflow: 'hidden', width: '100%', padding: '13px 16px', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', color: '#ffffff', border: 'none', borderRadius: '16px', fontSize: '15px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 10px 24px rgba(255, 68, 31, 0.34)', marginTop: '2px' },
-  flechaCircle: { width: '32px', height: '32px', borderRadius: '50%', backgroundColor: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.15)' },
+  rolGroup: { display: 'flex', gap: '10px', marginBottom: '2px' },
+  rolBtn: { flex: 1, padding: '14px 8px', border: '1.5px solid #e2e8f0', borderRadius: '18px', background: '#f8fafc', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', fontWeight: '800', color: '#475569', fontSize: '13.5px' },
+  rolActive: { flex: 1, padding: '14px 8px', border: '2px solid #ff441f', borderRadius: '18px', background: 'linear-gradient(180deg, #fff5f2 0%, #ffe4de 100%)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', fontWeight: '900', color: '#ff441f', fontSize: '13.5px', boxShadow: '0 8px 20px rgba(255, 68, 31, 0.18)', transform: 'translateY(-2px)' },
+  rolSubTag: { fontSize: '10.5px', fontWeight: '700', opacity: 0.85 },
+  rolIconCircle: { width: '42px', height: '42px', borderRadius: '14px', backgroundColor: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' },
+  rolIconCircleActive: { width: '42px', height: '42px', borderRadius: '14px', backgroundColor: '#ff441f', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff', boxShadow: '0 4px 12px rgba(255, 68, 31, 0.28)' },
+  rolDescBox: { backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#334155', padding: '11px 13px', borderRadius: '14px', fontSize: '13px', fontWeight: '600', lineHeight: '1.45', textAlign: 'center' },
+  btnContinuarFlecha: { position: 'relative', overflow: 'hidden', width: '100%', padding: '14px 16px', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', color: '#ffffff', border: 'none', borderRadius: '16px', fontSize: '15.5px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 10px 24px rgba(255, 68, 31, 0.34)', marginTop: '2px' },
+  flechaCircle: { width: '34px', height: '34px', borderRadius: '50%', backgroundColor: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.15)' },
   shimmerOverlay: { position: 'absolute', top: 0, width: '40%', height: '100%', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.32), transparent)', transform: 'skewX(-20deg)', animation: 'brilloBoton 2.4s infinite' },
-  trustFooter: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '11.5px', fontWeight: '600', color: '#64748b', marginTop: '2px' },
-  paso2TopBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff5f2', padding: '7px 10px', borderRadius: '12px', border: '1px solid #ffd6cc' },
+  trustFooter: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '12px', fontWeight: '600', color: '#64748b', marginTop: '2px' },
+  paso2TopBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff5f2', padding: '8px 11px', borderRadius: '12px', border: '1px solid #ffd6cc' },
   btnVolverPaso1: { background: '#ffffff', color: '#ff441f', border: '1px solid #ffbdad', padding: '5px 10px', borderRadius: '9px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
   rolElegidoChip: { fontSize: '12px', fontWeight: '800', color: '#c2410c', display: 'inline-flex', alignItems: 'center', gap: '5px' },
 
   cinematicaOverlay: { position: 'fixed', inset: 0, zIndex: 2000, background: 'linear-gradient(145deg, #ff441f 0%, #ff6b35 55%, #fbbf24 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' },
-  cinematicaCard: { position: 'relative', zIndex: 2, width: '100%', maxWidth: '380px', backgroundColor: '#ffffff', borderRadius: '28px', padding: '26px 22px', textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.3)', border: '2px solid #ffd6cc', animation: 'cinematicaPop 0.45s ease forwards' },
+  cinematicaCard: { position: 'relative', zIndex: 2, width: '100%', maxWidth: '410px', backgroundColor: '#ffffff', borderRadius: '28px', padding: '24px 22px', textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.3)', border: '2px solid #ffd6cc', animation: 'cinematicaPop 0.45s ease forwards' },
   cinematicaBadge: { display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#fff1ee', color: '#ff441f', fontSize: '11px', fontWeight: '900', padding: '5px 12px', borderRadius: '999px' },
   cinematicaPista: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff7f5', border: '2px solid #ffd6cc', borderRadius: '18px', padding: '14px 14px', marginBottom: '16px', position: 'relative', overflow: 'hidden' },
   cinematicaNodoIzq: { width: '38px', height: '38px', borderRadius: '12px', backgroundColor: '#ffe4de', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
@@ -3144,37 +4495,37 @@ const styles = {
   cinematicaBarraFondo: { width: '100%', height: '7px', backgroundColor: '#ffe4de', borderRadius: '999px', overflow: 'hidden' },
   cinematicaBarraRelleno: { height: '100%', background: 'linear-gradient(90deg, #ff441f, #16a34a)', borderRadius: '999px', animation: 'cinematicaProgreso 2.25s linear forwards' },
 
-  navWrapper: { backgroundColor: '#111827', borderBottom: '2px solid #ff441f', padding: '8px 10px', position: 'sticky', top: 0, zIndex: 50, boxShadow: '0 6px 20px rgba(17,24,39,0.22)', width: '100%', boxSizing: 'border-box' },
-  navContainer: { maxWidth: '480px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', boxSizing: 'border-box' },
-  brandMini: { display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 },
-  brandLogoBox: { width: '26px', height: '26px', borderRadius: '8px', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(255,68,31,0.45)', flexShrink: 0 },
-  liveTagRow: { display: 'flex', alignItems: 'center', gap: '4px', fontSize: '8px', fontWeight: '900', color: '#4ade80', letterSpacing: '0.3px' },
-  liveRadarDot: { width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#22c55e', animation: 'pulsarRadar 1.6s ease-in-out infinite' },
-  switcherPill: { display: 'flex', backgroundColor: '#1f2937', padding: '3px', borderRadius: '10px', gap: '2px', border: '1px solid #374151' },
-  swBtn: { padding: '5px 7px', border: 'none', background: 'transparent', color: '#9ca3af', borderRadius: '7px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' },
-  swBtnActive: { padding: '5px 7px', border: 'none', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', color: '#ffffff', borderRadius: '7px', fontSize: '11px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px', boxShadow: '0 3px 10px rgba(255,68,31,0.45)', whiteSpace: 'nowrap' },
-  btnMenuNav: { position: 'relative', backgroundColor: '#1f2937', border: '1px solid #374151', width: '30px', height: '30px', borderRadius: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
-  btnMenuNavActive: { position: 'relative', backgroundColor: '#27272a', border: '1.5px solid #ff441f', width: '30px', height: '30px', borderRadius: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
-  dropdownNav: { position: 'absolute', top: '38px', right: 0, backgroundColor: '#1f2937', border: '1.5px solid #374151', borderRadius: '14px', padding: '6px', minWidth: '195px', boxShadow: '0 14px 32px rgba(0,0,0,0.45)', zIndex: 100, display: 'flex', flexDirection: 'column', gap: '4px' },
-  dropdownItem: { width: '100%', background: 'transparent', border: 'none', color: '#f8fafc', padding: '9px 10px', borderRadius: '9px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', textAlign: 'left' },
+  navWrapper: { backgroundColor: '#111827', borderBottom: '2.5px solid #ff441f', padding: '11px 14px', position: 'sticky', top: 0, zIndex: 50, boxShadow: '0 8px 24px rgba(17,24,39,0.26)', width: '100%', boxSizing: 'border-box' },
+  navContainer: { maxWidth: '760px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', boxSizing: 'border-box' },
+  brandMini: { display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 },
+  brandLogoBox: { width: '32px', height: '32px', borderRadius: '10px', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 10px rgba(255,68,31,0.45)', flexShrink: 0 },
+  liveTagRow: { display: 'flex', alignItems: 'center', gap: '4px', fontSize: '9.5px', fontWeight: '900', color: '#4ade80', letterSpacing: '0.3px', marginTop: '1px' },
+  liveRadarDot: { width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', animation: 'pulsarRadar 1.6s ease-in-out infinite' },
+  switcherPill: { display: 'flex', backgroundColor: '#1f2937', padding: '4px', borderRadius: '13px', gap: '4px', border: '1px solid #374151', maxWidth: '420px', flex: '0 1 auto' },
+  swBtn: { padding: '8px 12px', border: 'none', background: 'transparent', color: '#cbd5e1', borderRadius: '9px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', whiteSpace: 'nowrap' },
+  swBtnActive: { padding: '8px 13px', border: 'none', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', color: '#ffffff', borderRadius: '9px', fontSize: '12.5px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', boxShadow: '0 4px 12px rgba(255,68,31,0.45)', whiteSpace: 'nowrap' },
+  btnMenuNav: { position: 'relative', backgroundColor: '#1f2937', border: '1px solid #374151', width: '38px', height: '38px', borderRadius: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
+  btnMenuNavActive: { position: 'relative', backgroundColor: '#27272a', border: '1.5px solid #ff441f', width: '38px', height: '38px', borderRadius: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
+  dropdownNav: { position: 'absolute', top: '46px', right: 0, backgroundColor: '#1f2937', border: '1.5px solid #374151', borderRadius: '15px', padding: '7px', minWidth: '210px', boxShadow: '0 14px 32px rgba(0,0,0,0.45)', zIndex: 100, display: 'flex', flexDirection: 'column', gap: '4px' },
+  dropdownItem: { width: '100%', background: 'transparent', border: 'none', color: '#f8fafc', padding: '10px 11px', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', textAlign: 'left' },
 
   modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(4px)' },
-  modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '420px', padding: '20px', borderRadius: '24px', border: '1.5px solid #ffd6cc', boxShadow: '0 24px 50px rgba(0,0,0,0.28)' },
-  btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnBackMini: { background: '#fff5f2', color: '#ff441f', border: '1px solid #ffd6cc', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnBackPill: { background: '#fff5f2', color: '#ff441f', border: '1.5px solid #ffbdad', padding: '6px 12px', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', marginBottom: '12px' },
+  modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '480px', padding: '22px', borderRadius: '24px', border: '1.5px solid #ffd6cc', boxShadow: '0 24px 50px rgba(0,0,0,0.28)' },
+  btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '30px', height: '30px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnBackMini: { background: '#fff5f2', color: '#ff441f', border: '1px solid #ffd6cc', width: '30px', height: '30px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnBackPill: { background: '#fff5f2', color: '#ff441f', border: '1.5px solid #ffbdad', padding: '7px 13px', borderRadius: '11px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', marginBottom: '12px' },
   container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '16px' },
-  card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '440px', padding: '24px', borderRadius: '26px', boxShadow: '0 20px 50px rgba(15,23,42,0.16)', border: '1.5px solid #ffd6cc' },
-  iconCircle: { width: '60px', height: '60px', borderRadius: '50%', backgroundColor: '#fff1ee', border: '2px solid #ffd6cc', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' },
-  form: { display: 'flex', flexDirection: 'column', gap: '11px' },
-  input: { width: '100%', padding: '12px 14px', borderRadius: '14px', border: '1.5px solid #e2e8f0', fontSize: '14px', fontWeight: '600', backgroundColor: '#f8fafc', color: '#0f172a', boxSizing: 'border-box', outline: 'none' },
-  label: { fontSize: '13px', fontWeight: '800', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' },
-  btnGps: { padding: '12px', backgroundColor: '#fffbeb', border: '1.5px dashed #f59e0b', borderRadius: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#b45309', fontSize: '13.5px' },
-  btnGpsOk: { padding: '12px', backgroundColor: '#dcfce7', border: '1.5px solid #16a34a', borderRadius: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#15803d', fontSize: '13.5px' },
+  card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '540px', padding: '26px', borderRadius: '26px', boxShadow: '0 20px 50px rgba(15,23,42,0.16)', border: '1.5px solid #ffd6cc' },
+  iconCircle: { width: '64px', height: '64px', borderRadius: '50%', backgroundColor: '#fff1ee', border: '2px solid #ffd6cc', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' },
+  form: { display: 'flex', flexDirection: 'column', gap: '12px' },
+  input: { width: '100%', padding: '13px 14px', borderRadius: '14px', border: '1.5px solid #e2e8f0', fontSize: '14.5px', fontWeight: '600', backgroundColor: '#f8fafc', color: '#0f172a', boxSizing: 'border-box', outline: 'none' },
+  label: { fontSize: '13.5px', fontWeight: '800', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' },
+  btnGps: { padding: '13px', backgroundColor: '#fffbeb', border: '1.5px dashed #f59e0b', borderRadius: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#b45309', fontSize: '14px' },
+  btnGpsOk: { padding: '13px', backgroundColor: '#dcfce7', border: '1.5px solid #16a34a', borderRadius: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#15803d', fontSize: '14px' },
   fileBox: { border: '1.5px solid #ffd6cc', padding: '12px', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '8px', backgroundColor: '#fff7f5' },
-  btnFotoCamara: { flex: 1, padding: '10px 12px', backgroundColor: '#ff441f', color: '#ffffff', border: 'none', borderRadius: '11px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 3px 10px rgba(255,68,31,0.22)' },
-  btnFotoGaleria: { flex: 1, padding: '10px 12px', backgroundColor: '#ffffff', color: '#ff441f', border: '1.5px solid #ffbdad', borderRadius: '11px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  btnFotoCamara: { flex: 1, padding: '11px 12px', backgroundColor: '#ff441f', color: '#ffffff', border: 'none', borderRadius: '11px', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 3px 10px rgba(255,68,31,0.22)' },
+  btnFotoGaleria: { flex: 1, padding: '11px 12px', backgroundColor: '#ffffff', color: '#ff441f', border: '1.5px solid #ffbdad', borderRadius: '11px', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
   btnQuitarFoto: { position: 'absolute', top: '6px', right: '6px', backgroundColor: 'rgba(15,23,42,0.78)', color: '#ffffff', border: 'none', borderRadius: '8px', padding: '4px 8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
-  alertError: { padding: '12px', backgroundColor: '#fee2e2', color: '#b91c1c', borderRadius: '13px', fontSize: '13px', fontWeight: '700', marginBottom: '12px' },
-  alertExito: { padding: '12px', backgroundColor: '#dcfce7', color: '#15803d', borderRadius: '13px', fontSize: '13px', fontWeight: '700', marginBottom: '12px' }
+  alertError: { padding: '12px', backgroundColor: '#fee2e2', color: '#b91c1c', borderRadius: '13px', fontSize: '13.5px', fontWeight: '700', marginBottom: '12px' },
+  alertExito: { padding: '12px', backgroundColor: '#dcfce7', color: '#15803d', borderRadius: '13px', fontSize: '13.5px', fontWeight: '700', marginBottom: '12px' }
 }
