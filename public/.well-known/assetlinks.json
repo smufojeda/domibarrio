@@ -1,8 +1,13 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "app.vercel.domibarrio.twa",
-        "sha256_cert_fingerprints": ["15:64:28:63:EC:64:16:72:F3:D6:A1:34:8C:98:B8:CB:C8:5F:44:81:61:1D:70:2A:DE:35:AD:13:90:5A:25:77"]
-      }
-    }]
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.domibarrio.twa",
+      "sha256_cert_fingerprints": [
+        "15:64:28:63:EC:64:16:72:F3:D6:A1:34:8C:98:B8:CB:C8:5F:44:81:61:1D:70:2A:DE:35:AD:13:90:5A:25:77",
+        "AA:4F:9F:4B:E2:39:F6:1A:29:61:D6:56:87:A7:33:51:48:B1:88:77:54:3D:98:F1:F5:AA:15:D9:D4:D7:89:40"
+      ]
+    }
+  }
+]
