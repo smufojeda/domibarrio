@@ -551,10 +551,6 @@ const stCapiGigante = {
 // [INICIO BLOQUE PLAYSTORE TESTER - BORRAR AL TERMINAR PRUEBAS DE 14 DÍAS]
 // Minijuego CapiRunner Táctil Instantáneo + Ranking Top 7 + Ver más
 // ============================================================================
-// ============================================================================
-// [INICIO BLOQUE PLAYSTORE TESTER - BORRAR AL TERMINAR PRUEBAS DE 14 DÍAS]
-// Minijuego CapiRunner Táctil Instantáneo + Ranking Top 7 + Ver más
-// ============================================================================
 const RANKING_BASE = [
   { id: 'base1', nombre: 'CapiVeloz 🦫', puntaje: 180 },
   { id: 'base2', nombre: 'VecinoPro 🛵', puntaje: 120 },
@@ -1551,8 +1547,6 @@ const stTesterPlayStore = {
 }
 // [FIN BLOQUE PLAYSTORE TESTER]
 // ============================================================================
-// [FIN BLOQUE PLAYSTORE TESTER]
-// ============================================================================
 
 // ============================================================================
 // SELECTOR DE MÉTODOS DE COBRO DEL REPARTIDOR (MULTIPAÍS LATAM)
@@ -2419,6 +2413,7 @@ export default function App() {
 
   const [modalFundadorAbierto, setModalFundadorAbierto] = useState(false)
   const [pendientesFundador, setPendientesFundador] = useState(0)
+  const [sistemaCobroActivo, setSistemaCobroActivo] = useState(false)
   const [modalPlanesConfig, setModalPlanesConfig] = useState({
     abierto: false,
     rol: 'tienda',
@@ -2508,6 +2503,40 @@ export default function App() {
       }
     }
   }
+
+  useEffect(() => {
+    const leerConfigCobro = async () => {
+      try {
+        const { data } = await supabase
+          .from('config_app')
+          .select('*')
+          .limit(1)
+          .maybeSingle()
+
+        if (data) {
+          setSistemaCobroActivo(Boolean(data.sistema_cobro_activo ?? data.cobro_activo ?? false))
+        }
+      } catch (e) {}
+    }
+
+    leerConfigCobro()
+
+    const canalConfig = supabase
+      .channel('config_app_cobro_realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'config_app' },
+        (payload) => {
+          const nuevo = payload?.new
+          if (nuevo) {
+            setSistemaCobroActivo(Boolean(nuevo.sistema_cobro_activo ?? nuevo.cobro_activo ?? false))
+          }
+        }
+      )
+      .subscribe()
+
+    return () => supabase.removeChannel(canalConfig)
+  }, [])
 
   useEffect(() => {
     const manejarClickGlobal = (e) => {
@@ -3818,15 +3847,17 @@ export default function App() {
                     {cargando ? 'Activando...' : 'Activar Perfil Repartidor'}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setModalPlanesConfig({ abierto: true, rol: 'repartidor', esPostulacion: true })
-                    }
-                    style={{ ...styles.btnGhostCancel, marginTop: '8px' }}
-                  >
-                    Ver paquetes de tokens y postulación
-                  </button>
+                  {sistemaCobroActivo && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setModalPlanesConfig({ abierto: true, rol: 'repartidor', esPostulacion: true })
+                      }
+                      style={{ ...styles.btnGhostCancel, marginTop: '8px' }}
+                    >
+                      Ver paquetes de tokens y postulación
+                    </button>
+                  )}
                 </div>
               </div>
             )
@@ -3899,15 +3930,17 @@ export default function App() {
                       {cargando ? 'Publicando...' : 'Publicar mi Tienda ahora'}
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setModalPlanesConfig({ abierto: true, rol: 'tienda', esPostulacion: true })
-                      }
-                      style={styles.btnGhostCancel}
-                    >
-                      Ver planes para tiendas y postulación
-                    </button>
+                    {sistemaCobroActivo && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setModalPlanesConfig({ abierto: true, rol: 'tienda', esPostulacion: true })
+                        }
+                        style={styles.btnGhostCancel}
+                      >
+                        Ver planes para tiendas y postulación
+                      </button>
+                    )}
                   </form>
                 </div>
               </div>

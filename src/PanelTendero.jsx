@@ -2425,19 +2425,20 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   <div onClick={() => setMenuAbierto(false)} style={st.menuBackdrop} />
                   <div className="anim-card" style={st.menuDropdown}>
                     <div style={st.menuHeader}>Administración • {tiendaActiva.nombre_tienda}</div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuAbierto(false)
-                        empujarHistorial('modal_plan')
-                        setModalPlanAbierto(true)
-                      }}
-                      style={st.menuItem}
-                    >
-                      <div style={{ ...st.menuIconBox, backgroundColor: '#fef3c7' }}><Crown size={15} color="#d97706" /></div>
-                      <span style={{ flex: 1 }}>Tu Plan ({planActualObj.nombre})</span>
-                    </button>
+{sistemaCobroActivo && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuAbierto(false)
+                          empujarHistorial('modal_plan')
+                          setModalPlanAbierto(true)
+                        }}
+                        style={st.menuItem}
+                      >
+                        <div style={{ ...st.menuIconBox, backgroundColor: '#fef3c7' }}><Crown size={15} color="#d97706" /></div>
+                        <span style={{ flex: 1 }}>Tu Plan ({planActualObj.nombre})</span>
+                      </button>
+                    )}
 
                     <button type="button" onClick={() => seleccionarSeccion('ventas')} style={pestana === 'ventas' ? st.menuItemActive : st.menuItem}>
                       <div style={st.menuIconBox}><BarChart3 size={15} color="#ea580c" /></div>
@@ -2545,14 +2546,16 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           )}
 
           {/* BANNER DE ESTADO DEL PLAN Y CUPO DE PEDIDOS */}
-          <BannerTuPlan
-            perfil={perfilPlanVivo}
-            rolActual="tienda"
-            onAbrirPlanes={() => {
-              empujarHistorial('modal_plan')
-              setModalPlanAbierto(true)
-            }}
-          />
+       {sistemaCobroActivo && (
+            <BannerTuPlan
+              perfil={perfilPlanVivo}
+              rolActual="tienda"
+              onAbrirPlanes={() => {
+                empujarHistorial('modal_plan')
+                setModalPlanAbierto(true)
+              }}
+            />
+          )}
 
           {/* ALERTA DE BLOQUEO SI ALCANZÓ EL LÍMITE DE PEDIDOS DEL PLAN */}
           {bloqueadoPorLimitePlan && (
