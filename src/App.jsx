@@ -20,6 +20,13 @@ import {
   detectarPaisPorGps
 } from './utils/monedasLatam'
 
+// ============================================================================
+// INTERRUPTOR MAESTRO DEL MINIJUEGO (SOLO TÚ LO CAMBIAS EN EL CÓDIGO)
+// true  = ON (todos ven el juego)
+// false = OFF (nadie ve el juego)
+// ============================================================================
+const JUEGO_CAPI_ACTIVO = true
+
 const STORAGE_VISTA_KEY = 'domibarrio_vista_activa'
 const STORAGE_SONIDO_KEY = 'domibarrio_sonido_activo'
 const STORAGE_ULTIMO_CORREO_KEY = 'domibarrio_ultimo_correo'
@@ -542,7 +549,11 @@ const stCapiGigante = {
 
 // ============================================================================
 // [INICIO BLOQUE PLAYSTORE TESTER - BORRAR AL TERMINAR PRUEBAS DE 14 DÍAS]
-// Minijuego CapiRunner Táctil Instantáneo + Ranking + Cronómetro 60s
+// Minijuego CapiRunner Táctil Instantáneo + Ranking Top 7 + Ver más
+// ============================================================================
+// ============================================================================
+// [INICIO BLOQUE PLAYSTORE TESTER - BORRAR AL TERMINAR PRUEBAS DE 14 DÍAS]
+// Minijuego CapiRunner Táctil Instantáneo + Ranking Top 7 + Ver más
 // ============================================================================
 const RANKING_BASE = [
   { id: 'base1', nombre: 'CapiVeloz 🦫', puntaje: 180 },
@@ -562,7 +573,7 @@ function leerRankingLocal() {
 
 function guardarRankingLocal(lista) {
   try {
-    localStorage.setItem(STORAGE_RANKING_LOCAL_KEY, JSON.stringify(lista.slice(0, 10)))
+    localStorage.setItem(STORAGE_RANKING_LOCAL_KEY, JSON.stringify(lista.slice(0, 30)))
   } catch {}
 }
 
@@ -600,11 +611,12 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
   const [puntaje, setPuntaje] = useState(0)
   const [estadoJuego, setEstadoJuego] = useState('listo') // 'listo' | 'jugando' | 'gameover'
 
-  // Ranking Top 5 (Supabase + respaldo local)
+  // Ranking Top 7 + Ver más (Supabase + respaldo local)
   const [ranking, setRanking] = useState(() => leerRankingLocal())
+  const [mostrarTodoRanking, setMostrarTodoRanking] = useState(false)
   const [nombreGuardado, setNombreGuardado] = useState(() => leerNombreGuardado())
   const [mejorPersonal, setMejorPersonal] = useState(() => leerMejorPersonal())
-  const [nuevoRecordMundialPendiente, setNuevoRecordMundialPendiente] = useState(null) // { puntaje }
+  const [pedirNombrePendiente, setPedirNombrePendiente] = useState(null) // { puntaje, esTop1 }
   const [nombreJugador, setNombreJugador] = useState('')
   const [guardandoRecord, setGuardandoRecord] = useState(false)
 
@@ -616,7 +628,7 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
         .from('ranking_capi_runner')
         .select('id, nombre, puntaje')
         .order('puntaje', { ascending: false })
-        .limit(5)
+        .limit(30)
 
       if (!error && Array.isArray(data) && data.length > 0) {
         setRanking(data)
@@ -648,7 +660,7 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
           : [...filtrados, { id: `local_${Date.now()}`, nombre: nombreLimpio, puntaje: puntajeNuevo }]
       )
         .sort((a, b) => b.puntaje - a.puntaje)
-        .slice(0, 5)
+        .slice(0, 30)
 
       guardarRankingLocal(nuevaLista)
       return nuevaLista
@@ -672,6 +684,7 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
     enSuelo: true,
     bufferSalto: 0,
     manteniendoToque: false,
+    tiendaX: 8,
     obstaculos: [],
     nubes: [
       { x: 70, y: 26, w: 40 },
@@ -704,13 +717,14 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
       g.velY = 0
       g.enSuelo = true
       g.bufferSalto = 0
+      g.tiendaX = 8
       g.obstaculos = []
       g.velocidad = 4.6
       g.frames = 0
       g.score = 0
       g.activo = true
       setPuntaje(0)
-      setNuevoRecordMundialPendiente(null)
+      setPedirNombrePendiente(null)
       setEstadoJuego('jugando')
       reproducirEfectoUI('salto_runner', !sonidoActivo)
       return
@@ -767,6 +781,196 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
     const alto = 175
     const sueloY = 144
 
+    // TIENDA DE BARRIO DETALLADA Y BONITA
+    const dibujarTiendaInicio = (x) => {
+      if (x < -120) return
+      const tw = 88
+      const th = 78
+      const ty = sueloY - th
+
+      // Sombra de la tienda en el suelo
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.14)'
+      ctx.beginPath()
+      ctx.ellipse(x + tw / 2, sueloY + 2, tw * 0.54, 4, 0, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Pared principal crema con bordes redondeados
+      ctx.fillStyle = '#fffaf0'
+      ctx.beginPath()
+      ctx.roundRect(x, ty, tw, th, [6, 6, 0, 0])
+      ctx.fill()
+      ctx.strokeStyle = '#9a3412'
+      ctx.lineWidth = 2
+      ctx.stroke()
+
+      // Zócalo inferior de ladrillo terracota
+      ctx.fillStyle = '#fdba74'
+      ctx.fillRect(x + 1, sueloY - 12, tw - 2, 11)
+      ctx.strokeStyle = '#ea580c'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(x + 1, sueloY - 12)
+      ctx.lineTo(x + tw - 1, sueloY - 12)
+      ctx.stroke()
+
+      // Letrero superior oscuro con borde dorado
+      ctx.fillStyle = '#1e293b'
+      ctx.beginPath()
+      ctx.roundRect(x + 6, ty - 28, tw - 12, 18, 4)
+      ctx.fill()
+      ctx.strokeStyle = '#facc15'
+      ctx.lineWidth = 1.5
+      ctx.stroke()
+      ctx.fillStyle = '#fde047'
+      ctx.font = 'bold 9.5px sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillText('★ TIENDA ★', x + tw / 2, ty - 16)
+
+      // Toldo a rayas con ondas redondeadas
+      const franjas = 6
+      const fw = (tw + 8) / franjas
+      for (let i = 0; i < franjas; i++) {
+        const fx = x - 4 + i * fw
+        ctx.fillStyle = i % 2 === 0 ? '#ff441f' : '#ffffff'
+        ctx.beginPath()
+        ctx.moveTo(fx, ty - 9)
+        ctx.lineTo(fx + fw, ty - 9)
+        ctx.lineTo(fx + fw, ty + 6)
+        ctx.arc(fx + fw / 2, ty + 6, fw / 2, 0, Math.PI, false)
+        ctx.closePath()
+        ctx.fill()
+        ctx.strokeStyle = '#b91c1c'
+        ctx.lineWidth = 0.8
+        ctx.stroke()
+      }
+
+      // Ventana izquierda con vitrina y brillo
+      ctx.fillStyle = '#bae6fd'
+      ctx.beginPath()
+      ctx.roundRect(x + 9, ty + 24, 24, 24, 3)
+      ctx.fill()
+      ctx.strokeStyle = '#7c2d12'
+      ctx.lineWidth = 1.6
+      ctx.stroke()
+      // Reflejo diagonal en el vidrio
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(x + 13, ty + 42)
+      ctx.lineTo(x + 22, ty + 28)
+      ctx.stroke()
+      // Repisa con frutas/productos
+      ctx.fillStyle = '#ea580c'
+      ctx.fillRect(x + 12, ty + 41, 6, 6)
+      ctx.fillStyle = '#16a34a'
+      ctx.fillRect(x + 20, ty + 40, 7, 7)
+
+      // Puerta de madera derecha con vidrio y manija
+      ctx.fillStyle = '#9a3412'
+      ctx.beginPath()
+      ctx.roundRect(x + 48, sueloY - 46, 28, 46, [4, 4, 0, 0])
+      ctx.fill()
+      ctx.strokeStyle = '#451a03'
+      ctx.lineWidth = 1.6
+      ctx.stroke()
+      // Vidrio de la puerta
+      ctx.fillStyle = '#fef08a'
+      ctx.beginPath()
+      ctx.roundRect(x + 53, sueloY - 40, 18, 16, 2)
+      ctx.fill()
+      // Manija dorada
+      ctx.fillStyle = '#facc15'
+      ctx.beginPath()
+      ctx.arc(x + 71, sueloY - 20, 2.2, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Maceta con plantita junto a la puerta
+      ctx.fillStyle = '#c2410c'
+      ctx.beginPath()
+      ctx.moveTo(x + 36, sueloY - 10)
+      ctx.lineTo(x + 45, sueloY - 10)
+      ctx.lineTo(x + 43, sueloY)
+      ctx.lineTo(x + 38, sueloY)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = '#16a34a'
+      ctx.beginPath()
+      ctx.arc(x + 40.5, sueloY - 13, 4.5, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#22c55e'
+      ctx.beginPath()
+      ctx.arc(x + 38.5, sueloY - 15, 3, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    // CONO DE TRÁFICO CLÁSICO
+    const dibujarCono = (obs) => {
+      const obsTop = sueloY - obs.h
+      // Base oscura
+      ctx.fillStyle = '#1e293b'
+      ctx.beginPath()
+      ctx.roundRect(obs.x - 2, sueloY - 5, obs.w + 4, 5, 2)
+      ctx.fill()
+
+      // Cuerpo naranja del cono
+      ctx.fillStyle = '#ff5722'
+      ctx.beginPath()
+      ctx.moveTo(obs.x + 2, sueloY - 5)
+      ctx.lineTo(obs.x + obs.w - 2, sueloY - 5)
+      ctx.lineTo(obs.x + obs.w / 2 + 4, obsTop)
+      ctx.lineTo(obs.x + obs.w / 2 - 4, obsTop)
+      ctx.closePath()
+      ctx.fill()
+      ctx.strokeStyle = '#c2410c'
+      ctx.lineWidth = 1.2
+      ctx.stroke()
+
+      // Franjas blancas reflectivas
+      ctx.fillStyle = '#ffffff'
+      const y1 = obsTop + obs.h * 0.32
+      const y2 = obsTop + obs.h * 0.62
+      ctx.fillRect(obs.x + obs.w * 0.28, y1, obs.w * 0.44, 4)
+      ctx.fillRect(obs.x + obs.w * 0.18, y2, obs.w * 0.64, 4.5)
+    }
+
+    // CAJA DE PAQUETERÍA GENÉRICA
+    const dibujarCajaPaquete = (obs) => {
+      const obsTop = sueloY - obs.h
+      ctx.fillStyle = '#d49a6a'
+      ctx.beginPath()
+      ctx.roundRect(obs.x, obsTop, obs.w, obs.h, 3)
+      ctx.fill()
+      ctx.strokeStyle = '#8b5a2b'
+      ctx.lineWidth = 1.6
+      ctx.stroke()
+
+      // Cinta de embalaje oscura
+      ctx.fillStyle = '#334155'
+      ctx.fillRect(obs.x + obs.w / 2 - 4, obsTop, 8, obs.h * 0.42)
+
+      // Etiqueta de envío blanca
+      ctx.fillStyle = '#f8fafc'
+      ctx.fillRect(obs.x + 3, obsTop + 4, 8, 6)
+
+      // Curva con flechita estilo paquetería (sin marca)
+      ctx.strokeStyle = '#111827'
+      ctx.lineWidth = 1.8
+      ctx.beginPath()
+      ctx.moveTo(obs.x + 5, obsTop + obs.h * 0.68)
+      ctx.quadraticCurveTo(
+        obs.x + obs.w / 2,
+        obsTop + obs.h * 0.9,
+        obs.x + obs.w - 5,
+        obsTop + obs.h * 0.68
+      )
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(obs.x + obs.w - 8, obsTop + obs.h * 0.66)
+      ctx.lineTo(obs.x + obs.w - 4, obsTop + obs.h * 0.68)
+      ctx.lineTo(obs.x + obs.w - 6, obsTop + obs.h * 0.77)
+      ctx.stroke()
+    }
+
     const dibujarEscena = () => {
       const g = gameRef.current
       ctx.clearRect(0, 0, ancho, alto)
@@ -801,6 +1005,7 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
 
       if (g.activo) {
         g.frames += 1
+        g.tiendaX -= g.velocidad
         g.score += 0.18
         const scoreEntero = Math.floor(g.score)
         setPuntaje((prev) => {
@@ -834,13 +1039,19 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
           g.obstaculos.length === 0 ||
           g.obstaculos[g.obstaculos.length - 1].x < ancho - (175 + Math.random() * 115)
         ) {
-          const tipos = ['caja', 'cono', 'bolsa']
-          const tipo = tipos[Math.floor(Math.random() * tipos.length)]
+          const esCono = Math.random() < 0.5
+          const altura = esCono
+            ? 24 + Math.floor(Math.random() * 10)
+            : 24 + Math.floor(Math.random() * 12)
+          const anchoObs = esCono
+            ? 22 + Math.floor(Math.random() * 6)
+            : 26 + Math.floor(Math.random() * 10)
+
           g.obstaculos.push({
             x: ancho + 15,
-            w: tipo === 'cono' ? 22 : 28,
-            h: tipo === 'cono' ? 30 : 26,
-            tipo
+            w: anchoObs,
+            h: altura,
+            tipo: esCono ? 'cono' : 'paquete'
           })
         }
 
@@ -852,37 +1063,14 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
             continue
           }
 
-          const obsTop = sueloY - obs.h
-          if (obs.tipo === 'caja') {
-            ctx.fillStyle = '#d97706'
-            ctx.beginPath()
-            ctx.roundRect(obs.x, obsTop, obs.w, obs.h, 5)
-            ctx.fill()
-            ctx.strokeStyle = '#78350f'
-            ctx.lineWidth = 1.8
-            ctx.stroke()
-            ctx.fillStyle = '#fef3c7'
-            ctx.fillRect(obs.x + 5, obsTop + 5, obs.w - 10, 5)
-          } else if (obs.tipo === 'cono') {
-            ctx.fillStyle = '#ff441f'
-            ctx.beginPath()
-            ctx.moveTo(obs.x + obs.w / 2, obsTop)
-            ctx.lineTo(obs.x + obs.w, sueloY)
-            ctx.lineTo(obs.x, sueloY)
-            ctx.closePath()
-            ctx.fill()
-            ctx.fillStyle = '#ffffff'
-            ctx.fillRect(obs.x + 5, obsTop + 12, obs.w - 10, 4.5)
+          if (obs.tipo === 'cono') {
+            dibujarCono(obs)
           } else {
-            ctx.fillStyle = '#16a34a'
-            ctx.beginPath()
-            ctx.roundRect(obs.x, obsTop, obs.w, obs.h, 7)
-            ctx.fill()
-            ctx.fillStyle = '#bbf7d0'
-            ctx.fillRect(obs.x + 7, obsTop + 4, obs.w - 14, 4)
+            dibujarCajaPaquete(obs)
           }
 
-          const capiX = 46
+          const obsTop = sueloY - obs.h
+          const capiX = 56
           const capiW = 36
           const capiH = 34
           const capiTop = sueloY - capiH - g.capiY
@@ -898,36 +1086,45 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
             const finalScore = Math.floor(g.score)
             setPuntaje(finalScore)
 
-            // Actualiza récord personal
             if (finalScore > mejorPersonal) {
               setMejorPersonal(finalScore)
               guardarMejorPersonal(finalScore)
             }
 
-            // SOLO pide nombre en grande si supera el RÉCORD #1 y aún no tiene nombre guardado
-            if (finalScore > top1Puntaje) {
-              reproducirEfectoUI('capi_salto_gigante', !sonidoActivo)
-              if (nombreGuardado) {
-                registrarPuntajeEnRanking(nombreGuardado, finalScore)
-              } else {
-                setNuevoRecordMundialPendiente({ puntaje: finalScore })
-              }
+            if (!nombreGuardado) {
+              reproducirEfectoUI(finalScore > top1Puntaje ? 'capi_salto_gigante' : 'pop', !sonidoActivo)
+              setPedirNombrePendiente({ puntaje: finalScore, esTop1: finalScore > top1Puntaje })
             } else {
-              // Si ya tiene nombre guardado y mejoró su marca dentro del Top 5, actualiza silenciosamente
-              const minimoTop5 = ranking.length >= 5 ? ranking[4].puntaje : 0
-              if (nombreGuardado && finalScore > mejorPersonal && finalScore > minimoTop5) {
+              if (finalScore > top1Puntaje) {
+                reproducirEfectoUI('capi_salto_gigante', !sonidoActivo)
+              } else {
+                reproducirEfectoUI('error', !sonidoActivo)
+              }
+              if (finalScore > 0) {
                 registrarPuntajeEnRanking(nombreGuardado, finalScore)
               }
-              reproducirEfectoUI('error', !sonidoActivo)
             }
           }
         }
       }
 
-      // Dibujar Capibara corredor
-      const cx = 44
+      dibujarTiendaInicio(g.tiendaX)
+
+      // Capibara saliendo con bolsas de mercado
+      const cx = 56
       const cy = sueloY - 34 - g.capiY
       const pasoPata = g.activo && g.enSuelo ? Math.sin(g.frames * 0.45) * 3.5 : 0
+
+      // Bolsas de mercado
+      ctx.fillStyle = '#16a34a'
+      ctx.fillRect(cx + 34, cy + 12, 10, 13)
+      ctx.fillStyle = '#ea580c'
+      ctx.fillRect(cx + 40, cy + 14, 9, 11)
+      ctx.strokeStyle = '#fef08a'
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.arc(cx + 39, cy + 12, 3, Math.PI, 0)
+      ctx.stroke()
 
       ctx.fillStyle = '#78350f'
       ctx.fillRect(cx + 8, cy + 28 + pasoPata, 6, 6)
@@ -965,18 +1162,18 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
 
     animId = requestAnimationFrame(dibujarEscena)
     return () => cancelAnimationFrame(animId)
-  }, [sonidoActivo, top1Puntaje, mejorPersonal, nombreGuardado, ranking, registrarPuntajeEnRanking])
+  }, [sonidoActivo, top1Puntaje, mejorPersonal, nombreGuardado, registrarPuntajeEnRanking])
 
   const guardarNombreEnRanking = async (e) => {
     e.preventDefault()
-    if (!nuevoRecordMundialPendiente) return
-    const nombreLimpio = (nombreJugador.trim() || 'Tester Anónimo').slice(0, 22)
-    const puntajeNuevo = nuevoRecordMundialPendiente.puntaje
+    if (!pedirNombrePendiente) return
+    const nombreLimpio = (nombreJugador.trim() || 'Vecino').slice(0, 22)
+    const puntajeNuevo = pedirNombrePendiente.puntaje
 
     reproducirEfectoUI('exito', !sonidoActivo)
     setNombreGuardado(nombreLimpio)
     guardarNombreEnDispositivo(nombreLimpio)
-    setNuevoRecordMundialPendiente(null)
+    setPedirNombrePendiente(null)
     setNombreJugador('')
 
     await registrarPuntajeEnRanking(nombreLimpio, puntajeNuevo)
@@ -984,11 +1181,11 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
 
   const minStr = String(Math.floor(segundosRestantes / 60)).padStart(2, '0')
   const segStr = String(segundosRestantes % 60).padStart(2, '0')
+  const rankingVisible = mostrarTodoRanking ? ranking : ranking.slice(0, 7)
 
   return (
     <div style={stTesterPlayStore.heroWrapper}>
       <div style={stTesterPlayStore.card}>
-        {/* Cabecera con cronómetro de 60 segundos */}
         <div style={stTesterPlayStore.topRow}>
           <span style={stTesterPlayStore.badgeTester}>🧪 MODO TESTER PLAY STORE</span>
           <div style={segundosRestantes === 0 ? stTesterPlayStore.timerDone : stTesterPlayStore.timerPill}>
@@ -997,12 +1194,10 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
           </div>
         </div>
 
-        {/* Mensaje solicitado para evaluadores */}
         <p style={stTesterPlayStore.mensaje}>
-          Si estás por el testeo de Play Store, <strong>espera 60 segundos</strong> y disfruta este juego si no quieres registrarte 😄
+          Sal de la tienda con tus bolsas de mercado y salta los conos y paquetes 😄
         </p>
 
-        {/* Marcador en vivo + jugador activo si ya tiene nombre */}
         <div style={stTesterPlayStore.scoreRow}>
           <span>Puntos: <strong style={{ fontSize: '15px', color: '#ff441f' }}>{puntaje}</strong></span>
           {nombreGuardado && (
@@ -1013,7 +1208,6 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
           <span>Récord #1: <strong>👑 {top1Puntaje}</strong></span>
         </div>
 
-        {/* Área táctil ampliada */}
         <div
           onPointerDown={iniciarSaltoTactil}
           onPointerUp={soltarToque}
@@ -1038,30 +1232,31 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
               <span style={stTesterPlayStore.playBtn}>
                 {estadoJuego === 'gameover'
                   ? `💥 ${puntaje} pts • Toca para saltar de nuevo`
-                  : '▶️ Toca aquí para saltar con CapiBarrio'}
+                  : '▶️ Toca aquí para salir de la tienda'}
               </span>
             </div>
           )}
         </div>
 
-        {/* BANNER GRANDE: Solo aparece cuando superas el RÉCORD #1 y aún no pusiste tu nombre */}
-        {nuevoRecordMundialPendiente && (
+        {pedirNombrePendiente && (
           <form onSubmit={guardarNombreEnRanking} style={stTesterPlayStore.recordFormGrande}>
             <div style={stTesterPlayStore.recordBadgeGrande}>
-              <Crown size={20} color="#fef08a" />
-              <span>¡NUEVO RÉCORD MUNDIAL #1!</span>
+              <Crown size={18} color="#fef08a" />
+              <span>
+                {pedirNombrePendiente.esTop1 ? '¡NUEVO RÉCORD #1!' : '¡GUARDA TU NOMBRE!'}
+              </span>
             </div>
             <div style={stTesterPlayStore.recordPuntajeGrande}>
-              {nuevoRecordMundialPendiente.puntaje} PUNTOS
+              {pedirNombrePendiente.puntaje} PUNTOS
             </div>
             <p style={stTesterPlayStore.recordSubGrande}>
-              Superaste el récord del barrio. Escribe tu nombre para coronarte en el puesto #1 (se guardará automáticamente para tus próximas partidas):
+              Escribe tu nombre para aparecer en el ranking (se guarda solo una vez y no volverá a preguntarte):
             </p>
             <input
               type="text"
               maxLength={22}
               autoFocus
-              placeholder="Escribe tu nombre o apodo aquí..."
+              placeholder="Tu nombre o apodo..."
               value={nombreJugador}
               onChange={(e) => setNombreJugador(e.target.value)}
               onPointerDown={(e) => e.stopPropagation()}
@@ -1069,21 +1264,22 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
               style={stTesterPlayStore.recordInputGrande}
             />
             <button type="submit" disabled={guardandoRecord} style={stTesterPlayStore.recordSaveBtnGrande}>
-              {guardandoRecord ? 'Guardando récord...' : '🏆 GUARDAR MI RÉCORD #1'}
+              {guardandoRecord ? 'Guardando...' : '🏆 GUARDAR EN EL RANKING'}
             </button>
           </form>
         )}
 
-        {/* Tabla Ranking Top 5 */}
         <div style={stTesterPlayStore.rankingBox}>
           <div style={stTesterPlayStore.rankingHeader}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
               <Trophy size={13} color="#d97706" /> TOP JUGADORES CAPIBARRIO
             </span>
-            <span style={{ fontSize: '10px', color: '#92400e' }}>¡Supera los {top1Puntaje} pts!</span>
+            <span style={{ fontSize: '10px', color: '#92400e' }}>
+              Mostrando {rankingVisible.length} de {ranking.length}
+            </span>
           </div>
           <div style={stTesterPlayStore.rankingList}>
-            {ranking.slice(0, 5).map((item, idx) => (
+            {rankingVisible.map((item, idx) => (
               <div
                 key={item.id || idx}
                 style={idx === 0 ? stTesterPlayStore.rankingRowTop1 : stTesterPlayStore.rankingRow}
@@ -1096,9 +1292,29 @@ function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
               </div>
             ))}
           </div>
+
+          {ranking.length > 7 && (
+            <button
+              type="button"
+              onClick={() => setMostrarTodoRanking((prev) => !prev)}
+              style={{
+                marginTop: '6px',
+                width: '100%',
+                padding: '6px',
+                borderRadius: '8px',
+                border: '1px dashed #fdba74',
+                backgroundColor: '#ffffff',
+                color: '#c2410c',
+                fontSize: '11.5px',
+                fontWeight: '800',
+                cursor: 'pointer'
+              }}
+            >
+              {mostrarTodoRanking ? 'Ver menos ▲' : `Ver más (${ranking.length - 7}) ▼`}
+            </button>
+          )}
         </div>
 
-        {/* Botón rápido para bajar al login / registro */}
         <button type="button" onClick={onIrARegistro} style={stTesterPlayStore.btnBajarAuth}>
           <span>¿Ya quieres pedir o vender? Ir a Iniciar sesión / Registro</span>
           <ArrowRight size={15} />
@@ -1333,6 +1549,8 @@ const stTesterPlayStore = {
     gap: '6px'
   }
 }
+// [FIN BLOQUE PLAYSTORE TESTER]
+// ============================================================================
 // [FIN BLOQUE PLAYSTORE TESTER]
 // ============================================================================
 
@@ -3741,7 +3959,7 @@ export default function App() {
       : 'normal'
 
   // ============================================================================
-  // PANTALLA DE LOGIN / REGISTRO (CON EL MINIJUEGO DE PRIMERAS ARRIBA)
+  // PANTALLA DE LOGIN / REGISTRO
   // ============================================================================
   return (
     <div style={styles.authShell}>
@@ -3792,19 +4010,16 @@ export default function App() {
         </div>
       </div>
 
-      {/* ========================================================================
-          [INICIO BLOQUE PLAYSTORE TESTER - DE PRIMERAS ARRIBA]
-          ======================================================================== */}
-      <MiniJuegoCapiRunner
-        sonidoActivo={sonidoActivo}
-        onIrARegistro={() => {
-          reproducirEfectoUI('pop', !sonidoActivo)
-          authSheetRef.current?.scrollIntoView({ behavior: 'smooth' })
-        }}
-      />
-      {/* ========================================================================
-          [FIN BLOQUE PLAYSTORE TESTER]
-          ======================================================================== */}
+      {/* MINIJUEGO CONTROLADO SOLO DESDE CÓDIGO (JUEGO_CAPI_ACTIVO) */}
+      {JUEGO_CAPI_ACTIVO && (
+        <MiniJuegoCapiRunner
+          sonidoActivo={sonidoActivo}
+          onIrARegistro={() => {
+            reproducirEfectoUI('pop', !sonidoActivo)
+            authSheetRef.current?.scrollIntoView({ behavior: 'smooth' })
+          }}
+        />
+      )}
 
       {/* HERO BANNER DE DOMIBARRIO */}
       <div style={{ ...styles.heroBanner, paddingTop: '4px' }}>
@@ -4385,7 +4600,8 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'flex-start',
     position: 'relative',
-    overflowX: 'hidden'
+    overflowX: 'hidden',
+    isolation: 'isolate'
   },
   heroBanner: {
     width: '100%',
