@@ -4,7 +4,7 @@ import {
   Store, Bike, ShoppingBag, MapPin, Camera, Image as ImageIcon, LogIn, UserPlus,
   CheckCircle, Sparkles, Home, X, Save, Package, KeyRound, Mail,
   ArrowLeft, ArrowRight, Volume2, VolumeX, RefreshCw, ShieldCheck, Navigation, ChevronRight,
-  Menu, Lock, Eye, EyeOff, Zap, Clock, Star, Flame, Banknote, Smartphone, Trophy, Crown
+  Menu, Lock, Eye, EyeOff, Zap, Clock, Star, Flame, Banknote, Smartphone
 } from 'lucide-react'
 import PanelCliente from './PanelCliente'
 import PanelTendero from './PanelTendero'
@@ -20,19 +20,19 @@ import {
   detectarPaisPorGps
 } from './utils/monedasLatam'
 
-// ============================================================================
-// INTERRUPTOR MAESTRO DEL MINIJUEGO (SOLO TÚ LO CAMBIAS EN EL CÓDIGO)
-// true  = ON (todos ven el juego)
-// false = OFF (nadie ve el juego)
-// ============================================================================
-const JUEGO_CAPI_ACTIVO = true
-
 const STORAGE_VISTA_KEY = 'domibarrio_vista_activa'
 const STORAGE_SONIDO_KEY = 'domibarrio_sonido_activo'
 const STORAGE_ULTIMO_CORREO_KEY = 'domibarrio_ultimo_correo'
-const STORAGE_RANKING_LOCAL_KEY = 'domibarrio_capi_ranking_local_v1'
-const STORAGE_NOMBRE_JUGADOR_KEY = 'domibarrio_capi_nombre_jugador_v1'
-const STORAGE_MEJOR_PERSONAL_KEY = 'domibarrio_capi_mejor_personal_v1'
+
+// ============================================================================
+// CUENTA DEMO / PRUEBA COMPARTIDA (AISLADA EN GPS Y MONEDA)
+// ============================================================================
+const DEMO_EMAIL = 'pruebas@gmail.com'
+const DEMO_PASS = 'pruebas123'
+
+function esCuentaDemo(email) {
+  return String(email || '').trim().toLowerCase() === DEMO_EMAIL
+}
 
 function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
   if (![lat1, lon1, lat2, lon2].every((v) => typeof v === 'number' && Number.isFinite(v))) {
@@ -116,32 +116,6 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false, combo = 1) 
       gain.connect(ctx.destination)
       osc.start(ahora)
       osc.stop(ahora + 0.04)
-    } else if (tipo === 'salto_runner') {
-      const osc = ctx.createOscillator()
-      const gain = ctx.createGain()
-      osc.type = 'sine'
-      osc.frequency.setValueAtTime(360, ahora)
-      osc.frequency.exponentialRampToValueAtTime(820, ahora + 0.11)
-      gain.gain.setValueAtTime(0.12, ahora)
-      gain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.12)
-      osc.connect(gain)
-      gain.connect(ctx.destination)
-      osc.start(ahora)
-      osc.stop(ahora + 0.12)
-    } else if (tipo === 'punto_runner') {
-      [784, 1046.5].forEach((freq, idx) => {
-        const osc = ctx.createOscillator()
-        const gain = ctx.createGain()
-        osc.type = 'triangle'
-        const t = ahora + idx * 0.06
-        osc.frequency.setValueAtTime(freq, t)
-        gain.gain.setValueAtTime(0.09, t)
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14)
-        osc.connect(gain)
-        gain.connect(ctx.destination)
-        osc.start(t)
-        osc.stop(t + 0.14)
-      })
     } else if (tipo === 'capi_juego') {
       const escala = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66]
       const baseFreq = escala[(Math.max(1, combo) - 1) % escala.length]
@@ -546,1007 +520,6 @@ const stCapiGigante = {
     color: '#fef08a'
   }
 }
-
-// ============================================================================
-// [INICIO BLOQUE PLAYSTORE TESTER - BORRAR AL TERMINAR PRUEBAS DE 14 DÍAS]
-// Minijuego CapiRunner Táctil Instantáneo + Ranking Top 7 + Ver más
-// ============================================================================
-const RANKING_BASE = [
-  { id: 'base1', nombre: 'CapiVeloz 🦫', puntaje: 180 },
-  { id: 'base2', nombre: 'VecinoPro 🛵', puntaje: 120 },
-  { id: 'base3', nombre: 'DonTendero 🏪', puntaje: 75 }
-]
-
-function leerRankingLocal() {
-  try {
-    const raw = localStorage.getItem(STORAGE_RANKING_LOCAL_KEY)
-    if (!raw) return RANKING_BASE
-    const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed) && parsed.length > 0) return parsed
-  } catch {}
-  return RANKING_BASE
-}
-
-function guardarRankingLocal(lista) {
-  try {
-    localStorage.setItem(STORAGE_RANKING_LOCAL_KEY, JSON.stringify(lista.slice(0, 30)))
-  } catch {}
-}
-
-function leerNombreGuardado() {
-  try {
-    return localStorage.getItem(STORAGE_NOMBRE_JUGADOR_KEY) || ''
-  } catch {
-    return ''
-  }
-}
-
-function guardarNombreEnDispositivo(nombre) {
-  try {
-    if (nombre) localStorage.setItem(STORAGE_NOMBRE_JUGADOR_KEY, nombre)
-  } catch {}
-}
-
-function leerMejorPersonal() {
-  try {
-    return Number(localStorage.getItem(STORAGE_MEJOR_PERSONAL_KEY)) || 0
-  } catch {
-    return 0
-  }
-}
-
-function guardarMejorPersonal(pts) {
-  try {
-    localStorage.setItem(STORAGE_MEJOR_PERSONAL_KEY, String(pts))
-  } catch {}
-}
-
-function MiniJuegoCapiRunner({ sonidoActivo = true, onIrARegistro }) {
-  const canvasRef = useRef(null)
-  const [segundosRestantes, setSegundosRestantes] = useState(60)
-  const [puntaje, setPuntaje] = useState(0)
-  const [estadoJuego, setEstadoJuego] = useState('listo') // 'listo' | 'jugando' | 'gameover'
-
-  // Ranking Top 7 + Ver más (Supabase + respaldo local)
-  const [ranking, setRanking] = useState(() => leerRankingLocal())
-  const [mostrarTodoRanking, setMostrarTodoRanking] = useState(false)
-  const [nombreGuardado, setNombreGuardado] = useState(() => leerNombreGuardado())
-  const [mejorPersonal, setMejorPersonal] = useState(() => leerMejorPersonal())
-  const [pedirNombrePendiente, setPedirNombrePendiente] = useState(null) // { puntaje, esTop1 }
-  const [nombreJugador, setNombreJugador] = useState('')
-  const [guardandoRecord, setGuardandoRecord] = useState(false)
-
-  const top1Puntaje = ranking.length > 0 ? ranking[0].puntaje : 0
-
-  const cargarRanking = useCallback(async () => {
-    try {
-      const { data, error } = await supabase
-        .from('ranking_capi_runner')
-        .select('id, nombre, puntaje')
-        .order('puntaje', { ascending: false })
-        .limit(30)
-
-      if (!error && Array.isArray(data) && data.length > 0) {
-        setRanking(data)
-        guardarRankingLocal(data)
-      }
-    } catch {
-      // Usa el ranking local si la tabla aún no existe
-    }
-  }, [])
-
-  useEffect(() => {
-    cargarRanking()
-  }, [cargarRanking])
-
-  const registrarPuntajeEnRanking = useCallback(async (nombreFinal, puntajeNuevo) => {
-    const nombreLimpio = (nombreFinal.trim() || 'Tester Anónimo').slice(0, 22)
-    setGuardandoRecord(true)
-
-    setRanking((prev) => {
-      const filtrados = prev.filter(
-        (item) => item.nombre.toLowerCase() !== nombreLimpio.toLowerCase() || item.puntaje > puntajeNuevo
-      )
-      const yaTieneMayor = prev.some(
-        (item) => item.nombre.toLowerCase() === nombreLimpio.toLowerCase() && item.puntaje >= puntajeNuevo
-      )
-      const nuevaLista = (
-        yaTieneMayor
-          ? prev
-          : [...filtrados, { id: `local_${Date.now()}`, nombre: nombreLimpio, puntaje: puntajeNuevo }]
-      )
-        .sort((a, b) => b.puntaje - a.puntaje)
-        .slice(0, 30)
-
-      guardarRankingLocal(nuevaLista)
-      return nuevaLista
-    })
-
-    try {
-      await supabase.from('ranking_capi_runner').insert([
-        { nombre: nombreLimpio, puntaje: puntajeNuevo }
-      ])
-      await cargarRanking()
-    } catch {
-      // Mantiene guardado local si la tabla aún no fue creada
-    } finally {
-      setGuardandoRecord(false)
-    }
-  }, [cargarRanking])
-
-  const gameRef = useRef({
-    capiY: 0,
-    velY: 0,
-    enSuelo: true,
-    bufferSalto: 0,
-    manteniendoToque: false,
-    tiendaX: 8,
-    obstaculos: [],
-    nubes: [
-      { x: 70, y: 26, w: 40 },
-      { x: 220, y: 18, w: 48 },
-      { x: 360, y: 30, w: 36 }
-    ],
-    velocidad: 4.6,
-    frames: 0,
-    score: 0,
-    activo: false,
-    ultimoGameOverTs: 0
-  })
-
-  // Cronómetro de 60 segundos para el tester de Google Play
-  useEffect(() => {
-    const intervalo = setInterval(() => {
-      setSegundosRestantes((prev) => (prev > 0 ? prev - 1 : 0))
-    }, 1000)
-    return () => clearInterval(intervalo)
-  }, [])
-
-  const iniciarSaltoTactil = useCallback((e) => {
-    if (e?.cancelable) e.preventDefault()
-    const g = gameRef.current
-    g.manteniendoToque = true
-
-    if (!g.activo) {
-      if (Date.now() - g.ultimoGameOverTs < 350) return
-      g.capiY = 0
-      g.velY = 0
-      g.enSuelo = true
-      g.bufferSalto = 0
-      g.tiendaX = 8
-      g.obstaculos = []
-      g.velocidad = 4.6
-      g.frames = 0
-      g.score = 0
-      g.activo = true
-      setPuntaje(0)
-      setPedirNombrePendiente(null)
-      setEstadoJuego('jugando')
-      reproducirEfectoUI('salto_runner', !sonidoActivo)
-      return
-    }
-
-    if (g.enSuelo) {
-      g.velY = 12.2
-      g.enSuelo = false
-      g.bufferSalto = 0
-      reproducirEfectoUI('salto_runner', !sonidoActivo)
-    } else {
-      g.bufferSalto = 10
-    }
-  }, [sonidoActivo])
-
-  const soltarToque = useCallback(() => {
-    const g = gameRef.current
-    g.manteniendoToque = false
-    if (g.activo && !g.enSuelo && g.velY > 5.5) {
-      g.velY = 5.5
-    }
-  }, [])
-
-  // Soporte teclado (Espacio / Flecha arriba)
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      const tag = document.activeElement?.tagName?.toLowerCase()
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return
-      if (e.code === 'Space' || e.code === 'ArrowUp') {
-        e.preventDefault()
-        iniciarSaltoTactil()
-      }
-    }
-    const onKeyUp = (e) => {
-      if (e.code === 'Space' || e.code === 'ArrowUp') {
-        soltarToque()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('keyup', onKeyUp)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('keyup', onKeyUp)
-    }
-  }, [iniciarSaltoTactil, soltarToque])
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    let animId
-
-    const ancho = 460
-    const alto = 175
-    const sueloY = 144
-
-    // TIENDA DE BARRIO DETALLADA Y BONITA
-    const dibujarTiendaInicio = (x) => {
-      if (x < -120) return
-      const tw = 88
-      const th = 78
-      const ty = sueloY - th
-
-      // Sombra de la tienda en el suelo
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.14)'
-      ctx.beginPath()
-      ctx.ellipse(x + tw / 2, sueloY + 2, tw * 0.54, 4, 0, 0, Math.PI * 2)
-      ctx.fill()
-
-      // Pared principal crema con bordes redondeados
-      ctx.fillStyle = '#fffaf0'
-      ctx.beginPath()
-      ctx.roundRect(x, ty, tw, th, [6, 6, 0, 0])
-      ctx.fill()
-      ctx.strokeStyle = '#9a3412'
-      ctx.lineWidth = 2
-      ctx.stroke()
-
-      // Zócalo inferior de ladrillo terracota
-      ctx.fillStyle = '#fdba74'
-      ctx.fillRect(x + 1, sueloY - 12, tw - 2, 11)
-      ctx.strokeStyle = '#ea580c'
-      ctx.lineWidth = 1
-      ctx.beginPath()
-      ctx.moveTo(x + 1, sueloY - 12)
-      ctx.lineTo(x + tw - 1, sueloY - 12)
-      ctx.stroke()
-
-      // Letrero superior oscuro con borde dorado
-      ctx.fillStyle = '#1e293b'
-      ctx.beginPath()
-      ctx.roundRect(x + 6, ty - 28, tw - 12, 18, 4)
-      ctx.fill()
-      ctx.strokeStyle = '#facc15'
-      ctx.lineWidth = 1.5
-      ctx.stroke()
-      ctx.fillStyle = '#fde047'
-      ctx.font = 'bold 9.5px sans-serif'
-      ctx.textAlign = 'center'
-      ctx.fillText('★ TIENDA ★', x + tw / 2, ty - 16)
-
-      // Toldo a rayas con ondas redondeadas
-      const franjas = 6
-      const fw = (tw + 8) / franjas
-      for (let i = 0; i < franjas; i++) {
-        const fx = x - 4 + i * fw
-        ctx.fillStyle = i % 2 === 0 ? '#ff441f' : '#ffffff'
-        ctx.beginPath()
-        ctx.moveTo(fx, ty - 9)
-        ctx.lineTo(fx + fw, ty - 9)
-        ctx.lineTo(fx + fw, ty + 6)
-        ctx.arc(fx + fw / 2, ty + 6, fw / 2, 0, Math.PI, false)
-        ctx.closePath()
-        ctx.fill()
-        ctx.strokeStyle = '#b91c1c'
-        ctx.lineWidth = 0.8
-        ctx.stroke()
-      }
-
-      // Ventana izquierda con vitrina y brillo
-      ctx.fillStyle = '#bae6fd'
-      ctx.beginPath()
-      ctx.roundRect(x + 9, ty + 24, 24, 24, 3)
-      ctx.fill()
-      ctx.strokeStyle = '#7c2d12'
-      ctx.lineWidth = 1.6
-      ctx.stroke()
-      // Reflejo diagonal en el vidrio
-      ctx.strokeStyle = 'rgba(255,255,255,0.8)'
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.moveTo(x + 13, ty + 42)
-      ctx.lineTo(x + 22, ty + 28)
-      ctx.stroke()
-      // Repisa con frutas/productos
-      ctx.fillStyle = '#ea580c'
-      ctx.fillRect(x + 12, ty + 41, 6, 6)
-      ctx.fillStyle = '#16a34a'
-      ctx.fillRect(x + 20, ty + 40, 7, 7)
-
-      // Puerta de madera derecha con vidrio y manija
-      ctx.fillStyle = '#9a3412'
-      ctx.beginPath()
-      ctx.roundRect(x + 48, sueloY - 46, 28, 46, [4, 4, 0, 0])
-      ctx.fill()
-      ctx.strokeStyle = '#451a03'
-      ctx.lineWidth = 1.6
-      ctx.stroke()
-      // Vidrio de la puerta
-      ctx.fillStyle = '#fef08a'
-      ctx.beginPath()
-      ctx.roundRect(x + 53, sueloY - 40, 18, 16, 2)
-      ctx.fill()
-      // Manija dorada
-      ctx.fillStyle = '#facc15'
-      ctx.beginPath()
-      ctx.arc(x + 71, sueloY - 20, 2.2, 0, Math.PI * 2)
-      ctx.fill()
-
-      // Maceta con plantita junto a la puerta
-      ctx.fillStyle = '#c2410c'
-      ctx.beginPath()
-      ctx.moveTo(x + 36, sueloY - 10)
-      ctx.lineTo(x + 45, sueloY - 10)
-      ctx.lineTo(x + 43, sueloY)
-      ctx.lineTo(x + 38, sueloY)
-      ctx.closePath()
-      ctx.fill()
-      ctx.fillStyle = '#16a34a'
-      ctx.beginPath()
-      ctx.arc(x + 40.5, sueloY - 13, 4.5, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#22c55e'
-      ctx.beginPath()
-      ctx.arc(x + 38.5, sueloY - 15, 3, 0, Math.PI * 2)
-      ctx.fill()
-    }
-
-    // CONO DE TRÁFICO CLÁSICO
-    const dibujarCono = (obs) => {
-      const obsTop = sueloY - obs.h
-      // Base oscura
-      ctx.fillStyle = '#1e293b'
-      ctx.beginPath()
-      ctx.roundRect(obs.x - 2, sueloY - 5, obs.w + 4, 5, 2)
-      ctx.fill()
-
-      // Cuerpo naranja del cono
-      ctx.fillStyle = '#ff5722'
-      ctx.beginPath()
-      ctx.moveTo(obs.x + 2, sueloY - 5)
-      ctx.lineTo(obs.x + obs.w - 2, sueloY - 5)
-      ctx.lineTo(obs.x + obs.w / 2 + 4, obsTop)
-      ctx.lineTo(obs.x + obs.w / 2 - 4, obsTop)
-      ctx.closePath()
-      ctx.fill()
-      ctx.strokeStyle = '#c2410c'
-      ctx.lineWidth = 1.2
-      ctx.stroke()
-
-      // Franjas blancas reflectivas
-      ctx.fillStyle = '#ffffff'
-      const y1 = obsTop + obs.h * 0.32
-      const y2 = obsTop + obs.h * 0.62
-      ctx.fillRect(obs.x + obs.w * 0.28, y1, obs.w * 0.44, 4)
-      ctx.fillRect(obs.x + obs.w * 0.18, y2, obs.w * 0.64, 4.5)
-    }
-
-    // CAJA DE PAQUETERÍA GENÉRICA
-    const dibujarCajaPaquete = (obs) => {
-      const obsTop = sueloY - obs.h
-      ctx.fillStyle = '#d49a6a'
-      ctx.beginPath()
-      ctx.roundRect(obs.x, obsTop, obs.w, obs.h, 3)
-      ctx.fill()
-      ctx.strokeStyle = '#8b5a2b'
-      ctx.lineWidth = 1.6
-      ctx.stroke()
-
-      // Cinta de embalaje oscura
-      ctx.fillStyle = '#334155'
-      ctx.fillRect(obs.x + obs.w / 2 - 4, obsTop, 8, obs.h * 0.42)
-
-      // Etiqueta de envío blanca
-      ctx.fillStyle = '#f8fafc'
-      ctx.fillRect(obs.x + 3, obsTop + 4, 8, 6)
-
-      // Curva con flechita estilo paquetería (sin marca)
-      ctx.strokeStyle = '#111827'
-      ctx.lineWidth = 1.8
-      ctx.beginPath()
-      ctx.moveTo(obs.x + 5, obsTop + obs.h * 0.68)
-      ctx.quadraticCurveTo(
-        obs.x + obs.w / 2,
-        obsTop + obs.h * 0.9,
-        obs.x + obs.w - 5,
-        obsTop + obs.h * 0.68
-      )
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.moveTo(obs.x + obs.w - 8, obsTop + obs.h * 0.66)
-      ctx.lineTo(obs.x + obs.w - 4, obsTop + obs.h * 0.68)
-      ctx.lineTo(obs.x + obs.w - 6, obsTop + obs.h * 0.77)
-      ctx.stroke()
-    }
-
-    const dibujarEscena = () => {
-      const g = gameRef.current
-      ctx.clearRect(0, 0, ancho, alto)
-
-      // Cielo cálido
-      const gradCielo = ctx.createLinearGradient(0, 0, 0, sueloY)
-      gradCielo.addColorStop(0, '#fff7ed')
-      gradCielo.addColorStop(1, '#ffedd5')
-      ctx.fillStyle = gradCielo
-      ctx.fillRect(0, 0, ancho, sueloY)
-
-      // Nubes
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'
-      g.nubes.forEach((n) => {
-        if (g.activo) {
-          n.x -= g.velocidad * 0.25
-          if (n.x + n.w < 0) n.x = ancho + 20
-        }
-        ctx.beginPath()
-        ctx.roundRect(n.x, n.y, n.w, 13, 7)
-        ctx.fill()
-      })
-
-      // Asfalto / Calle del barrio
-      ctx.fillStyle = '#334155'
-      ctx.fillRect(0, sueloY, ancho, alto - sueloY)
-      ctx.fillStyle = '#facc15'
-      const offsetLinea = g.activo ? (g.frames * g.velocidad) % 40 : 0
-      for (let lx = -offsetLinea; lx < ancho; lx += 40) {
-        ctx.fillRect(lx, sueloY + 12, 20, 4)
-      }
-
-      if (g.activo) {
-        g.frames += 1
-        g.tiendaX -= g.velocidad
-        g.score += 0.18
-        const scoreEntero = Math.floor(g.score)
-        setPuntaje((prev) => {
-          if (scoreEntero !== prev && scoreEntero > 0 && scoreEntero % 50 === 0) {
-            reproducirEfectoUI('punto_runner', !sonidoActivo)
-            g.velocidad = Math.min(9.6, g.velocidad + 0.38)
-          }
-          return scoreEntero
-        })
-
-        if (g.bufferSalto > 0) g.bufferSalto -= 1
-
-        if (!g.enSuelo) {
-          g.capiY += g.velY
-          const gravedad = g.manteniendoToque && g.velY > 0 ? 0.56 : 0.72
-          g.velY -= gravedad
-          if (g.capiY <= 0) {
-            g.capiY = 0
-            g.velY = 0
-            g.enSuelo = true
-            if (g.bufferSalto > 0) {
-              g.velY = 12.2
-              g.enSuelo = false
-              g.bufferSalto = 0
-              reproducirEfectoUI('salto_runner', !sonidoActivo)
-            }
-          }
-        }
-
-        if (
-          g.obstaculos.length === 0 ||
-          g.obstaculos[g.obstaculos.length - 1].x < ancho - (175 + Math.random() * 115)
-        ) {
-          const esCono = Math.random() < 0.5
-          const altura = esCono
-            ? 24 + Math.floor(Math.random() * 10)
-            : 24 + Math.floor(Math.random() * 12)
-          const anchoObs = esCono
-            ? 22 + Math.floor(Math.random() * 6)
-            : 26 + Math.floor(Math.random() * 10)
-
-          g.obstaculos.push({
-            x: ancho + 15,
-            w: anchoObs,
-            h: altura,
-            tipo: esCono ? 'cono' : 'paquete'
-          })
-        }
-
-        for (let i = g.obstaculos.length - 1; i >= 0; i--) {
-          const obs = g.obstaculos[i]
-          obs.x -= g.velocidad
-          if (obs.x + obs.w < -10) {
-            g.obstaculos.splice(i, 1)
-            continue
-          }
-
-          if (obs.tipo === 'cono') {
-            dibujarCono(obs)
-          } else {
-            dibujarCajaPaquete(obs)
-          }
-
-          const obsTop = sueloY - obs.h
-          const capiX = 56
-          const capiW = 36
-          const capiH = 34
-          const capiTop = sueloY - capiH - g.capiY
-
-          if (
-            capiX + capiW - 7 > obs.x + 4 &&
-            capiX + 7 < obs.x + obs.w - 4 &&
-            capiTop + capiH - 4 > obsTop + 4
-          ) {
-            g.activo = false
-            g.ultimoGameOverTs = Date.now()
-            setEstadoJuego('gameover')
-            const finalScore = Math.floor(g.score)
-            setPuntaje(finalScore)
-
-            if (finalScore > mejorPersonal) {
-              setMejorPersonal(finalScore)
-              guardarMejorPersonal(finalScore)
-            }
-
-            if (!nombreGuardado) {
-              reproducirEfectoUI(finalScore > top1Puntaje ? 'capi_salto_gigante' : 'pop', !sonidoActivo)
-              setPedirNombrePendiente({ puntaje: finalScore, esTop1: finalScore > top1Puntaje })
-            } else {
-              if (finalScore > top1Puntaje) {
-                reproducirEfectoUI('capi_salto_gigante', !sonidoActivo)
-              } else {
-                reproducirEfectoUI('error', !sonidoActivo)
-              }
-              if (finalScore > 0) {
-                registrarPuntajeEnRanking(nombreGuardado, finalScore)
-              }
-            }
-          }
-        }
-      }
-
-      dibujarTiendaInicio(g.tiendaX)
-
-      // Capibara saliendo con bolsas de mercado
-      const cx = 56
-      const cy = sueloY - 34 - g.capiY
-      const pasoPata = g.activo && g.enSuelo ? Math.sin(g.frames * 0.45) * 3.5 : 0
-
-      // Bolsas de mercado
-      ctx.fillStyle = '#16a34a'
-      ctx.fillRect(cx + 34, cy + 12, 10, 13)
-      ctx.fillStyle = '#ea580c'
-      ctx.fillRect(cx + 40, cy + 14, 9, 11)
-      ctx.strokeStyle = '#fef08a'
-      ctx.lineWidth = 1.4
-      ctx.beginPath()
-      ctx.arc(cx + 39, cy + 12, 3, Math.PI, 0)
-      ctx.stroke()
-
-      ctx.fillStyle = '#78350f'
-      ctx.fillRect(cx + 8, cy + 28 + pasoPata, 6, 6)
-      ctx.fillRect(cx + 25, cy + 28 - pasoPata, 6, 6)
-
-      ctx.fillStyle = '#b86827'
-      ctx.beginPath()
-      ctx.roundRect(cx, cy + 9, 38, 21, 10)
-      ctx.fill()
-      ctx.fillStyle = '#ff441f'
-      ctx.fillRect(cx + 10, cy + 11, 15, 17)
-
-      ctx.fillStyle = '#cf8238'
-      ctx.beginPath()
-      ctx.roundRect(cx + 19, cy, 24, 19, 9)
-      ctx.fill()
-
-      ctx.fillStyle = '#ff441f'
-      ctx.beginPath()
-      ctx.roundRect(cx + 20, cy - 4, 21, 7, 3.5)
-      ctx.fill()
-      ctx.fillStyle = '#facc15'
-      ctx.fillRect(cx + 32, cy + 1, 13, 3)
-
-      ctx.fillStyle = '#0f172a'
-      ctx.beginPath()
-      ctx.arc(cx + 35, cy + 7, 2.2, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.beginPath()
-      ctx.arc(cx + 41, cy + 11, 2, 0, Math.PI * 2)
-      ctx.fill()
-
-      animId = requestAnimationFrame(dibujarEscena)
-    }
-
-    animId = requestAnimationFrame(dibujarEscena)
-    return () => cancelAnimationFrame(animId)
-  }, [sonidoActivo, top1Puntaje, mejorPersonal, nombreGuardado, registrarPuntajeEnRanking])
-
-  const guardarNombreEnRanking = async (e) => {
-    e.preventDefault()
-    if (!pedirNombrePendiente) return
-    const nombreLimpio = (nombreJugador.trim() || 'Vecino').slice(0, 22)
-    const puntajeNuevo = pedirNombrePendiente.puntaje
-
-    reproducirEfectoUI('exito', !sonidoActivo)
-    setNombreGuardado(nombreLimpio)
-    guardarNombreEnDispositivo(nombreLimpio)
-    setPedirNombrePendiente(null)
-    setNombreJugador('')
-
-    await registrarPuntajeEnRanking(nombreLimpio, puntajeNuevo)
-  }
-
-  const minStr = String(Math.floor(segundosRestantes / 60)).padStart(2, '0')
-  const segStr = String(segundosRestantes % 60).padStart(2, '0')
-  const rankingVisible = mostrarTodoRanking ? ranking : ranking.slice(0, 7)
-
-  return (
-    <div style={stTesterPlayStore.heroWrapper}>
-      <div style={stTesterPlayStore.card}>
-        <div style={stTesterPlayStore.topRow}>
-          <span style={stTesterPlayStore.badgeTester}>🧪 MODO TESTER PLAY STORE</span>
-          <div style={segundosRestantes === 0 ? stTesterPlayStore.timerDone : stTesterPlayStore.timerPill}>
-            <Clock size={14} />
-            <span>{segundosRestantes === 0 ? '✅ ¡60s listos!' : `${minStr}:${segStr}`}</span>
-          </div>
-        </div>
-
-        <p style={stTesterPlayStore.mensaje}>
-          Sal de la tienda con tus bolsas de mercado y salta los conos y paquetes 😄
-        </p>
-
-        <div style={stTesterPlayStore.scoreRow}>
-          <span>Puntos: <strong style={{ fontSize: '15px', color: '#ff441f' }}>{puntaje}</strong></span>
-          {nombreGuardado && (
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#15803d', backgroundColor: '#dcfce7', padding: '2px 8px', borderRadius: '999px' }}>
-              🦫 {nombreGuardado} (Mejor: {mejorPersonal})
-            </span>
-          )}
-          <span>Récord #1: <strong>👑 {top1Puntaje}</strong></span>
-        </div>
-
-        <div
-          onPointerDown={iniciarSaltoTactil}
-          onPointerUp={soltarToque}
-          onPointerCancel={soltarToque}
-          style={stTesterPlayStore.canvasBox}
-        >
-          <canvas
-            ref={canvasRef}
-            width={460}
-            height={175}
-            style={{
-              width: '100%',
-              height: '175px',
-              display: 'block',
-              borderRadius: '14px',
-              touchAction: 'manipulation'
-            }}
-          />
-
-          {estadoJuego !== 'jugando' && (
-            <div style={stTesterPlayStore.overlayPlay}>
-              <span style={stTesterPlayStore.playBtn}>
-                {estadoJuego === 'gameover'
-                  ? `💥 ${puntaje} pts • Toca para saltar de nuevo`
-                  : '▶️ Toca aquí para salir de la tienda'}
-              </span>
-            </div>
-          )}
-        </div>
-
-        {pedirNombrePendiente && (
-          <form onSubmit={guardarNombreEnRanking} style={stTesterPlayStore.recordFormGrande}>
-            <div style={stTesterPlayStore.recordBadgeGrande}>
-              <Crown size={18} color="#fef08a" />
-              <span>
-                {pedirNombrePendiente.esTop1 ? '¡NUEVO RÉCORD #1!' : '¡GUARDA TU NOMBRE!'}
-              </span>
-            </div>
-            <div style={stTesterPlayStore.recordPuntajeGrande}>
-              {pedirNombrePendiente.puntaje} PUNTOS
-            </div>
-            <p style={stTesterPlayStore.recordSubGrande}>
-              Escribe tu nombre para aparecer en el ranking (se guarda solo una vez y no volverá a preguntarte):
-            </p>
-            <input
-              type="text"
-              maxLength={22}
-              autoFocus
-              placeholder="Tu nombre o apodo..."
-              value={nombreJugador}
-              onChange={(e) => setNombreJugador(e.target.value)}
-              onPointerDown={(e) => e.stopPropagation()}
-              required
-              style={stTesterPlayStore.recordInputGrande}
-            />
-            <button type="submit" disabled={guardandoRecord} style={stTesterPlayStore.recordSaveBtnGrande}>
-              {guardandoRecord ? 'Guardando...' : '🏆 GUARDAR EN EL RANKING'}
-            </button>
-          </form>
-        )}
-
-        <div style={stTesterPlayStore.rankingBox}>
-          <div style={stTesterPlayStore.rankingHeader}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-              <Trophy size={13} color="#d97706" /> TOP JUGADORES CAPIBARRIO
-            </span>
-            <span style={{ fontSize: '10px', color: '#92400e' }}>
-              Mostrando {rankingVisible.length} de {ranking.length}
-            </span>
-          </div>
-          <div style={stTesterPlayStore.rankingList}>
-            {rankingVisible.map((item, idx) => (
-              <div
-                key={item.id || idx}
-                style={idx === 0 ? stTesterPlayStore.rankingRowTop1 : stTesterPlayStore.rankingRow}
-              >
-                <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <strong>{idx === 0 ? '👑' : `#${idx + 1}`}</strong>
-                  <span>{item.nombre}</span>
-                </span>
-                <strong>{item.puntaje} pts</strong>
-              </div>
-            ))}
-          </div>
-
-          {ranking.length > 7 && (
-            <button
-              type="button"
-              onClick={() => setMostrarTodoRanking((prev) => !prev)}
-              style={{
-                marginTop: '6px',
-                width: '100%',
-                padding: '6px',
-                borderRadius: '8px',
-                border: '1px dashed #fdba74',
-                backgroundColor: '#ffffff',
-                color: '#c2410c',
-                fontSize: '11.5px',
-                fontWeight: '800',
-                cursor: 'pointer'
-              }}
-            >
-              {mostrarTodoRanking ? 'Ver menos ▲' : `Ver más (${ranking.length - 7}) ▼`}
-            </button>
-          )}
-        </div>
-
-        <button type="button" onClick={onIrARegistro} style={stTesterPlayStore.btnBajarAuth}>
-          <span>¿Ya quieres pedir o vender? Ir a Iniciar sesión / Registro</span>
-          <ArrowRight size={15} />
-        </button>
-      </div>
-    </div>
-  )
-}
-
-const stTesterPlayStore = {
-  heroWrapper: {
-    width: '100%',
-    maxWidth: '520px',
-    padding: '0 14px 28px',
-    boxSizing: 'border-box',
-    position: 'relative',
-    zIndex: 2
-  },
-  card: {
-    padding: '15px',
-    borderRadius: '24px',
-    background: 'linear-gradient(180deg, #ffffff 0%, #fffbeb 100%)',
-    border: '2px solid #fde68a',
-    boxShadow: '0 14px 34px rgba(124, 45, 18, 0.25)'
-  },
-  topRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: '8px',
-    marginBottom: '7px'
-  },
-  badgeTester: {
-    fontSize: '10.5px',
-    fontWeight: '900',
-    color: '#b45309',
-    backgroundColor: '#fef3c7',
-    padding: '4px 10px',
-    borderRadius: '999px',
-    border: '1px solid #fde68a'
-  },
-  timerPill: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '5px',
-    backgroundColor: '#111827',
-    color: '#fde047',
-    fontSize: '12.5px',
-    fontWeight: '900',
-    padding: '4px 11px',
-    borderRadius: '999px'
-  },
-  timerDone: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '5px',
-    backgroundColor: '#16a34a',
-    color: '#ffffff',
-    fontSize: '12px',
-    fontWeight: '900',
-    padding: '4px 11px',
-    borderRadius: '999px'
-  },
-  mensaje: {
-    margin: '0 0 8px',
-    fontSize: '12.5px',
-    fontWeight: '700',
-    color: '#78350f',
-    lineHeight: '1.38'
-  },
-  scoreRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '6px',
-    fontSize: '12.5px',
-    color: '#92400e',
-    marginBottom: '6px',
-    padding: '0 2px'
-  },
-  canvasBox: {
-    position: 'relative',
-    cursor: 'pointer',
-    borderRadius: '16px',
-    overflow: 'hidden',
-    border: '2px solid #fdba74',
-    userSelect: 'none',
-    WebkitUserSelect: 'none',
-    touchAction: 'manipulation'
-  },
-  overlayPlay: {
-    position: 'absolute',
-    inset: 0,
-    backgroundColor: 'rgba(15, 23, 42, 0.34)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '10px',
-    pointerEvents: 'none'
-  },
-  playBtn: {
-    backgroundColor: '#ff441f',
-    color: '#ffffff',
-    fontSize: '13px',
-    fontWeight: '900',
-    padding: '10px 16px',
-    borderRadius: '999px',
-    boxShadow: '0 6px 18px rgba(0,0,0,0.32)'
-  },
-  recordFormGrande: {
-    marginTop: '12px',
-    padding: '18px 16px',
-    borderRadius: '20px',
-    background: 'linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%)',
-    border: '2.5px solid #f59e0b',
-    boxShadow: '0 12px 28px rgba(245, 158, 11, 0.28)',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    textAlign: 'center',
-    gap: '10px',
-    animation: 'cinematicaPop 0.35s ease forwards'
-  },
-  recordBadgeGrande: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '7px',
-    backgroundColor: '#b45309',
-    color: '#ffffff',
-    fontSize: '12.5px',
-    fontWeight: '900',
-    padding: '6px 14px',
-    borderRadius: '999px',
-    letterSpacing: '0.4px'
-  },
-  recordPuntajeGrande: {
-    fontSize: '28px',
-    fontWeight: '900',
-    color: '#ff441f',
-    lineHeight: '1.1',
-    letterSpacing: '-0.5px'
-  },
-  recordSubGrande: {
-    margin: 0,
-    fontSize: '13px',
-    fontWeight: '700',
-    color: '#78350f',
-    lineHeight: '1.4'
-  },
-  recordInputGrande: {
-    width: '100%',
-    padding: '14px 16px',
-    borderRadius: '14px',
-    border: '2px solid #f59e0b',
-    fontSize: '16px',
-    fontWeight: '800',
-    textAlign: 'center',
-    backgroundColor: '#ffffff',
-    color: '#0f172a',
-    boxSizing: 'border-box',
-    outline: 'none'
-  },
-  recordSaveBtnGrande: {
-    width: '100%',
-    padding: '15px 18px',
-    borderRadius: '14px',
-    border: 'none',
-    background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
-    color: '#ffffff',
-    fontSize: '15px',
-    fontWeight: '900',
-    cursor: 'pointer',
-    boxShadow: '0 8px 20px rgba(22, 163, 74, 0.32)'
-  },
-  rankingBox: {
-    marginTop: '10px',
-    backgroundColor: '#fff7ed',
-    border: '1px solid #fed7aa',
-    borderRadius: '14px',
-    padding: '9px 10px'
-  },
-  rankingHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    fontSize: '11px',
-    fontWeight: '900',
-    color: '#b45309',
-    marginBottom: '6px'
-  },
-  rankingList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px'
-  },
-  rankingRowTop1: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#fef3c7',
-    border: '1px solid #fde68a',
-    color: '#78350f',
-    fontSize: '12px',
-    padding: '5px 9px',
-    borderRadius: '9px'
-  },
-  rankingRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    color: '#475569',
-    fontSize: '11.5px',
-    padding: '4px 9px',
-    borderRadius: '8px'
-  },
-  btnBajarAuth: {
-    marginTop: '10px',
-    width: '100%',
-    padding: '10px 12px',
-    borderRadius: '12px',
-    border: '1.5px solid #ffd6cc',
-    backgroundColor: '#fff1ee',
-    color: '#ff441f',
-    fontSize: '12px',
-    fontWeight: '900',
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '6px'
-  }
-}
-// [FIN BLOQUE PLAYSTORE TESTER]
-// ============================================================================
 
 // ============================================================================
 // SELECTOR DE MÉTODOS DE COBRO DEL REPARTIDOR (MULTIPAÍS LATAM)
@@ -2582,7 +1555,8 @@ export default function App() {
     } catch (e) {}
   }
 
-  const sincronizarGpsAlEntrar = useCallback((userId) => {
+  // CAMBIO 3: Aislar moneda y GPS en estado local para pruebas@gmail.com
+  const sincronizarGpsAlEntrar = useCallback((userId, userEmail = '') => {
     if (!userId || typeof navigator === 'undefined' || !navigator.geolocation) return
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
@@ -2602,6 +1576,24 @@ export default function App() {
         }))
 
         const ahoraIso = new Date().toISOString()
+
+        // Si es la cuenta demo compartida, NO actualiza perfiles en Supabase
+        if (esCuentaDemo(userEmail)) {
+          setPerfil((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  lat_actual: lat,
+                  lng_actual: lon,
+                  gps_actualizado_en: ahoraIso,
+                  pais_codigo: cfg.paisCodigo,
+                  moneda_codigo: cfg.moneda
+                }
+              : prev
+          )
+          return
+        }
+
         const { error } = await supabase
           .from('perfiles')
           .update({
@@ -2813,7 +1805,7 @@ export default function App() {
       setSession(session)
       if (session) {
         cargarPerfil(session.user.id, true)
-        sincronizarGpsAlEntrar(session.user.id)
+        sincronizarGpsAlEntrar(session.user.id, session.user?.email)
       }
     })
 
@@ -2828,7 +1820,7 @@ export default function App() {
           guardarUltimoCorreo(session.user.email)
         }
         cargarPerfil(session.user.id, true)
-        sincronizarGpsAlEntrar(session.user.id)
+        sincronizarGpsAlEntrar(session.user.id, session.user?.email)
       } else {
         setPerfil(null)
         setCargandoPerfil(false)
@@ -2838,19 +1830,46 @@ export default function App() {
     return () => subscription.unsubscribe()
   }, [sincronizarGpsAlEntrar])
 
+  // CAMBIO 4: Ignorar en Realtime cambios de pais_codigo, moneda_codigo, lat_actual y lng_actual para pruebas@gmail.com
   useEffect(() => {
     if (!session?.user?.id) return
+    const esDemoActual = esCuentaDemo(session?.user?.email)
+
     const canalPerfil = supabase
       .channel(`perfil_realtime_${session.user.id}`)
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'perfiles', filter: `id=eq.${session.user.id}` },
-        (payload) => setPerfil(payload.new)
+        (payload) => {
+          const nuevo = payload.new
+          if (!nuevo) return
+
+          if (esDemoActual || esCuentaDemo(nuevo.correo)) {
+            setPerfil((prev) => {
+              if (!prev) return nuevo
+              const {
+                pais_codigo: _p,
+                moneda_codigo: _m,
+                lat_actual: _la,
+                lng_actual: _ln,
+                gps_actualizado_en: _ga,
+                ...restoSinGeo
+              } = nuevo
+              return {
+                ...prev,
+                ...restoSinGeo
+              }
+            })
+            return
+          }
+
+          setPerfil(nuevo)
+        }
       )
       .subscribe()
 
     return () => supabase.removeChannel(canalPerfil)
-  }, [session?.user?.id])
+  }, [session?.user?.id, session?.user?.email])
 
   useEffect(() => {
     const emailActual = (session?.user?.email || perfil?.correo || '').toLowerCase()
@@ -3168,14 +2187,36 @@ export default function App() {
         }
       }
 
+      const isoCasa = await detectarPaisPorGps(editGpsCasa.lat, editGpsCasa.lon)
+      const cfgCasa = obtenerConfigMoneda(isoCasa)
+      const ahoraIso = new Date().toISOString()
+
+      // CAMBIO 3: Si es cuenta demo compartida, solo actualizar estado local
+      if (esCuentaDemo(session?.user?.email || perfil?.correo)) {
+        setPaisDetectado(cfgCasa.paisCodigo)
+        setPerfil((prev) =>
+          prev
+            ? {
+                ...prev,
+                direccion_texto: editDirCasa.trim(),
+                latitud: editGpsCasa.lat,
+                longitud: editGpsCasa.lon,
+                lat_actual: editGpsCasa.lat,
+                lng_actual: editGpsCasa.lon,
+                pais_codigo: cfgCasa.paisCodigo,
+                moneda_codigo: cfgCasa.moneda
+              }
+            : prev
+        )
+        reproducirEfectoUI('exito', !sonidoActivo)
+        cerrarModalCasaConHistorial()
+        return
+      }
+
       let nuevaFotoUrl = perfil.foto_fachada_url || ''
       if (editFotoCasa) {
         nuevaFotoUrl = await subirFachada(perfil.id, editFotoCasa)
       }
-
-      const isoCasa = await detectarPaisPorGps(editGpsCasa.lat, editGpsCasa.lon)
-      const cfgCasa = obtenerConfigMoneda(isoCasa)
-      const ahoraIso = new Date().toISOString()
 
       const { error } = await supabase.from('perfiles').update({
         direccion_texto: editDirCasa.trim(),
@@ -3478,12 +2519,36 @@ export default function App() {
       if (error) throw error
       guardarUltimoCorreo(correoLimpio)
       if (data?.user?.id) {
-        sincronizarGpsAlEntrar(data.user.id)
+        sincronizarGpsAlEntrar(data.user.id, correoLimpio)
       }
     } catch {
       dispararCinematicaRef.current = null
       reproducirEfectoUI('error', !sonidoActivo)
       setMensaje({ tipo: 'error', texto: 'Correo o clave incorrectos.' })
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  // CAMBIO 2: Acceso directo "Entrar como Demo / Prueba" en un solo toque
+  const handleEntrarDemo = async () => {
+    setCargando(true)
+    setMensaje({ tipo: '', texto: '' })
+    activarReaccionCapi('turbo', '¡Modo Demo!', '🧪 ¡Entrando con la cuenta de prueba compartida!', 'giro', 'pop', 4000)
+    dispararCinematicaRef.current = { esNuevo: false }
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: DEMO_EMAIL,
+        password: DEMO_PASS
+      })
+      if (error) throw error
+      if (data?.user?.id) {
+        sincronizarGpsAlEntrar(data.user.id, DEMO_EMAIL)
+      }
+    } catch {
+      dispararCinematicaRef.current = null
+      reproducirEfectoUI('error', !sonidoActivo)
+      setMensaje({ tipo: 'error', texto: 'No se pudo iniciar sesión en la cuenta de prueba.' })
     } finally {
       setCargando(false)
     }
@@ -4043,17 +3108,6 @@ export default function App() {
         </div>
       </div>
 
-      {/* MINIJUEGO CONTROLADO SOLO DESDE CÓDIGO (JUEGO_CAPI_ACTIVO) */}
-      {JUEGO_CAPI_ACTIVO && (
-        <MiniJuegoCapiRunner
-          sonidoActivo={sonidoActivo}
-          onIrARegistro={() => {
-            reproducirEfectoUI('pop', !sonidoActivo)
-            authSheetRef.current?.scrollIntoView({ behavior: 'smooth' })
-          }}
-        />
-      )}
-
       {/* HERO BANNER DE DOMIBARRIO */}
       <div style={{ ...styles.heroBanner, paddingTop: '4px' }}>
         <div style={styles.heroCenterCopy}>
@@ -4197,6 +3251,22 @@ export default function App() {
               <span>{cargando ? 'Conectando a tu barrio...' : 'Entrar ahora'}</span>
               <ArrowRight size={18} />
             </button>
+
+            {/* CAMBIO 2: Botón de acceso directo Demo / Prueba */}
+            <div style={styles.demoBox}>
+              <button
+                type="button"
+                onClick={handleEntrarDemo}
+                disabled={cargando}
+                style={styles.btnDemo}
+              >
+                <Sparkles size={16} color="#b45309" />
+                <span>{cargando ? 'Entrando a demo...' : 'Entrar como Demo / Prueba'}</span>
+              </button>
+              <span style={styles.demoNotice}>
+                Cuenta compartida de prueba • Tu moneda y GPS se mantienen locales
+              </span>
+            </div>
 
             <div style={styles.benefitsStrip}>
               <div style={styles.benefitItem}>
@@ -4891,6 +3961,34 @@ const styles = {
     justifyContent: 'center',
     gap: '8px',
     boxShadow: '0 10px 24px rgba(255, 68, 31, 0.34)'
+  },
+  demoBox: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '5px',
+    marginTop: '2px'
+  },
+  btnDemo: {
+    width: '100%',
+    padding: '13px 16px',
+    backgroundColor: '#fffbeb',
+    color: '#b45309',
+    border: '1.5px dashed #f59e0b',
+    borderRadius: '14px',
+    fontSize: '14px',
+    fontWeight: '900',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '7px'
+  },
+  demoNotice: {
+    fontSize: '11px',
+    fontWeight: '700',
+    color: '#92400e',
+    textAlign: 'center'
   },
   btnGhostCancel: {
     width: '100%',

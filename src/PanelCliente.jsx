@@ -581,6 +581,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   })
 
   const [silenciado, setSilenciado] = useState(false)
+  const esCuentaDemo = String(perfil?.correo || '').trim().toLowerCase() === 'pruebas@gmail.com'
   const silenciadoRef = useRef(silenciado)
   silenciadoRef.current = silenciado
 
@@ -636,8 +637,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const distanciaDeCasaKm = tieneCasaRegistrada
     ? calcularDistanciaKm(latCasa, lngCasa, latGpsVivo, lngGpsVivo)
     : 0
-  const estaEnOtroBarrio = tieneCasaRegistrada && distanciaDeCasaKm > 0.35
-  const estaFueraDeCasaParaPedir = tieneCasaRegistrada && distanciaDeCasaKm > 0.12
+  const estaEnOtroBarrio = !esCuentaDemo && tieneCasaRegistrada && distanciaDeCasaKm > 0.35
+  const estaFueraDeCasaParaPedir = !esCuentaDemo && tieneCasaRegistrada && distanciaDeCasaKm > 0.12
 
   const ubicacionExploracionRef = useRef({ lat: latGpsVivo, lng: lngGpsVivo })
   ubicacionExploracionRef.current = { lat: latGpsVivo, lng: lngGpsVivo }
@@ -1116,10 +1117,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             totalResenas: rat?.total || 0,
             distancia: distDesdeGps,
             distanciaDesdeCasa: distDesdeCasa,
-            habilitadaParaPedir: distDesdeCasa <= 2.0
+            habilitadaParaPedir: esCuentaDemo || distDesdeCasa <= 2.0
           }
         })
-        .filter((t) => t.distancia <= 2.0)
+        .filter((t) => esCuentaDemo || t.distancia <= 2.0)
         .sort((a, b) => {
           if (a.esNueva && !b.esNueva) return -1
           if (!a.esNueva && b.esNueva) return 1
@@ -1244,14 +1245,16 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const distanciaTiendaDesdeCasa = tiendaSel && tieneCasaRegistrada
     ? calcularDistanciaKm(latCasa, lngCasa, tiendaSel.latitud, tiendaSel.longitud)
     : Infinity
-  const tiendaPerteneceAlBarrioDelCliente = distanciaTiendaDesdeCasa <= 2.0
-  const motivoBloqueoPedido = !tieneCasaRegistrada
-    ? 'Debes registrar la dirección de tu casa antes de pedir.'
-    : !tiendaPerteneceAlBarrioDelCliente
-      ? `Esta tienda está a ${distanciaTiendaDesdeCasa.toFixed(1)} km de tu casa registrada. Puedes ver su catálogo por estar en la zona, pero solo puedes pedir en tiendas de tu barrio (≤ 2 km de tu casa).`
-      : estaFueraDeCasaParaPedir
-        ? `Estás a ${Math.round(distanciaDeCasaKm * 1000)} m de tu casa registrada. Debes estar en tu domicilio para realizar un pedido.`
-        : null
+  const tiendaPerteneceAlBarrioDelCliente = esCuentaDemo || distanciaTiendaDesdeCasa <= 2.0
+  const motivoBloqueoPedido = esCuentaDemo
+    ? null
+    : !tieneCasaRegistrada
+      ? 'Debes registrar la dirección de tu casa antes de pedir.'
+      : !tiendaPerteneceAlBarrioDelCliente
+        ? `Esta tienda está a ${distanciaTiendaDesdeCasa.toFixed(1)} km de tu casa registrada. Puedes ver su catálogo por estar en la zona, pero solo puedes pedir en tiendas de tu barrio (≤ 2 km de tu casa).`
+        : estaFueraDeCasaParaPedir
+          ? `Estás a ${Math.round(distanciaDeCasaKm * 1000)} m de tu casa registrada. Debes estar en tu domicilio para realizar un pedido.`
+          : null
 
   const enviarMensajePrecompra = async (e) => {
     e.preventDefault()
@@ -1990,7 +1993,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
                           <div style={{ marginTop: '8px' }}>
                             <div style={{ fontSize: '11px', fontWeight: '800', color: '#334155', marginBottom: '4px' }}>
-                              1. Pago de productos (a la tienda):
+1. Pago de productos (a la tienda):
                             </div>
                             <div style={{ display: 'flex', gap: '4px' }}>
                               <button
@@ -2045,7 +2048,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
                           <div style={{ marginTop: '8px', paddingTop: '7px', borderTop: '1px dashed #fed7aa' }}>
                             <div style={{ fontSize: '11px', fontWeight: '800', color: '#334155', marginBottom: '4px' }}>
-                              2. Preferencia de pago del domicilio:
+2. Preferencia de pago del domicilio:
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '4px', marginBottom: '6px' }}>
                               {METODOS_DOMICILIO.map((md) => (
@@ -2426,7 +2429,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   💵 Domicilio: <strong>{fmt(pedidoActivo.costo_domicilio)}</strong>{' '}
                   {pedidoActivo.metodo_pago_domicilio && (
                     <span>
-                      - Preferencia envío:{' '}
+- Preferencia envío:{' '}
                       <strong>
                         {pedidoActivo.domicilio_pagado_a_tienda
                           ? '🏪 Pagado a la tienda (tienda entrega efectivo al domi)'
@@ -3049,7 +3052,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 <div className="domi-card-anim" style={st.checkoutBox}>
                   <div>
                     <label style={{ fontSize: '13px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '6px' }}>
-                      1. Método de pago de productos (para la tienda):
+1. Método de pago de productos (para la tienda):
                     </label>
                     <div style={{ display: 'flex', gap: '6px' }}>
                       <button
@@ -3138,7 +3141,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
                   <div style={{ backgroundColor: '#ffffff', padding: '11px 12px', borderRadius: '12px', border: '1.5px solid #f97316' }}>
                     <label style={{ fontSize: '12.5px', fontWeight: '800', color: '#0f172a', display: 'block', marginBottom: '6px' }}>
-                      2. 🛵 Preferencia para pagar el domicilio (la tienda asignará según esto):
+2. 🛵 Preferencia para pagar el domicilio (la tienda asignará según esto):
                     </label>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '5px', marginBottom: '9px' }}>
                       {METODOS_DOMICILIO.map((md) => (
