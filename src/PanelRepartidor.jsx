@@ -465,6 +465,10 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const [configApp, setConfigApp] = useState(null)
   const [modalPlanAbierto, setModalPlanAbierto] = useState(false)
 
+  // Excepción exclusiva para la cuenta pruebas@gmail.com (sin límite de 2 km)
+  const correoActual = String(perfilVivo?.correo || perfil?.correo || perfilVivo?.email || perfil?.email || '').trim().toLowerCase()
+  const esCuentaPruebas = correoActual === 'pruebas@gmail.com'
+
   const [tiendasCercanas, setTiendasCercanas] = useState([])
   const [misSolicitudes, setMisSolicitudes] = useState({})
   const [pedidoActivo, setPedidoActivo] = useState(null)
@@ -767,7 +771,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     if (latActual && lonActual) {
       cargarTiendasYSolicitudes()
     }
-  }, [latActual, lonActual])
+  }, [latActual, lonActual, esCuentaPruebas])
 
   useEffect(() => {
     if (!pedidoActivo) {
@@ -955,8 +959,13 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           ...t,
           distancia: calcularDistanciaKm(latActual, lonActual, t.latitud, t.longitud)
         }))
-        .filter((t) => t.distancia !== null && t.distancia <= 2.0)
-        .sort((a, b) => a.distancia - b.distancia)
+        .filter((t) => esCuentaPruebas || (t.distancia !== null && t.distancia <= 2.0))
+        .sort((a, b) => {
+          if (a.distancia === null && b.distancia === null) return 0
+          if (a.distancia === null) return 1
+          if (b.distancia === null) return -1
+          return a.distancia - b.distancia
+        })
       setTiendasCercanas(cercanas)
     }
 
@@ -2756,11 +2765,15 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           </span>
         </div>
 
-        <h4 style={{ margin: '18px 0 10px', fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>Tiendas en tu sector (2 km)</h4>
+        <h4 style={{ margin: '18px 0 10px', fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>
+          {esCuentaPruebas ? 'Todas las tiendas (Modo pruebas)' : 'Tiendas en tu sector (2 km)'}
+        </h4>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {tiendasCercanas.length === 0 && (
             <p style={{ textAlign: 'center', color: '#78716c', padding: '16px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
-              No hay tiendas registradas a menos de 2 km de tu ubicación.
+              {esCuentaPruebas
+                ? 'No hay tiendas registradas en la plataforma aún.'
+                : 'No hay tiendas registradas a menos de 2 km de tu ubicación.'}
             </p>
           )}
           {tiendasCercanas.map((t) => {
@@ -2792,7 +2805,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   </div>
                   <div style={{ fontSize: '12px', color: '#64748b' }}>{t.direccion_texto}</div>
                   <div style={{ fontSize: '12px', color: '#ea580c', fontWeight: '800', marginTop: '2px' }}>
-                    A {formatearDistancia(t.distancia)}
+                    {formatearDistancia(t.distancia) ? `A ${formatearDistancia(t.distancia)}` : 'Sin GPS registrado'}
                   </div>
                 </div>
 
