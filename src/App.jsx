@@ -1487,11 +1487,11 @@ export default function App() {
     }
   }
 
-  useEffect(() => {
+useEffect(() => {
     const leerConfigCobro = async () => {
       try {
         const { data } = await supabase
-          .from('config_app')
+          .from('configuracion_app') // <-- cambiado aquí
           .select('*')
           .limit(1)
           .maybeSingle()
@@ -1508,7 +1508,7 @@ export default function App() {
       .channel('config_app_cobro_realtime')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'config_app' },
+        { event: '*', schema: 'public', table: 'configuracion_app' }, // <-- y aquí
         (payload) => {
           const nuevo = payload?.new
           if (nuevo) {
