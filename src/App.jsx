@@ -1142,6 +1142,16 @@ input:focus, select:focus {
   0% { left: -75%; }
   100% { left: 125%; }
 }
+@keyframes rainbowBotonDemo {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes rainbowGlowDemo {
+  0%, 100% { box-shadow: 0 6px 22px rgba(255, 0, 128, 0.45), 0 0 12px rgba(255, 196, 0, 0.35); }
+  33% { box-shadow: 0 6px 22px rgba(0, 212, 255, 0.45), 0 0 12px rgba(0, 255, 135, 0.35); }
+  66% { box-shadow: 0 6px 22px rgba(138, 43, 226, 0.48), 0 0 12px rgba(255, 68, 31, 0.35); }
+}
 @keyframes cinematicaMoto {
   0% { left: -12%; transform: scale(0.9) rotate(-3deg); }
   65% { left: 74%; transform: scale(1.06) rotate(2deg); }
@@ -3260,8 +3270,11 @@ export default function App() {
                 disabled={cargando}
                 style={styles.btnDemo}
               >
-                <Sparkles size={16} color="#b45309" />
-                <span>{cargando ? 'Entrando a demo...' : 'Entrar como Demo / Prueba'}</span>
+                <span style={styles.shimmerOverlay} />
+                <Sparkles size={17} color="#ffffff" />
+                <span style={{ textShadow: '0 1px 3px rgba(0,0,0,0.35)' }}>
+                  {cargando ? 'Entrando a demo...' : 'Entrar como Demo / Prueba'}
+                </span>
               </button>
               <span style={styles.demoNotice}>
                 Cuenta compartida de prueba • Tu moneda y GPS se mantienen locales
@@ -3970,19 +3983,24 @@ const styles = {
     marginTop: '2px'
   },
   btnDemo: {
+    position: 'relative',
+    overflow: 'hidden',
     width: '100%',
-    padding: '13px 16px',
-    backgroundColor: '#fffbeb',
-    color: '#b45309',
-    border: '1.5px dashed #f59e0b',
+    padding: '14px 16px',
+    background: 'linear-gradient(90deg, #ff0080, #ff6b00, #ffd400, #00d26a, #00c2ff, #7b2cff, #ff0080)',
+    backgroundSize: '300% 300%',
+    color: '#ffffff',
+    border: '2px solid rgba(255, 255, 255, 0.75)',
     borderRadius: '14px',
-    fontSize: '14px',
+    fontSize: '14.5px',
     fontWeight: '900',
+    letterSpacing: '0.2px',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '7px'
+    gap: '8px',
+    animation: 'rainbowBotonDemo 3.5s ease infinite, rainbowGlowDemo 3.5s ease-in-out infinite'
   },
   demoNotice: {
     fontSize: '11px',
