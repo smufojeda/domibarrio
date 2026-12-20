@@ -10,6 +10,7 @@ import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
+import TarjetaImpulsoBarrio from './components/TarjetaImpulsoBarrio'
 import * as MonedasLatam from './utils/monedasLatam'
 
 const MOTIVOS_CANCELACION_CLIENTE = [
@@ -2756,6 +2757,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     ? 'Aún no has marcado tiendas favoritas. Toca el corazón ❤️ en cualquier tienda para guardarla aquí.'
                     : 'No hay tiendas disponibles con cupo en un radio de 2 km en este momento.'}
                 </p>
+              )}
+
+              {!soloTiendasFav && (
+                <TarjetaImpulsoBarrio
+                  rol="cliente"
+                  cantidadActual={tiendas.length}
+                />
               )}
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

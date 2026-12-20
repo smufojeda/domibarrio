@@ -11,6 +11,7 @@ import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
 import ModalTuPlan, { BannerTuPlan } from './components/ModalTuPlan'
+import TarjetaImpulsoBarrio from './components/TarjetaImpulsoBarrio'
 import * as MonedasLatam from './utils/monedasLatam'
 
 const MOTIVOS_CANCELACION_REPARTIDOR = [
@@ -2529,14 +2530,14 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
         {/* DOMICILIO ACTIVO (MÁXIMO 1 A LA VEZ) */}
         {pedidoActivo && (
-          <div className="anim-card" style={st.pedidoCard}>
+        <div className="anim-card" style={st.pedidoCard}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
               <strong style={{ color: '#ea580c', fontSize: '14.5px', fontWeight: '800' }}>DOMICILIO EN CURSO (1/1)</strong>
               <span style={st.estadoTag}>{pedidoActivo.estado.replace('_', ' ').toUpperCase()}</span>
             </div>
 
             {/* MAPA EN VIVO DEL PEDIDO (CON PROPS COMPLETAS) */}
-            <MapaPedido
+         <MapaPedido
               pedidoId={pedidoActivo.id}
               usuarioActualId={perfil.id}
               tienda={pedidoActivo.tienda}
@@ -2547,15 +2548,14 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               lngCliente={pedidoActivo.longitud_entrega ?? pedidoActivo.cliente?.longitud}
               estadoPedido={pedidoActivo.estado}
             />
-
-            {/* BOTONES RÁPIDOS DE NAVEGACIÓN GOOGLE MAPS */}
+           {/* BOTONES RÁPIDOS DE NAVEGACIÓN GOOGLE MAPS */}
             <div className="pr-maps-row" style={{ display: 'flex', gap: '7px', marginTop: '8px', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 onClick={() => abrirGoogleMaps(pedidoActivo.tienda?.latitud, pedidoActivo.tienda?.longitud, pedidoActivo.tienda?.nombre_tienda)}
                 style={st.btnMapsMini}
               >
-                <Navigation size={14} /> Mapa a Tienda
+             <Navigation size={14} /> Mapa a Tienda
               </button>
               <button
                 type="button"
@@ -2817,9 +2817,13 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               ? 'Tienes 1 domicilio activo. Entrégalo y califica para quedar disponible nuevamente.'
               : disponible
                 ? 'Estás en turno y libre. Te llegarán alertas en vivo de tus tiendas aprobadas.'
-                : 'Activa "En turno" para recibir alertas de nuevos domicilios.'}
+       : 'Activa "En turno" para recibir alertas de nuevos domicilios.'}
           </span>
         </div>
+
+        {!pedidoActivo && (
+          <TarjetaImpulsoBarrio />
+        )}
 
         <h4 style={{ margin: '18px 0 10px', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
           {esCuentaPruebas ? 'Todas las tiendas (Modo pruebas)' : 'Tiendas en tu sector (2 km)'}

@@ -14,6 +14,7 @@ import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
 import ModalTuPlan, { BannerTuPlan } from './components/ModalTuPlan'
+import TarjetaImpulsoBarrio from './components/TarjetaImpulsoBarrio'
 import {
   obtenerConfigMoneda,
   formatearMoneda,
@@ -3087,19 +3088,24 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           {/* SECCIÓN: PEDIDOS ACTIVOS */}
           {pestana === 'pedidos' && (
             <div key="pedidos" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {pedidosActivos.length === 0 && (
-                <div style={st.emptyStateBox}>
-                  <div style={st.emptyIconCircle}>
-                    <ShoppingBag size={26} color="#ea580c" />
-                  </div>
-                  <div style={{ fontWeight: '800', color: '#7c2d12', fontSize: '14px' }}>
-                    Sin pedidos pendientes
-                  </div>
-                  <div style={{ color: '#9a3412', fontSize: '12px', marginTop: '3px' }}>
-                    No hay pedidos activos en {tiendaActiva.nombre_tienda}.
-                  </div>
-                </div>
-              )}
+             {pedidosActivos.length === 0 && (
+  <div style={st.emptyStateBox}>
+    <div style={st.emptyIconCircle}>
+      <ShoppingBag size={26} color="#ea580c" />
+    </div>
+    <div style={{ fontWeight: '800', color: '#7c2d12', fontSize: '14px' }}>
+      Sin pedidos pendientes
+    </div>
+    <div style={{ color: '#9a3412', fontSize: '12px', marginTop: '3px' }}>
+      No hay pedidos activos en {tiendaActiva.nombre_tienda}.
+    </div>
+  </div>
+)}
+
+<TarjetaImpulsoBarrio
+  cantidadActual={pedidosActivos.length}
+  rol="tendero"
+/>
 
               {pedidosActivos.map((ped) => {
                 const tratoCerrado = Boolean(ped.ok_tienda && ped.ok_repartidor && ped.ok_cliente)
