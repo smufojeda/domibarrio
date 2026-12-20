@@ -307,6 +307,15 @@ const ESTILOS_DINAMICOS_CLIENTE = `
 .domi-pulse-cta {
   animation: pulseRing 2.2s infinite;
 }
+@media (max-width: 440px) {
+  .domi-cli-hero-row {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .domi-cli-pay-row {
+    flex-wrap: wrap;
+  }
+}
 `
 
 async function comprimirImagen(archivo, maxAncho = 800, calidad = 0.8) {
@@ -407,7 +416,7 @@ function MascotaVecina({ estadoContexto, nombreUsuario, silenciado, infoMoneda }
       <div className={saltando ? 'michi-jump' : 'michi-idle'} style={stMascota.avatarBtn}>
         {burbujaMiau && <span style={stMascota.miauBadge}>¡Miau! 🧡</span>}
 
-        <svg width="42" height="42" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg width="44" height="44" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <radialGradient id="michiPelajeGrad" cx="42%" cy="32%" r="68%">
               <stop offset="0%" stopColor="#fdba74" />
@@ -477,20 +486,20 @@ const stMascota = {
   wrap: {
     display: 'flex',
     alignItems: 'center',
-    gap: '10px',
+    gap: '12px',
     marginBottom: '14px',
     background: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)',
-    padding: '8px 12px',
-    borderRadius: '16px',
+    padding: '10px 13px',
+    borderRadius: '18px',
     border: '1.5px solid #fdba74',
     cursor: 'pointer',
     boxShadow: '0 4px 12px rgba(249, 115, 22, 0.08)'
   },
   avatarBtn: {
     position: 'relative',
-    width: '44px',
-    height: '44px',
-    borderRadius: '14px',
+    width: '48px',
+    height: '48px',
+    borderRadius: '15px',
     border: '2px solid #f97316',
     backgroundColor: '#ffffff',
     display: 'flex',
@@ -506,19 +515,19 @@ const stMascota = {
     transform: 'translateX(-50%)',
     backgroundColor: '#ea580c',
     color: '#ffffff',
-    fontSize: '9px',
+    fontSize: '10px',
     fontWeight: '900',
-    padding: '1.5px 7px',
+    padding: '2px 8px',
     borderRadius: '999px',
     whiteSpace: 'nowrap',
     boxShadow: '0 3px 8px rgba(234, 88, 12, 0.35)'
   },
   bubbleText: {
     margin: 0,
-    fontSize: '12px',
+    fontSize: '13.5px',
     fontWeight: '700',
     color: '#7c2d12',
-    lineHeight: '1.35',
+    lineHeight: '1.4',
     flex: 1
   }
 }
@@ -1834,7 +1843,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
       {toastAviso && (
         <div className="domi-card-anim" style={st.toastFloat}>
-          <Zap size={15} color="#fbbf24" /> {toastAviso}
+          <Zap size={16} color="#fbbf24" /> {toastAviso}
         </div>
       )}
 
@@ -1844,23 +1853,23 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           {pasoCalificacion === 'domicilio' && pedidoPorCalificar.repartidor_id ? (
             <form onSubmit={avanzarCalificacionDomicilio} className="domi-card-anim" style={st.resenaModalBox}>
               <span style={st.obligatorioTag}>⚠️ OBLIGATORIO • PASO 1 DE 2 (DOMICILIO)</span>
-              <h3 style={{ margin: '8px 0 4px', fontSize: '17px', fontWeight: '900', color: '#0f172a' }}>
+              <h3 style={{ margin: '10px 0 4px', fontSize: '18.5px', fontWeight: '900', color: '#0f172a' }}>
                 Califica el domicilio ({pedidoPorCalificar.repartidor?.nombres || 'Repartidor'})
               </h3>
-              <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#64748b' }}>
+              <p style={{ margin: '0 0 12px', fontSize: '13.5px', color: '#64748b' }}>
                 Elige estrellas obligatorias para continuar (el comentario es opcional).
               </p>
 
               {fotoEvidenciaCalificar && (
-                <div style={{ marginBottom: '10px', backgroundColor: '#ffffff', padding: '8px', borderRadius: '12px', border: '1px solid #fed7aa', textAlign: 'center' }}>
-                  <div style={{ fontSize: '11px', fontWeight: '800', color: '#c2410c', marginBottom: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                    <Camera size={12} /> Evidencia fotográfica de entrega:
+                <div style={{ marginBottom: '12px', backgroundColor: '#ffffff', padding: '8px', borderRadius: '12px', border: '1px solid #fed7aa', textAlign: 'center' }}>
+                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#c2410c', marginBottom: '5px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                    <Camera size={13} /> Evidencia fotográfica de entrega:
                   </div>
-                  <img src={fotoEvidenciaCalificar} alt="Evidencia de entrega" style={{ width: '100%', maxHeight: '130px', objectFit: 'cover', borderRadius: '9px' }} />
+                  <img src={fotoEvidenciaCalificar} alt="Evidencia de entrega" style={{ width: '100%', maxHeight: '140px', objectFit: 'cover', borderRadius: '9px' }} />
                 </div>
               )}
 
-              <div style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
+              <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
                     type="button"
@@ -1884,7 +1893,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
               {errorResena && <div style={st.errorResenaBox}>{errorResena}</div>}
 
-              <button type="submit" disabled={enviandoResena} className="domi-btn-press" style={{ ...st.btnPedir, width: '100%', marginTop: '12px' }}>
+              <button type="submit" disabled={enviandoResena} className="domi-btn-press" style={{ ...st.btnPedir, width: '100%', marginTop: '14px' }}>
                 {enviandoResena ? 'Guardando...' : 'Siguiente: Calificar Tienda →'}
               </button>
             </form>
@@ -1895,14 +1904,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   ? '⚠️ OBLIGATORIO • PASO 2 DE 2 (TIENDA)'
                   : '⚠️ OBLIGATORIO • CALIFICAR TIENDA'}
               </span>
-              <h3 style={{ margin: '8px 0 4px', fontSize: '17px', fontWeight: '900', color: '#0f172a' }}>
+              <h3 style={{ margin: '10px 0 4px', fontSize: '18.5px', fontWeight: '900', color: '#0f172a' }}>
                 Califica a {pedidoPorCalificar.tienda?.nombre_tienda || 'la tienda'}
               </h3>
-              <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#64748b' }}>
+              <p style={{ margin: '0 0 12px', fontSize: '13.5px', color: '#64748b' }}>
                 Elige estrellas obligatorias para finalizar (el comentario es opcional).
               </p>
 
-              <div style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
+              <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
                     type="button"
@@ -1926,7 +1935,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
               {errorResena && <div style={st.errorResenaBox}>{errorResena}</div>}
 
-              <button type="submit" disabled={enviandoResena} className="domi-btn-press" style={{ ...st.btnPedir, width: '100%', marginTop: '12px' }}>
+              <button type="submit" disabled={enviandoResena} className="domi-btn-press" style={{ ...st.btnPedir, width: '100%', marginTop: '14px' }}>
                 {enviandoResena ? 'Guardando...' : 'Completar Calificación'}
               </button>
             </form>
@@ -1937,24 +1946,24 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       {/* MODAL CHAT PRE-COMPRA CON LA TIENDA */}
       {modalChatPrecompra && tiendaSel && (
         <div style={st.modalOverlay}>
-          <div className="domi-card-anim" style={{ ...st.modalBox, maxWidth: '440px', padding: '14px', display: 'flex', flexDirection: 'column', maxHeight: '88vh' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #fed7aa', paddingBottom: '8px', marginBottom: '8px' }}>
+          <div className="domi-card-anim" style={{ ...st.modalBox, maxWidth: '460px', padding: '16px', display: 'flex', flexDirection: 'column', maxHeight: '88vh' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #fed7aa', paddingBottom: '10px', marginBottom: '10px' }}>
               <div>
                 <span style={st.badge}>CONSULTA DIRECTA</span>
-                <h3 style={{ margin: '4px 0 0', fontSize: '15.5px', fontWeight: '800', color: '#0f172a' }}>
+                <h3 style={{ margin: '5px 0 0', fontSize: '17px', fontWeight: '800', color: '#0f172a' }}>
                   Chat con {tiendaSel.nombre_tienda}
                 </h3>
               </div>
-              <button type="button" onClick={regresarConFlecha} style={st.btnCloseModal}><X size={16} /></button>
+              <button type="button" onClick={regresarConFlecha} style={st.btnCloseModal}><X size={17} /></button>
             </div>
 
-            <div style={{ fontSize: '11.5px', color: '#7c2d12', backgroundColor: '#fff7ed', padding: '7px 10px', borderRadius: '10px', border: '1px solid #fed7aa', marginBottom: '8px' }}>
+            <div style={{ fontSize: '12.5px', color: '#7c2d12', backgroundColor: '#fff7ed', padding: '8px 11px', borderRadius: '10px', border: '1px solid #fed7aa', marginBottom: '10px', lineHeight: '1.4' }}>
               💬 Pregunta por productos que no veas en el catálogo. Cuando envíes tu orden y la tienda asigne domiciliario, verás las cuentas para transferir.
             </div>
 
             <div style={st.precompraList}>
               {mensajesPrecompra.length === 0 ? (
-                <p style={{ textAlign: 'center', color: '#94a3b8', fontSize: '12.5px', margin: 'auto 0', padding: '24px 10px' }}>
+                <p style={{ textAlign: 'center', color: '#94a3b8', fontSize: '13.5px', margin: 'auto 0', padding: '24px 10px' }}>
                   Escribe tu consulta abajo (Ej: "¿Tienes cilantro fresco o cable tipo C?")
                 </p>
               ) : (
@@ -1974,28 +1983,28 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         <img
                           src={m.imagen_url}
                           alt="Adjunto"
-                          style={{ width: '100%', maxHeight: '160px', objectFit: 'cover', borderRadius: '10px', marginBottom: '5px' }}
+                          style={{ width: '100%', maxHeight: '170px', objectFit: 'cover', borderRadius: '10px', marginBottom: '5px' }}
                         />
                       )}
-                      {m.texto && <div style={{ fontSize: '13px', lineHeight: '1.35' }}>{m.texto}</div>}
+                      {m.texto && <div style={{ fontSize: '14px', lineHeight: '1.4' }}>{m.texto}</div>}
 
                       {prop && (
                         <div style={st.propuestaClienteCard}>
-                          <div style={{ fontSize: '11px', fontWeight: '900', color: '#ea580c', textTransform: 'uppercase' }}>
+                          <div style={{ fontSize: '11.5px', fontWeight: '900', color: '#ea580c', textTransform: 'uppercase' }}>
                             🛍️ Producto listo para ordenar
                           </div>
-                          <div style={{ fontSize: '14px', fontWeight: '900', color: '#0f172a', marginTop: '3px' }}>
+                          <div style={{ fontSize: '15px', fontWeight: '900', color: '#0f172a', marginTop: '3px' }}>
                             {prop.cantidad}x {prop.nombre}
                           </div>
-                          <div style={{ fontSize: '13px', fontWeight: '800', color: '#ea580c', marginTop: '2px' }}>
+                          <div style={{ fontSize: '14px', fontWeight: '800', color: '#ea580c', marginTop: '2px' }}>
                             Productos: {fmt(subTotalProp)}
                           </div>
 
-                          <div style={{ marginTop: '8px' }}>
-                            <div style={{ fontSize: '11px', fontWeight: '800', color: '#334155', marginBottom: '4px' }}>
-1. Pago de productos (a la tienda):
+                          <div style={{ marginTop: '9px' }}>
+                            <div style={{ fontSize: '12px', fontWeight: '800', color: '#334155', marginBottom: '5px' }}>
+                              1. Pago de productos (a la tienda):
                             </div>
-                            <div style={{ display: 'flex', gap: '4px' }}>
+                            <div className="domi-cli-pay-row" style={{ display: 'flex', gap: '5px' }}>
                               <button
                                 type="button"
                                 onClick={() => setPagoPropuestaSel({ ...pagoPropuestaSel, [m.id]: 'efectivo_total' })}
@@ -2021,8 +2030,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           </div>
 
                           {metodoProp === 'efectivo_total' && (
-                            <div style={{ marginTop: '6px' }}>
-                              <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                            <div style={{ marginTop: '7px' }}>
+                              <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
                                 <button
                                   type="button"
                                   onClick={() => setBilletePropuestaSel({ ...billetePropuestaSel, [m.id]: '' })}
@@ -2046,11 +2055,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             </div>
                           )}
 
-                          <div style={{ marginTop: '8px', paddingTop: '7px', borderTop: '1px dashed #fed7aa' }}>
-                            <div style={{ fontSize: '11px', fontWeight: '800', color: '#334155', marginBottom: '4px' }}>
-2. Preferencia de pago del domicilio:
+                          <div style={{ marginTop: '9px', paddingTop: '8px', borderTop: '1px dashed #fed7aa' }}>
+                            <div style={{ fontSize: '12px', fontWeight: '800', color: '#334155', marginBottom: '5px' }}>
+                              2. Preferencia de pago del domicilio:
                             </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '4px', marginBottom: '6px' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '5px', marginBottom: '7px' }}>
                               {METODOS_DOMICILIO.map((md) => (
                                 <button
                                   key={md.id}
@@ -2062,7 +2071,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                                 </button>
                               ))}
                             </div>
-                            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                            <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
                               {ofertasRapidas.slice(0, 4).map((val) => (
                                 <button
                                   key={val}
@@ -2077,17 +2086,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           </div>
 
                           {motivoBloqueoPedido ? (
-                            <div style={{ ...st.btnPedirBloqueado, marginTop: '8px', padding: '9px', fontSize: '11.5px' }}>
-                              <Lock size={13} /> Solo disponible en tu barrio / casa
+                            <div style={{ ...st.btnPedirBloqueado, marginTop: '9px', padding: '10px', fontSize: '12.5px' }}>
+                              <Lock size={14} /> Solo disponible en tu barrio / casa
                             </div>
                           ) : (
                             <button
                               type="button"
                               onClick={() => confirmarPedidoDesdePropuestaChat(m)}
                               disabled={confirmandoPropuestaId === m.id}
-                              style={{ ...st.btnPedir, width: '100%', padding: '10px', fontSize: '12.5px', marginTop: '8px' }}
+                              style={{ ...st.btnPedir, width: '100%', padding: '12px', fontSize: '14px', marginTop: '9px' }}
                             >
-                              <ShoppingBag size={14} />{' '}
+                              <ShoppingBag size={16} />{' '}
                               {confirmandoPropuestaId === m.id
                                 ? 'Creando orden...'
                                 : `Crear orden en tienda (${fmt(totalEstProp)})`}
@@ -2096,7 +2105,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         </div>
                       )}
 
-                      <div style={{ fontSize: '9.5px', opacity: 0.72, marginTop: '3px', textAlign: 'right' }}>
+                      <div style={{ fontSize: '10.5px', opacity: 0.78, marginTop: '4px', textAlign: 'right' }}>
                         {new Date(m.creado_en).toLocaleTimeString('es-419', { hour: '2-digit', minute: '2-digit' })}
                       </div>
                     </div>
@@ -2108,7 +2117,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
             <form onSubmit={enviarMensajePrecompra} style={st.precompraForm}>
               <label style={st.btnPreAttach} title="Enviar foto">
-                <Camera size={16} color="#ea580c" />
+                <Camera size={18} color="#ea580c" />
                 <input type="file" accept="image/*" onChange={subirFotoPrecompra} disabled={subiendoFotoPrecompra} style={{ display: 'none' }} />
               </label>
               <input
@@ -2116,10 +2125,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 placeholder="Escribe tu pregunta a la tienda..."
                 value={textoPrecompra}
                 onChange={(e) => setTextoPrecompra(e.target.value)}
-                style={{ ...st.input, marginTop: 0, flex: 1, padding: '9px 11px' }}
+                style={{ ...st.input, marginTop: 0, flex: 1, padding: '11px 12px' }}
               />
               <button type="submit" disabled={enviandoPrecompra || !textoPrecompra.trim()} style={st.btnPreSend}>
-                <Send size={15} />
+                <Send size={17} />
               </button>
             </form>
           </div>
@@ -2129,7 +2138,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       <div className="domi-card-anim" style={st.card}>
         {/* CABECERA LIMPIA, NARANJA Y ESPACIADA */}
         <div style={st.heroHeader}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+          <div className="domi-cli-hero-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
             <div
               onClick={onAbrirEditarCasa ? manejarClickCambiarDireccion : undefined}
               style={{ flex: 1, minWidth: 0, cursor: onAbrirEditarCasa ? 'pointer' : 'default' }}
@@ -2144,7 +2153,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </div>
 
               <div style={st.addressRow}>
-                <MapPin size={15} color="#ffffff" style={{ flexShrink: 0 }} />
+                <MapPin size={16} color="#ffffff" style={{ flexShrink: 0 }} />
                 <span style={st.addressText}>{perfil.direccion_texto}</span>
               </div>
             </div>
@@ -2157,7 +2166,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 style={st.heroStarBtn}
                 title="Tu reputación como vecino"
               >
-                <Star size={11} fill="#fbbf24" color="#fbbf24" /> {promedioCliente || '5.0'}
+                <Star size={12} fill="#fbbf24" color="#fbbf24" /> {promedioCliente || '5.0'}
               </button>
 
               <button
@@ -2167,7 +2176,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 style={st.heroIconBtn}
                 title={silenciado ? 'Activar sonido' : 'Silenciar'}
               >
-                {silenciado ? <VolumeX size={14} color="#fed7aa" /> : <Volume2 size={14} color="#ffffff" />}
+                {silenciado ? <VolumeX size={16} color="#fed7aa" /> : <Volume2 size={16} color="#ffffff" />}
               </button>
 
               <button
@@ -2177,7 +2186,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 style={st.heroIconBtn}
                 title="Historial de pedidos"
               >
-                <History size={14} color="#ffffff" />
+                <History size={16} color="#ffffff" />
               </button>
 
               <button onClick={onCerrarSesion} className="domi-btn-press" style={st.heroSalirBtn}>
@@ -2187,7 +2196,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           </div>
         </div>
 
-        <div style={{ padding: '14px 18px 20px' }}>
+        <div style={{ padding: '16px 18px 22px' }}>
           {mostrarAvisoGpsSoloError && (
             <AvisoGpsObligatorio
               estadoGps={estadoGps}
@@ -2200,7 +2209,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
           {!pedidoActivo && estaEnOtroBarrio && (
             <div style={st.bannerOtroBarrio}>
-              <MapPin size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
+              <MapPin size={17} style={{ flexShrink: 0, marginTop: '2px' }} />
               <div>
                 <strong>Estás explorando otro barrio ({distanciaDeCasaKm.toFixed(1)} km de tu casa).</strong> Puedes ver las tiendas abiertas de esta zona, pero <strong>no puedes realizar pedidos</strong> porque tu casa registrada pertenece a otro sector.
               </div>
@@ -2217,26 +2226,26 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           {/* MODAL HISTORIAL DE CHATS Y EVIDENCIAS DE ENTREGA */}
           {modalHistorial && (
             <div style={st.modalOverlay}>
-              <div className="domi-card-anim" style={{ ...st.modalBox, maxWidth: '450px', maxHeight: '88vh', overflowY: 'auto' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+              <div className="domi-card-anim" style={{ ...st.modalBox, maxWidth: '460px', maxHeight: '88vh', overflowY: 'auto' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                   <div>
                     <span style={st.badge}>HISTORIAL • CHATS Y FOTOS</span>
-                    <h3 style={{ margin: '5px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                    <h3 style={{ margin: '6px 0 0', fontSize: '18px', fontWeight: '800', color: '#0f172a' }}>
                       Mis pedidos anteriores
                     </h3>
                   </div>
-                  <button type="button" onClick={regresarConFlecha} style={st.btnCloseModal}><X size={16} /></button>
+                  <button type="button" onClick={regresarConFlecha} style={st.btnCloseModal}><X size={17} /></button>
                 </div>
 
                 {cargandoHistorial ? (
-                  <p style={{ textAlign: 'center', color: '#64748b', fontSize: '13px', padding: '20px 0' }}>Cargando historial...</p>
+                  <p style={{ textAlign: 'center', color: '#64748b', fontSize: '14px', padding: '20px 0' }}>Cargando historial...</p>
                 ) : historialPedidos.length === 0 ? (
-                  <p style={{ textAlign: 'center', color: '#64748b', fontSize: '13px', padding: '20px 0' }}>
+                  <p style={{ textAlign: 'center', color: '#64748b', fontSize: '14px', padding: '20px 0' }}>
                     Aún no tienes pedidos finalizados o cancelados.
                   </p>
                 ) : (
                   <>
-                    <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '8px' }}>
+                    <div style={{ display: 'flex', gap: '7px', overflowX: 'auto', paddingBottom: '8px' }}>
                       {historialPedidos.map((h) => {
                         const sel = pedidoHistorialSel?.id === h.id
                         return (
@@ -2246,10 +2255,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             onClick={() => { reproducirEfectoUI('tap', silenciado); setPedidoHistorialSel(h) }}
                             style={sel ? st.histChipOn : st.histChipOff}
                           >
-                            <div style={{ fontWeight: '800', fontSize: '11.5px' }}>
+                            <div style={{ fontWeight: '800', fontSize: '12.5px' }}>
                               {h.tienda?.nombre_tienda || 'Tienda'}
                             </div>
-                            <div style={{ fontSize: '10px', opacity: 0.85 }}>
+                            <div style={{ fontSize: '11px', opacity: 0.9 }}>
                               {new Date(h.creado_en).toLocaleDateString('es-419', { day: '2-digit', month: 'short' })} • {h.estado === 'entregado' ? '✅' : '❌'}
                             </div>
                           </button>
@@ -2258,18 +2267,18 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     </div>
 
                     {pedidoHistorialSel && (
-                      <div style={{ marginTop: '8px' }}>
-                        <div style={{ backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '12px', padding: '10px', fontSize: '12px' }}>
+                      <div style={{ marginTop: '10px' }}>
+                        <div style={{ backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '12px', padding: '12px', fontSize: '13px' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '800', color: '#0f172a' }}>
                             <span>🏪 {pedidoHistorialSel.tienda?.nombre_tienda}</span>
                             <span style={{ color: pedidoHistorialSel.estado === 'entregado' ? '#16a34a' : '#dc2626' }}>
                               {pedidoHistorialSel.estado.toUpperCase()}
                             </span>
                           </div>
-                          <div style={{ color: '#475569', marginTop: '3px' }}>
+                          <div style={{ color: '#475569', marginTop: '4px' }}>
                             🛵 Repartidor: <strong>{pedidoHistorialSel.repartidor ? `${pedidoHistorialSel.repartidor.nombres} ${pedidoHistorialSel.repartidor.apellidos}` : 'Sin asignar'}</strong>
                           </div>
-                          <div style={{ color: '#ea580c', fontWeight: '800', marginTop: '3px' }}>
+                          <div style={{ color: '#ea580c', fontWeight: '800', marginTop: '4px' }}>
                             Total: {obtenerInfoMoneda(perfil, pedidoHistorialSel.tienda?.pais_codigo || pedidoHistorialSel.moneda_codigo).fmt(Number(pedidoHistorialSel.total_productos || 0) + Number(pedidoHistorialSel.costo_domicilio || 0))}
                           </div>
                         </div>
@@ -2290,18 +2299,18 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <div>
                     <span style={{ ...st.badge, backgroundColor: '#fee2e2', color: '#b91c1c', borderColor: '#fecaca' }}>CANCELAR PEDIDO</span>
-                    <h3 style={{ margin: '6px 0 0', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+                    <h3 style={{ margin: '7px 0 0', fontSize: '17.5px', fontWeight: '800', color: '#0f172a' }}>
                       ¿Seguro deseas cancelar el pedido?
                     </h3>
                   </div>
-                  <button type="button" onClick={regresarConFlecha} style={st.btnCloseModal}><X size={16} /></button>
+                  <button type="button" onClick={regresarConFlecha} style={st.btnCloseModal}><X size={17} /></button>
                 </div>
 
-                <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 10px' }}>
+                <p style={{ fontSize: '13.5px', color: '#64748b', margin: '0 0 12px' }}>
                   Selecciona el motivo para avisarle a la tienda y al repartidor:
                 </p>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '12px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '14px' }}>
                   {MOTIVOS_CANCELACION_CLIENTE.map((m) => (
                     <button
                       key={m}
@@ -2317,7 +2326,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button type="button" onClick={regresarConFlecha} style={st.btnOmitir}>Volver</button>
                   <button type="submit" disabled={cancelandoPedido} style={st.btnConfirmCancel}>
-                    <XCircle size={15} /> {cancelandoPedido ? 'Cancelando...' : 'Sí, cancelar pedido'}
+                    <XCircle size={16} /> {cancelandoPedido ? 'Cancelando...' : 'Sí, cancelar pedido'}
                   </button>
                 </div>
               </form>
@@ -2328,7 +2337,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           {modalResenas && (
             <div style={st.modalOverlay}>
               <div className="domi-card-anim" style={st.modalBox}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                   <div>
                     <span style={st.badge}>
                       {modalResenas.tipo === 'tienda'
@@ -2337,14 +2346,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           ? 'RESEÑAS DEL REPARTIDOR'
                           : 'TUS RESEÑAS COMO VECINO'}
                     </span>
-                    <h3 style={{ margin: '6px 0 0', fontSize: '17px', fontWeight: '800', color: '#0f172a' }}>{modalResenas.titulo}</h3>
+                    <h3 style={{ margin: '6px 0 0', fontSize: '18.5px', fontWeight: '800', color: '#0f172a' }}>{modalResenas.titulo}</h3>
                   </div>
-                  <button onClick={regresarConFlecha} style={st.btnCloseModal}><X size={16} /></button>
+                  <button onClick={regresarConFlecha} style={st.btnCloseModal}><X size={17} /></button>
                 </div>
 
-                <div style={{ maxHeight: '320px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
+                <div style={{ maxHeight: '340px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '9px', marginTop: '10px' }}>
                   {modalResenas.lista.length === 0 ? (
-                    <p style={{ textAlign: 'center', color: '#64748b', fontSize: '13px', padding: '20px 0' }}>
+                    <p style={{ textAlign: 'center', color: '#64748b', fontSize: '14px', padding: '20px 0' }}>
                       Aún no tiene reseñas escritas.
                     </p>
                   ) : (
@@ -2371,16 +2380,16 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       return (
                         <div key={r.id} style={st.reviewItem}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <strong style={{ fontSize: '13px', color: '#0f172a' }}>{nombreAutor}</strong>
-                            <span style={{ fontSize: '12px' }}>{'⭐'.repeat(Number(est || 5))}</span>
+                            <strong style={{ fontSize: '14px', color: '#0f172a' }}>{nombreAutor}</strong>
+                            <span style={{ fontSize: '12.5px' }}>{'⭐'.repeat(Number(est || 5))}</span>
                           </div>
-                          <small style={{ color: '#94a3b8', fontSize: '11px' }}>
+                          <small style={{ color: '#94a3b8', fontSize: '12px' }}>
                             {new Date(r.creado_en).toLocaleDateString('es-419', { day: '2-digit', month: 'short', year: 'numeric' })}
                           </small>
                           {textoComentario ? (
-                            <p style={{ margin: '5px 0 0', fontSize: '13px', color: '#334155' }}>"{textoComentario}"</p>
+                            <p style={{ margin: '5px 0 0', fontSize: '14px', color: '#334155', lineHeight: '1.4' }}>"{textoComentario}"</p>
                           ) : (
-                            <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8', fontStyle: 'italic' }}>Calificación sin comentario.</p>
+                            <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#94a3b8', fontStyle: 'italic' }}>Calificación sin comentario.</p>
                           )}
                         </div>
                       )
@@ -2396,11 +2405,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             <div className="domi-card-anim" style={st.pedidoBox}>
               <div style={st.estadoBanner}>
                 <div style={st.estadoIconWrap}>
-                  <Clock size={20} color="#ffffff" />
+                  <Clock size={22} color="#ffffff" />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: '11.5px', fontWeight: '700', color: '#fed7aa' }}>Pedido en {pedidoActivo.tienda?.nombre_tienda}:</div>
-                  <strong style={{ fontSize: '14.5px', textTransform: 'uppercase', letterSpacing: '0.4px', color: '#ffffff' }}>
+                  <div style={{ fontSize: '12.5px', fontWeight: '700', color: '#fed7aa' }}>Pedido en {pedidoActivo.tienda?.nombre_tienda}:</div>
+                  <strong style={{ fontSize: '15.5px', textTransform: 'uppercase', letterSpacing: '0.3px', color: '#ffffff' }}>
                     {!pedidoActivo.repartidor_id
                       ? 'TIENDA ASIGNANDO DOMICILIARIO'
                       : !acuerdoListo
@@ -2425,11 +2434,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               />
 
               <div style={acuerdoListo ? st.acuerdoOkBox : st.acuerdoPendBox}>
-                <div style={{ fontSize: '13px', fontWeight: '800' }}>
+                <div style={{ fontSize: '14px', fontWeight: '800', lineHeight: '1.4' }}>
                   💵 Domicilio: <strong>{fmt(pedidoActivo.costo_domicilio)}</strong>{' '}
                   {pedidoActivo.metodo_pago_domicilio && (
                     <span>
-- Preferencia envío:{' '}
+                      - Preferencia envío:{' '}
                       <strong>
                         {pedidoActivo.domicilio_pagado_a_tienda
                           ? '🏪 Pagado a la tienda (tienda entrega efectivo al domi)'
@@ -2439,7 +2448,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   )}
                 </div>
 
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px', fontSize: '11px', fontWeight: '800' }}>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px', fontSize: '11.5px', fontWeight: '800' }}>
                   <span style={pedidoActivo.repartidor_id ? st.chipOk : st.chipWait}>
                     {pedidoActivo.repartidor_id ? '✅ Domiciliario asignado' : '⏳ Esperando domiciliario'}
                   </span>
@@ -2460,14 +2469,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 </div>
 
                 {esperandoPropuestaRepartidor && (
-                  <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: '700', color: '#9a3412' }}>
+                  <div style={{ marginTop: '9px', fontSize: '13px', fontWeight: '700', color: '#9a3412' }}>
                     🛵 La tienda ya asignó a tu domiciliario. En segundos confirmará o propondrá el valor del envío.
                   </div>
                 )}
 
                 {repartidorPropusoTarifa && (
-                  <div style={{ marginTop: '10px', padding: '12px', backgroundColor: '#ffffff', borderRadius: '14px', border: '1.5px solid #f97316', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.14)' }}>
-                    <div style={{ fontSize: '13px', fontWeight: '800', color: '#9a3412', marginBottom: '8px' }}>
+                  <div style={{ marginTop: '11px', padding: '13px', backgroundColor: '#ffffff', borderRadius: '14px', border: '1.5px solid #f97316', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.14)' }}>
+                    <div style={{ fontSize: '14px', fontWeight: '800', color: '#9a3412', marginBottom: '9px' }}>
                       🛵 Tu domiciliario propone cobrar <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> por el envío:
                     </div>
 
@@ -2475,15 +2484,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       onClick={aceptarPropuestaRepartidor}
                       disabled={respondiendoTarifa}
                       className="domi-btn-press"
-                      style={{ ...st.btnPedir, width: '100%', padding: '11px', fontSize: '13px', marginBottom: '8px', background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)', boxShadow: '0 4px 12px rgba(22,163,74,0.25)' }}
+                      style={{ ...st.btnPedir, width: '100%', padding: '13px', fontSize: '14.5px', marginBottom: '10px', background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)', boxShadow: '0 4px 12px rgba(22,163,74,0.25)' }}
                     >
-                      <ShieldCheck size={16} /> Aceptar {fmt(pedidoActivo.costo_domicilio)} y cerrar trato
+                      <ShieldCheck size={17} /> Aceptar {fmt(pedidoActivo.costo_domicilio)} y cerrar trato
                     </button>
 
-                    <div style={{ fontSize: '11px', fontWeight: '800', color: '#475569', marginBottom: '5px' }}>
+                    <div style={{ fontSize: '12px', fontWeight: '800', color: '#475569', marginBottom: '6px' }}>
                       O propón otro valor ({fmt(domiBase)} - {fmt(domiMax)}):
                     </div>
-                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '7px' }}>
+                    <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '8px' }}>
                       {ofertasRapidas.map((val) => (
                         <button
                           key={val}
@@ -2496,8 +2505,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       ))}
                     </div>
                     <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #f97316', borderRadius: '10px', padding: '0 8px', flex: 1 }}>
-                        <DollarSign size={14} color="#ea580c" />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #f97316', borderRadius: '11px', padding: '0 10px', flex: 1 }}>
+                        <DollarSign size={15} color="#ea580c" />
                         <input
                           type="number"
                           min={domiBase}
@@ -2505,21 +2514,21 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           step={step}
                           value={contraofertaInput}
                           onChange={(e) => setContraofertaInput(e.target.value)}
-                          style={{ border: 'none', background: 'transparent', width: '100%', padding: '8px 0', fontSize: '14px', fontWeight: '800', outline: 'none' }}
+                          style={{ border: 'none', background: 'transparent', width: '100%', padding: '10px 0', fontSize: '15.5px', fontWeight: '800', outline: 'none' }}
                         />
                       </div>
                       <button onClick={() => enviarContraofertaDomi()} disabled={respondiendoTarifa} className="domi-btn-press" style={st.btnContraoferta}>
                         Proponer
                       </button>
                       <button onClick={rechazarOfertaRepartidor} disabled={respondiendoTarifa} className="domi-btn-press" style={st.btnRechazarDomi} title="Rechazar para que la tienda asigne otro repartidor">
-                        <XCircle size={15} />
+                        <XCircle size={17} />
                       </button>
                     </div>
                   </div>
                 )}
 
                 {pedidoActivo.repartidor_id && pedidoActivo.ok_cliente && !pedidoActivo.ok_repartidor && (
-                  <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: '700', color: '#9a3412', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <div style={{ marginTop: '9px', fontSize: '13px', fontWeight: '700', color: '#9a3412', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     <span>⏳ Oferta actual de domicilio: <strong>{fmt(pedidoActivo.costo_domicilio)}</strong>. Esperando respuesta del repartidor...</span>
                     <button type="button" onClick={rechazarOfertaRepartidor} style={st.btnCancelarBusquedaMini}>
                       Pedir otro repartidor
@@ -2530,10 +2539,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
               {pedidoActivo.repartidor ? (
                 <div style={st.repInfo}>
-                  <CheckCircle size={18} color="#16a34a" />
+                  <CheckCircle size={20} color="#16a34a" />
                   <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
-                      <strong>Repartidor: {pedidoActivo.repartidor.nombres} {pedidoActivo.repartidor.apellidos}</strong>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                      <strong style={{ fontSize: '14px' }}>Repartidor: {pedidoActivo.repartidor.nombres} {pedidoActivo.repartidor.apellidos}</strong>
                       <button
                         type="button"
                         onClick={() => abrirResenasRepartidor(pedidoActivo.repartidor)}
@@ -2544,7 +2553,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           : 'Ver reseñas'}
                       </button>
                     </div>
-                    <div style={{ fontSize: '12px', color: '#15803d', fontWeight: '600' }}>
+                    <div style={{ fontSize: '12.5px', color: '#15803d', fontWeight: '600', marginTop: '2px' }}>
                       {!acuerdoListo
                         ? 'Asignado por la tienda • Acordando tarifa de envío...'
                         : 'Trato cerrado y en marcha'}
@@ -2552,50 +2561,50 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </div>
                 </div>
               ) : (
-                <p style={{ fontSize: '13px', color: '#9a3412', backgroundColor: '#ffedd5', border: '1px solid #fdba74', padding: '11px', borderRadius: '12px', margin: 0, fontWeight: '600' }}>
+                <p style={{ fontSize: '13.5px', color: '#9a3412', backgroundColor: '#ffedd5', border: '1px solid #fdba74', padding: '12px', borderRadius: '12px', margin: 0, fontWeight: '600', lineHeight: '1.45' }}>
                   🏪 Tu orden ya llegó a <strong>{pedidoActivo.tienda?.nombre_tienda}</strong>. La tienda está revisando tu preferencia de pago de envío ({formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}) para asignarte un domiciliario compatible...
                 </p>
               )}
 
               <div style={st.resumenBox}>
-                <strong style={{ color: '#0f172a' }}>Resumen del pedido:</strong>
+                <strong style={{ color: '#0f172a', fontSize: '15px' }}>Resumen del pedido:</strong>
                 {pedidoActivo.items.map((it, idx) => (
-                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginTop: '5px', color: '#334155' }}>
+                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', marginTop: '6px', color: '#334155' }}>
                     <span>{it.cantidad}x {it.nombre}</span>
-                    <span style={{ fontWeight: '600' }}>{fmt(it.precio * it.cantidad)}</span>
+                    <span style={{ fontWeight: '700' }}>{fmt(it.precio * it.cantidad)}</span>
                   </div>
                 ))}
-                <hr style={{ border: 'none', borderTop: '1px solid #fed7aa', margin: '10px 0' }} />
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569' }}>
+                <hr style={{ border: 'none', borderTop: '1px solid #fed7aa', margin: '11px 0' }} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', color: '#475569' }}>
                   <span>Domicilio barrio ({formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}):</span>
                   <span>{fmt(pedidoActivo.costo_domicilio)}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '900', marginTop: '6px', fontSize: '16px', color: '#ea580c' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '900', marginTop: '7px', fontSize: '18px', color: '#ea580c' }}>
                   <span>Total:</span>
                   <span>{fmt(Number(pedidoActivo.total_productos) + Number(pedidoActivo.costo_domicilio))}</span>
                 </div>
 
                 {!cuentasDesbloqueadas ? (
-                  <div style={{ marginTop: '10px', padding: '11px', backgroundColor: '#fff7ed', border: '1.5px dashed #fdba74', borderRadius: '10px', fontSize: '12px', color: '#7c2d12', lineHeight: '1.45' }}>
+                  <div style={{ marginTop: '12px', padding: '12px', backgroundColor: '#fff7ed', border: '1.5px dashed #fdba74', borderRadius: '11px', fontSize: '13px', color: '#7c2d12', lineHeight: '1.45' }}>
                     <div style={{ fontWeight: '800', color: '#9a3412', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <Lock size={14} color="#ea580c" /> Datos de {billetera1Nombre} y {billetera2Nombre} bloqueados
+                      <Lock size={15} color="#ea580c" /> Datos de {billetera1Nombre} y {billetera2Nombre} bloqueados
                     </div>
                     <div style={{ marginTop: '4px' }}>
                       Apenas la tienda asigne a tu domiciliario, aquí se desbloquearán los datos de <strong>{billetera1Nombre} y {billetera2Nombre}</strong> para que realices el pago y subas los comprobantes en el chat.
                     </div>
                   </div>
                 ) : (
-                  <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div style={{ fontSize: '11.5px', fontWeight: '900', color: '#15803d', textTransform: 'uppercase' }}>
+                  <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '9px' }}>
+                    <div style={{ fontSize: '12px', fontWeight: '900', color: '#15803d', textTransform: 'uppercase' }}>
                       🔓 ¡Domiciliario asignado! Datos desbloqueados para pago:
                     </div>
 
                     {acuerdoListo && (
-                      <div style={{ padding: '10px', backgroundColor: '#f0fdf4', border: '1.5px solid #22c55e', borderRadius: '11px', fontSize: '12px' }}>
-                        <div style={{ fontWeight: '800', color: '#14532d', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                          <Store size={14} color="#16a34a" /> ¿Cómo deseas pagar el envío acordado ({fmt(pedidoActivo.costo_domicilio)})?
+                      <div style={{ padding: '11px', backgroundColor: '#f0fdf4', border: '1.5px solid #22c55e', borderRadius: '12px', fontSize: '13px' }}>
+                        <div style={{ fontWeight: '800', color: '#14532d', marginBottom: '7px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                          <Store size={15} color="#16a34a" /> ¿Cómo deseas pagar el envío acordado ({fmt(pedidoActivo.costo_domicilio)})?
                         </div>
-                        <div style={{ display: 'flex', gap: '6px' }}>
+                        <div className="domi-cli-pay-row" style={{ display: 'flex', gap: '6px' }}>
                           <button
                             type="button"
                             disabled={cambiandoModalidadDomi}
@@ -2614,7 +2623,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           </button>
                         </div>
                         {pedidoActivo.domicilio_pagado_a_tienda && (
-                          <div style={{ marginTop: '6px', fontSize: '11.5px', color: '#166534', fontWeight: '700', lineHeight: '1.4' }}>
+                          <div style={{ marginTop: '7px', fontSize: '12.5px', color: '#166534', fontWeight: '700', lineHeight: '1.4' }}>
                             ✅ Transfieres <strong>{fmt(montoTransferirTienda)}</strong> en un solo pago a la tienda y subes el comprobante abajo; la tienda le entregará los <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> en efectivo al domiciliario.
                           </div>
                         )}
@@ -2622,7 +2631,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     )}
 
                     {pedidoActivo.metodo_pago?.startsWith('efectivo_total') && !pedidoActivo.domicilio_pagado_a_tienda && (
-                      <div style={{ padding: '10px', backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '10px', fontSize: '12px', color: '#166534' }}>
+                      <div style={{ padding: '11px', backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '11px', fontSize: '13px', color: '#166534' }}>
                         💵 <strong>Tienda (Efectivo):</strong>{' '}
                         {infoEfectivoActivo && infoEfectivoActivo !== 'exacto' && Number(infoEfectivoActivo) > 0
                           ? `Pagas con ${fmt(infoEfectivoActivo)} (Productos: ${fmt(pedidoActivo.total_productos)}).`
@@ -2631,7 +2640,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     )}
 
                     {(pedidoActivo.metodo_pago === 'nequi' || (pedidoActivo.domicilio_pagado_a_tienda && pedidoActivo.metodo_pago !== 'daviplata')) && (
-                      <div style={{ padding: '10px', backgroundColor: '#fff7ed', border: '1px solid #fdba74', borderRadius: '10px', fontSize: '12px', color: '#9a3412', lineHeight: '1.45' }}>
+                      <div style={{ padding: '11px', backgroundColor: '#fff7ed', border: '1px solid #fdba74', borderRadius: '11px', fontSize: '13px', color: '#9a3412', lineHeight: '1.45' }}>
                         <div>
                           <strong>Tienda ({billetera1}):</strong> Transfiere <strong>{fmt(montoTransferirTienda)}</strong>{' '}
                           {pedidoActivo.domicilio_pagado_a_tienda ? '(Productos + Domicilio)' : '(Productos)'} al{' '}
@@ -2640,14 +2649,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         {pedidoActivo.tienda?.titular_nequi && (
                           <div>👤 Titular: <strong>{pedidoActivo.tienda.titular_nequi}</strong></div>
                         )}
-                        <div style={{ fontSize: '11px', marginTop: '3px', fontWeight: '800' }}>
+                        <div style={{ fontSize: '12px', marginTop: '3px', fontWeight: '800' }}>
                           📸 Sube el comprobante de pago en el chat de abajo.
                         </div>
                       </div>
                     )}
 
                     {pedidoActivo.metodo_pago === 'daviplata' && (
-                      <div style={{ padding: '10px', backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', fontSize: '12px', color: '#991b1b', lineHeight: '1.45' }}>
+                      <div style={{ padding: '11px', backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '11px', fontSize: '13px', color: '#991b1b', lineHeight: '1.45' }}>
                         <div>
                           <strong>Tienda ({billetera2}):</strong> Transfiere <strong>{fmt(montoTransferirTienda)}</strong>{' '}
                           {pedidoActivo.domicilio_pagado_a_tienda ? '(Productos + Domicilio)' : '(Productos)'} al{' '}
@@ -2656,7 +2665,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         {pedidoActivo.tienda?.titular_daviplata && (
                           <div>👤 Titular: <strong>{pedidoActivo.tienda.titular_daviplata}</strong></div>
                         )}
-                        <div style={{ fontSize: '11px', marginTop: '3px', fontWeight: '800' }}>
+                        <div style={{ fontSize: '12px', marginTop: '3px', fontWeight: '800' }}>
                           📸 Sube el comprobante de pago en el chat de abajo.
                         </div>
                       </div>
@@ -2667,18 +2676,18 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       const cuentaB2Rep = pedidoActivo.repartidor?.daviplata_domi || pedidoActivo.repartidor?.daviplata
 
                       return (
-                        <div style={{ padding: '10px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', fontSize: '12px', color: '#1e3a8a', lineHeight: '1.45' }}>
+                        <div style={{ padding: '11px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '11px', fontSize: '13px', color: '#1e3a8a', lineHeight: '1.45' }}>
                           <div>
                             🛵 <strong>Domiciliario ({pedidoActivo.repartidor?.nombres}):</strong>{' '}
                             <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> vía{' '}
                             <strong>{formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}</strong>
                           </div>
                           {pedidoActivo.metodo_pago_domicilio === 'efectivo' ? (
-                            <div style={{ fontSize: '11px', marginTop: '2px' }}>
+                            <div style={{ fontSize: '12px', marginTop: '2px' }}>
                               💵 Págale el envío en efectivo al recibir tu pedido.
                             </div>
                           ) : (
-                            <div style={{ fontSize: '11.5px', marginTop: '3px' }}>
+                            <div style={{ fontSize: '12.5px', marginTop: '3px' }}>
                               {cuentaB1Rep && (
                                 <div>{billetera1} Domiciliario: <strong>{cuentaB1Rep}</strong></div>
                               )}
@@ -2688,7 +2697,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                               {!cuentaB1Rep && !cuentaB2Rep && (
                                 <div>💬 Pídele su cuenta en el chat de abajo y sube el comprobante de envío.</div>
                               )}
-                              <div style={{ fontSize: '11px', marginTop: '2px', fontWeight: '800' }}>
+                              <div style={{ fontSize: '12px', marginTop: '2px', fontWeight: '800' }}>
                                 📸 Sube el comprobante del domicilio en el chat de abajo.
                               </div>
                             </div>
@@ -2712,18 +2721,18 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   }}
                   style={st.btnCancelarPedidoFull}
                 >
-                  <XCircle size={15} /> Cancelar pedido
+                  <XCircle size={16} /> Cancelar pedido
                 </button>
               )}
             </div>
           ) : !pedidoPorCalificar && !tiendaSel ? (
             /* LISTA DE TIENDAS CERCANAS EN 2 KM */
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '4px 0 12px', gap: '8px', flexWrap: 'wrap' }}>
-                <h4 style={{ margin: 0, fontSize: '15px', color: '#0f172a', fontWeight: '900' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '4px 0 13px', gap: '8px', flexWrap: 'wrap' }}>
+                <h4 style={{ margin: 0, fontSize: '16.5px', color: '#0f172a', fontWeight: '900' }}>
                   {estaEnOtroBarrio ? 'Tiendas en esta zona (Solo vista)' : 'Tiendas abiertas (2 km)'}
                 </h4>
-                <div style={{ display: 'flex', gap: '5px' }}>
+                <div style={{ display: 'flex', gap: '6px' }}>
                   <button
                     type="button"
                     onClick={() => { reproducirEfectoUI('tap', silenciado); setSoloTiendasFav(false) }}
@@ -2736,13 +2745,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     onClick={() => { reproducirEfectoUI('tap', silenciado); setSoloTiendasFav(true) }}
                     style={soloTiendasFav ? st.favFilterHeartOn : st.favFilterOff}
                   >
-                    <Heart size={12} fill={soloTiendasFav ? '#ffffff' : '#ea580c'} color={soloTiendasFav ? '#ffffff' : '#ea580c'} /> Favoritas ({tiendas.filter((t) => tiendasFavIds.has(t.id)).length})
+                    <Heart size={13} fill={soloTiendasFav ? '#ffffff' : '#ea580c'} color={soloTiendasFav ? '#ffffff' : '#ea580c'} /> Favoritas ({tiendas.filter((t) => tiendasFavIds.has(t.id)).length})
                   </button>
                 </div>
               </div>
 
               {tiendasVisibles.length === 0 && (
-                <p style={{ textAlign: 'center', color: '#7c2d12', padding: '28px 16px', fontSize: '14px', backgroundColor: '#fff7ed', borderRadius: '16px', border: '1.5px dashed #fdba74' }}>
+                <p style={{ textAlign: 'center', color: '#7c2d12', padding: '28px 16px', fontSize: '14.5px', backgroundColor: '#fff7ed', borderRadius: '16px', border: '1.5px dashed #fdba74', lineHeight: '1.45' }}>
                   {soloTiendasFav
                     ? 'Aún no has marcado tiendas favoritas. Toca el corazón ❤️ en cualquier tienda para guardarla aquí.'
                     : 'No hay tiendas disponibles con cupo en un radio de 2 km en este momento.'}
@@ -2764,13 +2773,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       {t.foto_fachada_url ? (
                         <img src={t.foto_fachada_url} alt={t.nombre_tienda} style={st.tiendaImg} />
                       ) : (
-                        <div style={{ ...st.tiendaImg, background: 'linear-gradient(135deg, #f97316 0%, #c2410c 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: '20px', color: '#ffffff' }}>
+                        <div style={{ ...st.tiendaImg, background: 'linear-gradient(135deg, #f97316 0%, #c2410c 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: '22px', color: '#ffffff' }}>
                           {t.nombre_tienda?.charAt(0)}
                         </div>
                       )}
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                          <strong style={{ fontSize: '15px', color: '#0f172a', fontWeight: '800' }}>{t.nombre_tienda}</strong>
+                          <strong style={{ fontSize: '16px', color: '#0f172a', fontWeight: '800' }}>{t.nombre_tienda}</strong>
                           {t.esNueva && (
                             <span style={st.newBadge}><Sparkles size={10} /> NUEVA</span>
                           )}
@@ -2778,20 +2787,20 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             <span style={st.soloVistaBadge}>Solo vista</span>
                           )}
                         </div>
-                        <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{t.direccion_texto}</div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', fontSize: '12px', flexWrap: 'wrap' }}>
-                          <span style={{ color: '#c2410c', fontWeight: '800', backgroundColor: '#ffedd5', padding: '2px 7px', borderRadius: '6px' }}>
+                        <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>{t.direccion_texto}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginTop: '7px', fontSize: '12.5px', flexWrap: 'wrap' }}>
+                          <span style={{ color: '#c2410c', fontWeight: '800', backgroundColor: '#ffedd5', padding: '2px 8px', borderRadius: '6px' }}>
                             📍 {t.distancia < 1 ? `${(t.distancia * 1000).toFixed(0)} m` : `${t.distancia.toFixed(1)} km`}
                           </span>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontWeight: '800', color: '#d97706' }}>
-                            <Star size={12} fill="#f59e0b" color="#f59e0b" /> {promedio}
+                            <Star size={13} fill="#f59e0b" color="#f59e0b" /> {promedio}
                           </span>
                           <button
                             type="button"
                             onClick={(e) => abrirResenasTienda(e, t)}
                             style={st.btnLeerResenas}
                           >
-                            <MessageSquareText size={11} /> ({rat?.total || 0})
+                            <MessageSquareText size={12} /> ({rat?.total || 0})
                           </button>
                         </div>
                       </div>
@@ -2804,10 +2813,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           style={esFav ? st.heartBtnOn : st.heartBtnOff}
                           title={esFav ? 'Quitar tienda de favoritos' : 'Agregar tienda a favoritos'}
                         >
-                          <Heart size={16} fill={esFav ? '#ef4444' : 'none'} color={esFav ? '#ef4444' : '#94a3b8'} />
+                          <Heart size={17} fill={esFav ? '#ef4444' : 'none'} color={esFav ? '#ef4444' : '#94a3b8'} />
                         </button>
                         <div style={st.chevronCircle}>
-                          <ChevronRight size={17} color="#ea580c" />
+                          <ChevronRight size={18} color="#ea580c" />
                         </div>
                       </div>
                     </div>
@@ -2820,9 +2829,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             <div className="domi-card-anim">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 <button onClick={regresarConFlecha} className="domi-btn-press" style={st.btnVolver}>
-                  <ArrowLeft size={14} /> Tiendas
+                  <ArrowLeft size={15} /> Tiendas
                 </button>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     onClick={() => {
@@ -2834,7 +2843,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     className="domi-btn-press"
                     style={st.btnPreguntarTienda}
                   >
-                    <MessageCircle size={13} /> Preguntar
+                    <MessageCircle size={14} /> Preguntar
                     {mensajesPrecompra.length > 0 && (
                       <span style={st.badgeMiniChatCount}>{mensajesPrecompra.length}</span>
                     )}
@@ -2847,37 +2856,37 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     style={tiendasFavIds.has(tiendaSel.id) ? st.heartPillOn : st.heartPillOff}
                   >
                     <Heart
-                      size={13}
+                      size={14}
                       fill={tiendasFavIds.has(tiendaSel.id) ? '#ef4444' : 'none'}
                       color={tiendasFavIds.has(tiendaSel.id) ? '#ef4444' : '#64748b'}
                     />
                     {tiendasFavIds.has(tiendaSel.id) ? 'Favorita' : 'Guardar'}
                   </button>
                   <button onClick={(e) => abrirResenasTienda(e, tiendaSel)} style={st.btnLeerResenas}>
-                    <Star size={12} fill="#f59e0b" color="#f59e0b" /> ({ratingsTiendas[tiendaSel.id]?.total || 0})
+                    <Star size={13} fill="#f59e0b" color="#f59e0b" /> ({ratingsTiendas[tiendaSel.id]?.total || 0})
                   </button>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '12px 0 10px' }}>
-                <h3 style={{ margin: 0, fontSize: '19px', fontWeight: '900', color: '#0f172a' }}>{tiendaSel.nombre_tienda}</h3>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '14px 0 11px' }}>
+                <h3 style={{ margin: 0, fontSize: '21px', fontWeight: '900', color: '#0f172a' }}>{tiendaSel.nombre_tienda}</h3>
                 {totalUnidadesCarrito > 0 && (
                   <span style={st.cartCounterPill}>
-                    <ShoppingBag size={12} /> {totalUnidadesCarrito} {totalUnidadesCarrito === 1 ? 'ítem' : 'ítems'}
+                    <ShoppingBag size={13} /> {totalUnidadesCarrito} {totalUnidadesCarrito === 1 ? 'ítem' : 'ítems'}
                   </span>
                 )}
               </div>
 
               {motivoBloqueoPedido && (
                 <div style={st.alertaRestriccionPedido}>
-                  <Lock size={15} style={{ flexShrink: 0, marginTop: '1px' }} />
+                  <Lock size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
                   <span>{motivoBloqueoPedido}</span>
                 </div>
               )}
 
-              <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: '7px', alignItems: 'center' }}>
                 <div style={st.searchWrapper}>
-                  <Search size={15} color="#ea580c" />
+                  <Search size={16} color="#ea580c" />
                   <input
                     type="text"
                     placeholder="Buscar producto..."
@@ -2893,15 +2902,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   style={soloProductosFav ? st.favProdFilterOn : st.favProdFilterOff}
                   title="Mostrar solo mis productos favoritos de esta tienda"
                 >
-                  <Heart size={14} fill={soloProductosFav ? '#ffffff' : '#ef4444'} color={soloProductosFav ? '#ffffff' : '#ef4444'} />
+                  <Heart size={16} fill={soloProductosFav ? '#ffffff' : '#ef4444'} color={soloProductosFav ? '#ffffff' : '#ef4444'} />
                 </button>
 
                 <div style={st.viewToggle}>
                   <button type="button" onClick={() => setVistaCuadricula(true)} style={vistaCuadricula ? st.viewBtnActive : st.viewBtn}>
-                    <LayoutGrid size={15} />
+                    <LayoutGrid size={16} />
                   </button>
                   <button type="button" onClick={() => setVistaCuadricula(false)} style={!vistaCuadricula ? st.viewBtnActive : st.viewBtn}>
-                    <List size={15} />
+                    <List size={16} />
                   </button>
                 </div>
               </div>
@@ -2927,10 +2936,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 </div>
               )}
 
-              <div style={{ marginTop: '12px', marginBottom: '16px' }}>
+              <div style={{ marginTop: '13px', marginBottom: '16px' }}>
                 {productos.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '20px 12px', backgroundColor: '#fff7ed', borderRadius: '14px', border: '1.5px dashed #fdba74' }}>
-                    <p style={{ color: '#7c2d12', margin: '0 0 10px', fontSize: '13px' }}>
+                  <div style={{ textAlign: 'center', padding: '22px 14px', backgroundColor: '#fff7ed', borderRadius: '14px', border: '1.5px dashed #fdba74' }}>
+                    <p style={{ color: '#7c2d12', margin: '0 0 11px', fontSize: '14px' }}>
                       Esta tienda aún no tiene productos publicados en catálogo.
                     </p>
                     <button
@@ -2941,11 +2950,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       }}
                       style={st.btnPreguntarTienda}
                     >
-                      <MessageCircle size={14} /> Preguntarle a la tienda qué necesitas
+                      <MessageCircle size={15} /> Preguntarle a la tienda qué necesitas
                     </button>
                   </div>
                 ) : productosFiltrados.length === 0 ? (
-                  <p style={{ color: '#64748b', textAlign: 'center', padding: '20px 12px', fontSize: '13px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
+                  <p style={{ color: '#64748b', textAlign: 'center', padding: '22px 14px', fontSize: '14px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
                     {soloProductosFav
                       ? 'Aún no tienes productos favoritos en esta tienda. Toca el ❤️ en cualquier producto para guardarlo.'
                       : 'No encontramos productos con ese filtro. Puedes preguntarle directo a la tienda en el botón de arriba.'}
@@ -2962,7 +2971,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             {imgProd ? (
                               <img src={imgProd} alt={p.nombre} style={st.gridImg} />
                             ) : (
-                              <div style={st.gridPlaceholder}><Package size={26} color="#fb923c" /></div>
+                              <div style={st.gridPlaceholder}><Package size={28} color="#fb923c" /></div>
                             )}
                             <span style={st.gridCatBadge}>{p.categoria || 'General'}</span>
 
@@ -2973,28 +2982,28 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                               style={st.gridFavBtn}
                               title={esProdFav ? 'Quitar de favoritos' : 'Agregar a favoritos'}
                             >
-                              <Heart size={14} fill={esProdFav ? '#ef4444' : 'none'} color={esProdFav ? '#ef4444' : '#475569'} />
+                              <Heart size={15} fill={esProdFav ? '#ef4444' : 'none'} color={esProdFav ? '#ef4444' : '#475569'} />
                             </button>
 
                             {cant > 0 && <span style={st.gridQtyBadge}>{cant}</span>}
                           </div>
 
-                          <div style={{ padding: '9px 10px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                          <div style={{ padding: '10px 10px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                             <div>
                               <div style={st.gridTitle}>{p.nombre}</div>
                               <div style={st.gridPrice}>{fmt(p.precio)}</div>
                             </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginTop: '8px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginTop: '9px' }}>
                               {cant > 0 ? (
                                 <>
-                                  <button onClick={() => modificarCantidad(p, -1)} className="domi-btn-press" style={st.btnCantGrid}><Minus size={14} /></button>
-                                  <strong style={{ minWidth: '18px', textAlign: 'center', fontSize: '14px', color: '#0f172a' }}>{cant}</strong>
-                                  <button onClick={() => modificarCantidad(p, 1)} className="domi-btn-press" style={st.btnCantAddGrid}><Plus size={14} /></button>
+                                  <button onClick={() => modificarCantidad(p, -1)} className="domi-btn-press" style={st.btnCantGrid}><Minus size={15} /></button>
+                                  <strong style={{ minWidth: '20px', textAlign: 'center', fontSize: '15px', color: '#0f172a' }}>{cant}</strong>
+                                  <button onClick={() => modificarCantidad(p, 1)} className="domi-btn-press" style={st.btnCantAddGrid}><Plus size={15} /></button>
                                 </>
                               ) : (
                                 <button onClick={() => modificarCantidad(p, 1)} className="domi-btn-press" style={st.btnAgregarFull}>
-                                  <Plus size={14} /> Agregar
+                                  <Plus size={15} /> Agregar
                                 </button>
                               )}
                             </div>
@@ -3015,15 +3024,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             <img src={imgProd} alt={p.nombre} style={st.prodImg} />
                           ) : (
                             <div style={{ ...st.prodImg, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff7ed', flexShrink: 0 }}>
-                              <Package size={20} color="#fb923c" />
+                              <Package size={22} color="#fb923c" />
                             </div>
                           )}
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <span style={st.miniCatTag}>{p.categoria || 'General'}</span>
-                            <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <div style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {p.nombre}
                             </div>
-                            <div style={{ color: '#ea580c', fontWeight: '800', fontSize: '15px' }}>{fmt(p.precio)}</div>
+                            <div style={{ color: '#ea580c', fontWeight: '800', fontSize: '16px' }}>{fmt(p.precio)}</div>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <button
@@ -3031,15 +3040,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                               onClick={(e) => toggleProductoFavorito(e, p)}
                               style={esProdFav ? st.heartBtnOn : st.heartBtnOff}
                             >
-                              <Heart size={14} fill={esProdFav ? '#ef4444' : 'none'} color={esProdFav ? '#ef4444' : '#94a3b8'} />
+                              <Heart size={15} fill={esProdFav ? '#ef4444' : 'none'} color={esProdFav ? '#ef4444' : '#94a3b8'} />
                             </button>
                             {cant > 0 && (
                               <>
-                                <button onClick={() => modificarCantidad(p, -1)} className="domi-btn-press" style={st.btnCant}><Minus size={14} /></button>
-                                <strong style={{ minWidth: '18px', textAlign: 'center' }}>{cant}</strong>
+                                <button onClick={() => modificarCantidad(p, -1)} className="domi-btn-press" style={st.btnCant}><Minus size={15} /></button>
+                                <strong style={{ minWidth: '20px', textAlign: 'center', fontSize: '15px' }}>{cant}</strong>
                               </>
                             )}
-                            <button onClick={() => modificarCantidad(p, 1)} className="domi-btn-press" style={st.btnCantAdd}><Plus size={14} /></button>
+                            <button onClick={() => modificarCantidad(p, 1)} className="domi-btn-press" style={st.btnCantAdd}><Plus size={15} /></button>
                           </div>
                         </div>
                       )
@@ -3051,10 +3060,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               {itemsCarrito.length > 0 && (
                 <div className="domi-card-anim" style={st.checkoutBox}>
                   <div>
-                    <label style={{ fontSize: '13px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '6px' }}>
-1. Método de pago de productos (para la tienda):
+                    <label style={{ fontSize: '14px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '7px' }}>
+                      1. Método de pago de productos (para la tienda):
                     </label>
-                    <div style={{ display: 'flex', gap: '6px' }}>
+                    <div className="domi-cli-pay-row" style={{ display: 'flex', gap: '6px' }}>
                       <button
                         type="button"
                         onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPago('efectivo_total') }}
@@ -3089,21 +3098,21 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
                   {(metodoPago === 'nequi' || metodoPago === 'daviplata') && (
                     <div style={st.digitalPreviewBox}>
-                      <div style={{ fontSize: '12px', fontWeight: '800', color: '#9a3412', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <Lock size={14} color="#ea580c" /> {billetera1Nombre} y {billetera2Nombre} se desbloquean con domiciliario
+                      <div style={{ fontSize: '13px', fontWeight: '800', color: '#9a3412', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                        <Lock size={15} color="#ea580c" /> {billetera1Nombre} y {billetera2Nombre} se desbloquean con domiciliario
                       </div>
-                      <div style={{ fontSize: '11.5px', color: '#7c2d12', marginTop: '4px', lineHeight: '1.4' }}>
+                      <div style={{ fontSize: '12.5px', color: '#7c2d12', marginTop: '4px', lineHeight: '1.4' }}>
                         Primero creas tu orden; cuando <strong>{tiendaSel.nombre_tienda}</strong> asigne al domiciliario según tu preferencia de pago, verás los datos de <strong>{metodoPago === 'nequi' ? billetera1Nombre : billetera2Nombre}</strong> para transferir y cargar los comprobantes.
                       </div>
                     </div>
                   )}
 
                   {metodoPago === 'efectivo_total' && (
-                    <div style={{ backgroundColor: '#ffffff', padding: '10px 12px', borderRadius: '12px', border: '1.5px solid #fed7aa' }}>
-                      <label style={{ fontSize: '12px', fontWeight: '800', color: '#0f172a', display: 'block', marginBottom: '6px' }}>
+                    <div style={{ backgroundColor: '#ffffff', padding: '11px 12px', borderRadius: '12px', border: '1.5px solid #fed7aa' }}>
+                      <label style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a', display: 'block', marginBottom: '7px' }}>
                         💵 ¿Con cuánto vas a pagar en efectivo?:
                       </label>
-                      <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '7px' }}>
+                      <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '8px' }}>
                         <button
                           type="button"
                           onClick={() => setPagoConEfectivo('')}
@@ -3125,7 +3134,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           ))}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '10px', padding: '0 10px' }}>
-                        <DollarSign size={14} color="#ea580c" />
+                        <DollarSign size={15} color="#ea580c" />
                         <input
                           type="number"
                           min={totalEstimado}
@@ -3133,17 +3142,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           placeholder={`Ej: ${billetes[1] || billetes[0]} (vacío = exacto)`}
                           value={pagoConEfectivo}
                           onChange={(e) => setPagoConEfectivo(e.target.value)}
-                          style={{ border: 'none', background: 'transparent', width: '100%', padding: '8px 0', fontSize: '13px', fontWeight: '800', outline: 'none', color: '#0f172a' }}
+                          style={{ border: 'none', background: 'transparent', width: '100%', padding: '10px 0', fontSize: '15px', fontWeight: '800', outline: 'none', color: '#0f172a' }}
                         />
                       </div>
                     </div>
                   )}
 
-                  <div style={{ backgroundColor: '#ffffff', padding: '11px 12px', borderRadius: '12px', border: '1.5px solid #f97316' }}>
-                    <label style={{ fontSize: '12.5px', fontWeight: '800', color: '#0f172a', display: 'block', marginBottom: '6px' }}>
-2. 🛵 Preferencia para pagar el domicilio (la tienda asignará según esto):
+                  <div style={{ backgroundColor: '#ffffff', padding: '12px', borderRadius: '12px', border: '1.5px solid #f97316' }}>
+                    <label style={{ fontSize: '13.5px', fontWeight: '800', color: '#0f172a', display: 'block', marginBottom: '7px' }}>
+                      2. 🛵 Preferencia para pagar el domicilio (la tienda asignará según esto):
                     </label>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '5px', marginBottom: '9px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px', marginBottom: '10px' }}>
                       {METODOS_DOMICILIO.map((md) => (
                         <button
                           key={md.id}
@@ -3156,10 +3165,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       ))}
                     </div>
 
-                    <label style={{ fontSize: '12px', fontWeight: '800', color: '#0f172a', display: 'block', marginBottom: '5px' }}>
+                    <label style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a', display: 'block', marginBottom: '6px' }}>
                       💸 Tu oferta inicial por el envío (Base {fmt(domiBase)}):
                     </label>
-                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                    <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '7px' }}>
                       {ofertasRapidas.map((val) => (
                         <button
                           key={val}
@@ -3172,7 +3181,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       ))}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '10px', padding: '0 10px' }}>
-                      <DollarSign size={14} color="#ea580c" />
+                      <DollarSign size={15} color="#ea580c" />
                       <input
                         type="number"
                         min={domiBase}
@@ -3180,22 +3189,22 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         step={step}
                         value={ofertaInicialDomi}
                         onChange={(e) => setOfertaInicialDomi(e.target.value)}
-                        style={{ border: 'none', background: 'transparent', width: '100%', padding: '7px 0', fontSize: '13px', fontWeight: '800', outline: 'none', color: '#0f172a' }}
+                        style={{ border: 'none', background: 'transparent', width: '100%', padding: '10px 0', fontSize: '15px', fontWeight: '800', outline: 'none', color: '#0f172a' }}
                       />
                     </div>
                   </div>
 
-                  <div style={{ fontSize: '12px', color: '#7c2d12', backgroundColor: '#ffedd5', padding: '9px 11px', borderRadius: '10px', fontWeight: '600', border: '1px solid #fed7aa' }}>
+                  <div style={{ fontSize: '12.5px', color: '#7c2d12', backgroundColor: '#ffedd5', padding: '10px 12px', borderRadius: '10px', fontWeight: '600', border: '1px solid #fed7aa', lineHeight: '1.4' }}>
                     🏪 Primero se crea la orden en <strong>{tiendaSel.nombre_tienda}</strong>; cuando la tienda asigne domiciliario verás {billetera1Nombre}/{billetera2Nombre} y podrás cargar los comprobantes.
                   </div>
 
                   {motivoBloqueoPedido ? (
                     <div style={st.btnPedirBloqueado}>
-                      <Lock size={15} /> No disponible fuera de tu casa / barrio
+                      <Lock size={16} /> No disponible fuera de tu casa / barrio
                     </div>
                   ) : (
                     <button onClick={confirmarPedido} disabled={enviando} className="domi-btn-press domi-pulse-cta" style={st.btnPedir}>
-                      <Bike size={18} /> {enviando ? 'Creando orden...' : `Crear orden en la tienda (${fmt(totalEstimado)})`}
+                      <Bike size={19} /> {enviando ? 'Creando orden...' : `Crear orden en la tienda (${fmt(totalEstimado)})`}
                     </button>
                   )}
                 </div>
@@ -3210,15 +3219,15 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
 const st = {
   container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', padding: '14px', backgroundColor: '#fff7ed' },
-  card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '480px', borderRadius: '26px', boxShadow: '0 18px 42px rgba(234, 88, 12, 0.14)', border: '1.5px solid #fed7aa', height: 'fit-content', overflow: 'hidden' },
+  card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '500px', borderRadius: '26px', boxShadow: '0 18px 42px rgba(234, 88, 12, 0.14)', border: '1.5px solid #fed7aa', height: 'fit-content', overflow: 'hidden' },
 
   heroHeader: {
     background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
-    padding: '15px 18px 14px',
+    padding: '16px 18px 15px',
     color: '#ffffff'
   },
   heroEyebrow: {
-    fontSize: '10.5px',
+    fontSize: '11px',
     fontWeight: '800',
     color: '#ffedd5',
     textTransform: 'uppercase',
@@ -3227,13 +3236,13 @@ const st = {
   heroStarBtn: {
     backgroundColor: 'rgba(15, 23, 42, 0.28)',
     color: '#ffffff',
-    padding: '5px 8px',
-    borderRadius: '9px',
-    fontSize: '11px',
+    padding: '6px 9px',
+    borderRadius: '10px',
+    fontSize: '12px',
     fontWeight: '800',
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '3px',
+    gap: '4px',
     border: '1px solid rgba(255, 255, 255, 0.25)',
     cursor: 'pointer'
   },
@@ -3244,7 +3253,7 @@ const st = {
     marginTop: '3px'
   },
   addressText: {
-    fontSize: '14.5px',
+    fontSize: '15.5px',
     fontWeight: '900',
     color: '#ffffff',
     overflow: 'hidden',
@@ -3254,9 +3263,9 @@ const st = {
   heroIconBtn: {
     backgroundColor: 'rgba(255, 255, 255, 0.18)',
     border: '1px solid rgba(255, 255, 255, 0.28)',
-    width: '30px',
-    height: '30px',
-    borderRadius: '9px',
+    width: '34px',
+    height: '34px',
+    borderRadius: '10px',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
@@ -3266,137 +3275,137 @@ const st = {
     backgroundColor: '#ffffff',
     color: '#ea580c',
     border: 'none',
-    padding: '6px 11px',
-    borderRadius: '9px',
+    padding: '7px 12px',
+    borderRadius: '10px',
     fontWeight: '900',
     cursor: 'pointer',
-    fontSize: '11px',
+    fontSize: '12px',
     boxShadow: '0 2px 6px rgba(0, 0, 0, 0.12)'
   },
   heroDirEdit: {
     color: '#ffffff',
-    fontSize: '10.5px',
+    fontSize: '11.5px',
     fontWeight: '800',
     textDecoration: 'underline',
-    opacity: 0.92
+    opacity: 0.95
   },
   heroDirLocked: {
     color: '#fed7aa',
-    fontSize: '10px',
+    fontSize: '11px',
     fontWeight: '700'
   },
 
-  badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 11px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', border: '1px solid #fdba74' },
-  toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#0f172a', color: '#ffffff', padding: '10px 18px', borderRadius: '999px', fontSize: '12.5px', fontWeight: '800', boxShadow: '0 12px 28px rgba(15, 23, 42, 0.35)', border: '1.5px solid #f97316', display: 'flex', alignItems: 'center', gap: '7px', maxWidth: '92vw', textAlign: 'center' },
+  badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 12px', borderRadius: '20px', fontSize: '11.5px', fontWeight: '800', border: '1px solid #fdba74' },
+  toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#0f172a', color: '#ffffff', padding: '11px 18px', borderRadius: '999px', fontSize: '13.5px', fontWeight: '800', boxShadow: '0 12px 28px rgba(15, 23, 42, 0.35)', border: '1.5px solid #f97316', display: 'flex', alignItems: 'center', gap: '7px', maxWidth: '92vw', textAlign: 'center' },
 
-  btnPreguntarTienda: { backgroundColor: '#f97316', color: '#ffffff', border: 'none', padding: '6px 11px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', boxShadow: '0 3px 10px rgba(249, 115, 22, 0.25)' },
-  badgeMiniChatCount: { backgroundColor: '#0f172a', color: '#fbbf24', fontSize: '10px', fontWeight: '900', padding: '1px 5px', borderRadius: '999px' },
-  precompraList: { flex: 1, minHeight: '220px', maxHeight: '340px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', padding: '6px 2px' },
-  preBubbleMine: { alignSelf: 'flex-end', maxWidth: '84%', backgroundColor: '#f97316', color: '#ffffff', padding: '8px 11px', borderRadius: '14px 14px 3px 14px' },
-  preBubbleStore: { alignSelf: 'flex-start', maxWidth: '90%', backgroundColor: '#fff7ed', color: '#0f172a', padding: '9px 11px', borderRadius: '14px 14px 14px 3px', border: '1.5px solid #fdba74' },
-  propuestaClienteCard: { marginTop: '7px', backgroundColor: '#ffffff', border: '1.5px solid #f97316', borderRadius: '12px', padding: '10px' },
-  miniPayOn: { flex: 1, padding: '6px 4px', borderRadius: '8px', border: '1.5px solid #f97316', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '11px', cursor: 'pointer' },
-  miniPayOff: { flex: 1, padding: '6px 4px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontWeight: '700', fontSize: '11px', cursor: 'pointer' },
-  precompraForm: { display: 'flex', alignItems: 'center', gap: '6px', borderTop: '1px solid #fed7aa', paddingTop: '8px', marginTop: '8px' },
-  btnPreAttach: { width: '36px', height: '36px', borderRadius: '10px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
-  btnPreSend: { width: '36px', height: '36px', borderRadius: '10px', border: 'none', backgroundColor: '#ea580c', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
-  digitalPreviewBox: { backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '12px', padding: '10px 12px' },
+  btnPreguntarTienda: { backgroundColor: '#f97316', color: '#ffffff', border: 'none', padding: '7px 12px', borderRadius: '10px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', boxShadow: '0 3px 10px rgba(249, 115, 22, 0.25)' },
+  badgeMiniChatCount: { backgroundColor: '#0f172a', color: '#fbbf24', fontSize: '10.5px', fontWeight: '900', padding: '1px 6px', borderRadius: '999px' },
+  precompraList: { flex: 1, minHeight: '220px', maxHeight: '350px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '9px', padding: '6px 2px' },
+  preBubbleMine: { alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: '#f97316', color: '#ffffff', padding: '9px 12px', borderRadius: '14px 14px 3px 14px' },
+  preBubbleStore: { alignSelf: 'flex-start', maxWidth: '92%', backgroundColor: '#fff7ed', color: '#0f172a', padding: '10px 12px', borderRadius: '14px 14px 14px 3px', border: '1.5px solid #fdba74' },
+  propuestaClienteCard: { marginTop: '8px', backgroundColor: '#ffffff', border: '1.5px solid #f97316', borderRadius: '12px', padding: '11px' },
+  miniPayOn: { flex: 1, padding: '8px 6px', borderRadius: '9px', border: '1.5px solid #f97316', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
+  miniPayOff: { flex: 1, padding: '8px 6px', borderRadius: '9px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontWeight: '700', fontSize: '12px', cursor: 'pointer' },
+  precompraForm: { display: 'flex', alignItems: 'center', gap: '7px', borderTop: '1px solid #fed7aa', paddingTop: '10px', marginTop: '8px' },
+  btnPreAttach: { width: '42px', height: '42px', borderRadius: '11px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
+  btnPreSend: { width: '42px', height: '42px', borderRadius: '11px', border: 'none', backgroundColor: '#ea580c', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
+  digitalPreviewBox: { backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '12px', padding: '11px 12px' },
 
-  modalidadDomiOn: { flex: 1, padding: '8px 6px', borderRadius: '9px', border: '2px solid #16a34a', backgroundColor: '#dcfce7', color: '#14532d', fontWeight: '800', fontSize: '11px', cursor: 'pointer', lineHeight: '1.25' },
-  modalidadDomiOff: { flex: 1, padding: '8px 6px', borderRadius: '9px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontWeight: '700', fontSize: '11px', cursor: 'pointer', lineHeight: '1.25' },
+  modalidadDomiOn: { flex: 1, padding: '9px 7px', borderRadius: '10px', border: '2px solid #16a34a', backgroundColor: '#dcfce7', color: '#14532d', fontWeight: '800', fontSize: '12px', cursor: 'pointer', lineHeight: '1.3' },
+  modalidadDomiOff: { flex: 1, padding: '9px 7px', borderRadius: '10px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontWeight: '700', fontSize: '12px', cursor: 'pointer', lineHeight: '1.3' },
 
-  bannerOtroBarrio: { backgroundColor: '#fff7ed', border: '1.5px solid #fb923c', color: '#7c2d12', padding: '10px 12px', borderRadius: '14px', fontSize: '12px', lineHeight: '1.4', display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '12px' },
-  alertaRestriccionPedido: { backgroundColor: '#fef2f2', border: '1.5px solid #fecaca', color: '#991b1b', padding: '9px 11px', borderRadius: '12px', fontSize: '12px', fontWeight: '700', lineHeight: '1.35', display: 'flex', alignItems: 'flex-start', gap: '7px', marginBottom: '10px' },
-  soloVistaBadge: { backgroundColor: '#ffedd5', color: '#9a3412', fontSize: '10px', fontWeight: '800', padding: '2px 7px', borderRadius: '999px' },
-  btnPedirBloqueado: { padding: '13px', backgroundColor: '#e2e8f0', color: '#64748b', borderRadius: '14px', fontWeight: '800', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', textAlign: 'center' },
+  bannerOtroBarrio: { backgroundColor: '#fff7ed', border: '1.5px solid #fb923c', color: '#7c2d12', padding: '11px 13px', borderRadius: '14px', fontSize: '13px', lineHeight: '1.42', display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '12px' },
+  alertaRestriccionPedido: { backgroundColor: '#fef2f2', border: '1.5px solid #fecaca', color: '#991b1b', padding: '10px 12px', borderRadius: '12px', fontSize: '13px', fontWeight: '700', lineHeight: '1.4', display: 'flex', alignItems: 'flex-start', gap: '7px', marginBottom: '11px' },
+  soloVistaBadge: { backgroundColor: '#ffedd5', color: '#9a3412', fontSize: '10.5px', fontWeight: '800', padding: '2px 8px', borderRadius: '999px' },
+  btnPedirBloqueado: { padding: '14px', backgroundColor: '#e2e8f0', color: '#64748b', borderRadius: '14px', fontWeight: '800', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', textAlign: 'center' },
 
-  histChipOn: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #f97316', backgroundColor: '#f97316', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
-  histChipOff: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
+  histChipOn: { padding: '8px 12px', borderRadius: '11px', border: '1.5px solid #f97316', backgroundColor: '#f97316', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
+  histChipOff: { padding: '8px 12px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
 
-  btnCancelarPedidoFull: { width: '100%', padding: '11px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: '4px' },
-  motivoBtnOn: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' },
-  motivoBtnOff: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer' },
-  btnConfirmCancel: { flex: 1, padding: '12px', backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  btnCancelarPedidoFull: { width: '100%', minHeight: '46px', padding: '12px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', borderRadius: '12px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: '4px' },
+  motivoBtnOn: { width: '100%', textAlign: 'left', padding: '11px 13px', borderRadius: '11px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer' },
+  motivoBtnOff: { width: '100%', textAlign: 'left', padding: '11px 13px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '13.5px', fontWeight: '600', cursor: 'pointer' },
+  btnConfirmCancel: { flex: 1, minHeight: '46px', padding: '12px', backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
 
-  favFilterOn: { padding: '5px 11px', borderRadius: '10px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
-  favFilterHeartOn: { padding: '5px 11px', borderRadius: '10px', border: '1.5px solid #f97316', backgroundColor: '#f97316', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
-  favFilterOff: { padding: '5px 11px', borderRadius: '10px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#9a3412', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
-  heartBtnOn: { width: '32px', height: '32px', borderRadius: '10px', border: '1.5px solid #fecaca', backgroundColor: '#fef2f2', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  heartBtnOff: { width: '32px', height: '32px', borderRadius: '10px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  chevronCircle: { width: '28px', height: '28px', borderRadius: '50%', backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  heartPillOn: { backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', padding: '5px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
-  heartPillOff: { backgroundColor: '#fff7ed', color: '#9a3412', border: '1.5px solid #fed7aa', padding: '5px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
-  favProdFilterOn: { border: '1.5px solid #f97316', backgroundColor: '#f97316', padding: '8px 10px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  favProdFilterOff: { border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', padding: '8px 10px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  gridFavBtn: { position: 'absolute', bottom: '6px', right: '6px', width: '28px', height: '28px', borderRadius: '50%', border: '1px solid #fed7aa', backgroundColor: 'rgba(255,255,255,0.95)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.12)' },
+  favFilterOn: { padding: '7px 12px', borderRadius: '10px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
+  favFilterHeartOn: { padding: '7px 12px', borderRadius: '10px', border: '1.5px solid #f97316', backgroundColor: '#f97316', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  favFilterOff: { padding: '7px 12px', borderRadius: '10px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#9a3412', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  heartBtnOn: { width: '36px', height: '36px', borderRadius: '10px', border: '1.5px solid #fecaca', backgroundColor: '#fef2f2', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  heartBtnOff: { width: '36px', height: '36px', borderRadius: '10px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  chevronCircle: { width: '30px', height: '30px', borderRadius: '50%', backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  heartPillOn: { backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', padding: '7px 10px', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  heartPillOff: { backgroundColor: '#fff7ed', color: '#9a3412', border: '1.5px solid #fed7aa', padding: '7px 10px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  favProdFilterOn: { border: '1.5px solid #f97316', backgroundColor: '#f97316', padding: '10px 11px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  favProdFilterOff: { border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', padding: '10px 11px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  gridFavBtn: { position: 'absolute', bottom: '6px', right: '6px', width: '32px', height: '32px', borderRadius: '50%', border: '1px solid #fed7aa', backgroundColor: 'rgba(255,255,255,0.95)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.12)' },
 
-  tiendaCard: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', border: '1.5px solid #fed7aa', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#ffffff', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.05)' },
-  tiendaCardNueva: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', border: '2px solid #f97316', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#fffaf5', boxShadow: '0 6px 18px rgba(249, 115, 22, 0.12)' },
-  newBadge: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '9.5px', fontWeight: '900', padding: '2px 8px', borderRadius: '20px', display: 'inline-flex', alignItems: 'center', gap: '3px' },
-  tiendaImg: { width: '62px', height: '62px', objectFit: 'cover', borderRadius: '14px', border: '1.5px solid #fed7aa', flexShrink: 0 },
-  btnLeerResenas: { backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fdba74', padding: '2px 7px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
-  btnVerResenasMini: { backgroundColor: '#ffffff', color: '#c2410c', border: '1px solid #fdba74', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
-  btnVolver: { background: '#fff7ed', border: '1.5px solid #fdba74', color: '#9a3412', fontWeight: '800', cursor: 'pointer', padding: '6px 12px', borderRadius: '10px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
-  cartCounterPill: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11.5px', fontWeight: '800', padding: '4px 10px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
+  tiendaCard: { display: 'flex', alignItems: 'center', gap: '12px', padding: '13px', border: '1.5px solid #fed7aa', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#ffffff', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.05)' },
+  tiendaCardNueva: { display: 'flex', alignItems: 'center', gap: '12px', padding: '13px', border: '2px solid #f97316', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#fffaf5', boxShadow: '0 6px 18px rgba(249, 115, 22, 0.12)' },
+  newBadge: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '10px', fontWeight: '900', padding: '2px 8px', borderRadius: '20px', display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  tiendaImg: { width: '66px', height: '66px', objectFit: 'cover', borderRadius: '14px', border: '1.5px solid #fed7aa', flexShrink: 0 },
+  btnLeerResenas: { backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fdba74', padding: '3px 8px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  btnVerResenasMini: { backgroundColor: '#ffffff', color: '#c2410c', border: '1px solid #fdba74', padding: '4px 9px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
+  btnVolver: { background: '#fff7ed', border: '1.5px solid #fdba74', color: '#9a3412', fontWeight: '800', cursor: 'pointer', padding: '7px 13px', borderRadius: '10px', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
+  cartCounterPill: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12.5px', fontWeight: '800', padding: '4px 11px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
 
   modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1100, backdropFilter: 'blur(4px)' },
-  modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '420px', padding: '20px', borderRadius: '22px', border: '1.5px solid #fed7aa', boxShadow: '0 24px 48px rgba(0,0,0,0.28)' },
-  resenaModalBox: { backgroundColor: '#fff7ed', width: '100%', maxWidth: '400px', padding: '20px', borderRadius: '22px', border: '2.5px solid #f97316', boxShadow: '0 24px 50px rgba(0,0,0,0.35)' },
-  obligatorioTag: { display: 'inline-block', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '900', padding: '4px 11px', borderRadius: '999px' },
-  errorResenaBox: { marginTop: '8px', padding: '7px 10px', borderRadius: '10px', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '11.5px', fontWeight: '800' },
-  btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  reviewItem: { padding: '10px 12px', backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '12px' },
+  modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '440px', padding: '20px', borderRadius: '22px', border: '1.5px solid #fed7aa', boxShadow: '0 24px 48px rgba(0,0,0,0.28)' },
+  resenaModalBox: { backgroundColor: '#fff7ed', width: '100%', maxWidth: '420px', padding: '22px', borderRadius: '22px', border: '2.5px solid #f97316', boxShadow: '0 24px 50px rgba(0,0,0,0.35)' },
+  obligatorioTag: { display: 'inline-block', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11.5px', fontWeight: '900', padding: '5px 12px', borderRadius: '999px' },
+  errorResenaBox: { marginTop: '8px', padding: '8px 11px', borderRadius: '10px', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '12.5px', fontWeight: '800' },
+  btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '32px', height: '32px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  reviewItem: { padding: '11px 13px', backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '12px' },
 
-  searchWrapper: { flex: 1, display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '12px', padding: '0 10px' },
-  searchInput: { width: '100%', border: 'none', background: 'transparent', padding: '9px 0', fontSize: '13px', outline: 'none', color: '#0f172a' },
+  searchWrapper: { flex: 1, display: 'flex', alignItems: 'center', gap: '7px', backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '12px', padding: '0 11px' },
+  searchInput: { width: '100%', border: 'none', background: 'transparent', padding: '11px 0', fontSize: '15.5px', outline: 'none', color: '#0f172a' },
   viewToggle: { display: 'flex', backgroundColor: '#fff7ed', padding: '3px', borderRadius: '10px', border: '1px solid #fdba74' },
-  viewBtn: { border: 'none', background: 'transparent', color: '#9a3412', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
-  viewBtnActive: { border: 'none', backgroundColor: '#ea580c', color: '#ffffff', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
-  catScroll: { display: 'flex', gap: '6px', overflowX: 'auto', padding: '10px 0 2px', scrollbarWidth: 'none' },
-  catChip: { whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '20px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
-  catChipActive: { whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '20px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
+  viewBtn: { border: 'none', background: 'transparent', color: '#9a3412', padding: '8px 9px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
+  viewBtnActive: { border: 'none', backgroundColor: '#ea580c', color: '#ffffff', padding: '8px 9px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
+  catScroll: { display: 'flex', gap: '6px', overflowX: 'auto', padding: '11px 0 2px', scrollbarWidth: 'none' },
+  catChip: { whiteSpace: 'nowrap', padding: '7px 13px', borderRadius: '20px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '13px', fontWeight: '700', cursor: 'pointer' },
+  catChipActive: { whiteSpace: 'nowrap', padding: '7px 13px', borderRadius: '20px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '13px', fontWeight: '800', cursor: 'pointer' },
 
   gridContainer: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' },
   gridCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column' },
   gridCardSelected: { border: '2px solid #ea580c', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#fff7ed', display: 'flex', flexDirection: 'column', boxShadow: '0 6px 16px rgba(234, 88, 12, 0.16)' },
-  gridImgWrapper: { position: 'relative', width: '100%', height: '105px', backgroundColor: '#fff7ed' },
+  gridImgWrapper: { position: 'relative', width: '100%', height: '112px', backgroundColor: '#fff7ed' },
   gridImg: { width: '100%', height: '100%', objectFit: 'cover' },
   gridPlaceholder: { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  gridCatBadge: { position: 'absolute', top: '6px', left: '6px', backgroundColor: 'rgba(154, 52, 18, 0.88)', color: '#ffffff', fontSize: '10px', fontWeight: '700', padding: '2px 7px', borderRadius: '8px' },
-  gridQtyBadge: { position: 'absolute', top: '6px', right: '6px', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11px', fontWeight: '900', minWidth: '22px', height: '22px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.2)' },
-  gridTitle: { fontSize: '13px', fontWeight: '800', color: '#0f172a', lineHeight: '1.25' },
-  gridPrice: { color: '#ea580c', fontWeight: '900', fontSize: '14.5px', marginTop: '3px' },
-  btnAgregarFull: { width: '100%', padding: '7px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
-  btnCantGrid: { flex: 1, height: '30px', borderRadius: '9px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', color: '#9a3412', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnCantAddGrid: { flex: 1, height: '30px', borderRadius: '9px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  gridCatBadge: { position: 'absolute', top: '6px', left: '6px', backgroundColor: 'rgba(154, 52, 18, 0.88)', color: '#ffffff', fontSize: '10.5px', fontWeight: '700', padding: '2px 7px', borderRadius: '8px' },
+  gridQtyBadge: { position: 'absolute', top: '6px', right: '6px', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12px', fontWeight: '900', minWidth: '24px', height: '24px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.2)' },
+  gridTitle: { fontSize: '14px', fontWeight: '800', color: '#0f172a', lineHeight: '1.28' },
+  gridPrice: { color: '#ea580c', fontWeight: '900', fontSize: '15.5px', marginTop: '3px' },
+  btnAgregarFull: { width: '100%', minHeight: '38px', padding: '8px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnCantGrid: { flex: 1, height: '36px', borderRadius: '9px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', color: '#9a3412', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnCantAddGrid: { flex: 1, height: '36px', borderRadius: '9px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
 
-  prodRow: { display: 'flex', alignItems: 'center', gap: '12px', padding: '10px', border: '1.5px solid #fed7aa', borderRadius: '16px', backgroundColor: '#ffffff' },
-  prodImg: { width: '52px', height: '52px', objectFit: 'cover', borderRadius: '12px', border: '1px solid #fed7aa', flexShrink: 0 },
-  miniCatTag: { display: 'inline-block', fontSize: '10px', fontWeight: '700', color: '#9a3412', backgroundColor: '#ffedd5', padding: '1px 7px', borderRadius: '6px', marginBottom: '2px' },
-  btnCant: { width: '32px', height: '32px', borderRadius: '10px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', color: '#9a3412', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnCantAdd: { width: '32px', height: '32px', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  prodRow: { display: 'flex', alignItems: 'center', gap: '12px', padding: '11px', border: '1.5px solid #fed7aa', borderRadius: '16px', backgroundColor: '#ffffff' },
+  prodImg: { width: '56px', height: '56px', objectFit: 'cover', borderRadius: '12px', border: '1px solid #fed7aa', flexShrink: 0 },
+  miniCatTag: { display: 'inline-block', fontSize: '10.5px', fontWeight: '700', color: '#9a3412', backgroundColor: '#ffedd5', padding: '2px 7px', borderRadius: '6px', marginBottom: '2px' },
+  btnCant: { width: '36px', height: '36px', borderRadius: '10px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', color: '#9a3412', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnCantAdd: { width: '36px', height: '36px', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
 
-  checkoutBox: { backgroundColor: '#fff7ed', padding: '14px', borderRadius: '18px', border: '1.5px solid #fdba74', display: 'flex', flexDirection: 'column', gap: '12px' },
-  domiPillOn: { padding: '6px 9px', borderRadius: '8px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontWeight: '800', fontSize: '11px', cursor: 'pointer' },
-  domiPillOff: { padding: '6px 9px', borderRadius: '8px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '11px', cursor: 'pointer' },
-  pagoBtnOn: { flex: 1, padding: '10px 6px', borderRadius: '11px', border: '2px solid #ea580c', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
-  pagoBtnOff: { flex: 1, padding: '10px 6px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '12px', cursor: 'pointer' },
-  btnContraoferta: { backgroundColor: '#ea580c', color: '#ffffff', border: 'none', padding: '9px 12px', borderRadius: '10px', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
-  btnRechazarDomi: { backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', padding: '9px 10px', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnCancelarBusquedaMini: { backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', padding: '4px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
-  acuerdoPendBox: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', color: '#7c2d12', padding: '12px', borderRadius: '14px' },
-  acuerdoOkBox: { backgroundColor: '#f0fdf4', border: '1.5px solid #10b981', color: '#14532d', padding: '12px', borderRadius: '14px' },
-  chipOk: { backgroundColor: '#dcfce7', color: '#15803d', padding: '3px 8px', borderRadius: '8px', border: '1px solid #86efac' },
-  chipWait: { backgroundColor: '#ffffff', color: '#c2410c', padding: '3px 8px', borderRadius: '8px', border: '1px solid #fdba74' },
-  btnPedir: { flex: 1, padding: '14px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '900', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 8px 20px rgba(234, 88, 12, 0.35)' },
-  btnOmitir: { padding: '12px 16px', backgroundColor: '#f1f5f9', color: '#64748b', border: 'none', borderRadius: '12px', fontWeight: '700', cursor: 'pointer' },
-  starBtnOn: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1.5px solid #f97316', backgroundColor: '#ffedd5', color: '#9a3412', fontWeight: '800', cursor: 'pointer', fontSize: '12px' },
-  starBtnSelected: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '2px solid #ea580c', backgroundColor: '#fdba74', color: '#7c2d12', fontWeight: '900', cursor: 'pointer', fontSize: '12px' },
-  starBtnOff: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '12px' },
-  input: { width: '100%', padding: '11px 13px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '13px', backgroundColor: '#ffffff', marginTop: '6px', boxSizing: 'border-box' },
-  pedidoBox: { display: 'flex', flexDirection: 'column', gap: '10px' },
-  estadoBanner: { background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', color: '#ffffff', padding: '14px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '12px', border: '1.5px solid #fdba74', boxShadow: '0 8px 20px rgba(234, 88, 12, 0.25)' },
-  estadoIconWrap: { width: '38px', height: '38px', borderRadius: '12px', backgroundColor: 'rgba(255, 255, 255, 0.22)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  repInfo: { backgroundColor: '#f0fdf4', border: '1.5px solid #86efac', padding: '11px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', color: '#14532d' },
-  resumenBox: { border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', padding: '14px', borderRadius: '16px', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.06)' }
+  checkoutBox: { backgroundColor: '#fff7ed', padding: '15px', borderRadius: '18px', border: '1.5px solid #fdba74', display: 'flex', flexDirection: 'column', gap: '13px' },
+  domiPillOn: { padding: '8px 11px', borderRadius: '9px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontWeight: '800', fontSize: '12.5px', cursor: 'pointer' },
+  domiPillOff: { padding: '8px 11px', borderRadius: '9px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '12.5px', cursor: 'pointer' },
+  pagoBtnOn: { flex: 1, minHeight: '44px', padding: '10px 8px', borderRadius: '11px', border: '2px solid #ea580c', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '13px', cursor: 'pointer' },
+  pagoBtnOff: { flex: 1, minHeight: '44px', padding: '10px 8px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '13px', cursor: 'pointer' },
+  btnContraoferta: { backgroundColor: '#ea580c', color: '#ffffff', border: 'none', padding: '11px 14px', borderRadius: '11px', fontWeight: '800', fontSize: '13.5px', cursor: 'pointer' },
+  btnRechazarDomi: { backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', padding: '11px 12px', borderRadius: '11px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnCancelarBusquedaMini: { backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', padding: '5px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
+  acuerdoPendBox: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', color: '#7c2d12', padding: '13px', borderRadius: '14px' },
+  acuerdoOkBox: { backgroundColor: '#f0fdf4', border: '1.5px solid #10b981', color: '#14532d', padding: '13px', borderRadius: '14px' },
+  chipOk: { backgroundColor: '#dcfce7', color: '#15803d', padding: '4px 9px', borderRadius: '8px', border: '1px solid #86efac' },
+  chipWait: { backgroundColor: '#ffffff', color: '#c2410c', padding: '4px 9px', borderRadius: '8px', border: '1px solid #fdba74' },
+  btnPedir: { flex: 1, minHeight: '50px', padding: '14px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '900', fontSize: '15.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 8px 20px rgba(234, 88, 12, 0.35)' },
+  btnOmitir: { minHeight: '46px', padding: '12px 16px', backgroundColor: '#f1f5f9', color: '#64748b', border: 'none', borderRadius: '12px', fontWeight: '700', fontSize: '14px', cursor: 'pointer' },
+  starBtnOn: { flex: 1, padding: '10px 4px', borderRadius: '10px', border: '1.5px solid #f97316', backgroundColor: '#ffedd5', color: '#9a3412', fontWeight: '800', cursor: 'pointer', fontSize: '13.5px' },
+  starBtnSelected: { flex: 1, padding: '10px 4px', borderRadius: '10px', border: '2px solid #ea580c', backgroundColor: '#fdba74', color: '#7c2d12', fontWeight: '900', cursor: 'pointer', fontSize: '13.5px' },
+  starBtnOff: { flex: 1, padding: '10px 4px', borderRadius: '10px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '13.5px' },
+  input: { width: '100%', padding: '12px 13px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '15.5px', backgroundColor: '#ffffff', marginTop: '6px', boxSizing: 'border-box', outline: 'none' },
+  pedidoBox: { display: 'flex', flexDirection: 'column', gap: '11px' },
+  estadoBanner: { background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', color: '#ffffff', padding: '15px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '12px', border: '1.5px solid #fdba74', boxShadow: '0 8px 20px rgba(234, 88, 12, 0.25)' },
+  estadoIconWrap: { width: '40px', height: '40px', borderRadius: '12px', backgroundColor: 'rgba(255, 255, 255, 0.22)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  repInfo: { backgroundColor: '#f0fdf4', border: '1.5px solid #86efac', padding: '12px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: '#14532d' },
+  resumenBox: { border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', padding: '15px', borderRadius: '16px', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.06)' }
 }
