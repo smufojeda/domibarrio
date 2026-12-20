@@ -1,6 +1,17 @@
 // src/components/TarjetaImpulsoBarrio.jsx
 import { useState } from 'react'
-import { Store, Bike, Users, Share2, Sparkles, Copy, Check, Eye, EyeOff } from 'lucide-react'
+import {
+  Store,
+  Bike,
+  Users,
+  Share2,
+  Sparkles,
+  Copy,
+  Check,
+  Eye,
+  EyeOff,
+  MessageCircle
+} from 'lucide-react'
 
 // =========================================================================
 // INTERRUPTOR FÁCIL:
@@ -14,8 +25,8 @@ const URL_GRUPO_TESTERS = 'https://groups.google.com/g/testersmuf'
 const URL_VIDEO = 'https://domibarrio.vercel.app/publicidad1.mp4'
 
 const TEXTO_DESCARGA = MODO_TESTER
-  ? `\n\nSigue estos 2 pasos para instalarla:\n1) Únete al grupo de testers:\n${URL_GRUPO_TESTERS}\n(Espera unos 8 minutos mientras Google reconoce que eres parte del grupo)\n\n2) Descarga la app:\n${URL_PLAY_STORE}`
-  : `\n\nDescarga la app gratis en Google Play:\n${URL_PLAY_STORE}`
+  ? `\n\n📲 *Cómo instalarla en 2 pasos:*\n\n*1️⃣ Únete al grupo de testers:*\n${URL_GRUPO_TESTERS}\n_Espera unos 8 minutos mientras Google activa tu acceso._\n\n*2️⃣ Descárgala en Google Play:*\n${URL_PLAY_STORE}`
+  : `\n\n📲 *Descárgala gratis en Google Play:*\n${URL_PLAY_STORE}`
 
 const CONFIG_POR_ROL = {
   cliente: {
@@ -23,45 +34,85 @@ const CONFIG_POR_ROL = {
     badge: 'Haz crecer tu barrio',
     tituloVacio: '¿Aún no hay tiendas en tu zona?',
     tituloPocas: '¡Hagamos que lleguen más tiendas!',
-    mensaje:
-      'Ve a la tienda o panadería donde siempre compras y recomiéndales crear su perfil en DomiBarrio. Así podrás pedirles a domicilio en minutos y con vecinos de confianza.',
-    textoBoton: 'Compartir por WhatsApp',
-    mensajeWhatsapp: `¡Hola! Te recomiendo registrar tu negocio en DomiBarrio para recibir pedidos a domicilio de los vecinos del barrio en minutos y sin comisiones exageradas.${TEXTO_DESCARGA}`,
-    colorAcento: '#ff441f',
-    bgGradiente: 'linear-gradient(135deg, #fff7f5 0%, #ffedd5 100%)',
-    bordeColor: '#fdba74',
-    iconoBg: '#ff441f',
-    barraBg: '#fed7aa'
+    mensaje: 'Invita a una tienda o a un vecino para activar DomiBarrio en tu sector.',
+    textoBoton: 'Enviar con video',
+    colorAcento: '#ea580c',
+    colorSoft: '#fff7ed',
+    bordeColor: '#fed7aa',
+    iconoBg: 'linear-gradient(135deg, #ff6b35 0%, #ea580c 100%)',
+    barraBg: '#ffedd5',
+    destinos: [
+      {
+        id: 'tienda',
+        label: '🏪 Una tienda',
+        mensajeWhatsapp: () =>
+          `¡Hola! 👋 Soy cliente del barrio y te recomiendo registrar tu negocio en *DomiBarrio* para poder pedirte a domicilio en minutos y _sin comisiones exageradas_.${TEXTO_DESCARGA}`
+      },
+      {
+        id: 'vecino',
+        label: '🏠 Un vecino',
+        mensajeWhatsapp: () =>
+          `¡Hola vecino! 👋 Ya estamos usando *DomiBarrio* para pedir a las tiendas del barrio en minutos y acordar el envío directo con repartidores de confianza.${TEXTO_DESCARGA}`
+      }
+    ]
   },
   tendero: {
     Icono: Users,
     badge: 'Arma tu equipo',
-    tituloVacio: '¿Conoces vecinos que quieran ganar haciendo tus domicilios?',
+    tituloVacio: '¿Conoces vecinos para repartir?',
     tituloPocas: 'Suma más repartidores de confianza',
-    mensaje:
-      'Invítalos a registrarse como repartidores y autorízalos desde tu tienda. ¿Tienes clientes frecuentes? Avísales que ya pueden pedirte por DomiBarrio y recibir en casa con repartidores verificados por ti.',
-    textoBoton: 'Invitar vecinos por WhatsApp',
-    mensajeWhatsapp: `¡Hola! Mi negocio ya está en DomiBarrio. Si quieres ganar haciendo domicilios en el barrio o pedirme tus productos a casa con repartidores de confianza, únete aquí.${TEXTO_DESCARGA}`,
-    colorAcento: '#ea580c',
-    bgGradiente: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
-    bordeColor: '#fcd34d',
-    iconoBg: '#d97706',
-    barraBg: '#fde68a'
+    mensaje: 'Invita a un repartidor a tu equipo o avísale a un cliente frecuente.',
+    textoBoton: 'Invitar con video',
+    colorAcento: '#d97706',
+    colorSoft: '#fffbeb',
+    bordeColor: '#fde68a',
+    iconoBg: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+    barraBg: '#fef3c7',
+    destinos: [
+      {
+        id: 'repartidor',
+        label: '🛵 Un repartidor',
+        mensajeWhatsapp: (nombreTienda) => {
+          const tienda = nombreTienda ? `*"${nombreTienda}"*` : 'mi negocio'
+          return `¡Hola! 👋 ${tienda} ya está en *DomiBarrio*. Si quieres *ganar haciendo domicilios* en el barrio, regístrate como repartidor y yo te autorizo en mi tienda.${TEXTO_DESCARGA}`
+        }
+      },
+      {
+        id: 'cliente',
+        label: '🏠 Un cliente',
+        mensajeWhatsapp: (nombreTienda) => {
+          const tienda = nombreTienda ? `*"${nombreTienda}"*` : 'mi negocio'
+          return `¡Hola! 👋 Te cuento que ${tienda} ya está en *DomiBarrio*. Ya puedes pedirme tus productos a casa en minutos y con repartidores verificados por mí.${TEXTO_DESCARGA}`
+        }
+      }
+    ]
   },
   repartidor: {
     Icono: Bike,
     badge: 'Consigue más carreras',
-    tituloVacio: '¿Aún no hay tiendas activas en tu barrio?',
+    tituloVacio: '¿Aún no hay tiendas activas?',
     tituloPocas: 'Consigue más tiendas para repartir',
-    mensaje:
-      'Pásate por las tiendas donde siempre compras y recomiéndales DomiBarrio. Diles que tú puedes hacerles los domicilios y ayudarles a conseguir más clientes y aumentar sus ventas.',
-    textoBoton: 'Recomendar a una tienda',
-    mensajeWhatsapp: `¡Hola! Estoy trabajando como repartidor en DomiBarrio y quiero ofrecerte mis servicios para hacer tus domicilios en el barrio. Te ayudo a conseguir más clientes y aumentar tus ventas. Crea tu tienda gratis.${TEXTO_DESCARGA}`,
+    mensaje: 'Elige a quién invitar y el mensaje se adapta automáticamente.',
+    textoBoton: 'Enviar con video',
     colorAcento: '#16a34a',
-    bgGradiente: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)',
-    bordeColor: '#86efac',
-    iconoBg: '#16a34a',
-    barraBg: '#bbf7d0'
+    colorSoft: '#f0fdf4',
+    bordeColor: '#bbf7d0',
+    iconoBg: 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)',
+    barraBg: '#dcfce7',
+    destinos: [
+      {
+        id: 'tienda',
+        label: '🏪 Una tienda',
+        mensajeWhatsapp: () =>
+          `¡Hola! 👋 Soy domiciliario en *DomiBarrio* y quiero ofrecerte mis servicios para hacer tus domicilios en el barrio. Te ayudo a conseguir más clientes y aumentar tus ventas. _Crea tu tienda gratis._${TEXTO_DESCARGA}`
+      },
+      {
+        id: 'cliente',
+        label: '🏠 Un cliente',
+        mensajeWhatsapp: () =>
+          `¡Hola! 👋 Soy domiciliario de *DomiBarrio* aquí en el barrio. Cuando necesites pedir algo de la tienda, búscame en la app y acordamos el envío directo en minutos.${TEXTO_DESCARGA}`
+      }
+    ]
   }
 }
 
@@ -71,70 +122,56 @@ export default function TarjetaImpulsoBarrio({
   limiteOcultar = 3,
   nombreTienda = ''
 }) {
+  const cfg = CONFIG_POR_ROL[rol] || CONFIG_POR_ROL.cliente
+  const [destinoId, setDestinoId] = useState(cfg.destinos[0].id)
   const [copiado, setCopiado] = useState(false)
   const [verPreview, setVerPreview] = useState(false)
   const [cargandoVideo, setCargandoVideo] = useState(false)
+  const [avisoPegar, setAvisoPegar] = useState(false)
 
-  // Regla automática: al llegar a 3 o más, deja de aparecer
   const actual = Number(cantidadActual) || 0
   if (actual >= limiteOcultar) return null
 
-  const cfg = CONFIG_POR_ROL[rol] || CONFIG_POR_ROL.cliente
   const Icono = cfg.Icono
   const esVacio = actual === 0
   const porcentaje = Math.min(100, Math.round((actual / limiteOcultar) * 100))
 
-  const textoWaFinal =
-    rol === 'tendero' && nombreTienda.trim()
-      ? `¡Hola! "${nombreTienda.trim()}" ya está en DomiBarrio. Si quieres ganar haciendo domicilios en el barrio o pedirme tus productos a casa con repartidores verificados por mí, únete aquí.${TEXTO_DESCARGA}`
-      : cfg.mensajeWhatsapp
+  const destinoActivo =
+    cfg.destinos.find((d) => d.id === destinoId) || cfg.destinos[0]
 
-  const abrirWhatsApp = () => {
-    const textoConVideo = `${textoWaFinal}\n\nMira el video:\n${URL_VIDEO}`
-    const url = `https://wa.me/?text=${encodeURIComponent(textoConVideo)}`
-    window.open(url, '_blank', 'noopener,noreferrer')
-  }
+  const textoWaFinal = destinoActivo.mensajeWhatsapp(nombreTienda.trim())
 
-  const copiarMensaje = async () => {
+  const copiarAlPortapapeles = async (mostrarAviso = false) => {
     try {
       await navigator.clipboard.writeText(textoWaFinal)
-      setCopiado(true)
-      setTimeout(() => setCopiado(false), 2200)
     } catch {
-      // Fallback por si el navegador bloquea clipboard API
       const textarea = document.createElement('textarea')
       textarea.value = textoWaFinal
       document.body.appendChild(textarea)
       textarea.select()
       document.execCommand('copy')
       document.body.removeChild(textarea)
-      setCopiado(true)
-      setTimeout(() => setCopiado(false), 2200)
     }
+    setCopiado(true)
+    if (mostrarAviso) setAvisoPegar(true)
+    setTimeout(() => {
+      setCopiado(false)
+      setAvisoPegar(false)
+    }, 4500)
   }
 
-  const compartirNativo = async () => {
+  const abrirWhatsAppSoloTexto = () => {
+    const textoConVideo = `${textoWaFinal}\n\n🎥 *Mira el video:*\n${URL_VIDEO}`
+    const url = `https://wa.me/?text=${encodeURIComponent(textoConVideo)}`
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+
+  const compartirConVideo = async () => {
     if (navigator.share) {
       try {
         setCargandoVideo(true)
+        await copiarAlPortapapeles(true)
 
-        // 1) Copiamos el mensaje automáticamente al portapapeles antes de abrir WhatsApp
-        try {
-          await navigator.clipboard.writeText(textoWaFinal)
-          setCopiado(true)
-          setTimeout(() => setCopiado(false), 3500)
-        } catch {
-          const textarea = document.createElement('textarea')
-          textarea.value = textoWaFinal
-          document.body.appendChild(textarea)
-          textarea.select()
-          document.execCommand('copy')
-          document.body.removeChild(textarea)
-          setCopiado(true)
-          setTimeout(() => setCopiado(false), 3500)
-        }
-
-        // 2) Preparamos y compartimos el video
         const resp = await fetch('/publicidad1.mp4')
         const blob = await resp.blob()
         const archivoVideo = new File([blob], 'domibarrio-publicidad.mp4', {
@@ -149,10 +186,9 @@ export default function TarjetaImpulsoBarrio({
           return
         }
 
-        // Respaldo si el celular no soporta archivos
         await navigator.share({
           title: 'DomiBarrio',
-          text: `${textoWaFinal}\n\nMira el video:\n${URL_VIDEO}`
+          text: `${textoWaFinal}\n\n🎥 *Mira el video:*\n${URL_VIDEO}`
         })
         return
       } catch {
@@ -162,40 +198,40 @@ export default function TarjetaImpulsoBarrio({
       }
     }
 
-    abrirWhatsApp()
+    abrirWhatsAppSoloTexto()
   }
 
   return (
     <div
       style={{
-        background: cfg.bgGradiente,
+        background: `linear-gradient(180deg, #ffffff 0%, ${cfg.colorSoft} 100%)`,
         border: `1.5px solid ${cfg.bordeColor}`,
-        borderRadius: '18px',
-        padding: '15px 14px',
-        boxShadow: '0 8px 22px rgba(15, 23, 42, 0.07)',
+        borderRadius: '22px',
+        padding: '16px',
+        boxShadow: '0 8px 24px rgba(15, 23, 42, 0.06)',
         display: 'flex',
         flexDirection: 'column',
-        gap: '10px',
+        gap: '12px',
         margin: '12px 0'
       }}
     >
-      {/* Cabecera */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+      {/* Cabecera limpia */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
         <div
           style={{
-            width: '40px',
-            height: '40px',
-            borderRadius: '12px',
-            backgroundColor: cfg.iconoBg,
+            width: '42px',
+            height: '42px',
+            borderRadius: '14px',
+            background: cfg.iconoBg,
             color: '#ffffff',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0,
-            boxShadow: '0 4px 10px rgba(0, 0, 0, 0.14)'
+            boxShadow: '0 6px 14px rgba(0, 0, 0, 0.14)'
           }}
         >
-          <Icono size={20} strokeWidth={2.4} />
+          <Icono size={21} strokeWidth={2.3} />
         </div>
 
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -205,37 +241,37 @@ export default function TarjetaImpulsoBarrio({
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '6px',
-              flexWrap: 'wrap',
               marginBottom: '2px'
             }}
           >
-            <div
+            <span
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
-                fontSize: '10.5px',
+                fontSize: '10px',
                 fontWeight: '900',
                 textTransform: 'uppercase',
-                letterSpacing: '0.4px',
+                letterSpacing: '0.5px',
                 color: cfg.colorAcento
               }}
             >
-              <Sparkles size={12} /> {cfg.badge}
-            </div>
+              <Sparkles size={11} /> {cfg.badge}
+            </span>
 
             {MODO_TESTER && (
               <span
                 style={{
-                  fontSize: '10px',
-                  fontWeight: '900',
+                  fontSize: '9px',
+                  fontWeight: '800',
                   backgroundColor: '#18181b',
                   color: '#fbbf24',
-                  padding: '2px 7px',
-                  borderRadius: '999px'
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  letterSpacing: '0.4px'
                 }}
               >
-                BETA TESTER
+                BETA
               </span>
             )}
           </div>
@@ -243,10 +279,10 @@ export default function TarjetaImpulsoBarrio({
           <h4
             style={{
               margin: 0,
-              fontSize: '14.5px',
+              fontSize: '15px',
               fontWeight: '900',
               color: '#0f172a',
-              lineHeight: '1.25'
+              lineHeight: '1.2'
             }}
           >
             {esVacio ? cfg.tituloVacio : cfg.tituloPocas}
@@ -254,74 +290,152 @@ export default function TarjetaImpulsoBarrio({
         </div>
       </div>
 
-      {/* Barra de progreso si ya lleva al menos 1 */}
+      {/* Barra de progreso compacta */}
       {!esVacio && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', fontWeight: '800', color: cfg.colorAcento }}>
+        <div
+          style={{
+            backgroundColor: '#ffffff',
+            border: `1px solid ${cfg.bordeColor}`,
+            padding: '8px 12px',
+            borderRadius: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '5px'
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: '11px',
+              fontWeight: '800',
+              color: cfg.colorAcento
+            }}
+          >
             <span>Progreso de tu zona</span>
             <span>{actual} de {limiteOcultar}</span>
           </div>
-          <div style={{ width: '100%', height: '7px', backgroundColor: cfg.barraBg, borderRadius: '999px', overflow: 'hidden' }}>
+          <div
+            style={{
+              width: '100%',
+              height: '6px',
+              backgroundColor: cfg.barraBg,
+              borderRadius: '999px',
+              overflow: 'hidden'
+            }}
+          >
             <div
               style={{
                 width: `${porcentaje}%`,
                 height: '100%',
                 backgroundColor: cfg.colorAcento,
                 borderRadius: '999px',
-                transition: 'width 0.35s ease'
+                transition: 'width 0.4s cubic-bezier(0.22, 1, 0.36, 1)'
               }}
             />
           </div>
         </div>
       )}
 
-      {/* Mensaje motivador */}
+      {/* Descripción corta */}
       <p
         style={{
           margin: 0,
           fontSize: '13px',
-          color: '#334155',
-          lineHeight: '1.48',
-          fontWeight: '600'
+          color: '#475569',
+          lineHeight: '1.45',
+          fontWeight: '500'
         }}
       >
         {cfg.mensaje}
       </p>
 
-      {/* Botón para ver la vista previa del mensaje */}
-      <button
-        type="button"
-        onClick={() => setVerPreview((prev) => !prev)}
-        style={{
-          alignSelf: 'flex-start',
-          background: 'transparent',
-          border: 'none',
-          padding: 0,
-          color: cfg.colorAcento,
-          fontSize: '12px',
-          fontWeight: '800',
-          cursor: 'pointer',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '4px'
-        }}
-      >
-        {verPreview ? <EyeOff size={13} /> : <Eye size={13} />}
-        <span>{verPreview ? 'Ocultar mensaje' : 'Ver mensaje que se enviará'}</span>
-      </button>
+      {/* Selector segmentado tipo iOS + link de vista previa en la misma fila */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px'
+          }}
+        >
+          <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#334155' }}>
+            ¿A quién invitas?
+          </span>
 
+          <button
+            type="button"
+            onClick={() => setVerPreview((prev) => !prev)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              padding: 0,
+              color: cfg.colorAcento,
+              fontSize: '11.5px',
+              fontWeight: '800',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px'
+            }}
+          >
+            {verPreview ? <EyeOff size={13} /> : <Eye size={13} />}
+            <span>{verPreview ? 'Ocultar' : 'Ver mensaje'}</span>
+          </button>
+        </div>
+
+        {/* Cápsula segmentada */}
+        <div
+          style={{
+            display: 'flex',
+            backgroundColor: '#f1f5f9',
+            padding: '4px',
+            borderRadius: '999px',
+            gap: '4px'
+          }}
+        >
+          {cfg.destinos.map((dest) => {
+            const activo = dest.id === destinoActivo.id
+            return (
+              <button
+                key={dest.id}
+                type="button"
+                onClick={() => setDestinoId(dest.id)}
+                style={{
+                  flex: 1,
+                  padding: '8px 10px',
+                  borderRadius: '999px',
+                  border: 'none',
+                  backgroundColor: activo ? '#ffffff' : 'transparent',
+                  color: activo ? cfg.colorAcento : '#64748b',
+                  fontSize: '12.5px',
+                  fontWeight: '800',
+                  cursor: 'pointer',
+                  boxShadow: activo ? '0 2px 8px rgba(15, 23, 42, 0.1)' : 'none',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                {dest.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Vista previa estilo globo de WhatsApp */}
       {verPreview && (
         <div
           style={{
-            backgroundColor: '#ffffff',
-            border: `1px dashed ${cfg.bordeColor}`,
-            borderRadius: '12px',
-            padding: '10px 11px',
+            backgroundColor: '#e7ffdb',
+            border: '1px solid #b6e3a8',
+            borderRadius: '16px 16px 16px 4px',
+            padding: '10px 12px',
             fontSize: '12px',
-            color: '#334155',
+            color: '#111b21',
             whiteSpace: 'pre-line',
             lineHeight: '1.45',
-            maxHeight: '160px',
+            maxHeight: '170px',
             overflowY: 'auto'
           }}
         >
@@ -329,57 +443,99 @@ export default function TarjetaImpulsoBarrio({
         </div>
       )}
 
-      {/* Fila de acciones: WhatsApp principal (con video) + Copiar */}
-      <div style={{ display: 'flex', gap: '8px', alignItems: 'stretch' }}>
+      {/* Aviso automático cuando se copia el texto */}
+      {avisoPegar && (
+        <div
+          style={{
+            backgroundColor: '#0f172a',
+            color: '#f8fafc',
+            borderRadius: '12px',
+            padding: '8px 12px',
+            fontSize: '12px',
+            fontWeight: '700',
+            textAlign: 'center',
+            lineHeight: '1.35'
+          }}
+        >
+          ✅ Texto copiado. En WhatsApp dale <span style={{ color: '#fbbf24' }}>Pegar</span> debajo del video.
+        </div>
+      )}
+
+      {/* Botones agrupados de forma limpia */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '2px' }}>
         <button
           type="button"
-          onClick={compartirNativo}
+          onClick={compartirConVideo}
           disabled={cargandoVideo}
           style={{
-            flex: 1,
-            backgroundColor: '#25D366',
+            width: '100%',
+            background: 'linear-gradient(135deg, #25D366 0%, #16a34a 100%)',
             color: '#ffffff',
             border: 'none',
-            borderRadius: '12px',
-            padding: '11px 12px',
-            fontSize: '13.5px',
+            borderRadius: '999px',
+            padding: '12px 16px',
+            fontSize: '14px',
             fontWeight: '900',
             cursor: cargandoVideo ? 'wait' : 'pointer',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '7px',
-            boxShadow: '0 4px 12px rgba(37, 211, 102, 0.32)'
+            gap: '8px',
+            boxShadow: '0 6px 16px rgba(22, 163, 74, 0.28)'
           }}
         >
           <Share2 size={16} strokeWidth={2.5} />
           <span>{cargandoVideo ? 'Preparando video...' : cfg.textoBoton}</span>
         </button>
 
-        <button
-          type="button"
-          onClick={copiarMensaje}
-          title="Copiar mensaje e invitación"
-          style={{
-            backgroundColor: copiado ? '#0f172a' : '#ffffff',
-            color: copiado ? '#ffffff' : '#0f172a',
-            border: `1.5px solid ${copiado ? '#0f172a' : cfg.bordeColor}`,
-            borderRadius: '12px',
-            padding: '0 13px',
-            fontSize: '12.5px',
-            fontWeight: '800',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '5px',
-            flexShrink: 0,
-            transition: 'all 0.2s ease'
-          }}
-        >
-          {copiado ? <Check size={15} strokeWidth={2.6} /> : <Copy size={15} strokeWidth={2.4} />}
-          <span>{copiado ? '¡Copiado!' : 'Copiar'}</span>
-        </button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={abrirWhatsAppSoloTexto}
+            style={{
+              flex: 1,
+              backgroundColor: '#ffffff',
+              color: '#15803d',
+              border: '1px solid #bbf7d0',
+              borderRadius: '999px',
+              padding: '9px 12px',
+              fontSize: '12px',
+              fontWeight: '800',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '5px'
+            }}
+          >
+            <MessageCircle size={14} strokeWidth={2.4} />
+            <span>Solo texto</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => copiarAlPortapapeles(false)}
+            style={{
+              flex: 1,
+              backgroundColor: copiado ? '#0f172a' : '#ffffff',
+              color: copiado ? '#ffffff' : '#334155',
+              border: `1px solid ${copiado ? '#0f172a' : '#e2e8f0'}`,
+              borderRadius: '999px',
+              padding: '9px 12px',
+              fontSize: '12px',
+              fontWeight: '800',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '5px',
+              transition: 'all 0.2s ease'
+            }}
+          >
+            {copiado ? <Check size={14} strokeWidth={2.6} /> : <Copy size={14} strokeWidth={2.4} />}
+            <span>{copiado ? '¡Copiado!' : 'Copiar'}</span>
+          </button>
+        </div>
       </div>
     </div>
   )
