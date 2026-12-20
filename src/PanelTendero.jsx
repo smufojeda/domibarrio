@@ -273,63 +273,55 @@ const stMascota = {
     padding: 0,
     boxShadow: '0 6px 14px rgba(234, 88, 12, 0.24)'
   },
-  nombreTag: {
+nombreTag: {
     position: 'absolute',
     bottom: '-6px',
     backgroundColor: '#ea580c',
     color: '#ffffff',
-    fontSize: '8.5px',
+    fontSize: '9.5px',
     fontWeight: '900',
-    padding: '1.5px 7px',
+    padding: '2px 8px',
     borderRadius: '999px',
     letterSpacing: '0.3px',
     border: '1.5px solid #ffffff'
-  },
-  bubble: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-    border: '1px solid #fed7aa',
-    borderRadius: '14px',
-    padding: '8px 11px',
-    boxShadow: '0 2px 6px rgba(234, 88, 12, 0.05)'
   },
   bubbleHeader: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    fontSize: '10.5px',
+    fontSize: '12px',
     fontWeight: '800',
     color: '#c2410c',
-    marginBottom: '3px'
+    marginBottom: '4px'
   },
   bubbleText: {
     margin: 0,
-    fontSize: '12px',
+    fontSize: '13px',
     fontWeight: '600',
     color: '#334155',
-    lineHeight: '1.38'
+    lineHeight: '1.42'
   },
   nextTipBtn: {
     border: '1px solid #fed7aa',
     backgroundColor: '#fff7ed',
     color: '#ea580c',
-    borderRadius: '6px',
-    padding: '1px 6px',
-    fontSize: '9.5px',
+    borderRadius: '7px',
+    padding: '3px 8px',
+    fontSize: '11px',
     fontWeight: '800',
     cursor: 'pointer',
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '1px'
+    gap: '2px'
   },
   minBtn: {
     border: 'none',
     backgroundColor: '#ffedd5',
     color: '#9a3412',
-    borderRadius: '6px',
-    width: '18px',
-    height: '18px',
-    fontSize: '11px',
+    borderRadius: '7px',
+    width: '24px',
+    height: '24px',
+    fontSize: '13px',
     fontWeight: '900',
     cursor: 'pointer',
     lineHeight: '1',
@@ -340,8 +332,8 @@ const stMascota = {
     backgroundColor: '#ffffff',
     color: '#c2410c',
     borderRadius: '12px',
-    padding: '8px 12px',
-    fontSize: '11.5px',
+    padding: '10px 14px',
+    fontSize: '13px',
     fontWeight: '800',
     cursor: 'pointer',
     flex: 1,
@@ -372,7 +364,48 @@ function verificarBloqueoDireccion(fechaUltimoCambio, locale = 'es-CO') {
 
   return { bloqueado: true, diasRestantes, fechaDisponible }
 }
-
+const CSS_RESPONSIVE_TENDERO = `
+  @media (max-width: 440px) {
+    .pt-header {
+      flex-wrap: wrap !important;
+      gap: 10px !important;
+    }
+    .pt-header-actions {
+      width: 100% !important;
+      justify-content: flex-end !important;
+    }
+    .pt-tabs {
+      gap: 4px !important;
+    }
+    .pt-tab-btn {
+      font-size: 12px !important;
+      padding: 10px 4px !important;
+      gap: 4px !important;
+    }
+    .pt-search-row {
+      flex-wrap: wrap !important;
+    }
+    .pt-view-toggle {
+      width: 100% !important;
+      justify-content: center !important;
+    }
+    .pt-prep-bar {
+      flex-direction: column !important;
+      align-items: flex-start !important;
+    }
+    .pt-asignar-row {
+      flex-wrap: wrap !important;
+    }
+    .pt-asignar-row > select {
+      width: 100% !important;
+      min-width: 100% !important;
+    }
+    .pt-asignar-row > button {
+      width: 100% !important;
+      justify-content: center !important;
+    }
+  }
+`
 export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesion }) {
   const { estadoGps, coords: coordsGps, precision, errorDetalle, reintentarGps } = useGpsObligatorio({
     perfilId: perfil.id,
@@ -2244,6 +2277,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
   return (
     <div style={st.container}>
+      <style>{CSS_RESPONSIVE_TENDERO}</style>
       {toastAviso && (
         <div className="anim-card" style={st.toastFloat}>
           <Zap size={15} color="#fde047" /> {toastAviso}
@@ -2373,7 +2407,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             </div>
           )}
 
-          <div style={st.header}>
+          <div className="pt-header" style={st.header}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
                 <div style={st.storeLogoBadge}>
@@ -2400,7 +2434,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', position: 'relative' }}>
+            <div className="pt-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '7px', position: 'relative' }}>
               <button onClick={toggleTiendaAbierta} disabled={cambiandoEstado} style={abierta ? st.btnAbierta : st.btnCerrada}>
                 <Power size={13} /> {abierta ? 'Abierta' : 'Cerrada'}
               </button>
@@ -2506,8 +2540,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
 
           {/* MENÚ DE NAVEGACIÓN PRINCIPAL EN PÍLDORAS */}
-          <div style={st.tabs}>
-            <button onClick={() => seleccionarSeccion('pedidos')} style={pestana === 'pedidos' ? st.tabActive : st.tab}>
+        <div className="pt-tabs" style={st.tabs}>
+            <button className="pt-tab-btn" onClick={() => seleccionarSeccion('pedidos')} style={pestana === 'pedidos' ? st.tabActive : st.tab}>
               <ShoppingBag size={15} />
               <span>Pedidos</span>
               <span style={pestana === 'pedidos' ? st.tabCounterActive : st.tabCounter}>
@@ -2515,7 +2549,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               </span>
             </button>
 
-            <button onClick={() => seleccionarSeccion('consultas')} style={pestana === 'consultas' ? st.tabActive : st.tab}>
+           <button className="pt-tab-btn" onClick={() => seleccionarSeccion('consultas')} style={pestana === 'consultas' ? st.tabActive : st.tab}>
               <MessageCircle size={15} />
               <span>Consultas</span>
               {consultasSinResponder > 0 && (
@@ -2523,7 +2557,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               )}
             </button>
 
-            <button onClick={() => seleccionarSeccion('productos')} style={pestana === 'productos' ? st.tabActive : st.tab}>
+            <button className="pt-tab-btn" onClick={() => seleccionarSeccion('productos')} style={pestana === 'productos' ? st.tabActive : st.tab}>
               <Package size={15} />
               <span>Catálogo</span>
               <span style={pestana === 'productos' ? st.tabCounterActive : st.tabCounter}>
@@ -3179,7 +3213,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                         )}
 
                         {repartidoresAprobados.length > 0 && (
-                          <div style={{ display: 'flex', gap: '6px' }}>
+                          <div className="pt-asignar-row" style={{ display: 'flex', gap: '6px' }}>
                             <select
                               value={seleccionRep[ped.id] || ''}
                               onChange={(e) => setSeleccionRep({ ...seleccionRep, [ped.id]: e.target.value })}
@@ -3250,7 +3284,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     )}
 
                     {/* TIEMPO ESTIMADO DE PREPARACIÓN RÁPIDO */}
-                    <div style={st.prepBar}>
+                   <div className="pt-prep-bar" style={st.prepBar}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', fontWeight: '800', color: '#7c2d12' }}>
                         <Timer size={14} color="#ea580c" />
                         <span>
@@ -3638,7 +3672,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 ))}
               </div>
 
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <div className="pt-search-row" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                 <div style={st.searchWrapper}>
                   <Search size={14} color="#ea580c" />
                   <input
@@ -3649,8 +3683,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     style={st.searchInput}
                   />
                 </div>
-                <div style={st.viewToggle}>
-                  <button onClick={() => setVistaReporteVentas('pedidos')} style={vistaReporteVentas === 'pedidos' ? st.subTabBtnOn : st.subTabBtnOff}>
+               <div className="pt-view-toggle" style={st.viewToggle}>
+  <button onClick={() => setVistaReporteVentas('pedidos')} style={vistaReporteVentas === 'pedidos' ? st.subTabBtnOn : st.subTabBtnOff}>
                     Pedidos
                   </button>
                   <button onClick={() => setVistaReporteVentas('productos')} style={vistaReporteVentas === 'productos' ? st.subTabBtnOn : st.subTabBtnOff}>
@@ -3860,7 +3894,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 </form>
               )}
 
-              <div style={{ display: 'flex', gap: '8px', marginTop: '14px', alignItems: 'center' }}>
+             <div className="pt-search-row" style={{ display: 'flex', gap: '8px', marginTop: '14px', alignItems: 'center' }}>
                 <div style={st.searchWrapper}>
                   <Search size={15} color="#ea580c" />
                   <input
@@ -3871,8 +3905,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     style={st.searchInput}
                   />
                 </div>
-                <div style={st.viewToggle}>
-                  <button type="button" onClick={() => setVistaCuadricula(true)} style={vistaCuadricula ? st.viewBtnActive : st.viewBtn} title="Vista en cuadrícula">
+               <div className="pt-view-toggle" style={st.viewToggle}>
+  <button type="button" onClick={() => setVistaCuadricula(true)} style={vistaCuadricula ? st.viewBtnActive : st.viewBtn} title="Vista en cuadrícula">
                     <LayoutGrid size={15} />
                   </button>
                   <button type="button" onClick={() => setVistaCuadricula(false)} style={!vistaCuadricula ? st.viewBtnActive : st.viewBtn} title="Vista en lista">
@@ -4401,141 +4435,141 @@ const st = {
     justifyContent: 'center',
     marginBottom: '8px'
   },
-  toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#18181b', color: '#ffffff', padding: '10px 16px', borderRadius: '999px', fontSize: '12px', fontWeight: '800', boxShadow: '0 10px 25px rgba(0,0,0,0.28)', display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '92vw', textAlign: 'center', border: '1.5px solid #f97316' },
+ toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#18181b', color: '#ffffff', padding: '11px 18px', borderRadius: '999px', fontSize: '13px', fontWeight: '800', boxShadow: '0 10px 25px rgba(0,0,0,0.28)', display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '92vw', textAlign: 'center', border: '1.5px solid #f97316' },
   storeChipsScroll: { display: 'flex', gap: '6px', overflowX: 'auto', scrollbarWidth: 'none', marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid rgba(255,255,255,0.22)' },
-  storeChip: { whiteSpace: 'nowrap', padding: '5px 10px', borderRadius: '11px', border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.16)', color: '#ffffff', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' },
-  storeChipActive: { whiteSpace: 'nowrap', padding: '5px 10px', borderRadius: '11px', border: '1px solid #ffffff', backgroundColor: '#ffffff', color: '#ea580c', fontSize: '11.5px', fontWeight: '900', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 8px rgba(0,0,0,0.12)' },
+  storeChip: { whiteSpace: 'nowrap', padding: '7px 12px', borderRadius: '11px', border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.16)', color: '#ffffff', fontSize: '12.5px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' },
+  storeChipActive: { whiteSpace: 'nowrap', padding: '7px 12px', borderRadius: '11px', border: '1px solid #ffffff', backgroundColor: '#ffffff', color: '#ea580c', fontSize: '12.5px', fontWeight: '900', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 8px rgba(0,0,0,0.12)' },
   header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '14px' },
-  storeLogoBadge: { width: '38px', height: '38px', borderRadius: '12px', backgroundColor: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 11px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', border: '1px solid #fed7aa' },
-  starPillBtn: { backgroundColor: '#ffffff', color: '#c2410c', padding: '3px 8px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '3px', border: 'none', cursor: 'pointer', flexShrink: 0, boxShadow: '0 2px 6px rgba(0,0,0,0.12)' },
-  btnAbierta: { backgroundColor: '#ffffff', color: '#15803d', border: 'none', padding: '7px 11px', borderRadius: '12px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.12)' },
-  btnCerrada: { backgroundColor: '#18181b', color: '#fca5a5', border: '1px solid rgba(255,255,255,0.25)', padding: '7px 11px', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' },
+  storeLogoBadge: { width: '40px', height: '40px', borderRadius: '12px', backgroundColor: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '5px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '800', border: '1px solid #fed7aa' },
+  starPillBtn: { backgroundColor: '#ffffff', color: '#c2410c', padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '4px', border: 'none', cursor: 'pointer', flexShrink: 0, boxShadow: '0 2px 6px rgba(0,0,0,0.12)' },
+  btnAbierta: { backgroundColor: '#ffffff', color: '#15803d', border: 'none', padding: '10px 14px', minHeight: '42px', borderRadius: '12px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px', boxShadow: '0 2px 8px rgba(0,0,0,0.12)' },
+  btnCerrada: { backgroundColor: '#18181b', color: '#fca5a5', border: '1px solid rgba(255,255,255,0.25)', padding: '10px 14px', minHeight: '42px', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px' },
 
-  pagosConfigBox: { backgroundColor: '#ffffff', border: '1.5px solid #fdba74', borderRadius: '13px', padding: '10px' },
-  alertaPagoBox: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', borderRadius: '12px', padding: '10px', marginTop: '8px' },
-  pagoOkBox: { backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '11px', padding: '7px 10px', marginTop: '8px' },
-  btnConfirmarPago: { width: '100%', padding: '10px', backgroundColor: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '10px', fontWeight: '800', fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 3px 10px rgba(22,163,74,0.28)' },
+  pagosConfigBox: { backgroundColor: '#ffffff', border: '1.5px solid #fdba74', borderRadius: '13px', padding: '12px' },
+  alertaPagoBox: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', borderRadius: '12px', padding: '12px', marginTop: '8px' },
+  pagoOkBox: { backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '11px', padding: '9px 11px', marginTop: '8px' },
+  btnConfirmarPago: { width: '100%', padding: '13px', minHeight: '46px', backgroundColor: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '11px', fontWeight: '800', fontSize: '13.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 3px 10px rgba(22,163,74,0.28)' },
 
-  pillCountAlert: { backgroundColor: '#ef4444', color: '#ffffff', fontSize: '10px', fontWeight: '900', padding: '1px 6px', borderRadius: '999px', border: '1px solid #ffffff' },
-  tabCounter: { backgroundColor: 'rgba(255,255,255,0.22)', color: '#ffffff', fontSize: '10.5px', fontWeight: '800', padding: '1px 6px', borderRadius: '999px' },
-  tabCounterActive: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '10.5px', fontWeight: '900', padding: '1px 6px', borderRadius: '999px' },
+  pillCountAlert: { backgroundColor: '#ef4444', color: '#ffffff', fontSize: '11px', fontWeight: '900', padding: '2px 7px', borderRadius: '999px', border: '1px solid #ffffff' },
+  tabCounter: { backgroundColor: 'rgba(255,255,255,0.22)', color: '#ffffff', fontSize: '11.5px', fontWeight: '800', padding: '1px 7px', borderRadius: '999px' },
+  tabCounterActive: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11.5px', fontWeight: '900', padding: '1px 7px', borderRadius: '999px' },
 
-  convCard: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '11px 13px', borderRadius: '14px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', cursor: 'pointer' },
-  convCardUnread: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '11px 13px', borderRadius: '14px', border: '2px solid #f97316', backgroundColor: '#fff7ed', cursor: 'pointer' },
-  convCardBlocked: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '11px 13px', borderRadius: '14px', border: '1.5px solid #fecaca', backgroundColor: '#fef2f2', cursor: 'pointer', opacity: 0.88 },
-  badgeBlocked: { backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '10px', fontWeight: '800', padding: '2px 7px', borderRadius: '999px', border: '1px solid #fecaca' },
-  badgeMuted: { backgroundColor: '#f1f5f9', color: '#475569', fontSize: '10px', fontWeight: '800', padding: '2px 7px', borderRadius: '999px', border: '1px solid #cbd5e1' },
-  btnMiniChatAction: { width: '28px', height: '28px', borderRadius: '8px', border: '1px solid #fed7aa', backgroundColor: '#fff7ed', color: '#c2410c', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
-  btnMiniChatMuted: { width: '28px', height: '28px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#e2e8f0', color: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
-  btnMiniChatBlockedActive: { width: '28px', height: '28px', borderRadius: '8px', border: '1px solid #fca5a5', backgroundColor: '#fee2e2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
-  btnMiniChatDelete: { width: '28px', height: '28px', borderRadius: '8px', border: '1px solid #fecaca', backgroundColor: '#fff5f5', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  convCard: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '12px 14px', borderRadius: '14px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', cursor: 'pointer' },
+  convCardUnread: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '12px 14px', borderRadius: '14px', border: '2px solid #f97316', backgroundColor: '#fff7ed', cursor: 'pointer' },
+  convCardBlocked: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '12px 14px', borderRadius: '14px', border: '1.5px solid #fecaca', backgroundColor: '#fef2f2', cursor: 'pointer', opacity: 0.88 },
+  badgeBlocked: { backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '11px', fontWeight: '800', padding: '3px 8px', borderRadius: '999px', border: '1px solid #fecaca' },
+  badgeMuted: { backgroundColor: '#f1f5f9', color: '#475569', fontSize: '11px', fontWeight: '800', padding: '3px 8px', borderRadius: '999px', border: '1px solid #cbd5e1' },
+  btnMiniChatAction: { width: '34px', height: '34px', borderRadius: '9px', border: '1px solid #fed7aa', backgroundColor: '#fff7ed', color: '#c2410c', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  btnMiniChatMuted: { width: '34px', height: '34px', borderRadius: '9px', border: '1px solid #cbd5e1', backgroundColor: '#e2e8f0', color: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  btnMiniChatBlockedActive: { width: '34px', height: '34px', borderRadius: '9px', border: '1px solid #fca5a5', backgroundColor: '#fee2e2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  btnMiniChatDelete: { width: '34px', height: '34px', borderRadius: '9px', border: '1px solid #fecaca', backgroundColor: '#fff5f5', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
   blockedListBox: { marginTop: '6px', padding: '10px 12px', borderRadius: '14px', backgroundColor: '#fef2f2', border: '1px solid #fecaca' },
-  blockedRowItem: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#ffffff', padding: '7px 10px', borderRadius: '10px', border: '1px solid #fee2e2' },
-  btnUnblockMini: { backgroundColor: '#16a34a', color: '#ffffff', border: 'none', padding: '4px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
+  blockedRowItem: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#ffffff', padding: '8px 11px', borderRadius: '10px', border: '1px solid #fee2e2' },
+  btnUnblockMini: { backgroundColor: '#16a34a', color: '#ffffff', border: 'none', padding: '6px 12px', minHeight: '34px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
 
   chatPreContainer: { border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#fffaf5', display: 'flex', flexDirection: 'column' },
-  chatPreHeader: { display: 'flex', alignItems: 'center', gap: '8px', padding: '9px 10px', backgroundColor: '#ffffff', borderBottom: '1px solid #fed7aa' },
-  chatModerationBar: { display: 'flex', gap: '6px', padding: '6px 10px', backgroundColor: '#fff7ed', borderBottom: '1px solid #fed7aa', flexWrap: 'wrap' },
-  btnModNeutral: { flex: 1, padding: '5px 8px', borderRadius: '8px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
-  btnModMutedOn: { flex: 1, padding: '5px 8px', borderRadius: '8px', border: '1px solid #94a3b8', backgroundColor: '#e2e8f0', color: '#0f172a', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
-  btnModWarn: { flex: 1, padding: '5px 8px', borderRadius: '8px', border: '1px solid #fdba74', backgroundColor: '#ffffff', color: '#ea580c', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
-  btnModBlockedOn: { flex: 1, padding: '5px 8px', borderRadius: '8px', border: '1px solid #16a34a', backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
-  btnModDelete: { padding: '5px 9px', borderRadius: '8px', border: '1px solid #fecaca', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
-  blockedFooterNotice: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '10px 12px', backgroundColor: '#fef2f2', borderTop: '1px solid #fecaca', fontSize: '11.5px', fontWeight: '700', color: '#991b1b' },
+  chatPreHeader: { display: 'flex', alignItems: 'center', gap: '8px', padding: '10px', backgroundColor: '#ffffff', borderBottom: '1px solid #fed7aa', flexWrap: 'wrap' },
+  chatModerationBar: { display: 'flex', gap: '6px', padding: '7px 10px', backgroundColor: '#fff7ed', borderBottom: '1px solid #fed7aa', flexWrap: 'wrap' },
+  btnModNeutral: { flex: 1, padding: '8px 10px', minHeight: '36px', borderRadius: '8px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnModMutedOn: { flex: 1, padding: '8px 10px', minHeight: '36px', borderRadius: '8px', border: '1px solid #94a3b8', backgroundColor: '#e2e8f0', color: '#0f172a', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnModWarn: { flex: 1, padding: '8px 10px', minHeight: '36px', borderRadius: '8px', border: '1px solid #fdba74', backgroundColor: '#ffffff', color: '#ea580c', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnModBlockedOn: { flex: 1, padding: '8px 10px', minHeight: '36px', borderRadius: '8px', border: '1px solid #16a34a', backgroundColor: '#dcfce7', color: '#15803d', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnModDelete: { padding: '8px 11px', minHeight: '36px', borderRadius: '8px', border: '1px solid #fecaca', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  blockedFooterNotice: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '10px 12px', backgroundColor: '#fef2f2', borderTop: '1px solid #fecaca', fontSize: '12.5px', fontWeight: '700', color: '#991b1b' },
 
-  btnCrearPedidoChat: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', padding: '6px 10px', borderRadius: '9px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' },
+  btnCrearPedidoChat: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', padding: '8px 12px', minHeight: '38px', borderRadius: '9px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' },
   chatPreMessages: { padding: '10px', maxHeight: '290px', minHeight: '190px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '7px' },
-  msgBubbleMine: { alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: '#ea580c', color: '#ffffff', padding: '8px 11px', borderRadius: '14px 14px 3px 14px' },
-  msgBubbleOther: { alignSelf: 'flex-start', maxWidth: '82%', backgroundColor: '#ffffff', color: '#0f172a', padding: '8px 11px', borderRadius: '14px 14px 14px 3px', border: '1px solid #fed7aa' },
-  propuestaCardMini: { marginTop: '6px', backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '9px', padding: '6px 8px' },
+  msgBubbleMine: { alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: '#ea580c', color: '#ffffff', padding: '9px 12px', borderRadius: '14px 14px 3px 14px', fontSize: '13.5px' },
+  msgBubbleOther: { alignSelf: 'flex-start', maxWidth: '82%', backgroundColor: '#ffffff', color: '#0f172a', padding: '9px 12px', borderRadius: '14px 14px 14px 3px', border: '1px solid #fed7aa', fontSize: '13.5px' },
+  propuestaCardMini: { marginTop: '6px', backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '9px', padding: '7px 9px' },
   chatPreForm: { display: 'flex', alignItems: 'center', gap: '6px', padding: '8px', backgroundColor: '#ffffff', borderTop: '1px solid #fed7aa' },
-  btnAttachChat: { width: '36px', height: '36px', borderRadius: '10px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
-  btnSendChat: { width: '36px', height: '36px', borderRadius: '10px', border: 'none', backgroundColor: '#ea580c', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
+  btnAttachChat: { width: '42px', height: '42px', borderRadius: '10px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
+  btnSendChat: { width: '42px', height: '42px', borderRadius: '10px', border: 'none', backgroundColor: '#ea580c', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
 
-  histChipOn: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
-  histChipOff: { padding: '7px 11px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
-  btnMiniChatHist: { backgroundColor: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  histChipOn: { padding: '8px 12px', borderRadius: '11px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap', fontSize: '12.5px' },
+  histChipOff: { padding: '8px 12px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap', fontSize: '12.5px' },
+  btnMiniChatHist: { backgroundColor: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '5px 10px', minHeight: '32px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
 
   califModalBox: { backgroundColor: '#fffaf5', width: '100%', maxWidth: '400px', padding: '20px', borderRadius: '22px', border: '2.5px solid #f97316', boxShadow: '0 24px 50px rgba(0,0,0,0.35)' },
-  obligatorioTag: { display: 'inline-block', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '900', padding: '4px 11px', borderRadius: '999px' },
-  starBtnOn: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1.5px solid #f97316', backgroundColor: '#ffedd5', color: '#9a3412', fontWeight: '800', cursor: 'pointer', fontSize: '12px' },
-  starBtnSelected: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '2px solid #ea580c', backgroundColor: '#fed7aa', color: '#7c2d12', fontWeight: '900', cursor: 'pointer', fontSize: '12px' },
-  starBtnOff: { flex: 1, padding: '8px 4px', borderRadius: '10px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '12px' },
-  errorResenaBox: { marginTop: '8px', padding: '7px 10px', borderRadius: '10px', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '11.5px', fontWeight: '800' },
+  obligatorioTag: { display: 'inline-block', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11.5px', fontWeight: '900', padding: '4px 12px', borderRadius: '999px' },
+  starBtnOn: { flex: 1, padding: '10px 4px', minHeight: '42px', borderRadius: '10px', border: '1.5px solid #f97316', backgroundColor: '#ffedd5', color: '#9a3412', fontWeight: '800', cursor: 'pointer', fontSize: '13px' },
+  starBtnSelected: { flex: 1, padding: '10px 4px', minHeight: '42px', borderRadius: '10px', border: '2px solid #ea580c', backgroundColor: '#fed7aa', color: '#7c2d12', fontWeight: '900', cursor: 'pointer', fontSize: '13px' },
+  starBtnOff: { flex: 1, padding: '10px 4px', minHeight: '42px', borderRadius: '10px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '13px' },
+  errorResenaBox: { marginTop: '8px', padding: '8px 11px', borderRadius: '10px', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '12.5px', fontWeight: '800' },
 
-  alertaEsperaBox: { backgroundColor: '#fff7ed', border: '1px solid #f97316', color: '#9a3412', padding: '8px 10px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '7px', marginTop: '8px' },
-  prepBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap', backgroundColor: '#fff7ed', border: '1px solid #fed7aa', padding: '7px 10px', borderRadius: '11px', marginTop: '8px' },
-  prepBtnOn: { padding: '4px 8px', borderRadius: '8px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
-  prepBtnOff: { padding: '4px 8px', borderRadius: '8px', border: '1px solid #fdba74', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '11px', fontWeight: '700', cursor: 'pointer' },
+  alertaEsperaBox: { backgroundColor: '#fff7ed', border: '1px solid #f97316', color: '#9a3412', padding: '9px 11px', borderRadius: '10px', fontSize: '12.5px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '7px', marginTop: '8px' },
+  prepBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap', backgroundColor: '#fff7ed', border: '1px solid #fed7aa', padding: '9px 11px', borderRadius: '11px', marginTop: '8px' },
+  prepBtnOn: { padding: '8px 12px', minHeight: '38px', borderRadius: '9px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' },
+  prepBtnOff: { padding: '8px 12px', minHeight: '38px', borderRadius: '9px', border: '1px solid #fdba74', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '12.5px', fontWeight: '700', cursor: 'pointer' },
 
-  btnCancelarPedidoMini: { width: '100%', padding: '9px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', borderRadius: '10px', fontWeight: '800', fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', marginTop: '8px' },
-  motivoBtnOn: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' },
-  motivoBtnOff: { width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer' },
-  btnConfirmCancel: { flex: 1, padding: '12px', backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  btnCancelarPedidoMini: { width: '100%', padding: '11px', minHeight: '44px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', borderRadius: '11px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', marginTop: '8px' },
+  motivoBtnOn: { width: '100%', textAlign: 'left', padding: '12px 13px', borderRadius: '11px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer' },
+  motivoBtnOff: { width: '100%', textAlign: 'left', padding: '12px 13px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '13.5px', fontWeight: '600', cursor: 'pointer' },
+  btnConfirmCancel: { flex: 1, padding: '13px', minHeight: '46px', backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
 
   dangerZoneBox: { marginTop: '14px', padding: '14px', borderRadius: '16px', backgroundColor: '#fef2f2', border: '1.5px solid #fecaca' },
-  btnEliminarTienda: { width: '100%', padding: '11px', backgroundColor: '#ffffff', color: '#dc2626', border: '1.5px solid #f87171', borderRadius: '12px', fontWeight: '800', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  btnEliminarTienda: { width: '100%', padding: '13px', minHeight: '46px', backgroundColor: '#ffffff', color: '#dc2626', border: '1.5px solid #f87171', borderRadius: '12px', fontWeight: '800', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
 
-  btnMenu: { position: 'relative', width: '38px', height: '38px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.18)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnMenuActive: { position: 'relative', width: '38px', height: '38px', borderRadius: '12px', border: 'none', backgroundColor: '#ffffff', color: '#ea580c', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110, boxShadow: '0 4px 12px rgba(0,0,0,0.18)' },
-  badgeNotifMenu: { position: 'absolute', top: '-6px', right: '-6px', minWidth: '18px', height: '18px', padding: '0 4px', borderRadius: '999px', backgroundColor: '#ef4444', color: '#ffffff', fontSize: '10px', fontWeight: '900', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #ea580c' },
-  badgeNotifItem: { backgroundColor: '#ef4444', color: '#ffffff', fontSize: '10px', fontWeight: '900', padding: '2px 7px', borderRadius: '999px', lineHeight: '1.2' },
-  badgeNotifInline: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '10.5px', fontWeight: '800', padding: '3px 8px', borderRadius: '8px', whiteSpace: 'nowrap' },
-  bannerSolicitudRep: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', padding: '9px 11px', borderRadius: '13px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', cursor: 'pointer' },
+  btnMenu: { position: 'relative', width: '42px', height: '42px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.18)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnMenuActive: { position: 'relative', width: '42px', height: '42px', borderRadius: '12px', border: 'none', backgroundColor: '#ffffff', color: '#ea580c', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110, boxShadow: '0 4px 12px rgba(0,0,0,0.18)' },
+  badgeNotifMenu: { position: 'absolute', top: '-6px', right: '-6px', minWidth: '19px', height: '19px', padding: '0 4px', borderRadius: '999px', backgroundColor: '#ef4444', color: '#ffffff', fontSize: '11px', fontWeight: '900', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #ea580c' },
+  badgeNotifItem: { backgroundColor: '#ef4444', color: '#ffffff', fontSize: '11px', fontWeight: '900', padding: '2px 8px', borderRadius: '999px', lineHeight: '1.2' },
+  badgeNotifInline: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11.5px', fontWeight: '800', padding: '4px 9px', borderRadius: '8px', whiteSpace: 'nowrap' },
+  bannerSolicitudRep: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', padding: '10px 12px', borderRadius: '13px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', cursor: 'pointer' },
 
   menuBackdrop: { position: 'fixed', inset: 0, zIndex: 100 },
-  menuDropdown: { position: 'absolute', top: '44px', right: 0, width: '265px', backgroundColor: '#ffffff', borderRadius: '18px', border: '1.5px solid #fed7aa', boxShadow: '0 18px 40px rgba(15,23,42,0.2)', padding: '8px', zIndex: 110, display: 'flex', flexDirection: 'column', gap: '3px' },
-  menuHeader: { fontSize: '10px', fontWeight: '800', color: '#c2410c', textTransform: 'uppercase', padding: '6px 10px 4px', letterSpacing: '0.4px' },
-  menuIconBox: { width: '28px', height: '28px', borderRadius: '8px', backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  menuItem: { width: '100%', padding: '8px 9px', border: 'none', backgroundColor: 'transparent', borderRadius: '11px', cursor: 'pointer', fontSize: '13px', fontWeight: '700', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
-  menuItemActive: { width: '100%', padding: '8px 9px', border: 'none', backgroundColor: '#fff7ed', borderRadius: '11px', cursor: 'pointer', fontSize: '13px', fontWeight: '800', color: '#ea580c', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
+  menuDropdown: { position: 'absolute', top: '48px', right: 0, width: '270px', backgroundColor: '#ffffff', borderRadius: '18px', border: '1.5px solid #fed7aa', boxShadow: '0 18px 40px rgba(15,23,42,0.2)', padding: '8px', zIndex: 110, display: 'flex', flexDirection: 'column', gap: '3px' },
+  menuHeader: { fontSize: '11px', fontWeight: '800', color: '#c2410c', textTransform: 'uppercase', padding: '6px 10px 4px', letterSpacing: '0.4px' },
+  menuIconBox: { width: '30px', height: '30px', borderRadius: '8px', backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  menuItem: { width: '100%', padding: '10px 10px', border: 'none', backgroundColor: 'transparent', borderRadius: '11px', cursor: 'pointer', fontSize: '13.5px', fontWeight: '700', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
+  menuItemActive: { width: '100%', padding: '10px 10px', border: 'none', backgroundColor: '#fff7ed', borderRadius: '11px', cursor: 'pointer', fontSize: '13.5px', fontWeight: '800', color: '#ea580c', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
   menuDivider: { height: '1px', backgroundColor: '#ffedd5', margin: '4px 6px' },
 
   tabs: { display: 'flex', gap: '6px', backgroundColor: 'rgba(124, 45, 18, 0.28)', padding: '4px', borderRadius: '14px' },
-  tab: { flex: 1, padding: '9px 6px', border: 'none', background: 'transparent', borderRadius: '11px', cursor: 'pointer', fontSize: '12px', fontWeight: '700', color: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
-  tabActive: { flex: 1, padding: '9px 6px', border: 'none', backgroundColor: '#ffffff', borderRadius: '11px', cursor: 'pointer', fontSize: '12px', fontWeight: '900', color: '#ea580c', boxShadow: '0 3px 10px rgba(0,0,0,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
+  tab: { flex: 1, padding: '11px 6px', minHeight: '44px', border: 'none', background: 'transparent', borderRadius: '11px', cursor: 'pointer', fontSize: '13px', fontWeight: '700', color: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
+  tabActive: { flex: 1, padding: '11px 6px', minHeight: '44px', border: 'none', backgroundColor: '#ffffff', borderRadius: '11px', cursor: 'pointer', fontSize: '13px', fontWeight: '900', color: '#ea580c', boxShadow: '0 3px 10px rgba(0,0,0,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
 
-  subSectionBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff7ed', border: '1.5px solid #fed7aa', padding: '9px 12px', borderRadius: '13px', marginBottom: '12px' },
-  btnVolverPedidos: { backgroundColor: '#ffffff', color: '#ea580c', border: '1px solid #fdba74', padding: '5px 10px', borderRadius: '9px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  subSectionBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff7ed', border: '1.5px solid #fed7aa', padding: '10px 12px', borderRadius: '13px', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' },
+  btnVolverPedidos: { backgroundColor: '#ffffff', color: '#ea580c', border: '1px solid #fdba74', padding: '8px 13px', minHeight: '38px', borderRadius: '10px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' },
 
-  btnMiniReputacion: { backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fed7aa', padding: '2px 7px', borderRadius: '8px', fontSize: '10.5px', fontWeight: '800', cursor: 'pointer' },
-  btnMiniCalificar: { backgroundColor: '#ffedd5', color: '#c2410c', border: '1px solid #fdba74', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
+  btnMiniReputacion: { backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fed7aa', padding: '4px 9px', borderRadius: '8px', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer' },
+  btnMiniCalificar: { backgroundColor: '#ffedd5', color: '#c2410c', border: '1px solid #fdba74', padding: '5px 10px', minHeight: '32px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
 
-  btnGpsMini: { padding: '9px 12px', backgroundColor: '#fff7ed', border: '1.5px dashed #f97316', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '700', color: '#c2410c', fontSize: '12px' },
-  btnGpsOkMini: { padding: '9px 12px', backgroundColor: '#dcfce7', border: '1.5px solid #16a34a', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '800', color: '#15803d', fontSize: '12px' },
+  btnGpsMini: { padding: '11px 13px', minHeight: '44px', backgroundColor: '#fff7ed', border: '1.5px dashed #f97316', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '700', color: '#c2410c', fontSize: '13px' },
+  btnGpsOkMini: { padding: '11px 13px', minHeight: '44px', backgroundColor: '#dcfce7', border: '1.5px solid #16a34a', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '800', color: '#15803d', fontSize: '13px' },
 
   kpiBanner: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', padding: '16px', borderRadius: '18px', boxShadow: '0 8px 20px rgba(234,88,12,0.22)' },
-  btnExportCsv: { backgroundColor: '#ffffff', color: '#ea580c', border: 'none', padding: '6px 10px', borderRadius: '9px', fontSize: '11px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
+  btnExportCsv: { backgroundColor: '#ffffff', color: '#ea580c', border: 'none', padding: '8px 12px', minHeight: '36px', borderRadius: '9px', fontSize: '12px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
   kpiGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '12px' },
-  kpiMiniBox: { backgroundColor: 'rgba(255,255,255,0.16)', padding: '8px 10px', borderRadius: '11px', display: 'flex', flexDirection: 'column', gap: '2px' },
-  kpiMiniLabel: { fontSize: '10px', color: '#ffedd5', fontWeight: '700', textTransform: 'uppercase' },
-  kpiMiniVal: { fontSize: '14px', color: '#ffffff', fontWeight: '900' },
-  cajaBox: { backgroundColor: '#fff7ed', border: '1.5px solid #fed7aa', borderRadius: '14px', padding: '10px' },
-  cajaCard: { backgroundColor: '#ffffff', border: '1px solid #ffedd5', borderRadius: '10px', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '2px' },
-  subTabBtnOn: { border: 'none', backgroundColor: '#ea580c', color: '#ffffff', padding: '6px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
-  subTabBtnOff: { border: 'none', backgroundColor: 'transparent', color: '#78716c', padding: '6px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' },
-  ventaDetailCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', padding: '12px', backgroundColor: '#ffffff', boxShadow: '0 4px 12px rgba(234,88,12,0.05)' },
-  badgeEfectivo: { backgroundColor: '#dcfce7', color: '#15803d', fontSize: '10px', fontWeight: '800', padding: '3px 8px', borderRadius: '8px' },
-  badgeNequi: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '10px', fontWeight: '800', padding: '3px 8px', borderRadius: '8px' },
-  rankProdCard: { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', border: '1.5px solid #fed7aa', borderRadius: '14px', backgroundColor: '#ffffff' },
-  rankNumber: { width: '28px', height: '28px', borderRadius: '9px', backgroundColor: '#ffedd5', color: '#c2410c', fontWeight: '900', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  kpiMiniBox: { backgroundColor: 'rgba(255,255,255,0.16)', padding: '9px 11px', borderRadius: '11px', display: 'flex', flexDirection: 'column', gap: '2px' },
+  kpiMiniLabel: { fontSize: '11px', color: '#ffedd5', fontWeight: '700', textTransform: 'uppercase' },
+  kpiMiniVal: { fontSize: '15px', color: '#ffffff', fontWeight: '900' },
+  cajaBox: { backgroundColor: '#fff7ed', border: '1.5px solid #fed7aa', borderRadius: '14px', padding: '11px' },
+  cajaCard: { backgroundColor: '#ffffff', border: '1px solid #ffedd5', borderRadius: '10px', padding: '9px 11px', display: 'flex', flexDirection: 'column', gap: '2px' },
+  subTabBtnOn: { border: 'none', backgroundColor: '#ea580c', color: '#ffffff', padding: '8px 12px', minHeight: '38px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
+  subTabBtnOff: { border: 'none', backgroundColor: 'transparent', color: '#78716c', padding: '8px 12px', minHeight: '38px', borderRadius: '8px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
+  ventaDetailCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', padding: '13px', backgroundColor: '#ffffff', boxShadow: '0 4px 12px rgba(234,88,12,0.05)' },
+  badgeEfectivo: { backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '800', padding: '3px 9px', borderRadius: '8px' },
+  badgeNequi: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '800', padding: '3px 9px', borderRadius: '8px' },
+  rankProdCard: { display: 'flex', alignItems: 'center', gap: '10px', padding: '11px 13px', border: '1.5px solid #fed7aa', borderRadius: '14px', backgroundColor: '#ffffff' },
+  rankNumber: { width: '30px', height: '30px', borderRadius: '9px', backgroundColor: '#ffedd5', color: '#c2410c', fontWeight: '900', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
 
-  btnNuevoProd: { width: '100%', padding: '12px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(234,88,12,0.25)' },
-  btnCerrarMini: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '28px', height: '28px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnNuevoProd: { width: '100%', padding: '14px', minHeight: '48px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '800', fontSize: '15px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(234,88,12,0.25)' },
+  btnCerrarMini: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '34px', height: '34px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   photoActionsRow: { display: 'flex', gap: '8px' },
-  btnCameraPick: { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '10px', borderRadius: '12px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 3px 10px rgba(234,88,12,0.25)' },
-  btnGalleryPick: { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '10px', borderRadius: '12px', border: '1.5px solid #fdba74', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
-  uploadLabel: { display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', borderRadius: '12px', border: '1.5px dashed #f97316', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
+  btnCameraPick: { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px', minHeight: '44px', borderRadius: '12px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '13px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 3px 10px rgba(234,88,12,0.25)' },
+  btnGalleryPick: { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px', minHeight: '44px', borderRadius: '12px', border: '1.5px solid #fdba74', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '13px', fontWeight: '800', cursor: 'pointer' },
+  uploadLabel: { display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 13px', minHeight: '44px', borderRadius: '12px', border: '1.5px dashed #f97316', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '13px', fontWeight: '700', cursor: 'pointer' },
   previewImg: { width: '100%', height: '130px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' },
   searchWrapper: { flex: 1, display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#fffaf5', border: '1.5px solid #fed7aa', borderRadius: '12px', padding: '0 10px' },
-  searchInput: { width: '100%', border: 'none', background: 'transparent', padding: '9px 0', fontSize: '13px', outline: 'none', color: '#0f172a' },
+  searchInput: { width: '100%', border: 'none', background: 'transparent', padding: '11px 0', fontSize: '16px', outline: 'none', color: '#0f172a' },
   viewToggle: { display: 'flex', backgroundColor: '#fff7ed', padding: '3px', borderRadius: '10px', border: '1px solid #fed7aa' },
-  viewBtn: { border: 'none', background: 'transparent', color: '#78716c', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
-  viewBtnActive: { border: 'none', backgroundColor: '#ea580c', color: '#ffffff', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
+  viewBtn: { border: 'none', background: 'transparent', color: '#78716c', padding: '9px 12px', minHeight: '40px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
+  viewBtnActive: { border: 'none', backgroundColor: '#ea580c', color: '#ffffff', padding: '9px 12px', minHeight: '40px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
   catScroll: { display: 'flex', gap: '6px', overflowX: 'auto', padding: '10px 0 4px', scrollbarWidth: 'none' },
-  catChip: { whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '20px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
-  catChipActive: { whiteSpace: 'nowrap', padding: '6px 12px', borderRadius: '20px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 2px 6px rgba(234,88,12,0.25)' },
+  catChip: { whiteSpace: 'nowrap', padding: '8px 14px', minHeight: '38px', borderRadius: '20px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '13px', fontWeight: '700', cursor: 'pointer' },
+  catChipActive: { whiteSpace: 'nowrap', padding: '8px 14px', minHeight: '38px', borderRadius: '20px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '13px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 2px 6px rgba(234,88,12,0.25)' },
 
   gridContainer: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', marginTop: '10px' },
   gridCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 12px rgba(234,88,12,0.06)' },
@@ -4543,49 +4577,49 @@ const st = {
   gridImgWrapper: { position: 'relative', width: '100%', height: '105px', backgroundColor: '#fff7ed' },
   gridImg: { width: '100%', height: '100%', objectFit: 'cover' },
   gridPlaceholder: { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  gridCatBadge: { position: 'absolute', top: '6px', left: '6px', backgroundColor: 'rgba(124,45,18,0.82)', color: '#ffffff', fontSize: '10px', fontWeight: '700', padding: '2px 7px', borderRadius: '8px', backdropFilter: 'blur(4px)' },
-  stockBadgeOn: { position: 'absolute', bottom: '6px', right: '6px', backgroundColor: 'rgba(22,163,74,0.92)', color: '#ffffff', border: 'none', fontSize: '10px', fontWeight: '800', padding: '3px 7px', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
-  stockBadgeOff: { position: 'absolute', bottom: '6px', right: '6px', backgroundColor: 'rgba(220,38,38,0.92)', color: '#ffffff', border: 'none', fontSize: '10px', fontWeight: '800', padding: '3px 7px', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
-  gridTitle: { fontSize: '13px', fontWeight: '800', color: '#0f172a', lineHeight: '1.25', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' },
-  gridPrice: { color: '#ea580c', fontWeight: '900', fontSize: '14px', marginTop: '3px' },
-  btnEditGrid: { flex: 1, backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fdba74', padding: '6px', borderRadius: '8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
-  btnDelGrid: { backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  gridCatBadge: { position: 'absolute', top: '6px', left: '6px', backgroundColor: 'rgba(124,45,18,0.86)', color: '#ffffff', fontSize: '11px', fontWeight: '700', padding: '3px 8px', borderRadius: '8px', backdropFilter: 'blur(4px)' },
+  stockBadgeOn: { position: 'absolute', bottom: '6px', right: '6px', backgroundColor: 'rgba(22,163,74,0.95)', color: '#ffffff', border: 'none', fontSize: '11px', fontWeight: '800', padding: '4px 8px', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  stockBadgeOff: { position: 'absolute', bottom: '6px', right: '6px', backgroundColor: 'rgba(220,38,38,0.95)', color: '#ffffff', border: 'none', fontSize: '11px', fontWeight: '800', padding: '4px 8px', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  gridTitle: { fontSize: '14px', fontWeight: '800', color: '#0f172a', lineHeight: '1.3', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' },
+  gridPrice: { color: '#ea580c', fontWeight: '900', fontSize: '15px', marginTop: '4px' },
+  btnEditGrid: { flex: 1, backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fdba74', padding: '9px', minHeight: '38px', borderRadius: '9px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnDelGrid: { backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', padding: '9px 11px', minHeight: '38px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
 
-  itemCard: { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', border: '1.5px solid #fed7aa', borderRadius: '14px', backgroundColor: '#ffffff' },
-  itemCardAgotado: { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', border: '1.5px solid #fecaca', borderRadius: '14px', backgroundColor: '#fff5f5', opacity: 0.85 },
-  prodImg: { width: '52px', height: '52px', objectFit: 'cover', borderRadius: '12px', border: '1px solid #fed7aa', flexShrink: 0 },
-  miniCatTag: { display: 'inline-block', fontSize: '10px', fontWeight: '700', color: '#c2410c', backgroundColor: '#ffedd5', padding: '1px 7px', borderRadius: '6px' },
-  miniStockOn: { display: 'inline-block', fontSize: '10px', fontWeight: '800', color: '#15803d', backgroundColor: '#dcfce7', padding: '1px 7px', borderRadius: '6px' },
-  miniStockOff: { display: 'inline-block', fontSize: '10px', fontWeight: '800', color: '#b91c1c', backgroundColor: '#fee2e2', padding: '1px 7px', borderRadius: '6px' },
-  btnIconStockOn: { background: '#dcfce7', color: '#15803d', border: '1px solid #86efac', padding: '8px', borderRadius: '10px', cursor: 'pointer' },
-  btnIconStockOff: { background: '#fee2e2', color: '#dc2626', border: '1px solid #fecaca', padding: '8px', borderRadius: '10px', cursor: 'pointer' },
-  btnIconEdit: { background: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '8px', borderRadius: '10px', cursor: 'pointer' },
-  btnIconDanger: { background: '#fee2e2', color: '#dc2626', border: 'none', padding: '8px', borderRadius: '10px', cursor: 'pointer' },
+  itemCard: { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px', border: '1.5px solid #fed7aa', borderRadius: '14px', backgroundColor: '#ffffff' },
+  itemCardAgotado: { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px', border: '1.5px solid #fecaca', borderRadius: '14px', backgroundColor: '#fff5f5', opacity: 0.85 },
+  prodImg: { width: '54px', height: '54px', objectFit: 'cover', borderRadius: '12px', border: '1px solid #fed7aa', flexShrink: 0 },
+  miniCatTag: { display: 'inline-block', fontSize: '11px', fontWeight: '700', color: '#c2410c', backgroundColor: '#ffedd5', padding: '2px 7px', borderRadius: '6px' },
+  miniStockOn: { display: 'inline-block', fontSize: '11px', fontWeight: '800', color: '#15803d', backgroundColor: '#dcfce7', padding: '2px 7px', borderRadius: '6px' },
+  miniStockOff: { display: 'inline-block', fontSize: '11px', fontWeight: '800', color: '#b91c1c', backgroundColor: '#fee2e2', padding: '2px 7px', borderRadius: '6px' },
+  btnIconStockOn: { background: '#dcfce7', color: '#15803d', border: '1px solid #86efac', padding: '10px', minWidth: '40px', minHeight: '40px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnIconStockOff: { background: '#fee2e2', color: '#dc2626', border: '1px solid #fecaca', padding: '10px', minWidth: '40px', minHeight: '40px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnIconEdit: { background: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '10px', minWidth: '40px', minHeight: '40px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnIconDanger: { background: '#fee2e2', color: '#dc2626', border: 'none', padding: '10px', minWidth: '40px', minHeight: '40px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
 
   modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.58)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1100, backdropFilter: 'blur(3px)' },
   modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '400px', padding: '20px', borderRadius: '22px', boxShadow: '0 20px 45px rgba(0,0,0,0.22)', border: '1.5px solid #fed7aa' },
   editImgPreview: { width: '110px', height: '110px', objectFit: 'cover', borderRadius: '16px', border: '2px solid #fdba74' },
-  fieldLabel: { display: 'block', fontSize: '11px', fontWeight: '800', color: '#475569', marginBottom: '4px' },
-  btnCancelarModal: { padding: '12px 14px', backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', fontSize: '13px' },
+  fieldLabel: { display: 'block', fontSize: '12px', fontWeight: '800', color: '#475569', marginBottom: '4px' },
+  btnCancelarModal: { padding: '13px 15px', minHeight: '46px', backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', fontSize: '14px' },
 
   pedidoCard: { border: '2px solid #fb923c', padding: '14px', borderRadius: '18px', backgroundColor: '#ffffff', boxShadow: '0 6px 18px rgba(249,115,22,0.1)' },
-  alertaConfirmarRep: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', padding: '11px', borderRadius: '12px', marginTop: '8px' },
-  asignarBox: { backgroundColor: '#fffaf5', padding: '10px', borderRadius: '12px', marginTop: '8px', border: '1px solid #fed7aa' },
-  selectRep: { flex: 1, padding: '8px', borderRadius: '10px', border: '1.5px solid #fdba74', fontSize: '12px', backgroundColor: '#ffffff', fontWeight: '600' },
-  btnAsignar: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', padding: '8px 13px', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
-  pillOnline: { backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '800', padding: '2px 8px', borderRadius: '12px' },
-  pillBusy: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '800', padding: '2px 8px', borderRadius: '12px', border: '1px solid #fdba74' },
-  pillOffline: { backgroundColor: '#f1f5f9', color: '#64748b', fontSize: '11px', fontWeight: '700', padding: '2px 8px', borderRadius: '12px' },
-  formBox: { backgroundColor: '#fff7ed', padding: '14px', borderRadius: '16px', border: '1.5px solid #fed7aa', display: 'flex', flexDirection: 'column', gap: '8px' },
-  input: { width: '100%', padding: '10px 12px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '13px', backgroundColor: '#ffffff', color: '#0f172a', boxSizing: 'border-box' },
-  btnPrimary: { padding: '12px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(234,88,12,0.28)' },
-  repCard: { border: '1.5px solid #fed7aa', padding: '12px', borderRadius: '16px', backgroundColor: '#fffaf5' },
-  repCardPendiente: { border: '2px solid #f97316', padding: '12px', borderRadius: '16px', backgroundColor: '#fff7ed', boxShadow: '0 4px 14px rgba(249,115,22,0.16)' },
-  casaImg: { width: '62px', height: '62px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' },
-  tagOk: { display: 'inline-block', fontSize: '11px', backgroundColor: '#dcfce7', color: '#15803d', padding: '3px 9px', borderRadius: '10px', fontWeight: '800' },
-  tagPend: { display: 'inline-block', marginTop: '4px', fontSize: '11px', backgroundColor: '#ffedd5', color: '#c2410c', padding: '3px 9px', borderRadius: '10px', fontWeight: '800' },
-  btnApprove: { flex: 1, padding: '9px', backgroundColor: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', fontSize: '12px' },
-  btnReject: { padding: '9px 12px', backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' },
-  btnFiadoOn: { flex: 1, padding: '8px', backgroundColor: '#ffedd5', color: '#9a3412', border: '1px solid #fdba74', borderRadius: '10px', fontSize: '11px', fontWeight: '800', cursor: 'pointer' },
-  btnFiadoOff: { flex: 1, padding: '8px', backgroundColor: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', borderRadius: '10px', fontSize: '11px', cursor: 'pointer' }
+  alertaConfirmarRep: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', padding: '12px', borderRadius: '12px', marginTop: '8px' },
+  asignarBox: { backgroundColor: '#fffaf5', padding: '11px', borderRadius: '12px', marginTop: '8px', border: '1px solid #fed7aa' },
+  selectRep: { flex: 1, padding: '11px 10px', minHeight: '44px', borderRadius: '10px', border: '1.5px solid #fdba74', fontSize: '15.5px', backgroundColor: '#ffffff', fontWeight: '600' },
+  btnAsignar: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', padding: '11px 16px', minHeight: '44px', borderRadius: '10px', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
+  pillOnline: { backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11.5px', fontWeight: '800', padding: '3px 9px', borderRadius: '12px' },
+  pillBusy: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11.5px', fontWeight: '800', padding: '3px 9px', borderRadius: '12px', border: '1px solid #fdba74' },
+  pillOffline: { backgroundColor: '#f1f5f9', color: '#64748b', fontSize: '11.5px', fontWeight: '700', padding: '3px 9px', borderRadius: '12px' },
+  formBox: { backgroundColor: '#fff7ed', padding: '14px', borderRadius: '16px', border: '1.5px solid #fed7aa', display: 'flex', flexDirection: 'column', gap: '9px' },
+  input: { width: '100%', padding: '12px 13px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '16px', backgroundColor: '#ffffff', color: '#0f172a', boxSizing: 'border-box' },
+  btnPrimary: { padding: '14px', minHeight: '48px', fontSize: '15px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(234,88,12,0.28)' },
+  repCard: { border: '1.5px solid #fed7aa', padding: '13px', borderRadius: '16px', backgroundColor: '#fffaf5' },
+  repCardPendiente: { border: '2px solid #f97316', padding: '13px', borderRadius: '16px', backgroundColor: '#fff7ed', boxShadow: '0 4px 14px rgba(249,115,22,0.16)' },
+  casaImg: { width: '64px', height: '64px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' },
+  tagOk: { display: 'inline-block', fontSize: '11.5px', backgroundColor: '#dcfce7', color: '#15803d', padding: '4px 10px', borderRadius: '10px', fontWeight: '800' },
+  tagPend: { display: 'inline-block', marginTop: '4px', fontSize: '11.5px', backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 10px', borderRadius: '10px', fontWeight: '800' },
+  btnApprove: { flex: 1, padding: '11px', minHeight: '44px', backgroundColor: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', fontSize: '13.5px' },
+  btnReject: { padding: '11px 14px', minHeight: '44px', backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', fontSize: '13.5px' },
+  btnFiadoOn: { flex: 1, padding: '10px', minHeight: '40px', backgroundColor: '#ffedd5', color: '#9a3412', border: '1px solid #fdba74', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
+  btnFiadoOff: { flex: 1, padding: '10px', minHeight: '40px', backgroundColor: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', borderRadius: '10px', fontSize: '12px', cursor: 'pointer' }
 }
