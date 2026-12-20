@@ -19,6 +19,64 @@ import {
 const EMAIL_FUNDADOR = 'marlon.ojeda@gmail.com'
 const TREINTA_DIAS_MS = 30 * 24 * 60 * 60 * 1000
 
+const CSS_RESPONSIVE_FUNDADOR = `
+  .pf-shell {
+    box-sizing: border-box;
+  }
+  @media (max-width: 480px) {
+    .pf-shell {
+      max-height: 95vh !important;
+      border-radius: 20px !important;
+    }
+    .pf-header {
+      padding: 12px 13px 10px !important;
+    }
+    .pf-country-bar {
+      padding: 8px 13px !important;
+      flex-wrap: wrap !important;
+    }
+    .pf-body {
+      padding: 11px !important;
+      gap: 10px !important;
+    }
+    .pf-gift-banner {
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 10px !important;
+      padding: 13px !important;
+    }
+    .pf-gift-btn {
+      width: 100% !important;
+      justify-content: center !important;
+    }
+    .pf-mode-grid {
+      grid-template-columns: 1fr !important;
+    }
+    .pf-grid-2 {
+      grid-template-columns: 1fr !important;
+    }
+    .pf-grid-3 {
+      grid-template-columns: repeat(2, 1fr) !important;
+    }
+    .pf-user-row {
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 8px !important;
+    }
+    .pf-user-row button {
+      width: 100% !important;
+      justify-content: center !important;
+    }
+    .pf-submodal {
+      padding: 15px 13px !important;
+      border-radius: 18px !important;
+    }
+    .pf-actions-row {
+      flex-direction: column !important;
+    }
+  }
+`
+
 export function esCorreoFundador(email) {
   return String(email || '').trim().toLowerCase() === EMAIL_FUNDADOR
 }
@@ -29,7 +87,7 @@ export function BotonCentroFundador({ userEmail, pendientesCount = 0, onAbrir })
   return (
     <button type="button" onClick={onAbrir} style={stBtn.fundador}>
       <span style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-        <Crown size={15} color="#111827" strokeWidth={2.5} />
+        <Crown size={16} color="#111827" strokeWidth={2.5} />
         <span>Centro Fundador</span>
       </span>
       {pendientesCount > 0 ? (
@@ -47,9 +105,9 @@ const stBtn = {
     background: 'linear-gradient(135deg, #fde047 0%, #f59e0b 100%)',
     color: '#111827',
     border: 'none',
-    padding: '9px 11px',
-    borderRadius: '11px',
-    fontSize: '12.5px',
+    padding: '10px 12px',
+    borderRadius: '12px',
+    fontSize: '13.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
@@ -61,17 +119,17 @@ const stBtn = {
   badge: {
     backgroundColor: '#dc2626',
     color: '#ffffff',
-    fontSize: '10.5px',
+    fontSize: '11px',
     fontWeight: '900',
-    padding: '2px 7px',
+    padding: '2px 8px',
     borderRadius: '999px'
   },
   proTag: {
     backgroundColor: 'rgba(17, 24, 39, 0.14)',
     color: '#111827',
-    fontSize: '9.5px',
+    fontSize: '10px',
     fontWeight: '900',
-    padding: '2px 6px',
+    padding: '2px 7px',
     borderRadius: '6px'
   }
 }
@@ -1063,16 +1121,18 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
   return (
     <div style={st.overlay}>
-      <div style={st.shell}>
+      <style>{CSS_RESPONSIVE_FUNDADOR}</style>
+
+      <div className="pf-shell" style={st.shell}>
         {/* ENCABEZADO */}
-        <div style={st.header}>
+        <div className="pf-header" style={st.header}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div style={st.crownBox}>
               <Crown size={20} color="#111827" strokeWidth={2.4} />
             </div>
             <div>
               <div style={st.exclusiveTag}>
-                <ShieldCheck size={11} color="#fde047" /> PANEL PRIVADO DE FUNDADOR
+                <ShieldCheck size={12} color="#fde047" /> PANEL PRIVADO DE FUNDADOR
               </div>
               <h2 style={st.title}>Centro de Mando DomiBarrio</h2>
             </div>
@@ -1080,18 +1140,18 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <button type="button" onClick={cargarTodo} style={st.iconBtn} title="Actualizar datos en vivo">
-              <RefreshCw size={15} />
+              <RefreshCw size={16} />
             </button>
             <button type="button" onClick={onCerrar} style={st.closeBtn} title="Cerrar panel">
-              <X size={17} />
+              <X size={18} />
             </button>
           </div>
         </div>
 
         {/* BARRA SELECTORA DE PAÍS Y MONEDA LATAM */}
-        <div style={st.countryBar}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: '800', color: '#e2e8f0' }}>
-            <Globe size={14} color="#fde047" />
+        <div className="pf-country-bar" style={st.countryBar}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: '800', color: '#e2e8f0' }}>
+            <Globe size={15} color="#fde047" />
             <span>País / Tarifa:</span>
           </div>
           <select
@@ -1110,7 +1170,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
         {/* NOTIFICACIÓN */}
         {toast && (
           <div style={st.toastBar}>
-            <CheckCircle2 size={15} color="#4ade80" />
+            <CheckCircle2 size={16} color="#4ade80" />
             <span>{toast}</span>
           </div>
         )}
@@ -1122,35 +1182,35 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
             onClick={() => setTabActiva('control')}
             style={tabActiva === 'control' ? st.tabActive : st.tab}
           >
-            <Sliders size={12} /> Control
+            <Sliders size={13} /> Control
           </button>
           <button
             type="button"
             onClick={() => setTabActiva('flujo')}
             style={tabActiva === 'flujo' ? st.tabActive : st.tab}
           >
-            <BarChart3 size={12} /> Flujo
+            <BarChart3 size={13} /> Flujo
           </button>
           <button
             type="button"
             onClick={() => setTabActiva('tablas')}
             style={tabActiva === 'tablas' ? st.tabActive : st.tab}
           >
-            <Database size={12} /> Tablas
+            <Database size={13} /> Tablas
           </button>
           <button
             type="button"
             onClick={() => setTabActiva('stats')}
             style={tabActiva === 'stats' ? st.tabActive : st.tab}
           >
-            <Award size={12} /> Planes
+            <Award size={13} /> Planes
           </button>
           <button
             type="button"
             onClick={() => setTabActiva('postulaciones')}
             style={tabActiva === 'postulaciones' ? st.tabActive : st.tab}
           >
-            <Users size={12} /> Pagos
+            <Users size={13} /> Pagos
             {pendientesCount > 0 && <span style={st.tabBadge}>{pendientesCount}</span>}
           </button>
           <button
@@ -1158,28 +1218,28 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
             onClick={() => setTabActiva('precios')}
             style={tabActiva === 'precios' ? st.tabActive : st.tab}
           >
-            <DollarSign size={12} /> Tarifas
+            <DollarSign size={13} /> Tarifas
           </button>
         </div>
 
         {/* CUERPO */}
-        <div style={st.body}>
+        <div className="pf-body" style={st.body}>
           {cargando ? (
             <div style={st.emptyState}>Sincronizando tablas de Supabase y métricas del barrio...</div>
           ) : tabActiva === 'control' ? (
             <>
               {/* ACCIÓN RÁPIDA: DAR PLAN O TOKENS */}
-              <div style={st.giftBanner}>
+              <div className="pf-gift-banner" style={st.giftBanner}>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: '14px', fontWeight: '900', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Gift size={16} color="#fde047" /> Asignación Directa (Sin comprobante)
+                  <div style={{ fontSize: '15px', fontWeight: '900', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Gift size={17} color="#fde047" /> Asignación Directa (Sin comprobante)
                   </div>
-                  <p style={{ margin: '4px 0 0', fontSize: '11.5px', color: '#cbd5e1', lineHeight: '1.4' }}>
+                  <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#cbd5e1', lineHeight: '1.45' }}>
                     Activa al instante un plan por 30 días a una tienda o acredita tokens a un domiciliario como cortesía, promoción o pago recibido por fuera.
                   </p>
                 </div>
-                <button type="button" onClick={abrirFlujoDarPlan} style={st.btnDarPlanMain}>
-                  <Gift size={15} /> Dar Plan
+                <button type="button" onClick={abrirFlujoDarPlan} className="pf-gift-btn" style={st.btnDarPlanMain}>
+                  <Gift size={16} /> Dar Plan
                 </button>
               </div>
 
@@ -1194,13 +1254,13 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
 
                 <div style={st.guideBox}>
-                  <Info size={14} color="#0284c7" style={{ flexShrink: 0, marginTop: '1px' }} />
+                  <Info size={15} color="#0284c7" style={{ flexShrink: 0, marginTop: '2px' }} />
                   <span>
                     En <strong>Modo Gratis</strong> nadie ve cobros ni límites, excepto las cuentas que marques abajo en el <em>Laboratorio de Pruebas</em>. En <strong>Cobro Oficial</strong> todos deben respetar su cupo de pedidos o saldo de tokens.
                   </span>
                 </div>
 
-                <div style={st.modeGrid}>
+                <div className="pf-mode-grid" style={st.modeGrid}>
                   <button
                     type="button"
                     onClick={() => cambiarModoGlobal('gratis_ilimitado')}
@@ -1210,7 +1270,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                       <span style={modoSistema !== 'cobro_oficial' ? st.pillGreen : st.pillMuted}>
                         {modoSistema !== 'cobro_oficial' ? '● ACTIVO' : 'APAGADO'}
                       </span>
-                      <Sparkles size={15} color={modoSistema !== 'cobro_oficial' ? '#16a34a' : '#94a3b8'} />
+                      <Sparkles size={16} color={modoSistema !== 'cobro_oficial' ? '#16a34a' : '#94a3b8'} />
                     </div>
                     <div style={st.modeName}>Modo Gratis Ilimitado</div>
                     <p style={st.modeDesc}>
@@ -1227,7 +1287,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                       <span style={modoSistema === 'cobro_oficial' ? st.pillOrange : st.pillMuted}>
                         {modoSistema === 'cobro_oficial' ? '● ACTIVO' : 'APAGADO'}
                       </span>
-                      <Crown size={15} color={modoSistema === 'cobro_oficial' ? '#ff441f' : '#94a3b8'} />
+                      <Crown size={16} color={modoSistema === 'cobro_oficial' ? '#ff441f' : '#94a3b8'} />
                     </div>
                     <div style={st.modeName}>Cobro Oficial Activo</div>
                     <p style={st.modeDesc}>
@@ -1252,13 +1312,13 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
 
                 <div style={st.guideBox}>
-                  <Info size={14} color="#0284c7" style={{ flexShrink: 0, marginTop: '1px' }} />
+                  <Info size={15} color="#0284c7" style={{ flexShrink: 0, marginTop: '2px' }} />
                   <span>
                     Esta cuenta ({nombreBilletera1} / {nombreBilletera2}) y titular aparecen automáticamente cuando un usuario de <strong>{cfgMoneda.pais}</strong> abre <strong>"Tu Plan"</strong> y selecciona un paquete pago.
                   </span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+                <div className="pf-grid-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px', marginBottom: '10px' }}>
                   <div>
                     <label style={st.label}>Cuenta {nombreBilletera1} / {nombreBilletera2} *</label>
                     <input
@@ -1284,14 +1344,14 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
 
                 <button type="submit" disabled={guardandoConfig} style={st.btnPrimary}>
-                  <Wallet size={15} />
+                  <Wallet size={16} />
                   <span>{guardandoConfig ? 'Guardando...' : `Guardar Recaudo (${cfgMoneda.moneda})`}</span>
                 </button>
               </form>
 
               {/* BLOQUE 3: LABORATORIO DE PRUEBAS */}
               <div style={st.card}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', flexWrap: 'wrap' }}>
                   <div style={st.cardHeader}>
                     <span style={st.stepNumber}>3</span>
                     <div>
@@ -1301,20 +1361,20 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                   </div>
                   {cuentasEnPruebaActivas.length > 0 && (
                     <button type="button" onClick={resetearDatosPrueba} style={st.btnReset} title="Reiniciar contadores de las cuentas en prueba">
-                      <RotateCcw size={13} /> Reiniciar
+                      <RotateCcw size={14} /> Reiniciar
                     </button>
                   )}
                 </div>
 
                 <div style={st.guideBox}>
-                  <Info size={14} color="#0284c7" style={{ flexShrink: 0, marginTop: '1px' }} />
+                  <Info size={15} color="#0284c7" style={{ flexShrink: 0, marginTop: '2px' }} />
                   <span>
                     Busca un usuario por nombre, tienda o correo para activarle el <strong>Modo Prueba</strong>. Aquí solo se listan las cuentas activas para mantener el panel limpio.
                   </span>
                 </div>
 
                 <div style={st.searchWrap}>
-                  <Search size={15} color="#94a3b8" style={{ position: 'absolute', left: '12px' }} />
+                  <Search size={16} color="#94a3b8" style={{ position: 'absolute', left: '12px' }} />
                   <input
                     type="text"
                     placeholder="Buscar cuenta para activar/quitar prueba..."
@@ -1347,7 +1407,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                       const infoP = obtenerInfoPlanTienda(u.plan_tienda)
                       const cupoTotal = Number(infoP.limite_cantidad || 20) + Number(u.bono_pedidos_tienda || 0)
                       return (
-                        <div key={u.id} style={enPrueba ? st.userRowActive : st.userRow}>
+                        <div key={u.id} className="pf-user-row" style={enPrueba ? st.userRowActive : st.userRow}>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                               <span style={st.userName}>
@@ -1366,7 +1426,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                             onClick={() => alternarModoPruebaCuenta(u)}
                             style={enPrueba ? st.btnPruebaOn : st.btnPruebaOff}
                           >
-                            <FlaskConical size={13} />
+                            <FlaskConical size={14} />
                             <span>{enPrueba ? 'En Prueba' : 'Activar'}</span>
                           </button>
                         </div>
@@ -1376,7 +1436,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
               </div>
             </>
-     ) : tabActiva === 'flujo' ? (
+          ) : tabActiva === 'flujo' ? (
             /* PESTAÑA DE ESTADÍSTICAS DETALLADAS DE FLUJO Y AUDITORÍA EN VIVO */
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div
@@ -1402,15 +1462,15 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                         : 'none'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: '900', color: '#0f172a' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                  <span style={{ fontSize: '13.5px', fontWeight: '900', color: '#0f172a' }}>
                     🌡️ Termómetro para pasar a Cobro Oficial
                   </span>
                   <span
                     style={{
-                      fontSize: '10px',
+                      fontSize: '11px',
                       fontWeight: '900',
-                      padding: '3px 9px',
+                      padding: '3px 10px',
                       borderRadius: '999px',
                       backgroundColor:
                         nivelFlujo === 'listo'
@@ -1429,7 +1489,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                   </span>
                 </div>
 
-                <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#334155', lineHeight: '1.45' }}>
+                <p style={{ margin: '0 0 10px', fontSize: '13px', color: '#334155', lineHeight: '1.45' }}>
                   {nivelFlujo === 'listo'
                     ? '¡Excelente momento! Ya tienes múltiples tiendas superando 20 pedidos al mes y alto volumen de domicilios. Tiendas y repartidores ya ganan con la app y verán natural pagar su plan.'
                     : nivelFlujo === 'creciendo'
@@ -1437,7 +1497,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                       : 'Sigue impulsando la app en Modo Gratis para que las tiendas superen los 20 pedidos al mes y los domiciliarios tengan entregas diarias constantes.'}
                 </p>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '7px' }}>
+                <div className="pf-grid-3" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '7px' }}>
                   <div style={st.thermoBox}>
                     <span style={st.thermoNum}>{tiendasSobreCupoGratis.length} / {tiendasLista.length}</span>
                     <span style={st.thermoLbl}>Tiendas &ge;20 ped/mes</span>
@@ -1460,7 +1520,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                   <p style={st.cardSub}>Conteo exacto extraído de perfiles, productos, reseñas y solicitudes.</p>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '7px' }}>
+                <div className="pf-grid-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '7px' }}>
                   <div style={st.radBox}>
                     <span style={{ ...st.radNum, color: '#0f172a' }}>{clientesLista.length}</span>
                     <span style={st.radLbl}>Clientes</span>
@@ -1493,35 +1553,35 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
               </div>
 
               {/* TARJETAS PRINCIPALES DE PEDIDOS Y DOMICILIOS */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px' }}>
+              <div className="pf-grid-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px' }}>
                 <div style={{ ...st.card, borderTop: '3px solid #ff441f' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: '900', color: '#ff441f' }}>PEDIDOS EN TIENDA</span>
-                    <Store size={16} color="#ff441f" />
+                    <span style={{ fontSize: '12px', fontWeight: '900', color: '#ff441f' }}>PEDIDOS EN TIENDA</span>
+                    <Store size={17} color="#ff441f" />
                   </div>
-                  <div style={{ fontSize: '26px', fontWeight: '900', color: '#0f172a', lineHeight: 1.1 }}>
+                  <div style={{ fontSize: '28px', fontWeight: '900', color: '#0f172a', lineHeight: 1.1 }}>
                     {pedidosValidos.length}
                   </div>
-                  <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '700', marginTop: '4px' }}>
+                  <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '700', marginTop: '4px' }}>
                     Hoy: <strong style={{ color: '#0f172a' }}>{pedidosHoy.length}</strong> • 30 días: <strong style={{ color: '#0f172a' }}>{pedidos30d.length}</strong>
                   </div>
-                  <div style={{ fontSize: '10.5px', color: '#94a3b8', marginTop: '3px' }}>
+                  <div style={{ fontSize: '11.5px', color: '#94a3b8', marginTop: '3px' }}>
                     En curso: {pedidosEnCurso.length} • Cancelados: {pedidosCancelados.length}
                   </div>
                 </div>
 
                 <div style={{ ...st.card, borderTop: '3px solid #16a34a' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: '900', color: '#16a34a' }}>DOMICILIOS COMPLETADOS</span>
-                    <Bike size={16} color="#16a34a" />
+                    <span style={{ fontSize: '12px', fontWeight: '900', color: '#16a34a' }}>DOMICILIOS COMPLETADOS</span>
+                    <Bike size={17} color="#16a34a" />
                   </div>
-                  <div style={{ fontSize: '26px', fontWeight: '900', color: '#0f172a', lineHeight: 1.1 }}>
+                  <div style={{ fontSize: '28px', fontWeight: '900', color: '#0f172a', lineHeight: 1.1 }}>
                     {domiciliosCompletados.length}
                   </div>
-                  <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '700', marginTop: '4px' }}>
+                  <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '700', marginTop: '4px' }}>
                     Hoy: <strong style={{ color: '#0f172a' }}>{completadosHoy.length}</strong> • 30 días: <strong style={{ color: '#0f172a' }}>{completados30d.length}</strong>
                   </div>
-                  <div style={{ fontSize: '10.5px', color: '#15803d', fontWeight: '700', marginTop: '3px' }}>
+                  <div style={{ fontSize: '11.5px', color: '#15803d', fontWeight: '700', marginTop: '3px' }}>
                     🛵 App: {completadosPorAppRider.length} • 🏪 Propio: {completadosPorTienda.length}
                   </div>
                 </div>
@@ -1548,15 +1608,15 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
               {/* MÉTRICAS ECONÓMICAS DETALLADAS */}
               <div style={st.card}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', flexWrap: 'wrap' }}>
                   <div>
-                    <div style={{ fontSize: '10.5px', fontWeight: '900', color: '#64748b', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: '11.5px', fontWeight: '900', color: '#64748b', textTransform: 'uppercase' }}>
                       Ventas completadas a tiendas ({cfgMoneda.moneda})
                     </div>
-                    <div style={{ fontSize: '21px', fontWeight: '900', color: '#16a34a', marginTop: '2px' }}>
+                    <div style={{ fontSize: '23px', fontWeight: '900', color: '#16a34a', marginTop: '2px' }}>
                       {fmt(volumenVentasCompletadas)}
                     </div>
-                    <div style={{ fontSize: '11px', color: '#475569', marginTop: '3px' }}>
+                    <div style={{ fontSize: '12px', color: '#475569', marginTop: '3px' }}>
                       Ticket promedio: <strong>{fmt(ticketPromedio)}</strong> • Envíos: <strong>{fmt(volumenDomiciliosCompletados)}</strong>
                     </div>
                   </div>
@@ -1566,7 +1626,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                         ? `${Math.round((domiciliosCompletados.length / pedidosValidos.length) * 100)}% efectividad`
                         : 'Sin pedidos aún'}
                     </span>
-                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '5px' }}>
+                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '5px' }}>
                       {tiendasLista.length} tiendas • {repartidoresLista.length} domis
                     </div>
                   </div>
@@ -1576,7 +1636,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
               {/* TOP TIENDAS */}
               <div style={st.card}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '8px' }}>
-                  <Store size={16} color="#ff441f" />
+                  <Store size={17} color="#ff441f" />
                   <div>
                     <h3 style={st.cardTitle}>Tiendas con Mayor Flujo de Pedidos</h3>
                     <p style={st.cardSub}>Conteo real de pedidos recibidos (últimos 30 días vs. histórico).</p>
@@ -1595,10 +1655,10 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
                             <span style={st.rankNum}>#{i + 1}</span>
                             <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: '13px', fontWeight: '900', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              <div style={{ fontSize: '14px', fontWeight: '900', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                 {t.nombre_tienda || `${t.nombres || ''} ${t.apellidos || ''}`.trim()}
                               </div>
-                              <div style={{ fontSize: '11px', color: '#64748b' }}>
+                              <div style={{ fontSize: '12px', color: '#64748b' }}>
                                 Plan: <strong>{infoP.nombre}</strong> • Total hist.: {t.pedidosHist}
                               </div>
                             </div>
@@ -1618,7 +1678,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
               {/* TOP DOMICILIARIOS */}
               <div style={st.card}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '8px' }}>
-                  <Bike size={16} color="#16a34a" />
+                  <Bike size={17} color="#16a34a" />
                   <div>
                     <h3 style={st.cardTitle}>Domiciliarios con Más Entregas Completadas</h3>
                     <p style={st.cardSub}>Domicilios marcados como entregados en la app.</p>
@@ -1634,10 +1694,10 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
                           <span style={{ ...st.rankNum, backgroundColor: '#dcfce7', color: '#15803d' }}>#{i + 1}</span>
                           <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: '13px', fontWeight: '900', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <div style={{ fontSize: '14px', fontWeight: '900', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {`${r.nombres || ''} ${r.apellidos || ''}`.trim() || r.correo}
                             </div>
-                            <div style={{ fontSize: '11px', color: '#64748b' }}>
+                            <div style={{ fontSize: '12px', color: '#64748b' }}>
                               Saldo: <strong>{r.tokens_repartidor ?? 0} tokens</strong> • Total hist.: {r.entregasHist}
                             </div>
                           </div>
@@ -1656,7 +1716,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
               {/* ACTIVIDAD EN VIVO: ÚLTIMOS 12 PEDIDOS */}
               <div style={st.card}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '8px' }}>
-                  <Clock size={16} color="#0284c7" />
+                  <Clock size={17} color="#0284c7" />
                   <div>
                     <h3 style={st.cardTitle}>Actividad Reciente (Últimos 12 Pedidos)</h3>
                     <p style={st.cardSub}>Movimiento cronológico directo de la tabla `pedidos`.</p>
@@ -1675,10 +1735,10 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                       return (
                         <div key={ped.id} style={st.feedRow}>
                           <div style={{ minWidth: 0, flex: 1 }}>
-                            <div style={{ fontSize: '12px', fontWeight: '900', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <div style={{ fontSize: '13px', fontWeight: '900', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               🏪 {tiendaObj?.nombre_tienda || 'Tienda'} • <span style={{ color: '#16a34a' }}>{fmt(totalPed)}</span>
                             </div>
-                            <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+                            <div style={{ fontSize: '11.5px', color: '#64748b' }}>
                               {fechaPed ? fechaPed.toLocaleString(cfgMoneda.locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}
                               {riderObj ? ` • 🛵 ${riderObj.nombres}` : ' • Reparto propio'}
                             </div>
@@ -1698,7 +1758,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={st.card}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                  <Database size={17} color="#ff441f" />
+                  <Database size={18} color="#ff441f" />
                   <div>
                     <h3 style={st.cardTitle}>Explorador y Editor de Tablas Supabase</h3>
                     <p style={st.cardSub}>Modifica columnas, roles, saldos y estados directamente sin abrir Supabase.</p>
@@ -1706,7 +1766,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
 
                 {/* Selector de tabla */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', marginBottom: '10px' }}>
+                <div className="pf-grid-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', marginBottom: '10px' }}>
                   <button
                     type="button"
                     onClick={() => { setSubTablaActiva('perfiles'); setBusquedaTabla('') }}
@@ -1731,7 +1791,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
 
                 <div style={st.searchWrap}>
-                  <Search size={15} color="#94a3b8" style={{ position: 'absolute', left: '12px' }} />
+                  <Search size={16} color="#94a3b8" style={{ position: 'absolute', left: '12px' }} />
                   <input
                     type="text"
                     placeholder={
@@ -1757,19 +1817,19 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {perfilesTablaFiltrados.map((u) => (
                     <div key={u.id} style={st.card}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                      <div className="pf-user-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                            <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>
+                            <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>
                               {u.nombre_tienda || `${u.nombres || ''} ${u.apellidos || ''}`.trim() || 'Sin nombre'}
                             </strong>
                             {u.es_tendero && <span style={st.roleBadgeStore}>Tienda</span>}
                             {u.es_repartidor && <span style={st.roleBadgeRider}>Domi</span>}
                           </div>
-                          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
                             {u.correo} • ID: <code>{String(u.id).slice(0, 8)}...</code>
                           </div>
-                          <div style={{ fontSize: '11px', color: '#334155', marginTop: '4px' }}>
+                          <div style={{ fontSize: '12px', color: '#334155', marginTop: '4px' }}>
                             Plan: <strong>{u.plan_tienda || 'semilla'}</strong> ({u.pedidos_mes_actual || 0} ped, +{u.bono_pedidos_tienda || 0} bono) • Tokens: <strong>{u.tokens_repartidor ?? 0}</strong> • {u.pais_codigo || 'CO'}
                           </div>
                         </div>
@@ -1779,7 +1839,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                           onClick={() => setPerfilEditando({ ...u })}
                           style={st.btnEditRow}
                         >
-                          <Edit3 size={13} /> Editar fila
+                          <Edit3 size={14} /> Editar fila
                         </button>
                       </div>
                     </div>
@@ -1795,10 +1855,10 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                       <div key={ped.id} style={st.card}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                           <div>
-                            <strong style={{ fontSize: '13px', color: '#0f172a' }}>
+                            <strong style={{ fontSize: '14px', color: '#0f172a' }}>
                               🏪 {tiendaObj?.nombre_tienda || 'Tienda'}
                             </strong>
-                            <span style={{ fontSize: '10.5px', color: '#64748b', display: 'block' }}>
+                            <span style={{ fontSize: '11.5px', color: '#64748b', display: 'block' }}>
                               Cliente: {clienteObj ? `${clienteObj.nombres || ''} ${clienteObj.apellidos || ''}`.trim() : 'N/A'} • Total: <strong style={{ color: '#16a34a' }}>{fmt(totalPed)}</strong>
                             </span>
                           </div>
@@ -1808,12 +1868,12 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                             style={st.btnDeleteMini}
                             title="Eliminar pedido"
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={14} />
                           </button>
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', paddingTop: '6px', borderTop: '1px dashed #e2e8f0' }}>
-                          <span style={{ fontSize: '11px', fontWeight: '800', color: '#475569' }}>
+                          <span style={{ fontSize: '12px', fontWeight: '800', color: '#475569' }}>
                             Cambiar estado en DB:
                           </span>
                           <select
@@ -1840,13 +1900,13 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                     const activo = pr.disponible !== undefined ? Boolean(pr.disponible) : Boolean(pr.activo ?? true)
                     return (
                       <div key={pr.id} style={st.card}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                        <div className="pf-user-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                           <div style={{ minWidth: 0, flex: 1 }}>
-                            <div style={{ fontSize: '13px', fontWeight: '900', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              <Package size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                            <div style={{ fontSize: '14px', fontWeight: '900', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              <Package size={14} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
                               {pr.nombre || pr.titulo || 'Producto'}
                             </div>
-                            <div style={{ fontSize: '11px', color: '#64748b' }}>
+                            <div style={{ fontSize: '12px', color: '#64748b' }}>
                               Tienda: <strong>{tiendaObj?.nombre_tienda || 'N/A'}</strong> • Precio: <strong style={{ color: '#16a34a' }}>{fmt(pr.precio || 0)}</strong>
                             </div>
                           </div>
@@ -1865,7 +1925,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                               style={st.btnDeleteMini}
                               title="Eliminar producto"
                             >
-                              <Trash2 size={13} />
+                              <Trash2 size={14} />
                             </button>
                           </div>
                         </div>
@@ -1878,7 +1938,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
           ) : tabActiva === 'stats' ? (
             /* PESTAÑA DE PLANES Y CUENTAS */
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+              <div className="pf-grid-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
                 <div style={st.miniStat}>
                   <span style={st.miniStatNum}>{perfiles.length}</span>
                   <span style={st.miniStatLbl}>Total Vecinos</span>
@@ -1914,10 +1974,10 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                   )}
                 </div>
 
-                <div style={{ fontSize: '11px', fontWeight: '900', color: '#ff441f', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Store size={12} /> PLANES DE TIENDAS
+                <div style={{ fontSize: '12px', fontWeight: '900', color: '#ff441f', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Store size={13} /> PLANES DE TIENDAS
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '7px', marginBottom: '10px' }}>
+                <div className="pf-grid-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '7px', marginBottom: '10px' }}>
                   {resumenPlanesTienda.map((item) => {
                     const activo = filtroPlanCodigo === item.codigo && filtroMetricas !== 'repartidores'
                     return (
@@ -1934,10 +1994,10 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                         }}
                         style={activo ? st.planSummaryCardActive : st.planSummaryCard}
                       >
-                        <span style={{ fontSize: '18px', fontWeight: '900', color: activo ? '#ffffff' : '#0f172a' }}>
+                        <span style={{ fontSize: '19px', fontWeight: '900', color: activo ? '#ffffff' : '#0f172a' }}>
                           {item.cantidad}
                         </span>
-                        <span style={{ fontSize: '11px', fontWeight: '800', color: activo ? '#ffedd5' : '#475569', lineHeight: 1.2 }}>
+                        <span style={{ fontSize: '12px', fontWeight: '800', color: activo ? '#ffedd5' : '#475569', lineHeight: 1.2 }}>
                           {item.nombre}
                         </span>
                       </button>
@@ -1945,10 +2005,10 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                   })}
                 </div>
 
-                <div style={{ fontSize: '11px', fontWeight: '900', color: '#16a34a', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Bike size={12} /> PLANES DE DOMICILIARIOS
+                <div style={{ fontSize: '12px', fontWeight: '900', color: '#16a34a', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Bike size={13} /> PLANES DE DOMICILIARIOS
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '7px' }}>
+                <div className="pf-grid-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '7px' }}>
                   {resumenPlanesRider.map((item) => {
                     const activo = filtroPlanCodigo === item.codigo && filtroMetricas === 'repartidores'
                     return (
@@ -1965,10 +2025,10 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                         }}
                         style={activo ? st.planSummaryCardGreenActive : st.planSummaryCard}
                       >
-                        <span style={{ fontSize: '18px', fontWeight: '900', color: activo ? '#ffffff' : '#0f172a' }}>
+                        <span style={{ fontSize: '19px', fontWeight: '900', color: activo ? '#ffffff' : '#0f172a' }}>
                           {item.cantidad}
                         </span>
-                        <span style={{ fontSize: '11px', fontWeight: '800', color: activo ? '#dcfce7' : '#475569', lineHeight: 1.2 }}>
+                        <span style={{ fontSize: '12px', fontWeight: '800', color: activo ? '#dcfce7' : '#475569', lineHeight: 1.2 }}>
                           {item.nombre}
                         </span>
                       </button>
@@ -1983,7 +2043,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                     <h3 style={st.cardTitle}>
                       Cuentas ({usuariosMetricas.length})
                       {filtroPlanCodigo !== 'todos' && (
-                        <span style={{ color: '#ff441f', fontSize: '12px', marginLeft: '6px' }}>
+                        <span style={{ color: '#ff441f', fontSize: '12.5px', marginLeft: '6px' }}>
                           - Filtro: {filtroPlanCodigo}
                         </span>
                       )}
@@ -2013,7 +2073,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
 
                 <div style={{ ...st.searchWrap, marginBottom: '10px' }}>
-                  <Search size={15} color="#94a3b8" style={{ position: 'absolute', left: '12px' }} />
+                  <Search size={16} color="#94a3b8" style={{ position: 'absolute', left: '12px' }} />
                   <input
                     type="text"
                     placeholder="Filtrar por tienda, nombre o correo..."
@@ -2024,7 +2084,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
 
                 {usuariosMetricas.length === 0 ? (
-                  <p style={{ textAlign: 'center', fontSize: '12.5px', color: '#64748b', margin: '12px 0' }}>
+                  <p style={{ textAlign: 'center', fontSize: '13.5px', color: '#64748b', margin: '12px 0' }}>
                     No se encontraron tiendas o domiciliarios con ese filtro.
                   </p>
                 ) : (
@@ -2047,24 +2107,24 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
                       return (
                         <div key={u.id} style={st.metricUserCard}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', flexWrap: 'wrap' }}>
                             <div>
-                              <div style={{ fontSize: '13.5px', fontWeight: '900', color: '#0f172a' }}>
+                              <div style={{ fontSize: '14.5px', fontWeight: '900', color: '#0f172a' }}>
                                 {u.nombre_tienda || `${u.nombres || ''} ${u.apellidos || ''}`.trim()}
                               </div>
-                              <div style={{ fontSize: '11px', color: '#64748b' }}>{u.correo}</div>
+                              <div style={{ fontSize: '12px', color: '#64748b' }}>{u.correo}</div>
                             </div>
 
                             <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                               {u.es_tendero && (
                                 <span style={st.roleBadgeStore}>
-                                  <Store size={11} /> {infoPlan.nombre}
+                                  <Store size={12} /> {infoPlan.nombre}
                                   {diasRestantes !== null ? ` (${diasRestantes}d)` : ''}
                                 </span>
                               )}
                               {u.es_repartidor && (
                                 <span style={st.roleBadgeRider}>
-                                  <Bike size={11} /> {infoPlanRider.nombre} • {tokens} tok.
+                                  <Bike size={12} /> {infoPlanRider.nombre} • {tokens} tok.
                                 </span>
                               )}
                             </div>
@@ -2073,7 +2133,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                           {/* Barra de consumo de Tienda */}
                           {u.es_tendero && (
                             <div style={{ marginTop: '8px' }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: '700', color: '#475569', marginBottom: '3px' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: '700', color: '#475569', marginBottom: '3px', flexWrap: 'wrap', gap: '4px' }}>
                                 <span>
                                   Mes actual ({infoPlan.nombre}) • Reales hist.: {pedidosRealesTienda}
                                 </span>
@@ -2083,7 +2143,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                                     : `${usados} / ${limite} pedidos${bonoTienda > 0 ? ` (+${bonoTienda})` : ''}`}
                                 </span>
                               </div>
-                              <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '999px', overflow: 'hidden' }}>
+                              <div style={{ height: '7px', backgroundColor: '#e2e8f0', borderRadius: '999px', overflow: 'hidden' }}>
                                 <div
                                   style={{
                                     height: '100%',
@@ -2098,8 +2158,8 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
                           {/* Regalo rápido de pedidos para Tienda */}
                           {u.es_tendero && (
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '9px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0' }}>
-                              <span style={{ fontSize: '11px', fontWeight: '800', color: '#334155' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '9px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0', flexWrap: 'wrap', gap: '6px' }}>
+                              <span style={{ fontSize: '12px', fontWeight: '800', color: '#334155' }}>
                                 Cupo tienda: <strong style={{ color: '#ff441f' }}>{esIlim ? 'Ilimitado' : `${usados}/${limite}`}</strong>
                               </span>
                               {!esIlim && (
@@ -2109,14 +2169,14 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                                     onClick={() => darPedidosExtraTienda(u, 10)}
                                     style={{ ...st.btnTokenQuick, borderColor: '#fed7aa', backgroundColor: '#fff7ed', color: '#c2410c' }}
                                   >
-                                    <PlusCircle size={12} /> +10 ped.
+                                    <PlusCircle size={13} /> +10 ped.
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => darPedidosExtraTienda(u, 25)}
                                     style={st.btnTokenQuickGold}
                                   >
-                                    <PlusCircle size={12} /> +25 ped.
+                                    <PlusCircle size={13} /> +25 ped.
                                   </button>
                                 </div>
                               )}
@@ -2125,8 +2185,8 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
                           {/* Regalo rápido de tokens para Repartidor */}
                           {(u.es_repartidor || !u.es_tendero) && (
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '9px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0' }}>
-                              <span style={{ fontSize: '11px', fontWeight: '800', color: '#334155' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '9px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0', flexWrap: 'wrap', gap: '6px' }}>
+                              <span style={{ fontSize: '12px', fontWeight: '800', color: '#334155' }}>
                                 Tokens domi: <strong style={{ color: '#16a34a' }}>{tokens}</strong>
                                 {u.es_repartidor && (
                                   <span style={{ color: '#64748b', fontWeight: '700' }}>
@@ -2140,14 +2200,14 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                                   onClick={() => darTokensRapido(u, 10)}
                                   style={st.btnTokenQuick}
                                 >
-                                  <PlusCircle size={12} /> +10 tok.
+                                  <PlusCircle size={13} /> +10 tok.
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => darTokensRapido(u, 25)}
                                   style={st.btnTokenQuickGold}
                                 >
-                                  <PlusCircle size={12} /> +25 tok.
+                                  <PlusCircle size={13} /> +25 tok.
                                 </button>
                               </div>
                             </div>
@@ -2188,7 +2248,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
               {solicitudesMostrar.length === 0 ? (
                 <div style={st.card}>
-                  <p style={{ margin: 0, textAlign: 'center', color: '#64748b', fontSize: '13px', fontWeight: '600', padding: '12px 0' }}>
+                  <p style={{ margin: 0, textAlign: 'center', color: '#64748b', fontSize: '14px', fontWeight: '600', padding: '12px 0' }}>
                     {filtroSolicitudes === 'pendiente'
                       ? '✅ No tienes comprobantes pendientes por revisar.'
                       : 'Aún no hay solicitudes de planes registradas.'}
@@ -2209,16 +2269,16 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
                   return (
                     <div key={sol.id} style={st.card}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                           {rolSol === 'repartidor' ? (
-                            <Bike size={16} color="#16a34a" />
+                            <Bike size={17} color="#16a34a" />
                           ) : (
-                            <Store size={16} color="#ff441f" />
+                            <Store size={17} color="#ff441f" />
                           )}
                           <div>
-                            <strong style={{ fontSize: '14px', color: '#0f172a', display: 'block' }}>{nombreMostrar}</strong>
-                            <span style={{ fontSize: '10.5px', fontWeight: '800', color: '#64748b' }}>
+                            <strong style={{ fontSize: '15px', color: '#0f172a', display: 'block' }}>{nombreMostrar}</strong>
+                            <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748b' }}>
                               {cfgSol.bandera} {rolSol === 'repartidor' ? 'REPARTIDOR' : 'TIENDA'} • {new Date(sol.creado_en).toLocaleString(cfgSol.locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                             </span>
                           </div>
@@ -2226,9 +2286,9 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
                         <span
                           style={{
-                            fontSize: '10.5px',
+                            fontSize: '11px',
                             fontWeight: '900',
-                            padding: '3px 9px',
+                            padding: '3px 10px',
                             borderRadius: '999px',
                             backgroundColor:
                               sol.estado === 'aprobado'
@@ -2248,16 +2308,16 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                         </span>
                       </div>
 
-                      <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '10px', fontSize: '12.5px', color: '#334155', lineHeight: '1.55' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '11px', fontSize: '13.5px', color: '#334155', lineHeight: '1.55' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
                           <span>Plan: <strong>{sol.plan_nombre || sol.plan_codigo}</strong></span>
-                          <span style={{ color: '#16a34a', fontWeight: '900', fontSize: '15px' }}>
+                          <span style={{ color: '#16a34a', fontWeight: '900', fontSize: '16px' }}>
                             {formatearMoneda(montoMostrar, cfgSol.paisCodigo)} ({cfgSol.moneda})
                           </span>
                         </div>
                         <div>📱 WhatsApp: <strong>{sol.telefono_whatsapp}</strong> • 🪪 Documento: <strong>{sol.cedula}</strong></div>
                         {sol.mensaje_usuario && (
-                          <div style={{ marginTop: '4px', padding: '5px 8px', backgroundColor: '#fffbeb', borderRadius: '8px', color: '#78350f', fontSize: '12px' }}>
+                          <div style={{ marginTop: '4px', padding: '6px 9px', backgroundColor: '#fffbeb', borderRadius: '8px', color: '#78350f', fontSize: '12.5px' }}>
                             💬 "{sol.mensaje_usuario}"
                           </div>
                         )}
@@ -2269,25 +2329,25 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                           onClick={() => setComprobanteModalUrl(sol.comprobante_url)}
                           style={st.btnVerComprobante}
                         >
-                          <ImageIcon size={14} /> Ver captura del comprobante <ExternalLink size={12} />
+                          <ImageIcon size={15} /> Ver captura del comprobante <ExternalLink size={13} />
                         </button>
                       )}
 
                       {sol.estado === 'pendiente' && (
-                        <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+                        <div className="pf-actions-row" style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
                           <button
                             type="button"
                             onClick={() => gestionarSolicitud(sol, 'aprobado')}
                             style={st.btnApprove}
                           >
-                            <Check size={15} /> Aprobar y activar
+                            <Check size={16} /> Aprobar y activar
                           </button>
                           <button
                             type="button"
                             onClick={() => gestionarSolicitud(sol, 'rechazado')}
                             style={st.btnReject}
                           >
-                            <Ban size={15} /> Rechazar
+                            <Ban size={16} /> Rechazar
                           </button>
                         </div>
                       )}
@@ -2300,7 +2360,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
             /* PESTAÑA DE TARIFAS Y PLANES MULTI-PAÍS */
             <form onSubmit={guardarPreciosPlanes} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={st.guideBoxCard}>
-                <Info size={15} color="#0284c7" style={{ flexShrink: 0, marginTop: '1px' }} />
+                <Info size={16} color="#0284c7" style={{ flexShrink: 0, marginTop: '2px' }} />
                 <span>
                   Editando tarifas para <strong>{cfgMoneda.bandera} {cfgMoneda.pais} ({cfgMoneda.moneda} · {cfgMoneda.simbolo})</strong>. Se calculan automáticamente desde Colombia (COP) o puedes ajustarlos manualmente. Para pedidos ilimitados en tiendas, escribe <strong>999999</strong> en <em>Cupo Pedidos</em>.
                 </span>
@@ -2308,7 +2368,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
               <div style={st.card}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                  <Store size={17} color="#ff441f" />
+                  <Store size={18} color="#ff441f" />
                   <div>
                     <h3 style={st.cardTitle}>Suscripciones Mensuales para Tiendas ({cfgMoneda.moneda})</h3>
                     <p style={st.cardSub}>Controla cuántos pedidos puede recibir una tienda al mes.</p>
@@ -2316,15 +2376,15 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
 
                 {planesTienda.length === 0 ? (
-                  <p style={{ fontSize: '12.5px', color: '#64748b', margin: 0 }}>
+                  <p style={{ fontSize: '13.5px', color: '#64748b', margin: 0 }}>
                     No se encontraron planes de tienda en <code>planes_config</code>.
                   </p>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     {planesTienda.map((plan) => (
                       <div key={plan.codigo} style={st.planEditCard}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                          <span style={{ fontSize: '13.5px', fontWeight: '900', color: '#0f172a' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '4px' }}>
+                          <span style={{ fontSize: '14.5px', fontWeight: '900', color: '#0f172a' }}>
                             {plan.nombre} <small style={{ color: '#64748b' }}>({plan.codigo})</small>
                           </span>
                           <span style={st.limitPill}>
@@ -2332,7 +2392,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                           </span>
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                        <div className="pf-grid-3" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
                           <div>
                             <label style={st.label}>Precio ({cfgMoneda.simbolo})</label>
                             <input
@@ -2373,7 +2433,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
               <div style={st.card}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                  <Bike size={17} color="#16a34a" />
+                  <Bike size={18} color="#16a34a" />
                   <div>
                     <h3 style={st.cardTitle}>Paquetes de Tokens para Domiciliarios ({cfgMoneda.moneda})</h3>
                     <p style={st.cardSub}>Cada domicilio entregado consume 1 token del saldo del repartidor.</p>
@@ -2381,21 +2441,21 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 </div>
 
                 {planesRepartidor.length === 0 ? (
-                  <p style={{ fontSize: '12.5px', color: '#64748b', margin: 0 }}>
+                  <p style={{ fontSize: '13.5px', color: '#64748b', margin: 0 }}>
                     No se encontraron paquetes de repartidor en <code>planes_config</code>.
                   </p>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     {planesRepartidor.map((pack) => (
                       <div key={pack.codigo} style={st.planEditCard}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                          <span style={{ fontSize: '13.5px', fontWeight: '900', color: '#0f172a' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '4px' }}>
+                          <span style={{ fontSize: '14.5px', fontWeight: '900', color: '#0f172a' }}>
                             {pack.nombre} <small style={{ color: '#64748b' }}>({pack.codigo})</small>
                           </span>
                           <span style={st.limitPillGreen}>+{pack.limite_cantidad} tokens</span>
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                        <div className="pf-grid-3" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
                           <div>
                             <label style={st.label}>Precio ({cfgMoneda.simbolo})</label>
                             <input
@@ -2435,7 +2495,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
               </div>
 
               <button type="submit" disabled={guardandoConfig} style={st.btnPrimary}>
-                <DollarSign size={15} />
+                <DollarSign size={16} />
                 <span>
                   {guardandoConfig
                     ? 'Guardando cambios...'
@@ -2449,7 +2509,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 onClick={sincronizarTodosLosPaisesDesdeCOP}
                 style={st.btnSyncAll}
               >
-                <Globe size={15} />
+                <Globe size={16} />
                 <span>Convertir precios de COP a todos los países y guardar</span>
               </button>
             </form>
@@ -2462,24 +2522,25 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
         <div style={st.subModalOverlay} onClick={() => setPerfilEditando(null)}>
           <form
             onSubmit={guardarEdicionPerfilSupabase}
+            className="pf-submodal"
             style={{ ...st.subModalBox, maxWidth: '490px', maxHeight: '88vh', overflowY: 'auto' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
               <div>
-                <span style={{ fontSize: '10px', fontWeight: '900', color: '#ff441f', textTransform: 'uppercase' }}>
+                <span style={{ fontSize: '11px', fontWeight: '900', color: '#ff441f', textTransform: 'uppercase' }}>
                   Tabla `perfiles` • ID: {String(perfilEditando.id).slice(0, 12)}...
                 </span>
-                <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: '900', color: '#0f172a' }}>
+                <h3 style={{ margin: 0, fontSize: '16.5px', fontWeight: '900', color: '#0f172a' }}>
                   Editar Registro en Supabase
                 </h3>
               </div>
               <button type="button" onClick={() => setPerfilEditando(null)} style={st.closeBtn}>
-                <X size={15} />
+                <X size={16} />
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+            <div className="pf-grid-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
               <div>
                 <label style={st.label}>Nombres</label>
                 <input
@@ -2500,7 +2561,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+            <div className="pf-grid-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
               <div>
                 <label style={st.label}>Nombre Tienda</label>
                 <input
@@ -2521,7 +2582,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+            <div className="pf-grid-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
               <div>
                 <label style={st.label}>Correo</label>
                 <input
@@ -2542,7 +2603,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+            <div className="pf-grid-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
               <div>
                 <label style={st.label}>Nequi</label>
                 <input
@@ -2565,10 +2626,10 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
             {/* Roles y Estados Booleanos */}
             <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '10px', marginBottom: '8px' }}>
-              <div style={{ fontSize: '11px', fontWeight: '900', color: '#334155', marginBottom: '6px' }}>
+              <div style={{ fontSize: '12px', fontWeight: '900', color: '#334155', marginBottom: '6px' }}>
                 Roles y Estados Activos:
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', fontSize: '11.5px', fontWeight: '700' }}>
+              <div className="pf-grid-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', fontSize: '12.5px', fontWeight: '700' }}>
                 <label style={st.checkLabel}>
                   <input
                     type="checkbox"
@@ -2621,7 +2682,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
             </div>
 
             {/* Suscripciones, Cupos, Tokens y País */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+            <div className="pf-grid-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
               <div>
                 <label style={st.label}>plan_tienda</label>
                 <select
@@ -2645,7 +2706,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '12px' }}>
+            <div className="pf-grid-3" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '12px' }}>
               <div>
                 <label style={st.label}>pedidos_mes_actual</label>
                 <input
@@ -2677,7 +2738,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
             </div>
 
             <button type="submit" disabled={guardandoPerfilEditado} style={st.btnPrimary}>
-              <Save size={15} />
+              <Save size={16} />
               <span>{guardandoPerfilEditado ? 'Guardando en Supabase...' : 'Guardar Cambios en Supabase'}</span>
             </button>
           </form>
@@ -2687,11 +2748,11 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
       {/* MODAL PARA VER CAPTURA DEL COMPROBANTE EN GRANDE */}
       {comprobanteModalUrl && (
         <div style={st.subModalOverlay} onClick={() => setComprobanteModalUrl(null)}>
-          <div style={{ ...st.subModalBox, maxWidth: '420px', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+          <div className="pf-submodal" style={{ ...st.subModalBox, maxWidth: '420px', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <strong style={{ fontSize: '14px', color: '#0f172a' }}>Comprobante de Pago</strong>
+              <strong style={{ fontSize: '15px', color: '#0f172a' }}>Comprobante de Pago</strong>
               <button type="button" onClick={() => setComprobanteModalUrl(null)} style={st.closeBtn}>
-                <X size={15} />
+                <X size={16} />
               </button>
             </div>
             <img
@@ -2706,7 +2767,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
       {/* MODAL PASO A PASO: DAR PLAN (ROL -> PLAN -> BUSCAR Y ELEGIR USUARIO) */}
       {modalDarPlanAbierto && (
         <div style={st.subModalOverlay}>
-          <div style={st.subModalBox}>
+          <div className="pf-submodal" style={st.subModalBox}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 {pasoDarPlan > 1 && (
@@ -2715,14 +2776,14 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                     onClick={() => setPasoDarPlan((p) => p - 1)}
                     style={st.backMiniBtn}
                   >
-                    <ArrowLeft size={14} />
+                    <ArrowLeft size={15} />
                   </button>
                 )}
                 <div>
-                  <span style={{ fontSize: '10px', fontWeight: '900', color: '#ff441f', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: '11px', fontWeight: '900', color: '#ff441f', textTransform: 'uppercase' }}>
                     Paso {pasoDarPlan} de 3 • Asignación Directa
                   </span>
-                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '900', color: '#0f172a' }}>
+                  <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '900', color: '#0f172a' }}>
                     {pasoDarPlan === 1
                       ? '¿Para qué rol es el beneficio?'
                       : pasoDarPlan === 2
@@ -2737,12 +2798,12 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                 onClick={() => setModalDarPlanAbierto(false)}
                 style={st.closeBtn}
               >
-                <X size={16} />
+                <X size={17} />
               </button>
             </div>
 
             {pasoDarPlan === 1 ? (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '8px' }}>
+              <div className="pf-grid-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '8px' }}>
                 <button
                   type="button"
                   onClick={() => {
@@ -2754,8 +2815,8 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                   <div style={{ ...st.roleIconBig, backgroundColor: '#fff1ee', color: '#ff441f' }}>
                     <Store size={26} />
                   </div>
-                  <div style={{ fontSize: '15px', fontWeight: '900', color: '#0f172a' }}>Tienda</div>
-                  <p style={{ margin: 0, fontSize: '11.5px', color: '#64748b' }}>
+                  <div style={{ fontSize: '16px', fontWeight: '900', color: '#0f172a' }}>Tienda</div>
+                  <p style={{ margin: 0, fontSize: '12.5px', color: '#64748b' }}>
                     Activar suscripción por 30 días y reiniciar contador de pedidos
                   </p>
                 </button>
@@ -2771,8 +2832,8 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                   <div style={{ ...st.roleIconBig, backgroundColor: '#dcfce7', color: '#16a34a' }}>
                     <Bike size={26} />
                   </div>
-                  <div style={{ fontSize: '15px', fontWeight: '900', color: '#0f172a' }}>Domiciliario</div>
-                  <p style={{ margin: 0, fontSize: '11.5px', color: '#64748b' }}>
+                  <div style={{ fontSize: '16px', fontWeight: '900', color: '#0f172a' }}>Domiciliario</div>
+                  <p style={{ margin: 0, fontSize: '12.5px', color: '#64748b' }}>
                     Acreditar tokens de entrega al bolsillo del repartidor
                   </p>
                 </button>
@@ -2792,11 +2853,11 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                       style={st.planChoiceBtn}
                     >
                       <div style={{ textAlign: 'left' }}>
-                        <div style={{ fontSize: '14px', fontWeight: '900', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <Award size={15} color="#ff441f" />
+                        <div style={{ fontSize: '15px', fontWeight: '900', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <Award size={16} color="#ff441f" />
                           <span>{plan.nombre}</span>
                         </div>
-                        <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                        <div style={{ fontSize: '12.5px', color: '#64748b', marginTop: '2px' }}>
                           {rolDarPlan === 'tienda'
                             ? Number(plan.limite_cantidad) >= 999999
                               ? 'Pedidos mensuales ilimitados (30 días)'
@@ -2806,10 +2867,10 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                       </div>
 
                       <div style={{ textAlign: 'right' }}>
-                        <span style={{ fontSize: '13px', fontWeight: '900', color: '#16a34a', display: 'block' }}>
+                        <span style={{ fontSize: '14px', fontWeight: '900', color: '#16a34a', display: 'block' }}>
                           {precioMostrar === 0 ? 'GRATIS' : fmt(precioMostrar)}
                         </span>
-                        <span style={{ fontSize: '10.5px', fontWeight: '800', color: '#ff441f' }}>Seleccionar →</span>
+                        <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#ff441f' }}>Seleccionar →</span>
                       </div>
                     </button>
                   )
@@ -2818,7 +2879,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
             ) : (
               <div>
                 <div style={{ ...st.searchWrap, marginBottom: '8px' }}>
-                  <Search size={15} color="#94a3b8" style={{ position: 'absolute', left: '12px' }} />
+                  <Search size={16} color="#94a3b8" style={{ position: 'absolute', left: '12px' }} />
                   <input
                     type="text"
                     placeholder="Escribe nombre, tienda, documento o correo..."
@@ -2829,7 +2890,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                   />
                 </div>
 
-                <div style={{ fontSize: '11px', color: '#64748b', marginBottom: '8px', fontWeight: '600' }}>
+                <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '8px', fontWeight: '600' }}>
                   {busquedaDarPlan.trim()
                     ? `Mostrando coincidencias (${perfilesDarFiltrados.length}):`
                     : 'Últimos registrados (escribe arriba para filtrar):'}
@@ -2837,7 +2898,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', maxHeight: '50vh', overflowY: 'auto' }}>
                   {perfilesDarFiltrados.map((u) => (
-                    <div key={u.id} style={st.userRow}>
+                    <div key={u.id} className="pf-user-row" style={st.userRow}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={st.userName}>
                           {u.nombre_tienda || `${u.nombres || ''} ${u.apellidos || ''}`.trim() || 'Usuario'}
@@ -2854,7 +2915,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                         onClick={() => asignarPlanAUsuario(u)}
                         style={st.btnAssignNow}
                       >
-                        <Gift size={13} /> Asignar
+                        <Gift size={14} /> Asignar
                       </button>
                     </div>
                   ))}
@@ -2890,7 +2951,8 @@ const st = {
     display: 'flex',
     flexDirection: 'column',
     boxShadow: '0 25px 65px rgba(0, 0, 0, 0.42)',
-    border: '1.5px solid #334155'
+    border: '1.5px solid #334155',
+    fontSize: '14.5px'
   },
   header: {
     background: 'linear-gradient(135deg, #111827 0%, #1e293b 100%)',
@@ -2901,7 +2963,7 @@ const st = {
   },
   countryBar: {
     backgroundColor: '#0f172a',
-    padding: '7px 18px',
+    padding: '8px 18px',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -2913,8 +2975,8 @@ const st = {
     color: '#fde047',
     border: '1px solid #475569',
     borderRadius: '9px',
-    padding: '5px 9px',
-    fontSize: '11.5px',
+    padding: '6px 10px',
+    fontSize: '12.5px',
     fontWeight: '800',
     outline: 'none',
     cursor: 'pointer'
@@ -2934,7 +2996,7 @@ const st = {
     display: 'inline-flex',
     alignItems: 'center',
     gap: '4px',
-    fontSize: '9.5px',
+    fontSize: '10.5px',
     fontWeight: '900',
     color: '#fde047',
     letterSpacing: '0.4px',
@@ -2942,14 +3004,14 @@ const st = {
   },
   title: {
     margin: 0,
-    fontSize: '17px',
+    fontSize: '18px',
     fontWeight: '900',
     color: '#ffffff',
     letterSpacing: '-0.3px'
   },
   iconBtn: {
-    width: '32px',
-    height: '32px',
+    width: '34px',
+    height: '34px',
     borderRadius: '10px',
     border: '1px solid #334155',
     backgroundColor: '#1e293b',
@@ -2960,8 +3022,8 @@ const st = {
     cursor: 'pointer'
   },
   closeBtn: {
-    width: '32px',
-    height: '32px',
+    width: '34px',
+    height: '34px',
     borderRadius: '10px',
     border: 'none',
     backgroundColor: '#ef4444',
@@ -2974,8 +3036,8 @@ const st = {
   toastBar: {
     backgroundColor: '#0f172a',
     color: '#f8fafc',
-    padding: '8px 14px',
-    fontSize: '12px',
+    padding: '9px 14px',
+    fontSize: '13px',
     fontWeight: '800',
     display: 'flex',
     alignItems: 'center',
@@ -2985,7 +3047,7 @@ const st = {
   },
   tabsBar: {
     display: 'flex',
-    gap: '3px',
+    gap: '4px',
     padding: '9px 8px',
     backgroundColor: '#ffffff',
     borderBottom: '1px solid #e2e8f0',
@@ -2993,43 +3055,43 @@ const st = {
   },
   tab: {
     flex: 1,
-    padding: '7px 4px',
+    padding: '8px 6px',
     borderRadius: '10px',
     border: '1px solid #e2e8f0',
     backgroundColor: '#f8fafc',
     color: '#64748b',
-    fontSize: '10.5px',
+    fontSize: '11.5px',
     fontWeight: '800',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '3px',
+    gap: '4px',
     whiteSpace: 'nowrap'
   },
   tabActive: {
     flex: 1,
-    padding: '7px 4px',
+    padding: '8px 6px',
     borderRadius: '10px',
     border: 'none',
     background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)',
     color: '#ffffff',
-    fontSize: '10.5px',
+    fontSize: '11.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '3px',
+    gap: '4px',
     boxShadow: '0 4px 12px rgba(255, 68, 31, 0.28)',
     whiteSpace: 'nowrap'
   },
   tabBadge: {
     backgroundColor: '#ffffff',
     color: '#ff441f',
-    fontSize: '9px',
+    fontSize: '10px',
     fontWeight: '900',
-    padding: '1px 4px',
+    padding: '1px 5px',
     borderRadius: '999px'
   },
   body: {
@@ -3044,7 +3106,7 @@ const st = {
     textAlign: 'center',
     padding: '32px',
     color: '#64748b',
-    fontSize: '13.5px',
+    fontSize: '14.5px',
     fontWeight: '700'
   },
   guideBox: {
@@ -3055,9 +3117,9 @@ const st = {
     border: '1px solid #bae6fd',
     color: '#0c4a6e',
     borderRadius: '11px',
-    padding: '8px 10px',
-    fontSize: '11.5px',
-    lineHeight: '1.4',
+    padding: '9px 11px',
+    fontSize: '12.5px',
+    lineHeight: '1.45',
     marginBottom: '10px'
   },
   guideBoxCard: {
@@ -3068,24 +3130,24 @@ const st = {
     border: '1px solid #bae6fd',
     color: '#0c4a6e',
     borderRadius: '14px',
-    padding: '10px 12px',
-    fontSize: '12px',
-    lineHeight: '1.4'
+    padding: '11px 13px',
+    fontSize: '13px',
+    lineHeight: '1.45'
   },
   cleanEmptyBox: {
     textAlign: 'center',
-    padding: '14px 12px',
+    padding: '15px 12px',
     backgroundColor: '#f8fafc',
     border: '1px dashed #cbd5e1',
     borderRadius: '12px',
-    fontSize: '12px',
+    fontSize: '13px',
     color: '#64748b',
-    lineHeight: '1.4'
+    lineHeight: '1.45'
   },
   giftBanner: {
     background: 'linear-gradient(135deg, #111827 0%, #1e293b 100%)',
     borderRadius: '18px',
-    padding: '14px 16px',
+    padding: '15px 16px',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -3098,8 +3160,8 @@ const st = {
     color: '#111827',
     border: 'none',
     borderRadius: '12px',
-    padding: '10px 14px',
-    fontSize: '13px',
+    padding: '11px 15px',
+    fontSize: '14px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'inline-flex',
@@ -3122,12 +3184,12 @@ const st = {
     marginBottom: '10px'
   },
   stepNumber: {
-    width: '26px',
-    height: '26px',
+    width: '28px',
+    height: '28px',
     borderRadius: '9px',
     backgroundColor: '#fff1ee',
     color: '#ff441f',
-    fontSize: '13px',
+    fontSize: '14px',
     fontWeight: '900',
     display: 'flex',
     alignItems: 'center',
@@ -3136,13 +3198,13 @@ const st = {
   },
   cardTitle: {
     margin: 0,
-    fontSize: '14.5px',
+    fontSize: '15.5px',
     fontWeight: '900',
     color: '#0f172a'
   },
   cardSub: {
     margin: '2px 0 0',
-    fontSize: '11.5px',
+    fontSize: '12.5px',
     color: '#64748b',
     fontWeight: '600'
   },
@@ -3152,7 +3214,7 @@ const st = {
     gap: '9px'
   },
   modeCard: {
-    padding: '12px',
+    padding: '13px',
     borderRadius: '15px',
     border: '1.5px solid #e2e8f0',
     backgroundColor: '#f8fafc',
@@ -3163,7 +3225,7 @@ const st = {
     gap: '6px'
   },
   modeCardGreenActive: {
-    padding: '12px',
+    padding: '13px',
     borderRadius: '15px',
     border: '2px solid #16a34a',
     backgroundColor: '#f0fdf4',
@@ -3175,7 +3237,7 @@ const st = {
     boxShadow: '0 6px 16px rgba(22, 163, 74, 0.14)'
   },
   modeCardOrangeActive: {
-    padding: '12px',
+    padding: '13px',
     borderRadius: '15px',
     border: '2px solid #ff441f',
     backgroundColor: '#fff7f5',
@@ -3189,51 +3251,51 @@ const st = {
   pillGreen: {
     backgroundColor: '#16a34a',
     color: '#ffffff',
-    fontSize: '9.5px',
+    fontSize: '10.5px',
     fontWeight: '900',
-    padding: '2px 7px',
+    padding: '2px 8px',
     borderRadius: '999px'
   },
   pillOrange: {
     backgroundColor: '#ff441f',
     color: '#ffffff',
-    fontSize: '9.5px',
+    fontSize: '10.5px',
     fontWeight: '900',
-    padding: '2px 7px',
+    padding: '2px 8px',
     borderRadius: '999px'
   },
   pillMuted: {
     backgroundColor: '#e2e8f0',
     color: '#64748b',
-    fontSize: '9.5px',
+    fontSize: '10.5px',
     fontWeight: '800',
-    padding: '2px 7px',
+    padding: '2px 8px',
     borderRadius: '999px'
   },
   modeName: {
-    fontSize: '13px',
+    fontSize: '14px',
     fontWeight: '900',
     color: '#0f172a'
   },
   modeDesc: {
     margin: 0,
-    fontSize: '11px',
+    fontSize: '12px',
     color: '#475569',
-    lineHeight: '1.35'
+    lineHeight: '1.4'
   },
   label: {
     display: 'block',
-    fontSize: '11px',
+    fontSize: '12px',
     fontWeight: '800',
     color: '#334155',
     marginBottom: '4px'
   },
   input: {
     width: '100%',
-    padding: '9px 10px',
+    padding: '10px 11px',
     borderRadius: '10px',
     border: '1.5px solid #cbd5e1',
-    fontSize: '12.5px',
+    fontSize: '13.5px',
     fontWeight: '700',
     backgroundColor: '#ffffff',
     color: '#0f172a',
@@ -3241,10 +3303,10 @@ const st = {
     outline: 'none'
   },
   miniSelect: {
-    padding: '5px 8px',
+    padding: '6px 9px',
     borderRadius: '8px',
     border: '1.5px solid #cbd5e1',
-    fontSize: '11.5px',
+    fontSize: '12.5px',
     fontWeight: '800',
     backgroundColor: '#ffffff',
     color: '#0f172a'
@@ -3258,12 +3320,12 @@ const st = {
   },
   btnPrimary: {
     width: '100%',
-    padding: '12px 14px',
+    padding: '13px 15px',
     borderRadius: '13px',
     border: 'none',
     backgroundColor: '#111827',
     color: '#ffffff',
-    fontSize: '13px',
+    fontSize: '14px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
@@ -3273,12 +3335,12 @@ const st = {
   },
   btnSyncAll: {
     width: '100%',
-    padding: '11px 14px',
+    padding: '12px 15px',
     borderRadius: '13px',
     border: '1.5px solid #0284c7',
     backgroundColor: '#e0f2fe',
     color: '#0369a1',
-    fontSize: '12.5px',
+    fontSize: '13.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
@@ -3287,12 +3349,12 @@ const st = {
     gap: '7px'
   },
   btnReset: {
-    padding: '6px 10px',
+    padding: '7px 11px',
     borderRadius: '9px',
     border: '1px solid #fecaca',
     backgroundColor: '#fef2f2',
     color: '#dc2626',
-    fontSize: '11.5px',
+    fontSize: '12.5px',
     fontWeight: '800',
     cursor: 'pointer',
     display: 'inline-flex',
@@ -3301,12 +3363,12 @@ const st = {
     flexShrink: 0
   },
   btnEditRow: {
-    padding: '6px 10px',
+    padding: '7px 11px',
     borderRadius: '9px',
     border: '1px solid #cbd5e1',
     backgroundColor: '#f8fafc',
     color: '#0f172a',
-    fontSize: '11.5px',
+    fontSize: '12.5px',
     fontWeight: '800',
     cursor: 'pointer',
     display: 'inline-flex',
@@ -3315,7 +3377,7 @@ const st = {
     flexShrink: 0
   },
   btnDeleteMini: {
-    padding: '6px 8px',
+    padding: '7px 9px',
     borderRadius: '8px',
     border: 'none',
     backgroundColor: '#fee2e2',
@@ -3332,11 +3394,11 @@ const st = {
   },
   searchInput: {
     width: '100%',
-    padding: '10px 34px 10px 35px',
+    padding: '11px 36px 11px 36px',
     borderRadius: '12px',
     border: '1.5px solid #e2e8f0',
     backgroundColor: '#f8fafc',
-    fontSize: '12.5px',
+    fontSize: '13.5px',
     fontWeight: '600',
     boxSizing: 'border-box',
     outline: 'none'
@@ -3347,8 +3409,8 @@ const st = {
     border: 'none',
     backgroundColor: '#e2e8f0',
     color: '#475569',
-    width: '20px',
-    height: '20px',
+    width: '22px',
+    height: '22px',
     borderRadius: '999px',
     display: 'flex',
     alignItems: 'center',
@@ -3360,7 +3422,7 @@ const st = {
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '10px',
-    padding: '10px 12px',
+    padding: '11px 12px',
     borderRadius: '13px',
     backgroundColor: '#f8fafc',
     border: '1px solid #e2e8f0'
@@ -3370,43 +3432,43 @@ const st = {
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '10px',
-    padding: '10px 12px',
+    padding: '11px 12px',
     borderRadius: '13px',
     backgroundColor: '#fffbeb',
     border: '1.5px solid #f59e0b'
   },
   userName: {
-    fontSize: '13px',
+    fontSize: '14px',
     fontWeight: '900',
     color: '#0f172a'
   },
   founderChip: {
     backgroundColor: '#111827',
     color: '#fde047',
-    fontSize: '9px',
+    fontSize: '10px',
     fontWeight: '900',
-    padding: '1px 6px',
+    padding: '2px 7px',
     borderRadius: '6px'
   },
   userEmail: {
-    fontSize: '11px',
+    fontSize: '12px',
     color: '#64748b',
     fontWeight: '600',
     overflow: 'hidden',
     textOverflow: 'ellipsis'
   },
   userMeta: {
-    fontSize: '11px',
+    fontSize: '12px',
     color: '#334155',
-    marginTop: '2px'
+    marginTop: '3px'
   },
   btnPruebaOff: {
-    padding: '7px 10px',
+    padding: '8px 11px',
     borderRadius: '10px',
     border: '1.5px solid #cbd5e1',
     backgroundColor: '#ffffff',
     color: '#334155',
-    fontSize: '11.5px',
+    fontSize: '12.5px',
     fontWeight: '800',
     cursor: 'pointer',
     display: 'inline-flex',
@@ -3415,12 +3477,12 @@ const st = {
     flexShrink: 0
   },
   btnPruebaOn: {
-    padding: '7px 10px',
+    padding: '8px 11px',
     borderRadius: '10px',
     border: 'none',
     backgroundColor: '#f59e0b',
     color: '#111827',
-    fontSize: '11.5px',
+    fontSize: '12.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'inline-flex',
@@ -3431,12 +3493,12 @@ const st = {
   btnVerComprobante: {
     marginTop: '8px',
     width: '100%',
-    padding: '8px 10px',
+    padding: '9px 11px',
     borderRadius: '10px',
     border: '1px solid #bae6fd',
     backgroundColor: '#f0f9ff',
     color: '#0369a1',
-    fontSize: '12px',
+    fontSize: '13px',
     fontWeight: '800',
     cursor: 'pointer',
     display: 'flex',
@@ -3446,12 +3508,12 @@ const st = {
   },
   btnApprove: {
     flex: 1,
-    padding: '9px',
+    padding: '10px',
     borderRadius: '10px',
     border: 'none',
     backgroundColor: '#16a34a',
     color: '#ffffff',
-    fontSize: '12.5px',
+    fontSize: '13.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
@@ -3460,12 +3522,12 @@ const st = {
     gap: '5px'
   },
   btnReject: {
-    padding: '6px 10px',
+    padding: '8px 12px',
     borderRadius: '8px',
     border: 'none',
     backgroundColor: '#fee2e2',
     color: '#dc2626',
-    fontSize: '11.5px',
+    fontSize: '12.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'inline-flex',
@@ -3477,41 +3539,41 @@ const st = {
     backgroundColor: '#f8fafc',
     border: '1px solid #e2e8f0',
     borderRadius: '14px',
-    padding: '11px 12px'
+    padding: '12px'
   },
   limitPill: {
     backgroundColor: '#fff1ee',
     color: '#ff441f',
-    fontSize: '10.5px',
+    fontSize: '11.5px',
     fontWeight: '900',
-    padding: '2px 8px',
+    padding: '3px 9px',
     borderRadius: '999px'
   },
   limitPillGreen: {
     backgroundColor: '#dcfce7',
     color: '#15803d',
-    fontSize: '10.5px',
+    fontSize: '11.5px',
     fontWeight: '900',
-    padding: '2px 8px',
+    padding: '3px 9px',
     borderRadius: '999px'
   },
   thermoBox: {
     backgroundColor: 'rgba(255, 255, 255, 0.85)',
     border: '1px solid rgba(15, 23, 42, 0.08)',
     borderRadius: '11px',
-    padding: '8px 6px',
+    padding: '9px 6px',
     textAlign: 'center',
     display: 'flex',
     flexDirection: 'column',
     gap: '2px'
   },
   thermoNum: {
-    fontSize: '15px',
+    fontSize: '16px',
     fontWeight: '900',
     color: '#0f172a'
   },
   thermoLbl: {
-    fontSize: '10px',
+    fontSize: '11px',
     fontWeight: '800',
     color: '#475569'
   },
@@ -3519,18 +3581,18 @@ const st = {
     backgroundColor: '#f8fafc',
     border: '1px solid #e2e8f0',
     borderRadius: '11px',
-    padding: '8px 6px',
+    padding: '9px 6px',
     textAlign: 'center',
     display: 'flex',
     flexDirection: 'column',
     gap: '2px'
   },
   radNum: {
-    fontSize: '15px',
+    fontSize: '16px',
     fontWeight: '900'
   },
   radLbl: {
-    fontSize: '10px',
+    fontSize: '11px',
     fontWeight: '800',
     color: '#64748b'
   },
@@ -3538,16 +3600,16 @@ const st = {
     backgroundColor: '#f1f5f9',
     border: '1px solid #cbd5e1',
     color: '#0f172a',
-    fontSize: '11px',
-    padding: '4px 9px',
+    fontSize: '12px',
+    padding: '4px 10px',
     borderRadius: '999px'
   },
   stateChipMini: {
     backgroundColor: '#e2e8f0',
     color: '#0f172a',
-    fontSize: '9.5px',
+    fontSize: '10.5px',
     fontWeight: '900',
-    padding: '3px 7px',
+    padding: '3px 8px',
     borderRadius: '999px',
     flexShrink: 0
   },
@@ -3556,7 +3618,7 @@ const st = {
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '8px',
-    padding: '7px 10px',
+    padding: '8px 10px',
     borderRadius: '10px',
     backgroundColor: '#f8fafc',
     border: '1px solid #e2e8f0'
@@ -3566,18 +3628,18 @@ const st = {
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '8px',
-    padding: '8px 10px',
+    padding: '9px 11px',
     borderRadius: '11px',
     backgroundColor: '#f8fafc',
     border: '1px solid #e2e8f0'
   },
   rankNum: {
-    width: '24px',
-    height: '24px',
+    width: '26px',
+    height: '26px',
     borderRadius: '8px',
     backgroundColor: '#fff1ee',
     color: '#ff441f',
-    fontSize: '11px',
+    fontSize: '12px',
     fontWeight: '900',
     display: 'flex',
     alignItems: 'center',
@@ -3585,7 +3647,7 @@ const st = {
     flexShrink: 0
   },
   planSummaryCard: {
-    padding: '10px 6px',
+    padding: '11px 6px',
     borderRadius: '12px',
     border: '1.5px solid #e2e8f0',
     backgroundColor: '#f8fafc',
@@ -3598,7 +3660,7 @@ const st = {
     textAlign: 'center'
   },
   planSummaryCardActive: {
-    padding: '10px 6px',
+    padding: '11px 6px',
     borderRadius: '12px',
     border: '1.5px solid #ff441f',
     background: 'linear-gradient(135deg, #ff441f 0%, #ea580c 100%)',
@@ -3612,7 +3674,7 @@ const st = {
     boxShadow: '0 4px 10px rgba(255, 68, 31, 0.25)'
   },
   planSummaryCardGreenActive: {
-    padding: '10px 6px',
+    padding: '11px 6px',
     borderRadius: '12px',
     border: '1.5px solid #16a34a',
     background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
@@ -3636,32 +3698,32 @@ const st = {
     gap: '2px'
   },
   miniStatNum: {
-    fontSize: '20px',
+    fontSize: '21px',
     fontWeight: '900',
     color: '#0f172a'
   },
   miniStatLbl: {
-    fontSize: '11px',
+    fontSize: '12px',
     fontWeight: '700',
     color: '#64748b'
   },
   filterPill: {
-    padding: '5px 9px',
+    padding: '6px 10px',
     borderRadius: '8px',
     border: '1px solid #e2e8f0',
     backgroundColor: '#f8fafc',
     color: '#64748b',
-    fontSize: '11px',
+    fontSize: '12px',
     fontWeight: '800',
     cursor: 'pointer'
   },
   filterPillActive: {
-    padding: '5px 9px',
+    padding: '6px 10px',
     borderRadius: '8px',
     border: 'none',
     backgroundColor: '#111827',
     color: '#ffffff',
-    fontSize: '11px',
+    fontSize: '12px',
     fontWeight: '900',
     cursor: 'pointer'
   },
@@ -3669,7 +3731,7 @@ const st = {
     backgroundColor: '#f8fafc',
     border: '1px solid #e2e8f0',
     borderRadius: '14px',
-    padding: '11px 12px'
+    padding: '12px'
   },
   roleBadgeStore: {
     display: 'inline-flex',
@@ -3677,9 +3739,9 @@ const st = {
     gap: '4px',
     backgroundColor: '#fff1ee',
     color: '#ff441f',
-    fontSize: '10.5px',
+    fontSize: '11.5px',
     fontWeight: '900',
-    padding: '3px 8px',
+    padding: '3px 9px',
     borderRadius: '999px'
   },
   roleBadgeRider: {
@@ -3688,18 +3750,18 @@ const st = {
     gap: '4px',
     backgroundColor: '#dcfce7',
     color: '#15803d',
-    fontSize: '10.5px',
+    fontSize: '11.5px',
     fontWeight: '900',
-    padding: '3px 8px',
+    padding: '3px 9px',
     borderRadius: '999px'
   },
   btnTokenQuick: {
-    padding: '5px 8px',
+    padding: '6px 9px',
     borderRadius: '8px',
     border: '1px solid #bbf7d0',
     backgroundColor: '#f0fdf4',
     color: '#15803d',
-    fontSize: '11px',
+    fontSize: '12px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'inline-flex',
@@ -3707,12 +3769,12 @@ const st = {
     gap: '3px'
   },
   btnTokenQuickGold: {
-    padding: '5px 8px',
+    padding: '6px 9px',
     borderRadius: '8px',
     border: 'none',
     backgroundColor: '#fde047',
     color: '#111827',
-    fontSize: '11px',
+    fontSize: '12px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'inline-flex',
@@ -3739,8 +3801,8 @@ const st = {
     boxShadow: '0 24px 60px rgba(0,0,0,0.45)'
   },
   backMiniBtn: {
-    width: '30px',
-    height: '30px',
+    width: '32px',
+    height: '32px',
     borderRadius: '9px',
     border: '1px solid #cbd5e1',
     backgroundColor: '#f8fafc',
@@ -3772,7 +3834,7 @@ const st = {
   },
   planChoiceBtn: {
     width: '100%',
-    padding: '12px 14px',
+    padding: '13px 14px',
     borderRadius: '14px',
     border: '1.5px solid #e2e8f0',
     backgroundColor: '#f8fafc',
@@ -3783,12 +3845,12 @@ const st = {
     gap: '10px'
   },
   btnAssignNow: {
-    padding: '8px 12px',
+    padding: '9px 13px',
     borderRadius: '10px',
     border: 'none',
     background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)',
     color: '#ffffff',
-    fontSize: '12px',
+    fontSize: '13px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'inline-flex',
