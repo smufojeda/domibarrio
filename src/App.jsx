@@ -4,7 +4,7 @@ import {
   Store, Bike, ShoppingBag, MapPin, Camera, Image as ImageIcon, LogIn, UserPlus,
   CheckCircle, Sparkles, Home, X, Save, Package, KeyRound, Mail,
   ArrowLeft, ArrowRight, Volume2, VolumeX, RefreshCw, ShieldCheck, Navigation, ChevronRight,
-  Menu, Lock, Eye, EyeOff, Zap, Clock, Star, Flame, Banknote, Smartphone
+  Menu, Lock, Eye, EyeOff, Zap, Clock, Star, Flame, Banknote, Smartphone, HelpCircle
 } from 'lucide-react'
 import PanelCliente from './PanelCliente'
 import PanelTendero from './PanelTendero'
@@ -12,6 +12,7 @@ import PanelRepartidor from './PanelRepartidor'
 import SimuladorPruebas from './Simuladorpruebas'
 import PanelFundador, { BotonCentroFundador } from './components/PanelFundador'
 import ModalPlanes from './components/ModalPlanes'
+import TutorialPrimeraVez from './components/TutorialPrimeraVez'
 import {
   PAISES_LATAM,
   obtenerConfigMoneda,
@@ -441,7 +442,7 @@ function CapiSaltoPantallaCompleta({ evento, onCerrar }) {
 
       <div style={stCapiGigante.contenido}>
         <div style={stCapiGigante.badgeTop}>
-          <Sparkles size={15} color="#ff441f" />
+          <Sparkles size={16} color="#ff441f" />
           <span>{evento.etiqueta || '¡CAPIBARRIO AL RESCATE!'}</span>
         </div>
 
@@ -483,7 +484,7 @@ const stCapiGigante = {
     position: 'relative',
     zIndex: 2,
     textAlign: 'center',
-    maxWidth: '380px',
+    maxWidth: '390px',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center'
@@ -494,9 +495,9 @@ const stCapiGigante = {
     gap: '6px',
     backgroundColor: '#ffffff',
     color: '#ff441f',
-    fontSize: '12px',
+    fontSize: '13px',
     fontWeight: '900',
-    padding: '6px 14px',
+    padding: '7px 15px',
     borderRadius: '999px',
     boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
     marginBottom: '14px'
@@ -507,7 +508,7 @@ const stCapiGigante = {
   },
   titulo: {
     margin: '14px 0 6px',
-    fontSize: '28px',
+    fontSize: '30px',
     fontWeight: '900',
     color: '#ffffff',
     letterSpacing: '-0.6px',
@@ -515,7 +516,7 @@ const stCapiGigante = {
   },
   subtitulo: {
     margin: 0,
-    fontSize: '15px',
+    fontSize: '16px',
     fontWeight: '700',
     color: '#fef08a'
   }
@@ -543,11 +544,11 @@ function SelectorMetodosCobroDomi({
 
   return (
     <div style={styles.cobroDomiBox}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <label style={styles.label}>
-          <Banknote size={16} color="#16a34a" /> ¿Cómo te pueden pagar el domicilio?
+          <Banknote size={17} color="#16a34a" /> ¿Cómo te pueden pagar el domicilio?
         </label>
-        <span style={{ fontSize: '10.5px', fontWeight: '800', color: '#64748b' }}>
+        <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748b' }}>
           {cfgMoneda.bandera} {cfgMoneda.moneda}
         </span>
       </div>
@@ -561,7 +562,7 @@ function SelectorMetodosCobroDomi({
         style={aceptaEfectivo ? styles.metodoChipActiveGreen : styles.metodoChip}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Banknote size={17} color={aceptaEfectivo ? '#15803d' : '#64748b'} />
+          <Banknote size={18} color={aceptaEfectivo ? '#15803d' : '#64748b'} />
           <span>Efectivo contra entrega ({cfgMoneda.moneda})</span>
         </div>
         <span style={aceptaEfectivo ? styles.badgeOn : styles.badgeOff}>
@@ -579,7 +580,7 @@ function SelectorMetodosCobroDomi({
           style={usaNequi ? styles.metodoChipActivePurple : styles.metodoChip}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Smartphone size={17} color={usaNequi ? '#7e22ce' : '#64748b'} />
+            <Smartphone size={18} color={usaNequi ? '#7e22ce' : '#64748b'} />
             <span>{cfgMoneda.billetera1.label}</span>
           </div>
           <span style={usaNequi ? styles.badgeOnPurple : styles.badgeOff}>
@@ -620,7 +621,7 @@ function SelectorMetodosCobroDomi({
           style={usaDaviplata ? styles.metodoChipActiveRed : styles.metodoChip}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Smartphone size={17} color={usaDaviplata ? '#dc2626' : '#64748b'} />
+            <Smartphone size={18} color={usaDaviplata ? '#dc2626' : '#64748b'} />
             <span>{cfgMoneda.billetera2.label}</span>
           </div>
           <span style={usaDaviplata ? styles.badgeOnRed : styles.badgeOff}>
@@ -686,7 +687,7 @@ function SelectorFotoFachada({ etiqueta, archivo, urlActual = '', onSeleccionar,
   return (
     <div style={styles.fileBox}>
       <label style={styles.label}>
-        <Camera size={16} color="#ff441f" /> {etiqueta}
+        <Camera size={17} color="#ff441f" /> {etiqueta}
       </label>
 
       <input
@@ -705,20 +706,20 @@ function SelectorFotoFachada({ etiqueta, archivo, urlActual = '', onSeleccionar,
         style={{ display: 'none' }}
       />
 
-      <div style={{ display: 'flex', gap: '8px' }}>
+      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
         <button
           type="button"
           onClick={() => inputCamaraRef.current?.click()}
           style={styles.btnFotoCamara}
         >
-          <Camera size={16} /> Tomar foto
+          <Camera size={17} /> Tomar foto
         </button>
         <button
           type="button"
           onClick={() => inputGaleriaRef.current?.click()}
           style={styles.btnFotoGaleria}
         >
-          <ImageIcon size={16} /> Galería
+          <ImageIcon size={17} /> Galería
         </button>
       </div>
 
@@ -729,7 +730,7 @@ function SelectorFotoFachada({ etiqueta, archivo, urlActual = '', onSeleccionar,
             alt="Vista previa fachada"
             style={{
               width: '100%',
-              height: '120px',
+              height: '130px',
               objectFit: 'cover',
               borderRadius: '14px',
               border: '1.5px solid #fed7aa',
@@ -746,7 +747,7 @@ function SelectorFotoFachada({ etiqueta, archivo, urlActual = '', onSeleccionar,
               title="Quitar foto seleccionada"
               style={styles.btnQuitarFoto}
             >
-              <X size={13} /> Quitar
+              <X size={14} /> Quitar
             </button>
           )}
         </div>
@@ -948,16 +949,16 @@ function MascotaAuth({ contexto, sonidoActivo, estadoCapi = 'normal', reaccionCa
           <div style={{ flex: 1 }}>
             <div style={stMascotaAuth.bubbleHeader}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: estadoCapi === 'error' ? '#dc2626' : '#ff441f' }}>
-                <Sparkles size={11} color={estadoCapi === 'error' ? '#dc2626' : '#ff441f'} /> {tituloDinamico}
+                <Sparkles size={12} color={estadoCapi === 'error' ? '#dc2626' : '#ff441f'} /> {tituloDinamico}
               </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                 <button
                   type="button"
                   onClick={interactuarConCapi}
                   style={stMascotaAuth.nextTipBtn}
                   title="Jugar / Siguiente consejo"
                 >
-                  {indiceTip + 1}/{listaTips.length} <ChevronRight size={11} />
+                  {indiceTip + 1}/{listaTips.length} <ChevronRight size={12} />
                 </button>
                 <button
                   type="button"
@@ -991,7 +992,7 @@ const stMascotaAuth = {
     alignItems: 'center',
     gap: '12px',
     marginBottom: '16px',
-    padding: '10px 12px',
+    padding: '11px 12px',
     borderRadius: '20px',
     border: '1.5px solid #ffd6cc',
     transition: 'all 0.2s ease',
@@ -1017,7 +1018,7 @@ const stMascotaAuth = {
     bottom: '-7px',
     backgroundColor: '#111827',
     color: '#fde047',
-    fontSize: '9px',
+    fontSize: '10px',
     fontWeight: '900',
     padding: '2px 8px',
     borderRadius: '999px',
@@ -1028,32 +1029,33 @@ const stMascotaAuth = {
     flex: 1,
     backgroundColor: '#ffffff',
     borderRadius: '15px',
-    padding: '9px 11px',
+    padding: '10px 12px',
     boxShadow: '0 3px 10px rgba(15, 23, 42, 0.05)'
   },
   bubbleHeader: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    fontSize: '10.5px',
+    fontSize: '11.5px',
     fontWeight: '900',
     color: '#ff441f',
-    marginBottom: '3px'
+    marginBottom: '4px',
+    gap: '6px'
   },
   bubbleText: {
     margin: 0,
-    fontSize: '12px',
+    fontSize: '13px',
     fontWeight: '600',
     color: '#334155',
-    lineHeight: '1.38'
+    lineHeight: '1.42'
   },
   nextTipBtn: {
     border: 'none',
     backgroundColor: '#fff1ee',
     color: '#ff441f',
-    borderRadius: '7px',
-    padding: '2px 6px',
-    fontSize: '10px',
+    borderRadius: '8px',
+    padding: '3px 7px',
+    fontSize: '11px',
     fontWeight: '800',
     cursor: 'pointer',
     display: 'inline-flex',
@@ -1064,10 +1066,10 @@ const stMascotaAuth = {
     border: 'none',
     backgroundColor: '#f1f5f9',
     color: '#64748b',
-    borderRadius: '7px',
-    width: '20px',
-    height: '20px',
-    fontSize: '11px',
+    borderRadius: '8px',
+    width: '22px',
+    height: '22px',
+    fontSize: '12px',
     fontWeight: '900',
     cursor: 'pointer',
     lineHeight: '1',
@@ -1078,8 +1080,8 @@ const stMascotaAuth = {
     backgroundColor: '#ffffff',
     color: '#ff441f',
     borderRadius: '14px',
-    padding: '9px 12px',
-    fontSize: '12px',
+    padding: '10px 12px',
+    fontSize: '13px',
     fontWeight: '800',
     cursor: 'pointer',
     flex: 1,
@@ -1093,9 +1095,11 @@ html, body {
   max-width: 100%;
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+  -webkit-text-size-adjust: 100%;
 }
 button, a, [role="button"] {
   transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  touch-action: manipulation;
 }
 button:active, a:active, [role="button"]:active {
   transform: scale(0.97);
@@ -1105,6 +1109,31 @@ input:focus, select:focus {
   background-color: #ffffff !important;
   box-shadow: 0 0 0 3.5px rgba(255, 68, 31, 0.14) !important;
 }
+
+/* Ajustes responsive para pantallas pequeñas */
+@media (max-width: 520px) {
+  .db-nav-container {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .db-nav-actions {
+    width: 100%;
+    justify-content: space-between !important;
+  }
+  .db-switcher-pill {
+    flex: 1 !important;
+    max-width: 100% !important;
+  }
+  .db-switcher-pill button {
+    flex: 1;
+    padding: 9px 8px !important;
+    font-size: 13px !important;
+  }
+  .db-sheet-card {
+    padding: 16px 18px 28px !important;
+  }
+}
+
 @keyframes subirBurbuja {
   0% { transform: translateY(110vh) scale(0.75) rotate(0deg); opacity: 0; }
   15% { opacity: 0.45; }
@@ -1133,6 +1162,18 @@ input:focus, select:focus {
 @keyframes reboteFlecha {
   0%, 100% { transform: translateX(0px); }
   50% { transform: translateX(5px); }
+}
+@keyframes reboteFlechaIzq {
+  0%, 100% { transform: translateX(0px); }
+  50% { transform: translateX(6px); }
+}
+@keyframes reboteFlechaDer {
+  0%, 100% { transform: translateX(0px); }
+  50% { transform: translateX(-6px); }
+}
+@keyframes pulsoEtiquetaDemo {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
 }
 @keyframes entrarPaso {
   0% { opacity: 0; transform: translateY(12px) scale(0.99); }
@@ -1271,17 +1312,17 @@ function CinematicaBienvenida({ info }) {
 
       <div style={styles.cinematicaCard}>
         <div style={styles.cinematicaBadge}>
-          <Sparkles size={14} color="#ff441f" /> {info.esNuevo ? '¡CUENTA CREADA!' : '¡BIENVENIDO DE VUELTA!'}
+          <Sparkles size={15} color="#ff441f" /> {info.esNuevo ? '¡CUENTA CREADA!' : '¡BIENVENIDO DE VUELTA!'}
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: '10px', animation: 'capiSaltoGiganteAnim 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) forwards' }}>
           <IlustracionCapiBarrio size={118} gesto="fiesta" uid="capiCinematica" />
         </div>
 
-        <h2 style={{ margin: '8px 0 4px', fontSize: '26px', fontWeight: '900', color: '#0f172a', letterSpacing: '-0.5px' }}>
+        <h2 style={{ margin: '8px 0 4px', fontSize: '28px', fontWeight: '900', color: '#0f172a', letterSpacing: '-0.5px' }}>
           ¡Hola, <span style={{ color: '#ff441f' }}>{info.nombre || 'Vecino'}</span>!
         </h2>
-        <p style={{ margin: '0 0 16px', fontSize: '14px', fontWeight: '700', color: '#64748b' }}>
+        <p style={{ margin: '0 0 16px', fontSize: '15px', fontWeight: '700', color: '#64748b' }}>
           {rolTexto}
         </p>
 
@@ -1307,7 +1348,7 @@ function CinematicaBienvenida({ info }) {
         <div style={styles.cinematicaBarraFondo}>
           <div style={styles.cinematicaBarraRelleno} />
         </div>
-        <span style={{ fontSize: '12px', fontWeight: '700', color: '#9a3412', marginTop: '8px', display: 'block' }}>
+        <span style={{ fontSize: '13px', fontWeight: '700', color: '#9a3412', marginTop: '8px', display: 'block' }}>
           Sincronizando GPS y tiendas a 2 km...
         </span>
       </div>
@@ -1389,6 +1430,7 @@ export default function App() {
 
   const [modalCasa, setModalCasa] = useState(false)
   const [menuNavAbierto, setMenuNavAbierto] = useState(false)
+  const [forzarTutorial, setForzarTutorial] = useState(false)
   const [editDirCasa, setEditDirCasa] = useState('')
   const [editGpsCasa, setEditGpsCasa] = useState({ lat: null, lon: null })
   const [editFotoCasa, setEditFotoCasa] = useState(null)
@@ -1487,11 +1529,11 @@ export default function App() {
     }
   }
 
-useEffect(() => {
+  useEffect(() => {
     const leerConfigCobro = async () => {
       try {
         const { data } = await supabase
-          .from('configuracion_app') // <-- cambiado aquí
+          .from('configuracion_app')
           .select('*')
           .limit(1)
           .maybeSingle()
@@ -1508,7 +1550,7 @@ useEffect(() => {
       .channel('config_app_cobro_realtime')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'configuracion_app' }, // <-- y aquí
+        { event: '*', schema: 'public', table: 'configuracion_app' },
         (payload) => {
           const nuevo = payload?.new
           if (nuevo) {
@@ -1565,7 +1607,6 @@ useEffect(() => {
     } catch (e) {}
   }
 
-  // CAMBIO 3: Aislar moneda y GPS en estado local para pruebas@gmail.com
   const sincronizarGpsAlEntrar = useCallback((userId, userEmail = '') => {
     if (!userId || typeof navigator === 'undefined' || !navigator.geolocation) return
     navigator.geolocation.getCurrentPosition(
@@ -1587,7 +1628,6 @@ useEffect(() => {
 
         const ahoraIso = new Date().toISOString()
 
-        // Si es la cuenta demo compartida, NO actualiza perfiles en Supabase
         if (esCuentaDemo(userEmail)) {
           setPerfil((prev) =>
             prev
@@ -1840,7 +1880,6 @@ useEffect(() => {
     return () => subscription.unsubscribe()
   }, [sincronizarGpsAlEntrar])
 
-  // CAMBIO 4: Ignorar en Realtime cambios de pais_codigo, moneda_codigo, lat_actual y lng_actual para pruebas@gmail.com
   useEffect(() => {
     if (!session?.user?.id) return
     const esDemoActual = esCuentaDemo(session?.user?.email)
@@ -2201,7 +2240,6 @@ useEffect(() => {
       const cfgCasa = obtenerConfigMoneda(isoCasa)
       const ahoraIso = new Date().toISOString()
 
-      // CAMBIO 3: Si es cuenta demo compartida, solo actualizar estado local
       if (esCuentaDemo(session?.user?.email || perfil?.correo)) {
         setPaisDetectado(cfgCasa.paisCodigo)
         setPerfil((prev) =>
@@ -2540,7 +2578,6 @@ useEffect(() => {
     }
   }
 
-  // CAMBIO 2: Acceso directo "Entrar como Demo / Prueba" en un solo toque
   const handleEntrarDemo = async () => {
     setCargando(true)
     setMensaje({ tipo: '', texto: '' })
@@ -2571,14 +2608,14 @@ useEffect(() => {
         <FondoAnimadoBarrio intenso={true} />
         <div style={styles.heroBanner}>
           <div style={styles.heroBrandRow}>
-            <div style={styles.heroLogoBadge}><Bike size={20} color="#ff441f" /></div>
+            <div style={styles.heroLogoBadge}><Bike size={22} color="#ff441f" /></div>
             <span style={styles.heroLogoText}>DomiBarrio</span>
           </div>
           <h2 style={styles.heroHeadline}>Recupera tu acceso</h2>
           <p style={styles.heroSubline}>Crea una clave nueva segura en segundos</p>
         </div>
 
-        <div style={styles.sheetCard}>
+        <div className="db-sheet-card" style={styles.sheetCard}>
           <MascotaAuth
             contexto="recuperacion"
             sonidoActivo={sonidoActivo}
@@ -2597,7 +2634,7 @@ useEffect(() => {
 
           <form onSubmit={handleGuardarNuevaClave} style={styles.form}>
             <div style={styles.inputGroup}>
-              <KeyRound size={17} color="#94a3b8" style={styles.inputIconLeft} />
+              <KeyRound size={18} color="#94a3b8" style={styles.inputIconLeft} />
               <input
                 type="password"
                 placeholder="Nueva contraseña (mín. 6 caracteres)"
@@ -2611,7 +2648,7 @@ useEffect(() => {
               />
             </div>
             <div style={styles.inputGroup}>
-              <KeyRound size={17} color="#94a3b8" style={styles.inputIconLeft} />
+              <KeyRound size={18} color="#94a3b8" style={styles.inputIconLeft} />
               <input
                 type="password"
                 placeholder="Confirmar nueva contraseña"
@@ -2647,12 +2684,12 @@ useEffect(() => {
     return (
       <div style={styles.authShell}>
         <FondoAnimadoBarrio intenso={true} />
-        <div style={{ ...styles.sheetCard, margin: 'auto', textAlign: 'center', borderRadius: '30px' }}>
+        <div className="db-sheet-card" style={{ ...styles.sheetCard, margin: 'auto', textAlign: 'center', borderRadius: '30px' }}>
           <div style={{ display: 'flex', justifyContent: 'center', animation: 'capiMiniSalto 0.9s infinite' }}>
             <IlustracionCapiBarrio size={86} gesto="salto" uid="capiCargando" />
           </div>
-          <h2 style={{ margin: '12px 0 6px', color: '#0f172a', fontWeight: '900' }}>Entrando a DomiBarrio...</h2>
-          <p style={{ margin: 0, color: '#64748b', fontSize: '14px' }}>Preparando tiendas y domicilios a menos de 2 km</p>
+          <h2 style={{ margin: '12px 0 6px', color: '#0f172a', fontWeight: '900', fontSize: '24px' }}>Entrando a DomiBarrio...</h2>
+          <p style={{ margin: 0, color: '#64748b', fontSize: '15px' }}>Preparando tiendas y domicilios a menos de 2 km</p>
         </div>
       </div>
     )
@@ -2669,13 +2706,13 @@ useEffect(() => {
         {cinematica && <CinematicaBienvenida info={cinematica} />}
 
         <div style={styles.navWrapper}>
-          <div style={styles.navContainer}>
+          <div className="db-nav-container" style={styles.navContainer}>
             <div style={styles.brandMini}>
               <div style={styles.brandLogoBox}>
-                <Bike size={18} color="#ffffff" />
+                <Bike size={19} color="#ffffff" />
               </div>
               <div>
-                <div style={{ lineHeight: '1.1', fontSize: '16px', fontWeight: '900', color: '#ffffff' }}>
+                <div style={{ lineHeight: '1.1', fontSize: '17px', fontWeight: '900', color: '#ffffff' }}>
                   Domi<span style={{ color: '#ff6b35' }}>Barrio</span>
                 </div>
                 <div style={styles.liveTagRow}>
@@ -2685,8 +2722,8 @@ useEffect(() => {
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative', flex: 1, justifyContent: 'flex-end' }}>
-              <div style={styles.switcherPill}>
+            <div className="db-nav-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative', flex: 1, justifyContent: 'flex-end' }}>
+              <div className="db-switcher-pill" style={styles.switcherPill}>
                 <button
                   type="button"
                   onClick={() => {
@@ -2695,7 +2732,7 @@ useEffect(() => {
                   }}
                   style={vistaActiva === 'cliente' ? styles.swBtnActive : styles.swBtn}
                 >
-                  <ShoppingBag size={14} /> Pedir
+                  <ShoppingBag size={15} /> Pedir
                 </button>
                 <button
                   type="button"
@@ -2705,7 +2742,7 @@ useEffect(() => {
                   }}
                   style={vistaActiva === 'repartidor' ? styles.swBtnActive : styles.swBtn}
                 >
-                  <Bike size={14} /> Repartir
+                  <Bike size={15} /> Repartir
                 </button>
                 <button
                   type="button"
@@ -2715,7 +2752,7 @@ useEffect(() => {
                   }}
                   style={vistaActiva === 'tendero' ? styles.swBtnActive : styles.swBtn}
                 >
-                  <Store size={14} /> Tienda
+                  <Store size={15} /> Tienda
                 </button>
               </div>
 
@@ -2728,7 +2765,7 @@ useEffect(() => {
                 style={menuNavAbierto ? styles.btnMenuNavActive : styles.btnMenuNav}
                 title="Más opciones"
               >
-                {menuNavAbierto ? <X size={18} color="#ff6b35" /> : <Menu size={18} color="#ffffff" />}
+                {menuNavAbierto ? <X size={20} color="#ff6b35" /> : <Menu size={20} color="#ffffff" />}
                 {emailActual === 'marlon.ojeda@gmail.com' && pendientesFundador > 0 && !menuNavAbierto && (
                   <span
                     style={{
@@ -2737,15 +2774,15 @@ useEffect(() => {
                       right: '-4px',
                       backgroundColor: '#ef4444',
                       color: '#ffffff',
-                      fontSize: '9px',
+                      fontSize: '10px',
                       fontWeight: '900',
-                      minWidth: '16px',
-                      height: '16px',
+                      minWidth: '18px',
+                      height: '18px',
                       borderRadius: '999px',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      padding: '0 3px',
+                      padding: '0 4px',
                       border: '1.5px solid #111827'
                     }}
                   >
@@ -2787,15 +2824,29 @@ useEffect(() => {
                     >
                       {bloqueoCasa.bloqueado ? (
                         <>
-                          <Lock size={15} color="#9ca3af" />
+                          <Lock size={16} color="#9ca3af" />
                           <span style={{ color: '#9ca3af' }}>Mi Casa ({bloqueoCasa.diasRestantes}d)</span>
                         </>
                       ) : (
                         <>
-                          <Home size={15} color="#fbbf24" />
+                          <Home size={16} color="#fbbf24" />
                           <span>Mi Casa</span>
                         </>
                       )}
+                    </button>
+
+                    <div style={{ height: '1px', backgroundColor: '#374151', margin: '2px 0' }} />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuNavAbierto(false)
+                        setForzarTutorial(true)
+                      }}
+                      style={styles.dropdownItem}
+                    >
+                      <HelpCircle size={16} color="#38bdf8" />
+                      <span>Ver tutorial</span>
                     </button>
 
                     <div style={{ height: '1px', backgroundColor: '#374151', margin: '2px 0' }} />
@@ -2808,7 +2859,7 @@ useEffect(() => {
                       }}
                       style={styles.dropdownItem}
                     >
-                      {sonidoActivo ? <Volume2 size={15} color="#4ade80" /> : <VolumeX size={15} color="#9ca3af" />}
+                      {sonidoActivo ? <Volume2 size={16} color="#4ade80" /> : <VolumeX size={16} color="#9ca3af" />}
                       <span>{sonidoActivo ? 'Sonido: Activado' : 'Sonido: Silenciado'}</span>
                     </button>
                   </div>
@@ -2821,17 +2872,17 @@ useEffect(() => {
         {modalCasa && (
           <div style={styles.modalOverlay}>
             <form onSubmit={guardarDatosCasa} className="anim-card" style={styles.modalBox}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <button type="button" onClick={cerrarModalCasaConHistorial} style={styles.btnBackMini}>
-                    <ArrowLeft size={14} />
+                    <ArrowLeft size={16} />
                   </button>
-                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '900', color: '#0f172a' }}>Dirección y fachada de mi casa</h3>
+                  <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '900', color: '#0f172a' }}>Dirección y fachada de mi casa</h3>
                 </div>
-                <button type="button" onClick={cerrarModalCasaConHistorial} style={styles.btnCloseModal}><X size={16} /></button>
+                <button type="button" onClick={cerrarModalCasaConHistorial} style={styles.btnCloseModal}><X size={17} /></button>
               </div>
 
-              <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', padding: '8px 10px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', marginBottom: '10px' }}>
+              <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', padding: '10px 12px', borderRadius: '12px', fontSize: '13px', fontWeight: '700', marginBottom: '12px', lineHeight: '1.4' }}>
                 {bloqueoCasa.enPeriodoGracia
                   ? '⏳ Estás en tu período de gracia de 24h tras el registro. Después de guardar, la dirección quedará fija por 30 días.'
                   : '🔒 Por seguridad, solo puedes cambiar la dirección de tu casa 1 vez cada 30 días y debes estar físicamente en ella.'}
@@ -2843,11 +2894,11 @@ useEffect(() => {
                 value={editDirCasa}
                 onChange={(e) => setEditDirCasa(e.target.value)}
                 required
-                style={{ ...styles.input, marginTop: '4px', marginBottom: '10px' }}
+                style={{ ...styles.input, marginTop: '5px', marginBottom: '12px' }}
               />
 
-              <button type="button" onClick={capturarGpsModalCasa} style={{ ...styles.btnGpsOk, width: '100%', marginBottom: '10px' }}>
-                <Navigation size={15} /> Fijar mi GPS actual ({editGpsCasa.lat?.toFixed(4)}, {editGpsCasa.lon?.toFixed(4)})
+              <button type="button" onClick={capturarGpsModalCasa} style={{ ...styles.btnGpsOk, width: '100%', marginBottom: '12px' }}>
+                <Navigation size={16} /> Fijar mi GPS actual ({editGpsCasa.lat?.toFixed(4)}, {editGpsCasa.lon?.toFixed(4)})
               </button>
 
               <SelectorFotoFachada
@@ -2858,8 +2909,8 @@ useEffect(() => {
                 sonidoActivo={sonidoActivo}
               />
 
-              <button type="submit" disabled={guardandoCasa} style={{ ...styles.btnRappiPrimary, marginTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-                <Save size={16} /> {guardandoCasa ? 'Guardando...' : 'Guardar punto de entrega'}
+              <button type="submit" disabled={guardandoCasa} style={{ ...styles.btnRappiPrimary, marginTop: '14px' }}>
+                <Save size={18} /> {guardandoCasa ? 'Guardando...' : 'Guardar punto de entrega'}
               </button>
             </form>
           </div>
@@ -2888,11 +2939,11 @@ useEffect(() => {
               <div style={styles.container}>
                 <div style={styles.card}>
                   <button type="button" onClick={() => cambiarVistaRol('cliente')} style={styles.btnBackPill}>
-                    <ArrowLeft size={14} /> Volver a Pedir
+                    <ArrowLeft size={16} /> Volver a Pedir
                   </button>
-                  <div style={styles.iconCircle}><Bike size={32} color="#ff441f" /></div>
-                  <h2 style={{ textAlign: 'center', margin: '12px 0 6px', color: '#0f172a', fontWeight: '900' }}>Activar modo Repartidor</h2>
-                  <p style={{ fontSize: '14px', color: '#475569', textAlign: 'center', lineHeight: '1.45', marginBottom: '16px' }}>
+                  <div style={styles.iconCircle}><Bike size={34} color="#ff441f" /></div>
+                  <h2 style={{ textAlign: 'center', margin: '12px 0 6px', color: '#0f172a', fontWeight: '900', fontSize: '23px' }}>Activar modo Repartidor</h2>
+                  <p style={{ fontSize: '15px', color: '#475569', textAlign: 'center', lineHeight: '1.48', marginBottom: '16px' }}>
                     {perfil.cedula
                       ? `Usaremos tu documento (${perfil.cedula}) y datos verificados. Configura cómo te pagarán los clientes:`
                       : 'Configura cómo te pagarán los vecinos por cada domicilio que entregues:'}
@@ -2952,12 +3003,12 @@ useEffect(() => {
               <div style={styles.container}>
                 <div style={styles.card}>
                   <button type="button" onClick={() => cambiarVistaRol('cliente')} style={styles.btnBackPill}>
-                    <ArrowLeft size={14} /> Volver a Pedir
+                    <ArrowLeft size={16} /> Volver a Pedir
                   </button>
-                  <div style={styles.iconCircle}><Store size={32} color="#ff441f" /></div>
-                  <h2 style={{ textAlign: 'center', margin: '12px 0 6px', color: '#0f172a', fontWeight: '900' }}>Abrir mi primera Tienda</h2>
-                  <p style={{ fontSize: '14px', color: '#475569', textAlign: 'center', lineHeight: '1.5' }}>
-                    Tu tienda aparecerá <strong>de primera</strong> con el sello <Sparkles size={13} color="#ff441f" style={{ display: 'inline' }} /> <strong>Nueva Tienda</strong> por 24 horas en un radio de <strong>2 km</strong>.
+                  <div style={styles.iconCircle}><Store size={34} color="#ff441f" /></div>
+                  <h2 style={{ textAlign: 'center', margin: '12px 0 6px', color: '#0f172a', fontWeight: '900', fontSize: '23px' }}>Abrir mi primera Tienda</h2>
+                  <p style={{ fontSize: '15px', color: '#475569', textAlign: 'center', lineHeight: '1.5' }}>
+                    Tu tienda aparecerá <strong>de primera</strong> con el sello <Sparkles size={14} color="#ff441f" style={{ display: 'inline' }} /> <strong>Nueva Tienda</strong> por 24 horas en un radio de <strong>2 km</strong>.
                   </p>
                   <form
                     onSubmit={(e) => {
@@ -2991,7 +3042,7 @@ useEffect(() => {
                       }}
                       style={gpsTienda.lat ? styles.btnGpsOk : styles.btnGps}
                     >
-                      <MapPin size={16} /> {gpsTienda.lat ? 'GPS de tienda capturado' : 'Capturar GPS exacto de la tienda (opcional)'}
+                      <MapPin size={17} /> {gpsTienda.lat ? 'GPS de tienda capturado' : 'Capturar GPS exacto de la tienda (opcional)'}
                     </button>
 
                     <SelectorFotoFachada
@@ -3041,6 +3092,12 @@ useEffect(() => {
           perfil={perfil}
           rolVista={modalPlanesConfig.rol}
           esPostulacion={modalPlanesConfig.esPostulacion}
+        />
+
+        <TutorialPrimeraVez
+          rol={vistaActiva}
+          forzarAbrir={forzarTutorial}
+          onCerrar={() => setForzarTutorial(false)}
         />
 
         <SimuladorPruebas perfil={perfil} />
@@ -3100,7 +3157,7 @@ useEffect(() => {
         <div style={{ ...styles.heroTopBar, marginBottom: '8px' }}>
           <div style={styles.heroBrandRow}>
             <div style={styles.heroLogoBadge}>
-              <Bike size={21} color="#ff441f" strokeWidth={2.6} />
+              <Bike size={22} color="#ff441f" strokeWidth={2.6} />
             </div>
             <span style={styles.heroLogoText}>
               Domi<span style={{ color: '#fef08a' }}>Barrio</span>
@@ -3113,7 +3170,7 @@ useEffect(() => {
             style={styles.heroSoundBtn}
             title={sonidoActivo ? 'Silenciar efectos' : 'Activar efectos'}
           >
-            {sonidoActivo ? <Volume2 size={17} color="#ffffff" /> : <VolumeX size={17} color="rgba(255,255,255,0.7)" />}
+            {sonidoActivo ? <Volume2 size={18} color="#ffffff" /> : <VolumeX size={18} color="rgba(255,255,255,0.7)" />}
           </button>
         </div>
       </div>
@@ -3122,7 +3179,7 @@ useEffect(() => {
       <div style={{ ...styles.heroBanner, paddingTop: '4px' }}>
         <div style={styles.heroCenterCopy}>
           <div style={styles.heroExpressPill}>
-            <Zap size={12} color="#ff441f" fill="#ff441f" />
+            <Zap size={13} color="#ff441f" fill="#ff441f" />
             <span>ENTREGAS EN MINUTOS • RADIO 2 KM</span>
           </div>
           <h1 style={styles.heroHeadline}>
@@ -3150,7 +3207,7 @@ useEffect(() => {
       </div>
 
       {/* TARJETA INFERIOR DE LOGIN / REGISTRO */}
-      <div ref={authSheetRef} className="anim-card" style={styles.sheetCard}>
+      <div ref={authSheetRef} className="anim-card db-sheet-card" style={styles.sheetCard}>
         <div style={styles.sheetHandle} />
 
         <div style={styles.rappiTabGroup}>
@@ -3159,14 +3216,14 @@ useEffect(() => {
             onClick={() => cambiarModoAuth('login')}
             style={modo === 'login' ? styles.rappiTabActive : styles.rappiTab}
           >
-            <LogIn size={16} /> Iniciar sesión
+            <LogIn size={17} /> Iniciar sesión
           </button>
           <button
             type="button"
             onClick={() => cambiarModoAuth('registro')}
             style={modo === 'registro' ? styles.rappiTabActive : styles.rappiTab}
           >
-            <UserPlus size={16} /> Crear cuenta
+            <UserPlus size={17} /> Crear cuenta
           </button>
         </div>
 
@@ -3191,7 +3248,7 @@ useEffect(() => {
             <div>
               <label style={styles.fieldLabel}>Correo electrónico</label>
               <div style={styles.inputGroup}>
-                <Mail size={17} color="#94a3b8" style={styles.inputIconLeft} />
+                <Mail size={18} color="#94a3b8" style={styles.inputIconLeft} />
                 <input
                   type="email"
                   name="correo"
@@ -3215,7 +3272,7 @@ useEffect(() => {
             </div>
 
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                 <label style={{ ...styles.fieldLabel, marginBottom: 0 }}>Contraseña</label>
                 <button
                   type="button"
@@ -3227,7 +3284,7 @@ useEffect(() => {
                 </button>
               </div>
               <div style={styles.inputGroup}>
-                <Lock size={17} color="#94a3b8" style={styles.inputIconLeft} />
+                <Lock size={18} color="#94a3b8" style={styles.inputIconLeft} />
                 <input
                   type={verClaveLogin ? 'text' : 'password'}
                   name="clave"
@@ -3240,7 +3297,7 @@ useEffect(() => {
                   }}
                   onBlur={() => setEnfocadoEnClave(false)}
                   onChange={handleChange}
-                  style={{ ...styles.inputWithIcon, paddingRight: '42px' }}
+                  style={{ ...styles.inputWithIcon, paddingRight: '46px' }}
                 />
                 <button
                   type="button"
@@ -3251,7 +3308,7 @@ useEffect(() => {
                   style={styles.eyeBtn}
                   tabIndex={-1}
                 >
-                  {verClaveLogin ? <EyeOff size={17} color="#64748b" /> : <Eye size={17} color="#64748b" />}
+                  {verClaveLogin ? <EyeOff size={18} color="#64748b" /> : <Eye size={18} color="#64748b" />}
                 </button>
               </div>
             </div>
@@ -3259,41 +3316,51 @@ useEffect(() => {
             <button type="submit" disabled={cargando} style={styles.btnRappiPrimary}>
               <span style={styles.shimmerOverlay} />
               <span>{cargando ? 'Conectando a tu barrio...' : 'Entrar ahora'}</span>
-              <ArrowRight size={18} />
+              <ArrowRight size={19} />
             </button>
 
-            {/* CAMBIO 2: Botón de acceso directo Demo / Prueba */}
-            <div style={styles.demoBox}>
-              <button
-                type="button"
-                onClick={handleEntrarDemo}
-                disabled={cargando}
-                style={styles.btnDemo}
-              >
-                <span style={styles.shimmerOverlay} />
-                <Sparkles size={17} color="#ffffff" />
-                <span style={{ textShadow: '0 1px 3px rgba(0,0,0,0.35)' }}>
-                  {cargando ? 'Entrando a demo...' : 'Entrar como Demo / Prueba'}
-                </span>
-              </button>
-              <span style={styles.demoNotice}>
-                Cuenta compartida de prueba • Tu moneda y GPS se mantienen locales
-              </span>
+            {/* ACCESO DIRECTO DEMO / PRUEBA PLAY STORE */}
+            <div style={styles.demoCardDestacado}>
+              <div style={styles.demoBadgePlay}>
+                <Sparkles size={14} color="#ff0080" />
+                <span>¿Vienes del test de Play Store? ¡Empieza aquí!</span>
+              </div>
+
+              <div style={styles.demoRowFlechas}>
+                <span style={styles.flechaApuntandoIzq}>👉</span>
+                <button
+                  type="button"
+                  onClick={handleEntrarDemo}
+                  disabled={cargando}
+                  style={styles.btnDemo}
+                >
+                  <span style={styles.shimmerOverlay} />
+                  <Sparkles size={18} color="#ffffff" />
+                  <span style={{ textShadow: '0 1px 3px rgba(0,0,0,0.4)' }}>
+                    {cargando ? 'Entrando a demo...' : 'ENTRAR MODO DEMO'}
+                  </span>
+                </button>
+                <span style={styles.flechaApuntandoDer}>👈</span>
+              </div>
+
+              <p style={styles.demoNotice}>
+                Es una <strong>cuenta compartida de prueba</strong> y <strong>sin restricción de 2 km</strong>: podrás ver todas las tiendas creadas actualmente. Tu GPS y moneda se mantienen locales.
+              </p>
             </div>
 
             <div style={styles.benefitsStrip}>
               <div style={styles.benefitItem}>
-                <Clock size={14} color="#ff441f" />
+                <Clock size={15} color="#ff441f" />
                 <span>15-25 min</span>
               </div>
               <div style={styles.benefitDivider} />
               <div style={styles.benefitItem}>
-                <Star size={14} color="#f59e0b" fill="#f59e0b" />
+                <Star size={15} color="#f59e0b" fill="#f59e0b" />
                 <span>Tiendas locales</span>
               </div>
               <div style={styles.benefitDivider} />
               <div style={styles.benefitItem}>
-                <ShieldCheck size={14} color="#16a34a" />
+                <ShieldCheck size={15} color="#16a34a" />
                 <span>Pago directo</span>
               </div>
             </div>
@@ -3304,7 +3371,7 @@ useEffect(() => {
             </div>
           </form>
         ) : pasoRegistro === 1 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '13px', animation: 'entrarPaso 0.28s ease' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', animation: 'entrarPaso 0.28s ease' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <label style={styles.label}>Elige cómo quieres empezar</label>
               <span style={styles.stepPill}>Paso 1 de 2</span>
@@ -3317,7 +3384,7 @@ useEffect(() => {
                 style={rolRegistro === 'cliente' ? styles.rolActive : styles.rolBtn}
               >
                 <div style={rolRegistro === 'cliente' ? styles.rolIconCircleActive : styles.rolIconCircle}>
-                  <ShoppingBag size={22} />
+                  <ShoppingBag size={23} />
                 </div>
                 <span>Vecino</span>
                 <small style={styles.rolSubTag}>Pedir</small>
@@ -3329,7 +3396,7 @@ useEffect(() => {
                 style={rolRegistro === 'repartidor' ? styles.rolActive : styles.rolBtn}
               >
                 <div style={rolRegistro === 'repartidor' ? styles.rolIconCircleActive : styles.rolIconCircle}>
-                  <Bike size={22} />
+                  <Bike size={23} />
                 </div>
                 <span>Repartidor</span>
                 <small style={styles.rolSubTag}>Ganar</small>
@@ -3341,7 +3408,7 @@ useEffect(() => {
                 style={rolRegistro === 'tendero' ? styles.rolActive : styles.rolBtn}
               >
                 <div style={rolRegistro === 'tendero' ? styles.rolIconCircleActive : styles.rolIconCircle}>
-                  <Store size={22} />
+                  <Store size={23} />
                 </div>
                 <span>Tendero</span>
                 <small style={styles.rolSubTag}>Vender</small>
@@ -3358,12 +3425,12 @@ useEffect(() => {
               <span style={styles.shimmerOverlay} />
               <span>Continuar como {etiquetaRol}</span>
               <span style={styles.flechaCircle}>
-                <ArrowRight size={17} color="#ff441f" style={{ animation: 'reboteFlecha 1.1s ease-in-out infinite' }} />
+                <ArrowRight size={18} color="#ff441f" style={{ animation: 'reboteFlecha 1.1s ease-in-out infinite' }} />
               </span>
             </button>
 
             <div style={styles.trustFooter}>
-              <ShieldCheck size={14} color="#16a34a" />
+              <ShieldCheck size={15} color="#16a34a" />
               <span>Puedes activar los otros roles después con esta misma cuenta</span>
             </div>
           </div>
@@ -3371,10 +3438,10 @@ useEffect(() => {
           <form onSubmit={handleRegistro} style={{ ...styles.form, animation: 'entrarPaso 0.28s ease' }}>
             <div style={styles.paso2TopBar}>
               <button type="button" onClick={volverPaso1Registro} style={styles.btnVolverPaso1}>
-                <ArrowLeft size={14} /> Cambiar rol
+                <ArrowLeft size={15} /> Cambiar rol
               </button>
               <span style={styles.rolElegidoChip}>
-                {rolRegistro === 'tendero' ? <Store size={13} /> : rolRegistro === 'repartidor' ? <Bike size={13} /> : <ShoppingBag size={13} />}
+                {rolRegistro === 'tendero' ? <Store size={14} /> : rolRegistro === 'repartidor' ? <Bike size={14} /> : <ShoppingBag size={14} />}
                 {etiquetaRol} • Paso 2/2
               </span>
             </div>
@@ -3433,7 +3500,7 @@ useEffect(() => {
                     }}
                     onBlur={() => setEnfocadoEnClave(false)}
                     onChange={handleChange}
-                    style={{ ...styles.input, paddingRight: '40px' }}
+                    style={{ ...styles.input, paddingRight: '44px' }}
                   />
                   <button
                     type="button"
@@ -3444,7 +3511,7 @@ useEffect(() => {
                     style={styles.eyeBtn}
                     tabIndex={-1}
                   >
-                    {verClaveReg ? <EyeOff size={16} color="#64748b" /> : <Eye size={16} color="#64748b" />}
+                    {verClaveReg ? <EyeOff size={18} color="#64748b" /> : <Eye size={18} color="#64748b" />}
                   </button>
                 </div>
                 <input
@@ -3510,7 +3577,7 @@ useEffect(() => {
                   onChange={handleChange}
                   style={styles.input}
                 />
-                <div style={{ display: 'flex', gap: '10px' }}>
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                   <input
                     type="text"
                     name="nombres"
@@ -3521,7 +3588,7 @@ useEffect(() => {
                       activarReaccionCapi('usuario', '¡Tus nombres!', '👋 ¿Cómo te llamas?', 'salto', 'pop', 3000)
                     }
                     onChange={handleChange}
-                    style={styles.input}
+                    style={{ ...styles.input, flex: '1 1 140px' }}
                   />
                   <input
                     type="text"
@@ -3533,7 +3600,7 @@ useEffect(() => {
                       activarReaccionCapi('usuario', '¡Tus apellidos!', '✨ Completa tus apellidos.', 'salto', 'pop', 3000)
                     }
                     onChange={handleChange}
-                    style={styles.input}
+                    style={{ ...styles.input, flex: '1 1 140px' }}
                   />
                 </div>
                 <input
@@ -3575,7 +3642,7 @@ useEffect(() => {
                   style={styles.input}
                 />
 
-                <div style={{ display: 'flex', gap: '10px', position: 'relative' }}>
+                <div style={{ display: 'flex', gap: '10px', position: 'relative', flexWrap: 'wrap' }}>
                   <input
                     type={verClaveReg ? 'text' : 'password'}
                     name="clave"
@@ -3589,34 +3656,36 @@ useEffect(() => {
                     }}
                     onBlur={() => setEnfocadoEnClave(false)}
                     onChange={handleChange}
-                    style={styles.input}
+                    style={{ ...styles.input, flex: '1 1 140px' }}
                   />
-                  <input
-                    type={verClaveReg ? 'text' : 'password'}
-                    name="confirmarClave"
-                    value={form.confirmarClave}
-                    placeholder="Confirmar"
-                    required
-                    minLength={6}
-                    onFocus={() => {
-                      setEnfocadoEnClave(true)
-                      reproducirEfectoUI('pop', !sonidoActivo)
-                    }}
-                    onBlur={() => setEnfocadoEnClave(false)}
-                    onChange={handleChange}
-                    style={{ ...styles.input, paddingRight: '36px' }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVerClaveReg((v) => !v)
-                      reproducirEfectoUI('pop', !sonidoActivo)
-                    }}
-                    style={{ ...styles.eyeBtn, right: '8px' }}
-                    tabIndex={-1}
-                  >
-                    {verClaveReg ? <EyeOff size={15} color="#64748b" /> : <Eye size={15} color="#64748b" />}
-                  </button>
+                  <div style={{ position: 'relative', flex: '1 1 140px' }}>
+                    <input
+                      type={verClaveReg ? 'text' : 'password'}
+                      name="confirmarClave"
+                      value={form.confirmarClave}
+                      placeholder="Confirmar"
+                      required
+                      minLength={6}
+                      onFocus={() => {
+                        setEnfocadoEnClave(true)
+                        reproducirEfectoUI('pop', !sonidoActivo)
+                      }}
+                      onBlur={() => setEnfocadoEnClave(false)}
+                      onChange={handleChange}
+                      style={{ ...styles.input, paddingRight: '42px' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVerClaveReg((v) => !v)
+                        reproducirEfectoUI('pop', !sonidoActivo)
+                      }}
+                      style={{ ...styles.eyeBtn, right: '8px', top: '50%', transform: 'translateY(-50%)' }}
+                      tabIndex={-1}
+                    >
+                      {verClaveReg ? <EyeOff size={17} color="#64748b" /> : <Eye size={17} color="#64748b" />}
+                    </button>
+                  </div>
                 </div>
 
                 {rolRegistro === 'repartidor' && (
@@ -3659,14 +3728,14 @@ useEffect(() => {
             )}
 
             <button type="button" onClick={obtenerUbicacionGPS} style={gps.lat ? styles.btnGpsOk : styles.btnGps}>
-              {gps.lat ? <CheckCircle size={18} /> : <RefreshCw size={18} />}
+              {gps.lat ? <CheckCircle size={19} /> : <RefreshCw size={19} />}
               {gps.lat ? 'GPS Capturado con éxito (Actualizar)' : 'Capturar Ubicación GPS'}
             </button>
-            <small style={{ color: '#64748b', textAlign: 'center', fontSize: '11.5px' }}>{gps.estado}</small>
+            <small style={{ color: '#64748b', textAlign: 'center', fontSize: '12.5px' }}>{gps.estado}</small>
 
             <div style={styles.paisDetectadoBox}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '12px', fontWeight: '800', color: '#166534' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '13px', fontWeight: '800', color: '#166534' }}>
                   {cfgMonedaRegistro.bandera} País y moneda detectados:
                 </span>
                 <select
@@ -3681,7 +3750,7 @@ useEffect(() => {
                   ))}
                 </select>
               </div>
-              <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#15803d' }}>
+              <span style={{ fontSize: '12.5px', fontWeight: '700', color: '#15803d' }}>
                 🛵 Domicilio inicial en tu zona: <strong>{formatearMoneda(cfgMonedaRegistro.domiBase, paisDetectado)}</strong>
               </span>
             </div>
@@ -3698,7 +3767,7 @@ useEffect(() => {
             <button type="submit" disabled={cargando} style={styles.btnRappiPrimary}>
               <span style={styles.shimmerOverlay} />
               <span>{cargando ? 'Creando cuenta...' : 'Registrarme y entrar'}</span>
-              <ArrowRight size={18} />
+              <ArrowRight size={19} />
             </button>
           </form>
         )}
@@ -3740,8 +3809,8 @@ const styles = {
     gap: '10px'
   },
   heroLogoBadge: {
-    width: '38px',
-    height: '38px',
+    width: '40px',
+    height: '40px',
     borderRadius: '13px',
     backgroundColor: '#ffffff',
     display: 'flex',
@@ -3750,14 +3819,14 @@ const styles = {
     boxShadow: '0 6px 16px rgba(15, 23, 42, 0.16)'
   },
   heroLogoText: {
-    fontSize: '22px',
+    fontSize: '23px',
     fontWeight: '900',
     letterSpacing: '-0.6px',
     color: '#ffffff'
   },
   heroSoundBtn: {
-    width: '38px',
-    height: '38px',
+    width: '40px',
+    height: '40px',
     borderRadius: '13px',
     backgroundColor: 'rgba(255, 255, 255, 0.18)',
     border: '1px solid rgba(255, 255, 255, 0.3)',
@@ -3777,9 +3846,9 @@ const styles = {
     gap: '5px',
     backgroundColor: '#ffffff',
     color: '#0f172a',
-    fontSize: '10.5px',
+    fontSize: '11.5px',
     fontWeight: '900',
-    padding: '4px 12px',
+    padding: '5px 13px',
     borderRadius: '999px',
     letterSpacing: '0.3px',
     boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
@@ -3787,8 +3856,8 @@ const styles = {
   },
   heroHeadline: {
     margin: '0 auto',
-    maxWidth: '330px',
-    fontSize: '24px',
+    maxWidth: '350px',
+    fontSize: '26px',
     fontWeight: '900',
     lineHeight: '1.15',
     letterSpacing: '-0.6px',
@@ -3797,9 +3866,9 @@ const styles = {
   },
   heroSubline: {
     margin: '6px 0 0',
-    fontSize: '14px',
+    fontSize: '15px',
     fontWeight: '600',
-    color: 'rgba(255,255,255,0.9)',
+    color: 'rgba(255,255,255,0.92)',
     textAlign: 'center'
   },
   heroTrack: {
@@ -3814,8 +3883,8 @@ const styles = {
     justifyContent: 'space-between'
   },
   heroTrackNode: {
-    width: '28px',
-    height: '28px',
+    width: '30px',
+    height: '30px',
     borderRadius: '50%',
     backgroundColor: '#ffffff',
     display: 'flex',
@@ -3854,7 +3923,7 @@ const styles = {
     borderTopLeftRadius: '32px',
     borderTopRightRadius: '32px',
     marginTop: '-16px',
-    padding: '16px 24px 30px',
+    padding: '18px 24px 32px',
     boxSizing: 'border-box',
     position: 'relative',
     zIndex: 2,
@@ -3870,14 +3939,14 @@ const styles = {
   rappiTabGroup: {
     display: 'flex',
     gap: '6px',
-    marginBottom: '14px',
+    marginBottom: '15px',
     backgroundColor: '#f1f5f9',
     padding: '4px',
     borderRadius: '16px'
   },
   rappiTab: {
     flex: 1,
-    padding: '11px',
+    padding: '12px 10px',
     border: 'none',
     background: 'transparent',
     cursor: 'pointer',
@@ -3888,11 +3957,11 @@ const styles = {
     gap: '6px',
     color: '#64748b',
     fontWeight: '700',
-    fontSize: '14px'
+    fontSize: '15px'
   },
   rappiTabActive: {
     flex: 1,
-    padding: '11px',
+    padding: '12px 10px',
     border: 'none',
     background: '#ffffff',
     cursor: 'pointer',
@@ -3903,16 +3972,16 @@ const styles = {
     gap: '6px',
     color: '#ff441f',
     fontWeight: '900',
-    fontSize: '14px',
+    fontSize: '15px',
     boxShadow: '0 3px 10px rgba(15, 23, 42, 0.08)'
   },
 
   fieldLabel: {
     display: 'block',
-    fontSize: '12.5px',
+    fontSize: '14px',
     fontWeight: '800',
     color: '#334155',
-    marginBottom: '5px'
+    marginBottom: '6px'
   },
   inputGroup: {
     position: 'relative',
@@ -3926,10 +3995,10 @@ const styles = {
   },
   inputWithIcon: {
     width: '100%',
-    padding: '14px 14px 14px 40px',
+    padding: '14px 14px 14px 42px',
     borderRadius: '15px',
     border: '1.5px solid #e2e8f0',
-    fontSize: '14.5px',
+    fontSize: '16px',
     fontWeight: '600',
     backgroundColor: '#f8fafc',
     color: '#0f172a',
@@ -3942,7 +4011,7 @@ const styles = {
     background: 'transparent',
     border: 'none',
     cursor: 'pointer',
-    padding: '4px',
+    padding: '6px',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center'
@@ -3951,7 +4020,7 @@ const styles = {
     background: 'transparent',
     border: 'none',
     color: '#ff441f',
-    fontSize: '12px',
+    fontSize: '13px',
     fontWeight: '800',
     cursor: 'pointer',
     padding: 0
@@ -3960,12 +4029,13 @@ const styles = {
     position: 'relative',
     overflow: 'hidden',
     width: '100%',
-    padding: '16px 18px',
+    minHeight: '52px',
+    padding: '15px 18px',
     background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)',
     color: '#ffffff',
     border: 'none',
     borderRadius: '16px',
-    fontSize: '16px',
+    fontSize: '16.5px',
     fontWeight: '900',
     cursor: 'pointer',
     marginTop: '6px',
@@ -3975,47 +4045,89 @@ const styles = {
     gap: '8px',
     boxShadow: '0 10px 24px rgba(255, 68, 31, 0.34)'
   },
-  demoBox: {
+  demoCardDestacado: {
+    marginTop: '4px',
+    padding: '13px',
+    borderRadius: '18px',
+    background: 'linear-gradient(135deg, #fff1f2 0%, #fef3c7 50%, #e0f2fe 100%)',
+    border: '2px dashed #ff0080',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
+    gap: '9px',
+    boxShadow: '0 8px 20px rgba(255, 0, 128, 0.12)'
+  },
+  demoBadgePlay: {
+    display: 'inline-flex',
+    alignItems: 'center',
     gap: '5px',
-    marginTop: '2px'
+    backgroundColor: '#ffffff',
+    color: '#0f172a',
+    fontSize: '12.5px',
+    fontWeight: '900',
+    padding: '5px 12px',
+    borderRadius: '999px',
+    boxShadow: '0 3px 10px rgba(0,0,0,0.08)',
+    animation: 'pulsoEtiquetaDemo 1.8s ease-in-out infinite',
+    textAlign: 'center'
+  },
+  demoRowFlechas: {
+    width: '100%',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px'
+  },
+  flechaApuntandoIzq: {
+    fontSize: '21px',
+    lineHeight: 1,
+    animation: 'reboteFlechaIzq 0.9s ease-in-out infinite',
+    userSelect: 'none'
+  },
+  flechaApuntandoDer: {
+    fontSize: '21px',
+    lineHeight: 1,
+    animation: 'reboteFlechaDer 0.9s ease-in-out infinite',
+    userSelect: 'none'
   },
   btnDemo: {
     position: 'relative',
     overflow: 'hidden',
-    width: '100%',
-    padding: '14px 16px',
+    flex: 1,
+    minHeight: '50px',
+    padding: '14px 14px',
     background: 'linear-gradient(90deg, #ff0080, #ff6b00, #ffd400, #00d26a, #00c2ff, #7b2cff, #ff0080)',
     backgroundSize: '300% 300%',
     color: '#ffffff',
-    border: '2px solid rgba(255, 255, 255, 0.75)',
+    border: '2px solid rgba(255, 255, 255, 0.85)',
     borderRadius: '14px',
-    fontSize: '14.5px',
+    fontSize: '15px',
     fontWeight: '900',
-    letterSpacing: '0.2px',
+    letterSpacing: '0.3px',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '8px',
+    gap: '7px',
     animation: 'rainbowBotonDemo 3.5s ease infinite, rainbowGlowDemo 3.5s ease-in-out infinite'
   },
   demoNotice: {
-    fontSize: '11px',
+    margin: 0,
+    fontSize: '12.5px',
     fontWeight: '700',
-    color: '#92400e',
-    textAlign: 'center'
+    color: '#334155',
+    textAlign: 'center',
+    lineHeight: '1.42'
   },
   btnGhostCancel: {
     width: '100%',
+    minHeight: '46px',
     padding: '12px',
     backgroundColor: '#f1f5f9',
     color: '#475569',
     border: 'none',
     borderRadius: '14px',
-    fontSize: '13.5px',
+    fontSize: '14.5px',
     fontWeight: '800',
     cursor: 'pointer'
   },
@@ -4026,14 +4138,16 @@ const styles = {
     backgroundColor: '#f8fafc',
     border: '1px solid #e2e8f0',
     borderRadius: '14px',
-    padding: '10px 12px',
-    marginTop: '4px'
+    padding: '11px 12px',
+    marginTop: '4px',
+    flexWrap: 'wrap',
+    gap: '6px'
   },
   benefitItem: {
     display: 'flex',
     alignItems: 'center',
     gap: '5px',
-    fontSize: '12px',
+    fontSize: '13px',
     fontWeight: '800',
     color: '#334155'
   },
@@ -4047,18 +4161,19 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     gap: '7px',
-    fontSize: '12px',
+    fontSize: '13px',
     fontWeight: '700',
     color: '#15803d',
     backgroundColor: '#f0fdf4',
     border: '1px solid #bbf7d0',
-    padding: '8px 12px',
+    padding: '9px 12px',
     borderRadius: '999px',
-    marginTop: '2px'
+    marginTop: '2px',
+    textAlign: 'center'
   },
   liveZoneDot: {
-    width: '7px',
-    height: '7px',
+    width: '8px',
+    height: '8px',
     borderRadius: '50%',
     backgroundColor: '#16a34a',
     animation: 'pulsarRadar 1.6s ease-in-out infinite',
@@ -4069,16 +4184,16 @@ const styles = {
     backgroundColor: '#f0fdf4',
     border: '1.5px solid #86efac',
     borderRadius: '14px',
-    padding: '10px 12px',
+    padding: '11px 13px',
     display: 'flex',
     flexDirection: 'column',
     gap: '6px'
   },
   selectPais: {
     border: '1px solid #86efac',
-    borderRadius: '8px',
-    padding: '4px 8px',
-    fontSize: '12px',
+    borderRadius: '9px',
+    padding: '6px 10px',
+    fontSize: '13px',
     fontWeight: '800',
     backgroundColor: '#ffffff',
     color: '#0f172a',
@@ -4089,119 +4204,131 @@ const styles = {
     border: '1.5px solid #e2e8f0',
     backgroundColor: '#f8fafc',
     borderRadius: '16px',
-    padding: '12px',
+    padding: '13px',
     display: 'flex',
     flexDirection: 'column',
-    gap: '8px'
+    gap: '9px'
   },
   metodoChip: {
     width: '100%',
-    padding: '11px 13px',
+    minHeight: '48px',
+    padding: '12px 13px',
     borderRadius: '12px',
     border: '1.5px solid #e2e8f0',
     backgroundColor: '#ffffff',
     color: '#475569',
-    fontSize: '13.5px',
+    fontSize: '14.5px',
     fontWeight: '800',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    gap: '8px'
   },
   metodoChipActiveGreen: {
     width: '100%',
-    padding: '11px 13px',
+    minHeight: '48px',
+    padding: '12px 13px',
     borderRadius: '12px',
     border: '1.5px solid #16a34a',
     backgroundColor: '#f0fdf4',
     color: '#15803d',
-    fontSize: '13.5px',
+    fontSize: '14.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    gap: '8px'
   },
   metodoChipActivePurple: {
     width: '100%',
-    padding: '11px 13px',
+    minHeight: '48px',
+    padding: '12px 13px',
     borderRadius: '12px',
     border: '1.5px solid #9333ea',
     backgroundColor: '#faf5ff',
     color: '#7e22ce',
-    fontSize: '13.5px',
+    fontSize: '14.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    gap: '8px'
   },
   metodoChipActiveRed: {
     width: '100%',
-    padding: '11px 13px',
+    minHeight: '48px',
+    padding: '12px 13px',
     borderRadius: '12px',
     border: '1.5px solid #dc2626',
     backgroundColor: '#fef2f2',
     color: '#b91c1c',
-    fontSize: '13.5px',
+    fontSize: '14.5px',
     fontWeight: '900',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    gap: '8px'
   },
   badgeOn: {
     backgroundColor: '#16a34a',
     color: '#ffffff',
-    fontSize: '10.5px',
+    fontSize: '11.5px',
     fontWeight: '900',
-    padding: '2px 8px',
-    borderRadius: '999px'
+    padding: '3px 9px',
+    borderRadius: '999px',
+    whiteSpace: 'nowrap'
   },
   badgeOnPurple: {
     backgroundColor: '#9333ea',
     color: '#ffffff',
-    fontSize: '10.5px',
+    fontSize: '11.5px',
     fontWeight: '900',
-    padding: '2px 8px',
-    borderRadius: '999px'
+    padding: '3px 9px',
+    borderRadius: '999px',
+    whiteSpace: 'nowrap'
   },
   badgeOnRed: {
     backgroundColor: '#dc2626',
     color: '#ffffff',
-    fontSize: '10.5px',
+    fontSize: '11.5px',
     fontWeight: '900',
-    padding: '2px 8px',
-    borderRadius: '999px'
+    padding: '3px 9px',
+    borderRadius: '999px',
+    whiteSpace: 'nowrap'
   },
   badgeOff: {
     backgroundColor: '#e2e8f0',
     color: '#64748b',
-    fontSize: '10.5px',
+    fontSize: '11.5px',
     fontWeight: '800',
-    padding: '2px 8px',
-    borderRadius: '999px'
+    padding: '3px 9px',
+    borderRadius: '999px',
+    whiteSpace: 'nowrap'
   },
 
-  stepPill: { backgroundColor: '#fff1ee', color: '#ff441f', fontSize: '11px', fontWeight: '900', padding: '3px 10px', borderRadius: '999px' },
+  stepPill: { backgroundColor: '#fff1ee', color: '#ff441f', fontSize: '12px', fontWeight: '900', padding: '4px 11px', borderRadius: '999px' },
   rolGroup: { display: 'flex', gap: '10px', marginBottom: '2px' },
-  rolBtn: { flex: 1, padding: '14px 8px', border: '1.5px solid #e2e8f0', borderRadius: '18px', background: '#f8fafc', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', fontWeight: '800', color: '#475569', fontSize: '13.5px' },
-  rolActive: { flex: 1, padding: '14px 8px', border: '2px solid #ff441f', borderRadius: '18px', background: 'linear-gradient(180deg, #fff5f2 0%, #ffe4de 100%)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', fontWeight: '900', color: '#ff441f', fontSize: '13.5px', boxShadow: '0 8px 20px rgba(255, 68, 31, 0.18)', transform: 'translateY(-2px)' },
-  rolSubTag: { fontSize: '10.5px', fontWeight: '700', opacity: 0.85 },
-  rolIconCircle: { width: '42px', height: '42px', borderRadius: '14px', backgroundColor: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' },
-  rolIconCircleActive: { width: '42px', height: '42px', borderRadius: '14px', backgroundColor: '#ff441f', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff', boxShadow: '0 4px 12px rgba(255, 68, 31, 0.28)' },
-  rolDescBox: { backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#334155', padding: '11px 13px', borderRadius: '14px', fontSize: '13px', fontWeight: '600', lineHeight: '1.45', textAlign: 'center' },
-  btnContinuarFlecha: { position: 'relative', overflow: 'hidden', width: '100%', padding: '14px 16px', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', color: '#ffffff', border: 'none', borderRadius: '16px', fontSize: '15.5px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 10px 24px rgba(255, 68, 31, 0.34)', marginTop: '2px' },
-  flechaCircle: { width: '34px', height: '34px', borderRadius: '50%', backgroundColor: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.15)' },
+  rolBtn: { flex: 1, padding: '15px 8px', border: '1.5px solid #e2e8f0', borderRadius: '18px', background: '#f8fafc', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', fontWeight: '800', color: '#475569', fontSize: '14.5px' },
+  rolActive: { flex: 1, padding: '15px 8px', border: '2px solid #ff441f', borderRadius: '18px', background: 'linear-gradient(180deg, #fff5f2 0%, #ffe4de 100%)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', fontWeight: '900', color: '#ff441f', fontSize: '14.5px', boxShadow: '0 8px 20px rgba(255, 68, 31, 0.18)', transform: 'translateY(-2px)' },
+  rolSubTag: { fontSize: '11.5px', fontWeight: '700', opacity: 0.88 },
+  rolIconCircle: { width: '44px', height: '44px', borderRadius: '14px', backgroundColor: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' },
+  rolIconCircleActive: { width: '44px', height: '44px', borderRadius: '14px', backgroundColor: '#ff441f', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff', boxShadow: '0 4px 12px rgba(255, 68, 31, 0.28)' },
+  rolDescBox: { backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#334155', padding: '12px 14px', borderRadius: '14px', fontSize: '14px', fontWeight: '600', lineHeight: '1.46', textAlign: 'center' },
+  btnContinuarFlecha: { position: 'relative', overflow: 'hidden', width: '100%', minHeight: '54px', padding: '14px 16px', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', color: '#ffffff', border: 'none', borderRadius: '16px', fontSize: '16.5px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 10px 24px rgba(255, 68, 31, 0.34)', marginTop: '2px' },
+  flechaCircle: { width: '36px', height: '36px', borderRadius: '50%', backgroundColor: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.15)' },
   shimmerOverlay: { position: 'absolute', top: 0, width: '40%', height: '100%', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.32), transparent)', transform: 'skewX(-20deg)', animation: 'brilloBoton 2.4s infinite' },
-  trustFooter: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '12px', fontWeight: '600', color: '#64748b', marginTop: '2px' },
-  paso2TopBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff5f2', padding: '8px 11px', borderRadius: '12px', border: '1px solid #ffd6cc' },
-  btnVolverPaso1: { background: '#ffffff', color: '#ff441f', border: '1px solid #ffbdad', padding: '5px 10px', borderRadius: '9px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
-  rolElegidoChip: { fontSize: '12px', fontWeight: '800', color: '#c2410c', display: 'inline-flex', alignItems: 'center', gap: '5px' },
+  trustFooter: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '13px', fontWeight: '600', color: '#64748b', marginTop: '2px', textAlign: 'center' },
+  paso2TopBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff5f2', padding: '9px 12px', borderRadius: '12px', border: '1px solid #ffd6cc', gap: '8px', flexWrap: 'wrap' },
+  btnVolverPaso1: { background: '#ffffff', color: '#ff441f', border: '1px solid #ffbdad', padding: '6px 11px', borderRadius: '9px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  rolElegidoChip: { fontSize: '13px', fontWeight: '800', color: '#c2410c', display: 'inline-flex', alignItems: 'center', gap: '5px' },
 
   cinematicaOverlay: { position: 'fixed', inset: 0, zIndex: 2000, background: 'linear-gradient(145deg, #ff441f 0%, #ff6b35 55%, #fbbf24 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' },
   cinematicaCard: { position: 'relative', zIndex: 2, width: '100%', maxWidth: '410px', backgroundColor: '#ffffff', borderRadius: '28px', padding: '24px 22px', textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.3)', border: '2px solid #ffd6cc', animation: 'cinematicaPop 0.45s ease forwards' },
-  cinematicaBadge: { display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#fff1ee', color: '#ff441f', fontSize: '11px', fontWeight: '900', padding: '5px 12px', borderRadius: '999px' },
+  cinematicaBadge: { display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#fff1ee', color: '#ff441f', fontSize: '12px', fontWeight: '900', padding: '5px 12px', borderRadius: '999px' },
   cinematicaPista: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff7f5', border: '2px solid #ffd6cc', borderRadius: '18px', padding: '14px 14px', marginBottom: '16px', position: 'relative', overflow: 'hidden' },
   cinematicaNodoIzq: { width: '38px', height: '38px', borderRadius: '12px', backgroundColor: '#ffe4de', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
   cinematicaNodoDer: { width: '38px', height: '38px', borderRadius: '12px', backgroundColor: '#dcfce7', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
@@ -4214,34 +4341,34 @@ const styles = {
   navWrapper: { backgroundColor: '#111827', borderBottom: '2.5px solid #ff441f', padding: '11px 14px', position: 'sticky', top: 0, zIndex: 50, boxShadow: '0 8px 24px rgba(17,24,39,0.26)', width: '100%', boxSizing: 'border-box' },
   navContainer: { maxWidth: '760px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', boxSizing: 'border-box' },
   brandMini: { display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 },
-  brandLogoBox: { width: '32px', height: '32px', borderRadius: '10px', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 10px rgba(255,68,31,0.45)', flexShrink: 0 },
-  liveTagRow: { display: 'flex', alignItems: 'center', gap: '4px', fontSize: '9.5px', fontWeight: '900', color: '#4ade80', letterSpacing: '0.3px', marginTop: '1px' },
+  brandLogoBox: { width: '34px', height: '34px', borderRadius: '10px', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 10px rgba(255,68,31,0.45)', flexShrink: 0 },
+  liveTagRow: { display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10.5px', fontWeight: '900', color: '#4ade80', letterSpacing: '0.3px', marginTop: '1px' },
   liveRadarDot: { width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', animation: 'pulsarRadar 1.6s ease-in-out infinite' },
   switcherPill: { display: 'flex', backgroundColor: '#1f2937', padding: '4px', borderRadius: '13px', gap: '4px', border: '1px solid #374151', maxWidth: '420px', flex: '0 1 auto' },
-  swBtn: { padding: '8px 12px', border: 'none', background: 'transparent', color: '#cbd5e1', borderRadius: '9px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', whiteSpace: 'nowrap' },
-  swBtnActive: { padding: '8px 13px', border: 'none', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', color: '#ffffff', borderRadius: '9px', fontSize: '12.5px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', boxShadow: '0 4px 12px rgba(255,68,31,0.45)', whiteSpace: 'nowrap' },
-  btnMenuNav: { position: 'relative', backgroundColor: '#1f2937', border: '1px solid #374151', width: '38px', height: '38px', borderRadius: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
-  btnMenuNavActive: { position: 'relative', backgroundColor: '#27272a', border: '1.5px solid #ff441f', width: '38px', height: '38px', borderRadius: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
-  dropdownNav: { position: 'absolute', top: '46px', right: 0, backgroundColor: '#1f2937', border: '1.5px solid #374151', borderRadius: '15px', padding: '7px', minWidth: '210px', boxShadow: '0 14px 32px rgba(0,0,0,0.45)', zIndex: 100, display: 'flex', flexDirection: 'column', gap: '4px' },
-  dropdownItem: { width: '100%', background: 'transparent', border: 'none', color: '#f8fafc', padding: '10px 11px', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', textAlign: 'left' },
+  swBtn: { padding: '9px 13px', border: 'none', background: 'transparent', color: '#cbd5e1', borderRadius: '9px', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', whiteSpace: 'nowrap' },
+  swBtnActive: { padding: '9px 14px', border: 'none', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', color: '#ffffff', borderRadius: '9px', fontSize: '13.5px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', boxShadow: '0 4px 12px rgba(255,68,31,0.45)', whiteSpace: 'nowrap' },
+  btnMenuNav: { position: 'relative', backgroundColor: '#1f2937', border: '1px solid #374151', width: '40px', height: '40px', borderRadius: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
+  btnMenuNavActive: { position: 'relative', backgroundColor: '#27272a', border: '1.5px solid #ff441f', width: '40px', height: '40px', borderRadius: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
+  dropdownNav: { position: 'absolute', top: '48px', right: 0, backgroundColor: '#1f2937', border: '1.5px solid #374151', borderRadius: '15px', padding: '8px', minWidth: '220px', boxShadow: '0 14px 32px rgba(0,0,0,0.45)', zIndex: 100, display: 'flex', flexDirection: 'column', gap: '4px' },
+  dropdownItem: { width: '100%', background: 'transparent', border: 'none', color: '#f8fafc', padding: '11px 12px', borderRadius: '10px', fontSize: '14px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
 
   modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(4px)' },
   modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '480px', padding: '22px', borderRadius: '24px', border: '1.5px solid #ffd6cc', boxShadow: '0 24px 50px rgba(0,0,0,0.28)' },
-  btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '30px', height: '30px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnBackMini: { background: '#fff5f2', color: '#ff441f', border: '1px solid #ffd6cc', width: '30px', height: '30px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnBackPill: { background: '#fff5f2', color: '#ff441f', border: '1.5px solid #ffbdad', padding: '7px 13px', borderRadius: '11px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', marginBottom: '12px' },
+  btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '34px', height: '34px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  btnBackMini: { background: '#fff5f2', color: '#ff441f', border: '1px solid #ffd6cc', width: '34px', height: '34px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  btnBackPill: { background: '#fff5f2', color: '#ff441f', border: '1.5px solid #ffbdad', padding: '8px 14px', borderRadius: '11px', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', marginBottom: '12px' },
   container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '16px' },
   card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '540px', padding: '26px', borderRadius: '26px', boxShadow: '0 20px 50px rgba(15,23,42,0.16)', border: '1.5px solid #ffd6cc' },
-  iconCircle: { width: '64px', height: '64px', borderRadius: '50%', backgroundColor: '#fff1ee', border: '2px solid #ffd6cc', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' },
-  form: { display: 'flex', flexDirection: 'column', gap: '12px' },
-  input: { width: '100%', padding: '13px 14px', borderRadius: '14px', border: '1.5px solid #e2e8f0', fontSize: '14.5px', fontWeight: '600', backgroundColor: '#f8fafc', color: '#0f172a', boxSizing: 'border-box', outline: 'none' },
-  label: { fontSize: '13.5px', fontWeight: '800', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' },
-  btnGps: { padding: '13px', backgroundColor: '#fffbeb', border: '1.5px dashed #f59e0b', borderRadius: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#b45309', fontSize: '14px' },
-  btnGpsOk: { padding: '13px', backgroundColor: '#dcfce7', border: '1.5px solid #16a34a', borderRadius: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#15803d', fontSize: '14px' },
-  fileBox: { border: '1.5px solid #ffd6cc', padding: '12px', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '8px', backgroundColor: '#fff7f5' },
-  btnFotoCamara: { flex: 1, padding: '11px 12px', backgroundColor: '#ff441f', color: '#ffffff', border: 'none', borderRadius: '11px', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 3px 10px rgba(255,68,31,0.22)' },
-  btnFotoGaleria: { flex: 1, padding: '11px 12px', backgroundColor: '#ffffff', color: '#ff441f', border: '1.5px solid #ffbdad', borderRadius: '11px', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
-  btnQuitarFoto: { position: 'absolute', top: '6px', right: '6px', backgroundColor: 'rgba(15,23,42,0.78)', color: '#ffffff', border: 'none', borderRadius: '8px', padding: '4px 8px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
-  alertError: { padding: '12px', backgroundColor: '#fee2e2', color: '#b91c1c', borderRadius: '13px', fontSize: '13.5px', fontWeight: '700', marginBottom: '12px' },
-  alertExito: { padding: '12px', backgroundColor: '#dcfce7', color: '#15803d', borderRadius: '13px', fontSize: '13.5px', fontWeight: '700', marginBottom: '12px' }
+  iconCircle: { width: '66px', height: '66px', borderRadius: '50%', backgroundColor: '#fff1ee', border: '2px solid #ffd6cc', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' },
+  form: { display: 'flex', flexDirection: 'column', gap: '13px' },
+  input: { width: '100%', padding: '14px 15px', borderRadius: '14px', border: '1.5px solid #e2e8f0', fontSize: '16px', fontWeight: '600', backgroundColor: '#f8fafc', color: '#0f172a', boxSizing: 'border-box', outline: 'none' },
+  label: { fontSize: '14.5px', fontWeight: '800', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' },
+  btnGps: { minHeight: '48px', padding: '13px', backgroundColor: '#fffbeb', border: '1.5px dashed #f59e0b', borderRadius: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#b45309', fontSize: '15px' },
+  btnGpsOk: { minHeight: '48px', padding: '13px', backgroundColor: '#dcfce7', border: '1.5px solid #16a34a', borderRadius: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#15803d', fontSize: '15px' },
+  fileBox: { border: '1.5px solid #ffd6cc', padding: '13px', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '9px', backgroundColor: '#fff7f5' },
+  btnFotoCamara: { flex: '1 1 130px', minHeight: '46px', padding: '12px 12px', backgroundColor: '#ff441f', color: '#ffffff', border: 'none', borderRadius: '11px', fontSize: '14.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 3px 10px rgba(255,68,31,0.22)' },
+  btnFotoGaleria: { flex: '1 1 130px', minHeight: '46px', padding: '12px 12px', backgroundColor: '#ffffff', color: '#ff441f', border: '1.5px solid #ffbdad', borderRadius: '11px', fontSize: '14.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  btnQuitarFoto: { position: 'absolute', top: '6px', right: '6px', backgroundColor: 'rgba(15,23,42,0.78)', color: '#ffffff', border: 'none', borderRadius: '8px', padding: '5px 9px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
+  alertError: { padding: '13px', backgroundColor: '#fee2e2', color: '#b91c1c', borderRadius: '13px', fontSize: '14.5px', fontWeight: '700', marginBottom: '12px', lineHeight: '1.4' },
+  alertExito: { padding: '13px', backgroundColor: '#dcfce7', color: '#15803d', borderRadius: '13px', fontSize: '14.5px', fontWeight: '700', marginBottom: '12px', lineHeight: '1.4' }
 }
