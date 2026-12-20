@@ -45,14 +45,28 @@ const CONFIG_POR_ROL = {
       {
         id: 'tienda',
         label: '🏪 Una tienda',
-        mensajeWhatsapp: () =>
-          `¡Hola! 👋 Soy cliente del barrio y te recomiendo registrar tu negocio en *DomiBarrio* para poder pedirte a domicilio en minutos y _sin comisiones exageradas_.${TEXTO_DESCARGA}`
+        mensajeWhatsapp: (nombreTienda, cantidad) => {
+          const fraseCantidad =
+            cantidad === 0
+              ? 'estamos activando la app en el barrio'
+              : cantidad === 1
+                ? 'ya hay *1 tienda* en mi barrio'
+                : `actualmente hay *${cantidad} tiendas* en mi barrio`
+          return `¡Hola! 👋 Soy cliente de *DomiBarrio* y ${fraseCantidad}. Te recomiendo registrar tu negocio en la app para poder pedirte a domicilio en minutos y _sin comisiones exageradas_.${TEXTO_DESCARGA}`
+        }
       },
       {
         id: 'vecino',
         label: '🏠 Un vecino',
-        mensajeWhatsapp: () =>
-          `¡Hola vecino! 👋 Ya estamos usando *DomiBarrio* para pedir a las tiendas del barrio en minutos y acordar el envío directo con repartidores de confianza.${TEXTO_DESCARGA}`
+        mensajeWhatsapp: (nombreTienda, cantidad) => {
+          const fraseCantidad =
+            cantidad === 0
+              ? 'Ya estamos usando la app'
+              : cantidad === 1
+                ? 'Ya hay *1 tienda* en mi barrio dentro de la app'
+                : `Actualmente hay *${cantidad} tiendas* en mi barrio dentro de la app`
+          return `¡Hola! 👋 Soy cliente de *DomiBarrio* aquí en el barrio. ${fraseCantidad} para pedir en minutos y acordar el envío directo con repartidores de confianza.${TEXTO_DESCARGA}`
+        }
       }
     ]
   },
@@ -72,17 +86,29 @@ const CONFIG_POR_ROL = {
       {
         id: 'repartidor',
         label: '🛵 Un repartidor',
-        mensajeWhatsapp: (nombreTienda) => {
+        mensajeWhatsapp: (nombreTienda, cantidad) => {
           const tienda = nombreTienda ? `*"${nombreTienda}"*` : 'mi negocio'
-          return `¡Hola! 👋 ${tienda} ya está en *DomiBarrio*. Si quieres *ganar haciendo domicilios* en el barrio, regístrate como repartidor y yo te autorizo en mi tienda.${TEXTO_DESCARGA}`
+          const fraseCantidad =
+            cantidad === 0
+              ? ''
+              : cantidad === 1
+                ? ' Actualmente ya contamos con *1 domiciliario* y queremos sumar más.'
+                : ` Actualmente tenemos *${cantidad} domiciliarios* y queremos sumar más.`
+          return `¡Hola! 👋 ${tienda} ya está en *DomiBarrio*.${fraseCantidad} Si quieres *ganar haciendo domicilios* en el barrio, regístrate como repartidor y yo te autorizo en mi tienda.${TEXTO_DESCARGA}`
         }
       },
       {
         id: 'cliente',
         label: '🏠 Un cliente',
-        mensajeWhatsapp: (nombreTienda) => {
+        mensajeWhatsapp: (nombreTienda, cantidad) => {
           const tienda = nombreTienda ? `*"${nombreTienda}"*` : 'mi negocio'
-          return `¡Hola! 👋 Te cuento que ${tienda} ya está en *DomiBarrio*. Ya puedes pedirme tus productos a casa en minutos y con repartidores verificados por mí.${TEXTO_DESCARGA}`
+          const fraseRepartidores =
+            cantidad === 0
+              ? 'con repartidores verificados por mí'
+              : cantidad === 1
+                ? 'con *1 domiciliario verificado* por mí'
+                : `con *${cantidad} domiciliarios verificados* por mí`
+          return `¡Hola! 👋 Te cuento que ${tienda} ya está en *DomiBarrio*. Ya puedes pedirme tus productos a casa en minutos y ${fraseRepartidores}.${TEXTO_DESCARGA}`
         }
       }
     ]
@@ -103,14 +129,28 @@ const CONFIG_POR_ROL = {
       {
         id: 'tienda',
         label: '🏪 Una tienda',
-        mensajeWhatsapp: () =>
-          `¡Hola! 👋 Soy domiciliario en *DomiBarrio* y quiero ofrecerte mis servicios para hacer tus domicilios en el barrio. Te ayudo a conseguir más clientes y aumentar tus ventas. _Crea tu tienda gratis._${TEXTO_DESCARGA}`
+        mensajeWhatsapp: (nombreTienda, cantidad) => {
+          const fraseCantidad =
+            cantidad === 0
+              ? ''
+              : cantidad === 1
+                ? ' Actualmente ya trabajo con *1 tienda* del barrio.'
+                : ` Actualmente trabajo con *${cantidad} tiendas* del barrio.`
+          return `¡Hola! 👋 Soy repartidor de *DomiBarrio*.${fraseCantidad} Quiero ofrecerte mis servicios para hacer tus domicilios en el barrio, ayudarte a conseguir más clientes y aumentar tus ventas. _Crea tu tienda gratis._${TEXTO_DESCARGA}`
+        }
       },
       {
         id: 'cliente',
         label: '🏠 Un cliente',
-        mensajeWhatsapp: () =>
-          `¡Hola! 👋 Soy domiciliario de *DomiBarrio* aquí en el barrio. Cuando necesites pedir algo de la tienda, búscame en la app y acordamos el envío directo en minutos.${TEXTO_DESCARGA}`
+        mensajeWhatsapp: (nombreTienda, cantidad) => {
+          const fraseCantidad =
+            cantidad === 0
+              ? 'Cuando necesites pedir algo de la tienda, búscame en la app y acordamos el envío directo en minutos.'
+              : cantidad === 1
+                ? 'Actualmente trabajo con *1 tienda* del barrio; si deseas hacer un pedido en ella, búscame en la app y te recomiendo o acordamos el envío directo en minutos.'
+                : `Actualmente trabajo con *${cantidad} tiendas* del barrio; por si deseas hacer pedido en alguna de ellas, búscame en la app y acordamos el envío directo en minutos.`
+          return `¡Hola! 👋 Soy repartidor de *DomiBarrio* aquí en el barrio. ${fraseCantidad}${TEXTO_DESCARGA}`
+        }
       }
     ]
   }
@@ -139,7 +179,7 @@ export default function TarjetaImpulsoBarrio({
   const destinoActivo =
     cfg.destinos.find((d) => d.id === destinoId) || cfg.destinos[0]
 
-  const textoWaFinal = destinoActivo.mensajeWhatsapp(nombreTienda.trim())
+  const textoWaFinal = destinoActivo.mensajeWhatsapp(nombreTienda.trim(), actual)
 
   const copiarAlPortapapeles = async (mostrarAviso = false) => {
     try {

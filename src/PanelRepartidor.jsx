@@ -2822,7 +2822,10 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         </div>
 
         {!pedidoActivo && (
-          <TarjetaImpulsoBarrio />
+         <TarjetaImpulsoBarrio
+  rol="repartidor"
+  cantidadActual={tiendasCercanas.length}
+/>
         )}
 
         <h4 style={{ margin: '18px 0 10px', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
