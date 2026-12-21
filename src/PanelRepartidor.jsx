@@ -4,7 +4,7 @@ import {
   Bike, Send, CheckCircle, Clock, Power, Navigation, PackageCheck,
   Hand, Star, ShieldAlert, DollarSign, XCircle, MessageSquare, Zap, X, ArrowLeft,
   Camera, MapPin, Wallet, AlertTriangle, History, Sparkles, ChevronRight, CreditCard, Crown,
-  Volume2, VolumeX
+  Volume2, VolumeX, Store, Unlink
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat, subirFotoEvidenciaChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
@@ -42,6 +42,8 @@ const CONSEJOS_REPARTIDOR_GENERALES = [
   'Carga buen sencillo en efectivo para dar vueltas rápido al llegar donde el cliente 💵',
   '¡Tócame para ver otro consejo de ruta, tiendas y atención al vecino! 🛵'
 ]
+
+const INACTIVIDAD_OFFLINE_MS = 15 * 60 * 1000 // 15 minutos sin actividad
 
 const CSS_RESPONSIVE_REPARTIDOR = `
   .pr-card {
@@ -164,9 +166,6 @@ function obtenerInfoMoneda(perfil, monedaOPaisOverride = null) {
   }
 }
 
-/**
- * Comprime fotos de evidencia en cliente antes de subirlas para ahorrar datos y tiempo en ruta
- */
 async function comprimirImagenEvidencia(archivo, maxAncho = 850, calidad = 0.78) {
   if (!archivo || !archivo.type?.startsWith('image/')) return archivo
 
@@ -290,31 +289,23 @@ function MascotaRepartidor({ contexto, nombreRepartidor, libresCount, infoMoneda
               <stop offset="100%" stopColor="#0f172a" />
             </linearGradient>
           </defs>
-
           <ellipse cx="40" cy="74" rx="22" ry="4" fill="rgba(69, 26, 3, 0.22)" />
-
           <ellipse cx="19" cy="30" rx="5.5" ry="7.5" transform="rotate(-22 19 30)" fill="#78350f" stroke="#451a03" strokeWidth="2.2" />
           <ellipse cx="61" cy="30" rx="5.5" ry="7.5" transform="rotate(22 61 30)" fill="#78350f" stroke="#451a03" strokeWidth="2.2" />
-
           <rect x="16" y="25" width="48" height="40" rx="20" fill="url(#capiPelajeGrad)" stroke="#451a03" strokeWidth="2.4" />
-
           <path d="M16 33C16 17 26 10 40 10C54 10 64 17 64 33H16Z" fill="url(#capiCascoGrad)" stroke="#7c2d12" strokeWidth="2.4" strokeLinejoin="round" />
           <path d="M29 11.5H51L48.5 19.5H31.5L29 11.5Z" fill="#fbbf24" />
-
           <path d="M18 29.5H62L58.5 37H21.5L18 29.5Z" fill="url(#capiVisorGrad)" stroke="#fb923c" strokeWidth="1.2" />
           <path d="M24 32.5H38" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" />
           <path d="M42 32.5H47" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" />
-
           <circle cx="28.5" cy="43.5" r="3" fill="#0f172a" />
           <circle cx="51.5" cy="43.5" r="3" fill="#0f172a" />
           <circle cx="29.5" cy="42.4" r="1.1" fill="#ffffff" />
           <circle cx="52.5" cy="42.4" r="1.1" fill="#ffffff" />
-
           <ellipse cx="40" cy="52" rx="12" ry="8" fill="#f59e0b" stroke="#451a03" strokeWidth="2" />
           <circle cx="35.5" cy="49.5" r="1.6" fill="#451a03" />
           <circle cx="44.5" cy="49.5" r="1.6" fill="#451a03" />
           <path d="M35 55C37 57.2 43 57.2 45 55" stroke="#451a03" strokeWidth="2.1" strokeLinecap="round" />
-
           <path d="M24 64L40 71.5L56 64" fill="#16a34a" stroke="#14532d" strokeWidth="2" strokeLinejoin="round" />
           <circle cx="40" cy="67.5" r="2.5" fill="#fbbf24" />
         </svg>
@@ -329,20 +320,10 @@ function MascotaRepartidor({ contexto, nombreRepartidor, libresCount, infoMoneda
                 <Sparkles size={11} color="#ea580c" /> CapiRuta
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <button
-                  type="button"
-                  onClick={tocarMascota}
-                  style={stMascota.nextTipBtn}
-                  title="Siguiente consejo"
-                >
+                <button type="button" onClick={tocarMascota} style={stMascota.nextTipBtn} title="Siguiente consejo">
                   Tip {indiceTip + 1}/{totalTips} <ChevronRight size={11} />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setMinimizado(true)}
-                  style={stMascota.minBtn}
-                  title="Ocultar globo"
-                >
+                <button type="button" onClick={() => setMinimizado(true)} style={stMascota.minBtn} title="Ocultar globo">
                   —
                 </button>
               </div>
@@ -360,107 +341,15 @@ function MascotaRepartidor({ contexto, nombreRepartidor, libresCount, infoMoneda
 }
 
 const stMascota = {
-  wrap: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    marginBottom: '12px',
-    background: 'linear-gradient(135deg, #fffaf5 0%, #fff7ed 100%)',
-    padding: '10px 12px',
-    borderRadius: '18px',
-    border: '1.5px solid #fed7aa',
-    boxShadow: '0 4px 12px rgba(234, 88, 12, 0.08)'
-  },
-  avatarBtn: {
-    position: 'relative',
-    width: '56px',
-    height: '56px',
-    borderRadius: '18px',
-    border: '2px solid #ea580c',
-    background: 'radial-gradient(circle at 30% 30%, #ffffff 0%, #ffedd5 100%)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: 'pointer',
-    flexShrink: 0,
-    transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
-    padding: 0,
-    boxShadow: '0 6px 14px rgba(234, 88, 12, 0.22)'
-  },
-  nombreTag: {
-    position: 'absolute',
-    bottom: '-6px',
-    backgroundColor: '#18181b',
-    color: '#fbbf24',
-    fontSize: '9.5px',
-    fontWeight: '900',
-    padding: '1.5px 6px',
-    borderRadius: '999px',
-    letterSpacing: '0.3px',
-    border: '1px solid #ea580c'
-  },
-  bubble: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-    border: '1px solid #fde68a',
-    borderRadius: '14px',
-    padding: '9px 11px',
-    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
-  },
-  bubbleHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    fontSize: '11.5px',
-    fontWeight: '800',
-    color: '#c2410c',
-    marginBottom: '3px'
-  },
-  bubbleText: {
-    margin: 0,
-    fontSize: '13.5px',
-    fontWeight: '600',
-    color: '#334155',
-    lineHeight: '1.42'
-  },
-  nextTipBtn: {
-    border: '1px solid #fed7aa',
-    backgroundColor: '#fff7ed',
-    color: '#ea580c',
-    borderRadius: '6px',
-    padding: '2px 6px',
-    fontSize: '11px',
-    fontWeight: '800',
-    cursor: 'pointer',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '2px'
-  },
-  minBtn: {
-    border: 'none',
-    backgroundColor: '#f1f5f9',
-    color: '#64748b',
-    borderRadius: '6px',
-    width: '22px',
-    height: '22px',
-    fontSize: '12px',
-    fontWeight: '900',
-    cursor: 'pointer',
-    lineHeight: '1',
-    padding: 0
-  },
-  pillExpand: {
-    border: '1.5px dashed #fb923c',
-    backgroundColor: '#ffffff',
-    color: '#c2410c',
-    borderRadius: '12px',
-    padding: '9px 12px',
-    fontSize: '13px',
-    fontWeight: '800',
-    cursor: 'pointer',
-    flex: 1,
-    textAlign: 'left'
-  }
+  wrap: { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px', background: 'linear-gradient(135deg, #fffaf5 0%, #fff7ed 100%)', padding: '10px 12px', borderRadius: '18px', border: '1.5px solid #fed7aa', boxShadow: '0 4px 12px rgba(234, 88, 12, 0.08)' },
+  avatarBtn: { position: 'relative', width: '56px', height: '56px', borderRadius: '18px', border: '2px solid #ea580c', background: 'radial-gradient(circle at 30% 30%, #ffffff 0%, #ffedd5 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)', padding: 0, boxShadow: '0 6px 14px rgba(234, 88, 12, 0.22)' },
+  nombreTag: { position: 'absolute', bottom: '-6px', backgroundColor: '#18181b', color: '#fbbf24', fontSize: '9.5px', fontWeight: '900', padding: '1.5px 6px', borderRadius: '999px', letterSpacing: '0.3px', border: '1px solid #ea580c' },
+  bubble: { flex: 1, backgroundColor: '#ffffff', border: '1px solid #fde68a', borderRadius: '14px', padding: '9px 11px', boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)' },
+  bubbleHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11.5px', fontWeight: '800', color: '#c2410c', marginBottom: '3px' },
+  bubbleText: { margin: 0, fontSize: '13.5px', fontWeight: '600', color: '#334155', lineHeight: '1.42' },
+  nextTipBtn: { border: '1px solid #fed7aa', backgroundColor: '#fff7ed', color: '#ea580c', borderRadius: '6px', padding: '2px 6px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '2px' },
+  minBtn: { border: 'none', backgroundColor: '#f1f5f9', color: '#64748b', borderRadius: '6px', width: '22px', height: '22px', fontSize: '12px', fontWeight: '900', cursor: 'pointer', lineHeight: '1', padding: 0 },
+  pillExpand: { border: '1.5px dashed #fb923c', backgroundColor: '#ffffff', color: '#c2410c', borderRadius: '12px', padding: '9px 12px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', flex: 1, textAlign: 'left' }
 }
 
 function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
@@ -514,12 +403,16 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const [disponible, setDisponible] = useState(Boolean(perfil.disponible))
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
 
+  // Auto-offline inteligente (15 min sin actividad)
+  const [modalSiguesEnLinea, setModalSiguesEnLinea] = useState(false)
+  const [segundosAutoOffline, setSegundosAutoOffline] = useState(60)
+  const ultimaActividadLocalRef = useRef(Date.now())
+
   // Estados de Plan, Tokens y Modo Prueba / Cobro Oficial
   const [perfilVivo, setPerfilVivo] = useState(perfil)
   const [configApp, setConfigApp] = useState(null)
   const [modalPlanAbierto, setModalPlanAbierto] = useState(false)
 
-  // Excepción exclusiva para la cuenta pruebas@gmail.com (sin límite de 2 km)
   const correoActual = String(perfilVivo?.correo || perfil?.correo || perfilVivo?.email || perfil?.email || '').trim().toLowerCase()
   const esCuentaPruebas = correoActual === 'pruebas@gmail.com'
 
@@ -530,7 +423,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const [entregasHistorial, setEntregasHistorial] = useState([])
   const [periodoGanancias, setPeriodoGanancias] = useState('hoy')
 
-  // Moneda LATAM del repartidor / pedido activo
+  // Mini-panel "Me deben las tiendas"
+  const [procesandoDeudaTiendaId, setProcesandoDeudaTiendaId] = useState(null)
+  const [tiendaDesvincularPrompt, setTiendaDesvincularPrompt] = useState(null) // { tienda_id, nombre_tienda }
+
+  // Moneda LATAM
   const moneda = obtenerInfoMoneda(perfilVivo, pedidoActivo?.moneda_codigo || null)
   const { domiBase, domiMax, step, simbolo, fmt, billetera1, billetera2, esColombia } = moneda
 
@@ -541,28 +438,23 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const [daviplataRepInput, setDaviplataRepInput] = useState(perfil.daviplata || '')
   const [titularDaviplataRepInput, setTitularDaviplataRepInput] = useState(perfil.titular_daviplata || `${perfil.nombres || ''} ${perfil.apellidos || ''}`.trim())
 
-  // Modal dedicado para editar cuentas digitales en cualquier momento
   const [modalBilleteraPerfil, setModalBilleteraPerfil] = useState(false)
   const [guardandoBilleteraPerfil, setGuardandoBilleteraPerfil] = useState(false)
 
-  // Historial de chats y fotos de evidencia de entregas anteriores
   const [modalHistorialChats, setModalHistorialChats] = useState(false)
   const [historialChatsPedidos, setHistorialChatsPedidos] = useState([])
   const [pedidoChatHistorialSel, setPedidoChatHistorialSel] = useState(null)
   const [cargandoHistorialChats, setCargandoHistorialChats] = useState(false)
 
-  // Modal de evidencia fotográfica al llegar a tienda o entregar pedido
   const [modalEvidencia, setModalEvidencia] = useState(null)
   const [fotoEvidencia, setFotoEvidencia] = useState(null)
   const [previewEvidencia, setPreviewEvidencia] = useState(null)
   const [notaEvidencia, setNotaEvidencia] = useState('')
   const [procesandoEvidencia, setProcesandoEvidencia] = useState(false)
 
-  // Reseñas 360° (propias, de tiendas y de clientes)
   const [todasResenas, setTodasResenas] = useState([])
   const [modalVerResenas, setModalVerResenas] = useState(null)
 
-  // Modal OBLIGATORIO para calificar CLIENTE y TIENDA tras entregar
   const [pedidoParaCalificar, setPedidoParaCalificar] = useState(null)
   const [pasoCalificacion, setPasoCalificacion] = useState('cliente')
   const [estrellasCliente, setEstrellasCliente] = useState(0)
@@ -572,12 +464,10 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const [enviandoCalif, setEnviandoCalif] = useState(false)
   const [errorCalif, setErrorCalif] = useState('')
 
-  // Modal para cancelar / soltar domicilio activo
   const [modalCancelarDomi, setModalCancelarDomi] = useState(false)
   const [motivoCancelacion, setMotivoCancelacion] = useState(MOTIVOS_CANCELACION_REPARTIDOR[0])
   const [cancelandoDomi, setCancelandoDomi] = useState(false)
 
-  // Estados para negociación manual limpia
   const [mostrarInputNegociar, setMostrarInputNegociar] = useState(false)
   const [precioManual, setPrecioManual] = useState('')
   const [enviandoOferta, setEnviandoOferta] = useState(false)
@@ -605,7 +495,68 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     setTimeout(() => setToastAviso(null), 4000)
   }
 
-  // Apagado preventivo de turno si se queda sin tokens y no tiene un pedido activo en curso
+  /* ============================================================================
+     AUTO-OFFLINE INTELIGENTE (15 MINUTOS SIN ACTIVIDAD)
+  ============================================================================ */
+  useEffect(() => {
+    const marcarActividad = () => {
+      ultimaActividadLocalRef.current = Date.now()
+    }
+    window.addEventListener('pointerdown', marcarActividad, { passive: true })
+    window.addEventListener('keydown', marcarActividad, { passive: true })
+    window.addEventListener('scroll', marcarActividad, { passive: true })
+
+    return () => {
+      window.removeEventListener('pointerdown', marcarActividad)
+      window.removeEventListener('keydown', marcarActividad)
+      window.removeEventListener('scroll', marcarActividad)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!disponible || pedidoActivo) {
+      setModalSiguesEnLinea(false)
+      return
+    }
+    const chequear = setInterval(() => {
+      if (Date.now() - ultimaActividadLocalRef.current >= INACTIVIDAD_OFFLINE_MS && !modalSiguesEnLinea) {
+        if (!silenciadoRef.current) sonarAlertaNueva()
+        setSegundosAutoOffline(60)
+        setModalSiguesEnLinea(true)
+      }
+    }, 30000)
+    return () => clearInterval(chequear)
+  }, [disponible, pedidoActivo, modalSiguesEnLinea])
+
+  useEffect(() => {
+    if (!modalSiguesEnLinea) return
+    const timer = setInterval(() => {
+      setSegundosAutoOffline((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer)
+          pasarAOfflinePorInactividad()
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [modalSiguesEnLinea])
+
+  const pasarAOfflinePorInactividad = async () => {
+    setModalSiguesEnLinea(false)
+    setDisponible(false)
+    await supabase.from('perfiles').update({ disponible: false }).eq('id', perfil.id)
+    mostrarToast('⚪ Pasaste a Fuera de turno por inactividad.')
+  }
+
+  const confirmarSigoEnLinea = () => {
+    ultimaActividadLocalRef.current = Date.now()
+    setModalSiguesEnLinea(false)
+    supabase.from('perfiles').update({ ultima_actividad: new Date().toISOString() }).eq('id', perfil.id)
+    mostrarToast('🟢 ¡Perfecto! Sigues en turno.')
+  }
+
   useEffect(() => {
     if (bloqueadoSinTokens && disponible && !pedidoActivo) {
       supabase
@@ -619,7 +570,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     }
   }, [bloqueadoSinTokens, disponible, pedidoActivo, perfil.id])
 
-  // Cargar datos bancarios/billetera guardados en perfil del repartidor
   useEffect(() => {
     async function cargarDatosBilleteraPerfil() {
       const { data } = await supabase
@@ -638,7 +588,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     cargarDatosBilleteraPerfil()
   }, [perfil.id])
 
-  // Sincronizar método de cobro cuando cambia el pedido activo
   useEffect(() => {
     if (!pedidoActivo) return
     if (pedidoActivo.metodo_pago_domicilio) {
@@ -650,7 +599,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     if (pedidoActivo.titular_daviplata_repartidor) setTitularDaviplataRepInput(pedidoActivo.titular_daviplata_repartidor)
   }, [pedidoActivo?.id, pedidoActivo?.metodo_pago_domicilio])
 
-  // Rastreador GPS continuo de alta precisión que actualiza Supabase en tiempo real al moverse
   useEffect(() => {
     if (!perfil?.id || typeof navigator === 'undefined' || !('geolocation' in navigator)) return
 
@@ -683,11 +631,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         sincronizarCoordenadaDb(pos.coords.latitude, pos.coords.longitude)
       },
       () => {},
-      {
-        enableHighAccuracy: true,
-        maximumAge: 2000,
-        timeout: 12000
-      }
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 12000 }
     )
 
     return () => {
@@ -724,13 +668,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
   const modalesRepRef = useRef({})
   modalesRepRef.current = {
-    modalEvidencia,
-    modalCancelarDomi,
-    modalVerResenas,
-    mostrarInputNegociar,
-    modalHistorialChats,
-    modalBilleteraPerfil,
-    modalPlanAbierto
+    modalEvidencia, modalCancelarDomi, modalVerResenas, mostrarInputNegociar,
+    modalHistorialChats, modalBilleteraPerfil, modalPlanAbierto, tiendaDesvincularPrompt
   }
 
   useEffect(() => {
@@ -742,12 +681,10 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   useEffect(() => {
     const manejarAtrasCelular = () => {
       const m = modalesRepRef.current
+      if (m.tiendaDesvincularPrompt) { setTiendaDesvincularPrompt(null); return }
       if (m.modalPlanAbierto) { setModalPlanAbierto(false); return }
       if (m.modalEvidencia) {
-        setModalEvidencia(null)
-        setFotoEvidencia(null)
-        setPreviewEvidencia(null)
-        return
+        setModalEvidencia(null); setFotoEvidencia(null); setPreviewEvidencia(null); return
       }
       if (m.modalHistorialChats) { setModalHistorialChats(false); setPedidoChatHistorialSel(null); return }
       if (m.modalBilleteraPerfil) { setModalBilleteraPerfil(false); return }
@@ -761,15 +698,14 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   }, [])
 
   const empujarHistorialRep = (vista) => {
-    try {
-      window.history.pushState({ panel: 'repartidor', vista }, '')
-    } catch (e) {}
+    try { window.history.pushState({ panel: 'repartidor', vista }, '') } catch (e) {}
   }
 
   const cerrarOverlayRep = () => {
     if (window.history.state?.panel === 'repartidor') {
       window.history.back()
     } else {
+      setTiendaDesvincularPrompt(null)
       setModalPlanAbierto(false)
       setModalEvidencia(null)
       setFotoEvidencia(null)
@@ -887,11 +823,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   }
 
   async function cargarConfiguracionPlanes() {
-    const { data: cfg } = await supabase
-      .from('configuracion_app')
-      .select('*')
-      .eq('id', 1)
-      .maybeSingle()
+    const { data: cfg } = await supabase.from('configuracion_app').select('*').eq('id', 1).maybeSingle()
     if (cfg) setConfigApp(cfg)
   }
 
@@ -906,11 +838,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   }
 
   async function cargarEstadoDisponible() {
-    const { data } = await supabase
-      .from('perfiles')
-      .select('*')
-      .eq('id', perfil.id)
-      .single()
+    const { data } = await supabase.from('perfiles').select('*').eq('id', perfil.id).single()
     if (data) {
       setDisponible(Boolean(data.disponible))
       setPerfilVivo(data)
@@ -955,8 +883,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     const { data: entregados } = await supabase
       .from('pedidos')
       .select(`
-        id, costo_domicilio, total_productos, moneda_codigo, metodo_pago, metodo_pago_domicilio, domicilio_pagado_a_tienda, estado, creado_en,
-        tienda:tienda_id(nombre_tienda),
+        id, tienda_id, costo_domicilio, total_productos, moneda_codigo, metodo_pago, metodo_pago_domicilio,
+        domicilio_pagado_a_tienda, liquidacion_domi_estado, estado, creado_en,
+        tienda:tienda_id(id, nombre_tienda),
         cliente:cliente_id(nombres, apellidos)
       `)
       .eq('repartidor_id', perfil.id)
@@ -1035,6 +964,95 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     }
   }
 
+  /* ============================================================================
+     CÁLCULO Y ACCIONES DEL MINI-PANEL "ME DEBEN LAS TIENDAS"
+  ============================================================================ */
+  const deudasPorTiendaMap = {}
+  entregasHistorial.forEach((p) => {
+    if (!p.domicilio_pagado_a_tienda) return
+    if (p.liquidacion_domi_estado === 'confirmado') return
+    const tId = p.tienda_id || p.tienda?.id
+    if (!tId) return
+
+    if (!deudasPorTiendaMap[tId]) {
+      deudasPorTiendaMap[tId] = {
+        tienda_id: tId,
+        nombre_tienda: p.tienda?.nombre_tienda || 'Tienda aliada',
+        total: 0,
+        pedidosIds: [],
+        tienePagoPendienteConfirmar: false,
+        moneda_codigo: p.moneda_codigo
+      }
+    }
+    deudasPorTiendaMap[tId].total += Number(p.costo_domicilio || 0)
+    deudasPorTiendaMap[tId].pedidosIds.push(p.id)
+    if (p.liquidacion_domi_estado === 'pendiente_confirmacion') {
+      deudasPorTiendaMap[tId].tienePagoPendienteConfirmar = true
+    }
+  })
+  const listaDeudasTiendas = Object.values(deudasPorTiendaMap)
+
+  const confirmarPagoTiendaRecibido = async (deuda) => {
+    if (!deuda || procesandoDeudaTiendaId) return
+    setProcesandoDeudaTiendaId(deuda.tienda_id)
+    try {
+      const { error } = await supabase
+        .from('pedidos')
+        .update({ liquidacion_domi_estado: 'confirmado' })
+        .in('id', deuda.pedidosIds)
+
+      if (error) throw error
+      if (!silenciadoRef.current) sonarPedidoEntregado()
+      mostrarToast(`✅ Pago de ${deuda.nombre_tienda} confirmado. Deuda en $0.`)
+      await cargarPedidos()
+    } catch (err) {
+      alert('No se pudo confirmar el pago: ' + err.message)
+    } finally {
+      setProcesandoDeudaTiendaId(null)
+    }
+  }
+
+  const rechazarPagoTiendaNoRecibido = async (deuda) => {
+    if (!deuda || procesandoDeudaTiendaId) return
+    setProcesandoDeudaTiendaId(deuda.tienda_id)
+    try {
+      const { error } = await supabase
+        .from('pedidos')
+        .update({ liquidacion_domi_estado: 'no_recibido' })
+        .in('id', deuda.pedidosIds)
+
+      if (error) throw error
+      mostrarToast(`⚠️ Reportado como NO recibido. La deuda con ${deuda.nombre_tienda} sigue pendiente.`)
+      setTiendaDesvincularPrompt({
+        tienda_id: deuda.tienda_id,
+        nombre_tienda: deuda.nombre_tienda
+      })
+      await cargarPedidos()
+    } catch (err) {
+      alert('No se pudo reportar: ' + err.message)
+    } finally {
+      setProcesandoDeudaTiendaId(null)
+    }
+  }
+
+  const confirmarDesvincularTienda = async () => {
+    if (!tiendaDesvincularPrompt) return
+    const { tienda_id, nombre_tienda } = tiendaDesvincularPrompt
+    try {
+      await supabase
+        .from('repartidores_autorizados')
+        .delete()
+        .eq('tienda_id', tienda_id)
+        .eq('repartidor_id', perfil.id)
+
+      setTiendaDesvincularPrompt(null)
+      mostrarToast(`🔌 Te desvinculaste de ${nombre_tienda}.`)
+      cargarTiendasYSolicitudes()
+    } catch (err) {
+      alert('No se pudo desvincular: ' + err.message)
+    }
+  }
+
   const abrirReputacion = (idObjetivo, titulo, rol) => {
     if (!idObjetivo) return
     empujarHistorialRep('resenas')
@@ -1044,15 +1062,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         ? (filtradas.reduce((a, b) => a + Number(b.estrellas_repartidor), 0) / filtradas.length).toFixed(1)
         : null
       setModalVerResenas({
-        titulo,
-        rol: 'Repartidor',
-        promedio: prom,
-        lista: filtradas.map((r) => ({
-          id: r.id,
-          autor: `${r.cliente?.nombres || 'Vecino'} (en ${r.tienda?.nombre_tienda || 'Tienda'})`,
-          estrellas: r.estrellas_repartidor,
-          comentario: r.comentario
-        }))
+        titulo, rol: 'Repartidor', promedio: prom,
+        lista: filtradas.map((r) => ({ id: r.id, autor: `${r.cliente?.nombres || 'Vecino'} (en ${r.tienda?.nombre_tienda || 'Tienda'})`, estrellas: r.estrellas_repartidor, comentario: r.comentario }))
       })
     } else if (rol === 'tienda') {
       const filtradas = todasResenas.filter((r) => r.tienda_id === idObjetivo && r.estrellas_tienda)
@@ -1060,15 +1071,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         ? (filtradas.reduce((a, b) => a + Number(b.estrellas_tienda), 0) / filtradas.length).toFixed(1)
         : null
       setModalVerResenas({
-        titulo,
-        rol: 'Tienda',
-        promedio: prom,
-        lista: filtradas.map((r) => ({
-          id: r.id,
-          autor: r.cliente?.nombres || 'Vecino',
-          estrellas: r.estrellas_tienda,
-          comentario: r.comentario
-        }))
+        titulo, rol: 'Tienda', promedio: prom,
+        lista: filtradas.map((r) => ({ id: r.id, autor: r.cliente?.nombres || 'Vecino', estrellas: r.estrellas_tienda, comentario: r.comentario }))
       })
     } else {
       const filtradas = todasResenas.filter((r) => r.cliente_id === idObjetivo && r.estrellas_cliente)
@@ -1076,15 +1080,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         ? (filtradas.reduce((a, b) => a + Number(b.estrellas_cliente), 0) / filtradas.length).toFixed(1)
         : null
       setModalVerResenas({
-        titulo,
-        rol: 'Cliente / Vecino',
-        promedio: prom,
-        lista: filtradas.map((r) => ({
-          id: r.id,
-          autor: r.tienda?.nombre_tienda || 'Tienda / Repartidor',
-          estrellas: r.estrellas_cliente,
-          comentario: r.comentario_cliente
-        }))
+        titulo, rol: 'Cliente / Vecino', promedio: prom,
+        lista: filtradas.map((r) => ({ id: r.id, autor: r.tienda?.nombre_tienda || 'Tienda / Repartidor', estrellas: r.estrellas_cliente, comentario: r.comentario_cliente }))
       })
     }
   }
@@ -1107,10 +1104,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
     setCambiandoEstado(true)
     setDisponible(nuevo)
+    ultimaActividadLocalRef.current = Date.now()
 
     const { data, error } = await supabase
       .from('perfiles')
-      .update({ disponible: nuevo })
+      .update({ disponible: nuevo, ultima_actividad: new Date().toISOString() })
       .eq('id', perfil.id)
       .select('disponible')
       .single()
@@ -1139,7 +1137,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       return
     }
 
-    // Verificación en vivo en Supabase para evitar condiciones de carrera con los tokens
     const [{ data: cfgVivo }, { data: perfActual }] = await Promise.all([
       supabase.from('configuracion_app').select('modo_sistema').eq('id', 1).maybeSingle(),
       supabase.from('perfiles').select('tokens_repartidor, modo_prueba_activo').eq('id', perfil.id).maybeSingle()
@@ -1193,7 +1190,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     cargarPedidos()
   }
 
-  // Guardar cuentas digitales directamente desde el modal del perfil
   const guardarBilleteraEnPerfil = async (e) => {
     e.preventDefault()
     if (guardandoBilleteraPerfil) return
@@ -1203,18 +1199,10 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     const daviLimpio = daviplataRepInput.trim()
     const titularDaviLimpio = titularDaviplataRepInput.trim()
 
-    if (nequiLimpio && nequiLimpio.length < 7) {
-      return alert(`Ingresa un número/alias de ${billetera1} válido.`)
-    }
-    if (nequiLimpio && !titularNequiLimpio) {
-      return alert(`Ingresa el nombre del titular de tu cuenta ${billetera1}.`)
-    }
-    if (daviLimpio && daviLimpio.length < 7) {
-      return alert(`Ingresa un número/cuenta de ${billetera2} válido.`)
-    }
-    if (daviLimpio && !titularDaviLimpio) {
-      return alert(`Ingresa el nombre del titular de tu cuenta ${billetera2}.`)
-    }
+    if (nequiLimpio && nequiLimpio.length < 7) return alert(`Ingresa un número/alias de ${billetera1} válido.`)
+    if (nequiLimpio && !titularNequiLimpio) return alert(`Ingresa el nombre del titular de tu cuenta ${billetera1}.`)
+    if (daviLimpio && daviLimpio.length < 7) return alert(`Ingresa un número/cuenta de ${billetera2} válido.`)
+    if (daviLimpio && !titularDaviLimpio) return alert(`Ingresa el nombre del titular de tu cuenta ${billetera2}.`)
 
     setGuardandoBilleteraPerfil(true)
     const payload = {
@@ -1224,15 +1212,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       titular_daviplata: titularDaviLimpio || null
     }
 
-    const { error } = await supabase
-      .from('perfiles')
-      .update(payload)
-      .eq('id', perfil.id)
-
+    const { error } = await supabase.from('perfiles').update(payload).eq('id', perfil.id)
     setGuardandoBilleteraPerfil(false)
-    if (error) {
-      return alert('No se pudieron guardar tus datos de cobro: ' + error.message)
-    }
+    if (error) return alert('No se pudieron guardar tus datos de cobro: ' + error.message)
 
     setNequiRepInput(nequiLimpio)
     setTitularNequiRepInput(titularNequiLimpio)
@@ -1242,7 +1224,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     mostrarToast(`✅ Datos de ${billetera1} y ${billetera2} guardados`)
   }
 
-  // Valida y guarda los datos de cobro del domicilio (Efectivo, Billetera 1 o Billetera 2)
   const validarYGuardarDatosCobroDomi = async () => {
     const nequiLimpio = nequiRepInput.trim()
     const titularNequiLimpio = titularNequiRepInput.trim()
@@ -1444,11 +1425,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
   const enviarMensajeRapido = async (textoRapido) => {
     if (!pedidoActivo) return
-    await registrarEventoChat({
-      pedidoId: pedidoActivo.id,
-      perfil,
-      texto: textoRapido
-    })
+    await registrarEventoChat({ pedidoId: pedidoActivo.id, perfil, texto: textoRapido })
     mostrarToast('💬 Mensaje rápido enviado al chat')
   }
 
@@ -1475,9 +1452,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const abrirModalEvidencia = (nuevoEstado) => {
     if (!pedidoActivo) return
     empujarHistorialRep('evidencia_foto')
-    if (previewEvidencia && previewEvidencia.startsWith('blob:')) {
-      URL.revokeObjectURL(previewEvidencia)
-    }
+    if (previewEvidencia && previewEvidencia.startsWith('blob:')) URL.revokeObjectURL(previewEvidencia)
     setFotoEvidencia(null)
     setPreviewEvidencia(null)
     setNotaEvidencia('')
@@ -1500,9 +1475,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const manejarFotoEvidencia = (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    if (previewEvidencia && previewEvidencia.startsWith('blob:')) {
-      URL.revokeObjectURL(previewEvidencia)
-    }
+    if (previewEvidencia && previewEvidencia.startsWith('blob:')) URL.revokeObjectURL(previewEvidencia)
     setFotoEvidencia(file)
     setPreviewEvidencia(URL.createObjectURL(file))
     e.target.value = ''
@@ -1525,19 +1498,12 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       }
 
       if (fotoEvidencia || notaEvidencia.trim()) {
-        await registrarEventoChat({
-          pedidoId: copiaPedido.id,
-          perfil,
-          texto: textoMensaje,
-          imagenUrl
-        })
+        await registrarEventoChat({ pedidoId: copiaPedido.id, perfil, texto: textoMensaje, imagenUrl })
       }
 
       await supabase.from('pedidos').update({ estado: nuevoEstado }).eq('id', copiaPedido.id)
 
-      if (previewEvidencia && previewEvidencia.startsWith('blob:')) {
-        URL.revokeObjectURL(previewEvidencia)
-      }
+      if (previewEvidencia && previewEvidencia.startsWith('blob:')) URL.revokeObjectURL(previewEvidencia)
       setModalEvidencia(null)
       setFotoEvidencia(null)
       setPreviewEvidencia(null)
@@ -1545,7 +1511,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
       if (nuevoEstado === 'entregado') {
         await cargarEstadoDisponible()
-
         if (!silenciadoRef.current) sonarPedidoEntregado()
         setPedidoActivo(null)
         setPedidoParaCalificar(copiaPedido)
@@ -1575,7 +1540,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       abrirModalEvidencia(nuevoEstado)
       return
     }
-
     setPedidoActivo((prev) => ({ ...prev, estado: nuevoEstado }))
     await supabase.from('pedidos').update({ estado: nuevoEstado }).eq('id', pedidoActivo.id)
     cargarPedidos()
@@ -1583,41 +1547,22 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
   const guardarResenaRepartidor = async (pedidoObj, camposActualizar) => {
     const { data: existente, error: errBusca } = await supabase
-      .from('resenas')
-      .select('id')
-      .eq('pedido_id', pedidoObj.id)
-      .maybeSingle()
-
+      .from('resenas').select('id').eq('pedido_id', pedidoObj.id).maybeSingle()
     if (errBusca) throw errBusca
-
     if (existente) {
-      const { error: errUpd } = await supabase
-        .from('resenas')
-        .update(camposActualizar)
-        .eq('id', existente.id)
-
+      const { error: errUpd } = await supabase.from('resenas').update(camposActualizar).eq('id', existente.id)
       if (errUpd) throw errUpd
     } else {
-      const { error: errIns } = await supabase
-        .from('resenas')
-        .insert([{
-          pedido_id: pedidoObj.id,
-          tienda_id: pedidoObj.tienda_id,
-          cliente_id: pedidoObj.cliente_id,
-          repartidor_id: perfil.id,
-          ...camposActualizar
-        }])
-
+      const { error: errIns } = await supabase.from('resenas').insert([{
+        pedido_id: pedidoObj.id, tienda_id: pedidoObj.tienda_id,
+        cliente_id: pedidoObj.cliente_id, repartidor_id: perfil.id,
+        ...camposActualizar
+      }])
       if (errIns) {
         if (errIns.code === '23505' || errIns.message?.includes('duplicate') || errIns.status === 409) {
-          const { error: errRetry } = await supabase
-            .from('resenas')
-            .update(camposActualizar)
-            .eq('pedido_id', pedidoObj.id)
+          const { error: errRetry } = await supabase.from('resenas').update(camposActualizar).eq('pedido_id', pedidoObj.id)
           if (errRetry) throw errRetry
-        } else {
-          throw errIns
-        }
+        } else throw errIns
       }
     }
   }
@@ -1629,22 +1574,17 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       setErrorCalif('Debes elegir de 1 a 5 estrellas para el cliente.')
       return
     }
-    setErrorCalif('')
-    setEnviandoCalif(true)
-
+    setErrorCalif(''); setEnviandoCalif(true)
     try {
       await guardarResenaRepartidor(pedidoParaCalificar, {
         estrellas_cliente: estrellasCliente,
         comentario_cliente: comentarioCliente.trim() || null
       })
-
       await cargarTodasResenas()
       setPasoCalificacion('tienda')
     } catch (err) {
       setErrorCalif('Error al guardar calificación del cliente: ' + (err.message || 'Intenta de nuevo'))
-    } finally {
-      setEnviandoCalif(false)
-    }
+    } finally { setEnviandoCalif(false) }
   }
 
   const finalizarCalificacionTienda = async (e) => {
@@ -1654,30 +1594,18 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       setErrorCalif('Debes elegir de 1 a 5 estrellas para la tienda.')
       return
     }
-    setErrorCalif('')
-    setEnviandoCalif(true)
-
+    setErrorCalif(''); setEnviandoCalif(true)
     try {
-      const payloadPaso2 = {
-        estrellas_tienda: estrellasTienda
-      }
-      if (estrellasCliente > 0) {
-        payloadPaso2.estrellas_cliente = estrellasCliente
-      }
-      if (comentarioTienda.trim()) {
-        payloadPaso2.comentario_tienda_rep = comentarioTienda.trim()
-      }
-
+      const payloadPaso2 = { estrellas_tienda: estrellasTienda }
+      if (estrellasCliente > 0) payloadPaso2.estrellas_cliente = estrellasCliente
+      if (comentarioTienda.trim()) payloadPaso2.comentario_tienda_rep = comentarioTienda.trim()
       await guardarResenaRepartidor(pedidoParaCalificar, payloadPaso2)
-
       setPedidoParaCalificar(null)
       await cargarTodasResenas()
       mostrarToast('⭐ ¡Calificaciones completadas! Ya puedes seguir recibiendo pedidos')
     } catch (err) {
       setErrorCalif('Error al guardar calificación de la tienda: ' + (err.message || 'Intenta de nuevo'))
-    } finally {
-      setEnviandoCalif(false)
-    }
+    } finally { setEnviandoCalif(false) }
   }
 
   const misResenasRecibidas = todasResenas.filter((r) => r.repartidor_id === perfil.id && r.estrellas_repartidor)
@@ -1687,12 +1615,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
   const ahora = new Date()
   const inicioHoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate())
-  const inicioAyer = new Date(inicioHoy)
-  inicioAyer.setDate(inicioAyer.getDate() - 1)
-  const inicio7Dias = new Date(inicioHoy)
-  inicio7Dias.setDate(inicio7Dias.getDate() - 6)
-  const inicio1Mes = new Date(inicioHoy)
-  inicio1Mes.setDate(inicio1Mes.getDate() - 29)
+  const inicioAyer = new Date(inicioHoy); inicioAyer.setDate(inicioAyer.getDate() - 1)
+  const inicio7Dias = new Date(inicioHoy); inicio7Dias.setDate(inicio7Dias.getDate() - 6)
+  const inicio1Mes = new Date(inicioHoy); inicio1Mes.setDate(inicio1Mes.getDate() - 29)
 
   const entregasFiltradas = entregasHistorial.filter((p) => {
     const fecha = new Date(p.creado_en)
@@ -1703,44 +1628,31 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   })
 
   const etiquetaPeriodo =
-    periodoGanancias === 'hoy'
-      ? 'de hoy'
-      : periodoGanancias === 'ayer'
-        ? 'de ayer'
-        : periodoGanancias === '7dias'
-          ? 'últimos 7 días'
-          : 'último mes'
+    periodoGanancias === 'hoy' ? 'de hoy'
+      : periodoGanancias === 'ayer' ? 'de ayer'
+        : periodoGanancias === '7dias' ? 'últimos 7 días' : 'último mes'
 
   const totalGanadoPeriodo = entregasFiltradas.reduce((acc, p) => acc + Number(p.costo_domicilio || 0), 0)
   const entregasEfectivoPeriodo = entregasFiltradas.filter((p) => (p.metodo_pago_domicilio || 'efectivo') === 'efectivo').length
   const entregasDigitalPeriodo = entregasFiltradas.length - entregasEfectivoPeriodo
 
   const acuerdoConfirmado = Boolean(
-    pedidoActivo &&
-    pedidoActivo.ok_cliente &&
-    pedidoActivo.ok_tienda &&
-    pedidoActivo.ok_repartidor
+    pedidoActivo && pedidoActivo.ok_cliente && pedidoActivo.ok_tienda && pedidoActivo.ok_repartidor
   )
 
   const clienteContraoferto = Boolean(
-    pedidoActivo &&
-    pedidoActivo.ok_tienda &&
-    pedidoActivo.ok_cliente &&
-    !pedidoActivo.ok_repartidor
+    pedidoActivo && pedidoActivo.ok_tienda && pedidoActivo.ok_cliente && !pedidoActivo.ok_repartidor
   )
 
   const clienteMapaActivo = pedidoActivo
     ? (pedidoActivo.cliente || {
-        id: pedidoActivo.cliente_id,
-        nombres: 'Vecino',
+        id: pedidoActivo.cliente_id, nombres: 'Vecino',
         direccion_texto: pedidoActivo.direccion_entrega,
-        latitud: pedidoActivo.latitud_entrega,
-        longitud: pedidoActivo.longitud_entrega
+        latitud: pedidoActivo.latitud_entrega, longitud: pedidoActivo.longitud_entrega
       })
     : null
 
   const itemsPedidoActivo = Array.isArray(pedidoActivo?.items) ? pedidoActivo.items : []
-
   const totalCobrarActivo = pedidoActivo
     ? Number(pedidoActivo.total_productos || 0) + Number(pedidoActivo.costo_domicilio || 0)
     : 0
@@ -1753,87 +1665,40 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const contextoMascota = bloqueadoSinTokens
     ? 'sin_tokens'
     : pedidoActivo
-      ? !pedidoActivo.ok_tienda
-        ? 'esperando_tienda'
-        : !acuerdoConfirmado
-          ? 'negociando'
-          : pedidoActivo.estado === 'comprando'
-            ? 'comprando'
-            : 'en_camino'
-      : !disponible
-        ? 'offline'
-        : pedidosLibres.length > 0
-          ? 'pedidos_libres'
-          : 'en_turno_libre'
+      ? !pedidoActivo.ok_tienda ? 'esperando_tienda' : !acuerdoConfirmado ? 'negociando' : pedidoActivo.estado === 'comprando' ? 'comprando' : 'en_camino'
+      : !disponible ? 'offline' : pedidosLibres.length > 0 ? 'pedidos_libres' : 'en_turno_libre'
 
   const mostrarAvisoGpsSoloError =
     !coordsLiveWatch && (estadoGps === 'denegado' || estadoGps === 'error' || estadoGps === 'no_soportado')
 
-  // Componente reutilizable para elegir Efectivo / Billetera 1 / Billetera 2 del domicilio
   const renderSelectorCobroDomicilio = () => (
     <div style={st.cobroDomiBox}>
       <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#7c2d12', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
         <CreditCard size={14} color="#ea580c" /> ¿Cómo deseas recibir el pago de tu domicilio?
       </div>
       <div className="pr-pay-row" style={{ display: 'flex', gap: '5px' }}>
-        <button
-          type="button"
-          onClick={() => setMetodoCobroDomi('efectivo')}
-          style={metodoCobroDomi === 'efectivo' ? st.payMethodOn : st.payMethodOff}
-        >
+        <button type="button" onClick={() => setMetodoCobroDomi('efectivo')} style={metodoCobroDomi === 'efectivo' ? st.payMethodOn : st.payMethodOff}>
           💵 Efectivo
         </button>
-        <button
-          type="button"
-          onClick={() => setMetodoCobroDomi('nequi')}
-          style={metodoCobroDomi === 'nequi' ? st.payMethodOn : st.payMethodOff}
-        >
+        <button type="button" onClick={() => setMetodoCobroDomi('nequi')} style={metodoCobroDomi === 'nequi' ? st.payMethodOn : st.payMethodOff}>
           📱 {billetera1}
         </button>
-        <button
-          type="button"
-          onClick={() => setMetodoCobroDomi('daviplata')}
-          style={metodoCobroDomi === 'daviplata' ? st.payMethodOn : st.payMethodOff}
-        >
+        <button type="button" onClick={() => setMetodoCobroDomi('daviplata')} style={metodoCobroDomi === 'daviplata' ? st.payMethodOn : st.payMethodOff}>
           🔴 {billetera2}
         </button>
       </div>
 
       {metodoCobroDomi === 'nequi' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
-          <input
-            type="text"
-            placeholder={esColombia ? 'Tu número Nequi (Ej: 3001234567)' : `Tu número / alias ${billetera1}`}
-            value={nequiRepInput}
-            onChange={(e) => setNequiRepInput(e.target.value)}
-            style={st.inputBilletera}
-          />
-          <input
-            type="text"
-            placeholder={`Nombre del titular ${billetera1}`}
-            value={titularNequiRepInput}
-            onChange={(e) => setTitularNequiRepInput(e.target.value)}
-            style={st.inputBilletera}
-          />
+          <input type="text" placeholder={esColombia ? 'Tu número Nequi (Ej: 3001234567)' : `Tu número / alias ${billetera1}`} value={nequiRepInput} onChange={(e) => setNequiRepInput(e.target.value)} style={st.inputBilletera} />
+          <input type="text" placeholder={`Nombre del titular ${billetera1}`} value={titularNequiRepInput} onChange={(e) => setTitularNequiRepInput(e.target.value)} style={st.inputBilletera} />
         </div>
       )}
 
       {metodoCobroDomi === 'daviplata' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
-          <input
-            type="text"
-            placeholder={esColombia ? 'Tu número Daviplata (Ej: 3001234567)' : `Tu cuenta / CLABE / alias ${billetera2}`}
-            value={daviplataRepInput}
-            onChange={(e) => setDaviplataRepInput(e.target.value)}
-            style={st.inputBilletera}
-          />
-          <input
-            type="text"
-            placeholder={`Nombre del titular ${billetera2}`}
-            value={titularDaviplataRepInput}
-            onChange={(e) => setTitularDaviplataRepInput(e.target.value)}
-            style={st.inputBilletera}
-          />
+          <input type="text" placeholder={esColombia ? 'Tu número Daviplata (Ej: 3001234567)' : `Tu cuenta / CLABE / alias ${billetera2}`} value={daviplataRepInput} onChange={(e) => setDaviplataRepInput(e.target.value)} style={st.inputBilletera} />
+          <input type="text" placeholder={`Nombre del titular ${billetera2}`} value={titularDaviplataRepInput} onChange={(e) => setTitularDaviplataRepInput(e.target.value)} style={st.inputBilletera} />
         </div>
       )}
     </div>
@@ -1849,6 +1714,54 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         </div>
       )}
 
+      {/* MODAL AUTO-OFFLINE INTELIGENTE (15 MIN SIN ACTIVIDAD) */}
+      {modalSiguesEnLinea && (
+        <div style={st.intrusiveOverlay}>
+          <div className="anim-card pr-modal-box" style={st.intrusiveBox}>
+            <div style={st.intrusiveBadge}>⏱️ CONTROL DE TURNO</div>
+            <h3 style={{ margin: '10px 0 6px', fontSize: '19px', fontWeight: '900', color: '#0f172a' }}>
+              ¿Sigues en línea para repartir?
+            </h3>
+            <p style={{ margin: '0 0 14px', fontSize: '13.5px', color: '#475569', lineHeight: '1.45' }}>
+              Llevas 15 minutos sin actividad. Si no confirmas en <strong>{segundosAutoOffline}s</strong>, pasarás automáticamente a Fuera de turno.
+            </p>
+            <div className="pr-actions-row" style={{ display: 'flex', gap: '8px' }}>
+              <button type="button" onClick={pasarAOfflinePorInactividad} style={st.btnCancelMini}>
+                Pasar a Offline
+              </button>
+              <button type="button" onClick={confirmarSigoEnLinea} style={{ ...st.btnApproveBig, flex: 1 }}>
+                ✅ Sí, sigo en línea
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DESVINCULAR TIENDA SI REPORTÓ PAGO NO RECIBIDO */}
+      {tiendaDesvincularPrompt && (
+        <div style={st.intrusiveOverlay}>
+          <div className="anim-card pr-modal-box" style={st.intrusiveBox}>
+            <div style={{ ...st.intrusiveBadge, backgroundColor: '#fee2e2', color: '#b91c1c' }}>
+              <Unlink size={13} /> REPORTADO COMO NO RECIBIDO
+            </div>
+            <h3 style={{ margin: '10px 0 6px', fontSize: '18px', fontWeight: '900', color: '#0f172a' }}>
+              ¿Quieres dejar de trabajar con {tiendaDesvincularPrompt.nombre_tienda}?
+            </h3>
+            <p style={{ margin: '0 0 14px', fontSize: '13px', color: '#64748b', lineHeight: '1.45' }}>
+              La deuda <strong>no se borró</strong> y quedó pendiente. Si deseas, puedes desvincularte de esta tienda ahora mismo.
+            </p>
+            <div className="pr-actions-row" style={{ display: 'flex', gap: '8px' }}>
+              <button type="button" onClick={() => setTiendaDesvincularPrompt(null)} style={st.btnCancelMini}>
+                Seguir vinculado
+              </button>
+              <button type="button" onClick={confirmarDesvincularTienda} style={{ ...st.btnRejectBig, flex: 1 }}>
+                <Unlink size={15} /> Sí, dejar tienda
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL MI PLAN / RECARGA DE TOKENS REPARTIDOR */}
       <ModalTuPlan
         abierto={modalPlanAbierto}
@@ -1860,7 +1773,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         rolActual="repartidor"
       />
 
-      {/* MODAL PARA CONFIGURAR / ACTUALIZAR CUENTAS DIGITALES EN CUALQUIER MOMENTO */}
+      {/* MODAL BILLETERA */}
       {modalBilleteraPerfil && (
         <div style={st.intrusiveOverlay}>
           <form onSubmit={guardarBilleteraEnPerfil} className="anim-card pr-modal-box" style={{ ...st.intrusiveBox, maxWidth: '410px', textAlign: 'left' }}>
@@ -1871,61 +1784,25 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   {billetera1} y {billetera2}
                 </h3>
               </div>
-              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}>
-                <X size={16} />
-              </button>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}><X size={16} /></button>
             </div>
-
             <p style={{ margin: '0 0 12px', fontSize: '13px', color: '#64748b' }}>
-              Guarda o actualiza tus cuentas para recibir pagos digitales cuando elijas {billetera1} o {billetera2} en un domicilio.
+              Guarda tus cuentas para que las tiendas te escojan más rápido en pedidos con pago digital.
             </p>
-
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <div style={st.cobroDomiBox}>
-                <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#7c2d12', marginBottom: '6px' }}>
-                  📱 Cuenta {billetera1}
-                </div>
-                <input
-                  type="text"
-                  placeholder={esColombia ? 'Número Nequi (Ej: 3001234567)' : `Número / alias ${billetera1}`}
-                  value={nequiRepInput}
-                  onChange={(e) => setNequiRepInput(e.target.value)}
-                  style={st.inputBilletera}
-                />
-                <input
-                  type="text"
-                  placeholder={`Nombre del titular ${billetera1}`}
-                  value={titularNequiRepInput}
-                  onChange={(e) => setTitularNequiRepInput(e.target.value)}
-                  style={{ ...st.inputBilletera, marginTop: '6px' }}
-                />
+                <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#7c2d12', marginBottom: '6px' }}>📱 Cuenta {billetera1}</div>
+                <input type="text" placeholder={esColombia ? 'Número Nequi (Ej: 3001234567)' : `Número / alias ${billetera1}`} value={nequiRepInput} onChange={(e) => setNequiRepInput(e.target.value)} style={st.inputBilletera} />
+                <input type="text" placeholder={`Nombre del titular ${billetera1}`} value={titularNequiRepInput} onChange={(e) => setTitularNequiRepInput(e.target.value)} style={{ ...st.inputBilletera, marginTop: '6px' }} />
               </div>
-
               <div style={st.cobroDomiBox}>
-                <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#7c2d12', marginBottom: '6px' }}>
-                  🔴 Cuenta {billetera2}
-                </div>
-                <input
-                  type="text"
-                  placeholder={esColombia ? 'Número Daviplata (Ej: 3001234567)' : `Cuenta / CLABE / alias ${billetera2}`}
-                  value={daviplataRepInput}
-                  onChange={(e) => setDaviplataRepInput(e.target.value)}
-                  style={st.inputBilletera}
-                />
-                <input
-                  type="text"
-                  placeholder={`Nombre del titular ${billetera2}`}
-                  value={titularDaviplataRepInput}
-                  onChange={(e) => setTitularDaviplataRepInput(e.target.value)}
-                  style={{ ...st.inputBilletera, marginTop: '6px' }}
-                />
+                <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#7c2d12', marginBottom: '6px' }}>🔴 Cuenta {billetera2}</div>
+                <input type="text" placeholder={esColombia ? 'Número Daviplata (Ej: 3001234567)' : `Cuenta / CLABE / alias ${billetera2}`} value={daviplataRepInput} onChange={(e) => setDaviplataRepInput(e.target.value)} style={st.inputBilletera} />
+                <input type="text" placeholder={`Nombre del titular ${billetera2}`} value={titularDaviplataRepInput} onChange={(e) => setTitularDaviplataRepInput(e.target.value)} style={{ ...st.inputBilletera, marginTop: '6px' }} />
               </div>
             </div>
-
             <div className="pr-actions-row" style={{ display: 'flex', gap: '8px', marginTop: '14px' }}>
-              <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>
-                Cancelar
-              </button>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>Cancelar</button>
               <button type="submit" disabled={guardandoBilleteraPerfil} style={{ ...st.btnApproveBig, flex: 1 }}>
                 {guardandoBilleteraPerfil ? 'Guardando...' : 'Guardar datos de cobro'}
               </button>
@@ -1934,43 +1811,29 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         </div>
       )}
 
-      {/* MODAL HISTORIAL DE CHATS Y FOTOS DE EVIDENCIA */}
+      {/* MODAL HISTORIAL DE CHATS */}
       {modalHistorialChats && (
         <div style={st.intrusiveOverlay}>
           <div className="anim-card pr-modal-box" style={{ ...st.intrusiveBox, maxWidth: '440px', maxHeight: '88vh', overflowY: 'auto', textAlign: 'left' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
               <div>
                 <span style={st.badge}>HISTORIAL • CHATS Y EVIDENCIAS</span>
-                <h3 style={{ margin: '5px 0 0', fontSize: '17px', fontWeight: '800', color: '#0f172a' }}>
-                  Mis entregas recientes
-                </h3>
+                <h3 style={{ margin: '5px 0 0', fontSize: '17px', fontWeight: '800', color: '#0f172a' }}>Mis entregas recientes</h3>
               </div>
-              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}>
-                <X size={16} />
-              </button>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}><X size={16} /></button>
             </div>
-
             {cargandoHistorialChats ? (
               <p style={{ textAlign: 'center', color: '#64748b', fontSize: '14px', padding: '20px 0' }}>Cargando historial...</p>
             ) : historialChatsPedidos.length === 0 ? (
-              <p style={{ textAlign: 'center', color: '#64748b', fontSize: '14px', padding: '20px 0' }}>
-                Aún no tienes entregas registradas en tu historial.
-              </p>
+              <p style={{ textAlign: 'center', color: '#64748b', fontSize: '14px', padding: '20px 0' }}>Aún no tienes entregas registradas en tu historial.</p>
             ) : (
               <>
                 <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '8px' }}>
                   {historialChatsPedidos.map((h) => {
                     const sel = pedidoChatHistorialSel?.id === h.id
                     return (
-                      <button
-                        key={h.id}
-                        type="button"
-                        onClick={() => setPedidoChatHistorialSel(h)}
-                        style={sel ? st.histChipOn : st.histChipOff}
-                      >
-                        <div style={{ fontWeight: '800', fontSize: '12.5px' }}>
-                          {h.tienda?.nombre_tienda || 'Tienda'}
-                        </div>
+                      <button key={h.id} type="button" onClick={() => setPedidoChatHistorialSel(h)} style={sel ? st.histChipOn : st.histChipOff}>
+                        <div style={{ fontWeight: '800', fontSize: '12.5px' }}>{h.tienda?.nombre_tienda || 'Tienda'}</div>
                         <div style={{ fontSize: '11px', opacity: 0.85 }}>
                           {new Date(h.creado_en).toLocaleDateString('es-419', { day: '2-digit', month: 'short' })} • {h.estado === 'entregado' ? '✅' : '❌'}
                         </div>
@@ -1978,15 +1841,12 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                     )
                   })}
                 </div>
-
                 {pedidoChatHistorialSel && (
                   <div style={{ marginTop: '8px' }}>
                     <div style={{ backgroundColor: '#fffaf5', border: '1px solid #fed7aa', borderRadius: '12px', padding: '10px', fontSize: '13px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '800', color: '#0f172a' }}>
                         <span>🏪 {pedidoChatHistorialSel.tienda?.nombre_tienda}</span>
-                        <span style={{ color: pedidoChatHistorialSel.estado === 'entregado' ? '#16a34a' : '#dc2626' }}>
-                          {pedidoChatHistorialSel.estado.toUpperCase()}
-                        </span>
+                        <span style={{ color: pedidoChatHistorialSel.estado === 'entregado' ? '#16a34a' : '#dc2626' }}>{pedidoChatHistorialSel.estado.toUpperCase()}</span>
                       </div>
                       <div style={{ color: '#475569', marginTop: '3px' }}>
                         👤 Vecino: <strong>{pedidoChatHistorialSel.cliente?.nombres} {pedidoChatHistorialSel.cliente?.apellidos}</strong>
@@ -1995,7 +1855,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                         Ganancia domicilio: {obtenerInfoMoneda(perfilVivo, pedidoChatHistorialSel.moneda_codigo).fmt(pedidoChatHistorialSel.costo_domicilio || 0)}
                       </div>
                     </div>
-
                     <ChatPedido pedidoId={pedidoChatHistorialSel.id} perfil={perfil} soloLectura={true} />
                   </div>
                 )}
@@ -2005,7 +1864,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         </div>
       )}
 
-      {/* MODAL BLOQUEANTE OBLIGATORIO (NO SE CIERRA SIN CALIFICAR CLIENTE Y TIENDA) */}
+      {/* MODAL CALIFICACIÓN OBLIGATORIA */}
       {pedidoParaCalificar && (
         <div style={st.intrusiveOverlay}>
           {pasoCalificacion === 'cliente' ? (
@@ -2017,39 +1876,17 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               <p style={{ margin: '0 0 10px', fontSize: '13px', color: '#64748b' }}>
                 Selecciona las estrellas obligatorias para continuar (el comentario es opcional).
               </p>
-
               <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '12px' }}>
                 {[1, 2, 3, 4, 5].map((num) => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => { setEstrellasCliente(num); setErrorCalif('') }}
-                    style={{
-                      border: estrellasCliente === num ? '2px solid #f59e0b' : '1px solid transparent',
-                      background: estrellasCliente >= num ? '#fef3c7' : '#f1f5f9',
-                      padding: '8px 10px',
-                      borderRadius: '10px',
-                      cursor: 'pointer',
-                      fontSize: '20px'
-                    }}
-                  >
+                  <button key={num} type="button" onClick={() => { setEstrellasCliente(num); setErrorCalif('') }}
+                    style={{ border: estrellasCliente === num ? '2px solid #f59e0b' : '1px solid transparent', background: estrellasCliente >= num ? '#fef3c7' : '#f1f5f9', padding: '8px 10px', borderRadius: '10px', cursor: 'pointer', fontSize: '20px' }}>
                     {estrellasCliente >= num ? '⭐' : '☆'}
                   </button>
                 ))}
               </div>
-
-              <textarea
-                rows={2}
-                placeholder="Comentario opcional sobre el cliente..."
-                value={comentarioCliente}
-                onChange={(e) => setComentarioCliente(e.target.value)}
-                style={{ width: '100%', padding: '10px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '14px', boxSizing: 'border-box', fontFamily: 'inherit', resize: 'none' }}
-              />
-
-              {errorCalif && (
-                <div style={st.errorCalifText}>{errorCalif}</div>
-              )}
-
+              <textarea rows={2} placeholder="Comentario opcional sobre el cliente..." value={comentarioCliente} onChange={(e) => setComentarioCliente(e.target.value)}
+                style={{ width: '100%', padding: '10px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '14px', boxSizing: 'border-box', fontFamily: 'inherit', resize: 'none' }} />
+              {errorCalif && <div style={st.errorCalifText}>{errorCalif}</div>}
               <button type="submit" disabled={enviandoCalif} style={{ ...st.btnApproveBig, marginTop: '12px' }}>
                 {enviandoCalif ? 'Guardando...' : 'Siguiente: Calificar Tienda →'}
               </button>
@@ -2063,39 +1900,17 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               <p style={{ margin: '0 0 10px', fontSize: '13px', color: '#64748b' }}>
                 Selecciona las estrellas obligatorias de la tienda para finalizar (comentario opcional).
               </p>
-
               <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '12px' }}>
                 {[1, 2, 3, 4, 5].map((num) => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => { setEstrellasTienda(num); setErrorCalif('') }}
-                    style={{
-                      border: estrellasTienda === num ? '2px solid #f59e0b' : '1px solid transparent',
-                      background: estrellasTienda >= num ? '#fef3c7' : '#f1f5f9',
-                      padding: '8px 10px',
-                      borderRadius: '10px',
-                      cursor: 'pointer',
-                      fontSize: '20px'
-                    }}
-                  >
+                  <button key={num} type="button" onClick={() => { setEstrellasTienda(num); setErrorCalif('') }}
+                    style={{ border: estrellasTienda === num ? '2px solid #f59e0b' : '1px solid transparent', background: estrellasTienda >= num ? '#fef3c7' : '#f1f5f9', padding: '8px 10px', borderRadius: '10px', cursor: 'pointer', fontSize: '20px' }}>
                     {estrellasTienda >= num ? '⭐' : '☆'}
                   </button>
                 ))}
               </div>
-
-              <textarea
-                rows={2}
-                placeholder="Comentario opcional sobre la tienda..."
-                value={comentarioTienda}
-                onChange={(e) => setComentarioTienda(e.target.value)}
-                style={{ width: '100%', padding: '10px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '14px', boxSizing: 'border-box', fontFamily: 'inherit', resize: 'none' }}
-              />
-
-              {errorCalif && (
-                <div style={st.errorCalifText}>{errorCalif}</div>
-              )}
-
+              <textarea rows={2} placeholder="Comentario opcional sobre la tienda..." value={comentarioTienda} onChange={(e) => setComentarioTienda(e.target.value)}
+                style={{ width: '100%', padding: '10px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '14px', boxSizing: 'border-box', fontFamily: 'inherit', resize: 'none' }} />
+              {errorCalif && <div style={st.errorCalifText}>{errorCalif}</div>}
               <button type="submit" disabled={enviandoCalif} style={{ ...st.btnApproveBig, marginTop: '12px' }}>
                 {enviandoCalif ? 'Guardando...' : 'Completar y Continuar'}
               </button>
@@ -2104,58 +1919,28 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         </div>
       )}
 
-      {/* MODAL EVIDENCIA FOTOGRÁFICA (EN TIENDA O ENTREGA) */}
+      {/* MODAL EVIDENCIA */}
       {modalEvidencia && (
         <div style={st.intrusiveOverlay}>
           <form onSubmit={confirmarEstadoConEvidencia} className="anim-card pr-modal-box" style={{ ...st.intrusiveBox, textAlign: 'left' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '900', color: '#0f172a' }}>
-                {modalEvidencia.titulo}
-              </h3>
-              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}>
-                <X size={16} />
-              </button>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '900', color: '#0f172a' }}>{modalEvidencia.titulo}</h3>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}><X size={16} /></button>
             </div>
-
             <p style={{ margin: '0 0 10px', fontSize: '13px', color: '#64748b' }}>
               Toma o sube una foto para enviarla al chat del pedido (opcional).
             </p>
-
             <label style={st.camUploadBox}>
               <Camera size={18} color="#ea580c" />
               <span>{fotoEvidencia ? fotoEvidencia.name : 'Abrir cámara o elegir foto'}</span>
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={manejarFotoEvidencia}
-                style={{ display: 'none' }}
-              />
+              <input type="file" accept="image/*" capture="environment" onChange={manejarFotoEvidencia} style={{ display: 'none' }} />
             </label>
-
-            {previewEvidencia && (
-              <img src={previewEvidencia} alt="Evidencia" style={st.evidenciaPreview} />
-            )}
-
-            <input
-              type="text"
-              placeholder="Comentario opcional para el chat..."
-              value={notaEvidencia}
-              onChange={(e) => setNotaEvidencia(e.target.value)}
-              style={st.notaInput}
-            />
-
+            {previewEvidencia && <img src={previewEvidencia} alt="Evidencia" style={st.evidenciaPreview} />}
+            <input type="text" placeholder="Comentario opcional para el chat..." value={notaEvidencia} onChange={(e) => setNotaEvidencia(e.target.value)} style={st.notaInput} />
             <div className="pr-actions-row" style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-              <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>
-                Cancelar
-              </button>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>Cancelar</button>
               <button type="submit" disabled={procesandoEvidencia} style={{ ...st.btnApproveBig, flex: 1 }}>
-                <Send size={15} />{' '}
-                {procesandoEvidencia
-                  ? 'Enviando...'
-                  : fotoEvidencia
-                    ? 'Enviar foto y continuar'
-                    : 'Continuar sin foto'}
+                <Send size={15} /> {procesandoEvidencia ? 'Enviando...' : fotoEvidencia ? 'Enviar foto y continuar' : 'Continuar sin foto'}
               </button>
             </div>
           </form>
@@ -2169,36 +1954,20 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
               <div>
                 <span style={{ ...st.badge, backgroundColor: '#fee2e2', color: '#b91c1c', borderColor: '#fecaca' }}>LIBERAR DOMICILIO</span>
-                <h3 style={{ margin: '6px 0 0', fontSize: '17px', fontWeight: '800', color: '#0f172a' }}>
-                  ¿Soltar pedido de {pedidoActivo.tienda?.nombre_tienda}?
-                </h3>
+                <h3 style={{ margin: '6px 0 0', fontSize: '17px', fontWeight: '800', color: '#0f172a' }}>¿Soltar pedido de {pedidoActivo.tienda?.nombre_tienda}?</h3>
               </div>
-              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}>
-                <X size={16} />
-              </button>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}><X size={16} /></button>
             </div>
-
-            <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 10px' }}>
-              El pedido quedará libre nuevamente para que otro repartidor del barrio lo tome:
-            </p>
-
+            <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 10px' }}>El pedido quedará libre nuevamente para que otro repartidor del barrio lo tome:</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '12px' }}>
               {MOTIVOS_CANCELACION_REPARTIDOR.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMotivoCancelacion(m)}
-                  style={motivoCancelacion === m ? st.motivoBtnOn : st.motivoBtnOff}
-                >
+                <button key={m} type="button" onClick={() => setMotivoCancelacion(m)} style={motivoCancelacion === m ? st.motivoBtnOn : st.motivoBtnOff}>
                   {motivoCancelacion === m ? '● ' : '○ '} {m}
                 </button>
               ))}
             </div>
-
             <div className="pr-actions-row" style={{ display: 'flex', gap: '8px' }}>
-              <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>
-                Volver
-              </button>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>Volver</button>
               <button type="submit" disabled={cancelandoDomi} style={{ ...st.btnRejectBig, flex: 1 }}>
                 <XCircle size={15} /> {cancelandoDomi ? 'Liberando...' : 'Sí, liberar pedido'}
               </button>
@@ -2216,23 +1985,17 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                 <span style={st.badge}>{modalVerResenas.rol.toUpperCase()}</span>
                 <h3 style={{ margin: '4px 0 0', fontSize: '17px', fontWeight: '800', color: '#0f172a' }}>{modalVerResenas.titulo}</h3>
               </div>
-              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}>
-                <X size={16} />
-              </button>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}><X size={16} /></button>
             </div>
-
             <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', padding: '10px', borderRadius: '12px', marginBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: '13px', fontWeight: '700', color: '#92400e' }}>Promedio:</span>
               <strong style={{ fontSize: '16px', color: '#b45309' }}>
                 {modalVerResenas.promedio ? `⭐ ${modalVerResenas.promedio} / 5 (${modalVerResenas.lista.length})` : 'Sin reseñas aún'}
               </strong>
             </div>
-
             <div style={{ maxHeight: '250px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {modalVerResenas.lista.length === 0 ? (
-                <p style={{ textAlign: 'center', fontSize: '13px', color: '#64748b', padding: '14px' }}>
-                  Aún no hay comentarios registrados.
-                </p>
+                <p style={{ textAlign: 'center', fontSize: '13px', color: '#64748b', padding: '14px' }}>Aún no hay comentarios registrados.</p>
               ) : (
                 modalVerResenas.lista.map((item) => (
                   <div key={item.id} style={{ padding: '9px 11px', borderRadius: '11px', border: '1px solid #fed7aa', backgroundColor: '#fffaf5', fontSize: '13px' }}>
@@ -2249,7 +2012,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         </div>
       )}
 
-      {/* MODAL / ALERTA INTRUSIVA RESPONSIVE CUANDO EL CLIENTE CONTRAOFERTA */}
+      {/* MODAL CONTRAOFERTA DEL CLIENTE */}
       {clienteContraoferto && (
         <div style={st.intrusiveOverlay}>
           <div className="anim-card pr-modal-box" style={{ ...st.intrusiveBox, maxHeight: '90vh', overflowY: 'auto' }}>
@@ -2257,43 +2020,23 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
             <h3 style={{ margin: '8px 0 4px', fontSize: '19px', fontWeight: '900', color: '#0f172a' }}>
               {pedidoActivo.cliente?.nombres} propone:
             </h3>
-            <div style={st.intrusivePrice}>
-              {fmt(pedidoActivo.costo_domicilio)}
-            </div>
+            <div style={st.intrusivePrice}>{fmt(pedidoActivo.costo_domicilio)}</div>
             <p style={{ margin: '0 0 10px', fontSize: '13.5px', color: '#475569' }}>
               Elige cómo cobrar tu domicilio y decide si aceptas o contraofertas:
             </p>
-
-            {/* SELECTOR DE COBRO DEL DOMICILIO (EFECTIVO / BILLETERA 1 / BILLETERA 2) */}
             <div style={{ textAlign: 'left', marginBottom: '12px' }}>
               {renderSelectorCobroDomicilio()}
             </div>
-
             {!mostrarInputNegociar ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <button onClick={aceptarTarifaActual} disabled={enviandoOferta} style={st.btnApproveBig}>
                   <CheckCircle size={17} /> Aceptar {fmt(pedidoActivo.costo_domicilio)}
                 </button>
                 <div className="pr-actions-row" style={{ display: 'flex', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      empujarHistorialRep('negociar_modal')
-                      setPrecioManual(String(pedidoActivo.costo_domicilio))
-                      setMostrarInputNegociar(true)
-                    }}
-                    style={st.btnNegotiateBig}
-                  >
+                  <button type="button" onClick={() => { empujarHistorialRep('negociar_modal'); setPrecioManual(String(pedidoActivo.costo_domicilio)); setMostrarInputNegociar(true) }} style={st.btnNegotiateBig}>
                     <DollarSign size={16} /> Negociar
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      empujarHistorialRep('cancelar_domi')
-                      setModalCancelarDomi(true)
-                    }}
-                    style={st.btnRejectBig}
-                  >
+                  <button type="button" onClick={() => { empujarHistorialRep('cancelar_domi'); setModalCancelarDomi(true) }} style={st.btnRejectBig}>
                     <XCircle size={16} /> Rechazar
                   </button>
                 </div>
@@ -2302,26 +2045,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               <form onSubmit={enviarPropuestaManual} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div style={st.manualInputWrap}>
                   <span style={{ fontSize: '17px', fontWeight: '900', color: '#ea580c' }}>{simbolo}</span>
-                  <input
-                    type="number"
-                    min={domiBase}
-                    max={domiMax}
-                    step={step}
-                    autoFocus
-                    placeholder={`Ej: ${domiBase * 2}`}
-                    value={precioManual}
-                    onChange={(e) => setPrecioManual(e.target.value)}
-                    required
-                    style={st.manualInput}
-                  />
+                  <input type="number" min={domiBase} max={domiMax} step={step} autoFocus placeholder={`Ej: ${domiBase * 2}`} value={precioManual} onChange={(e) => setPrecioManual(e.target.value)} required style={st.manualInput} />
                 </div>
                 <div className="pr-actions-row" style={{ display: 'flex', gap: '8px' }}>
-                  <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>
-                    <ArrowLeft size={13} /> Volver
-                  </button>
-                  <button type="submit" disabled={enviandoOferta} style={{ ...st.btnApproveBig, flex: 1 }}>
-                    <Send size={15} /> Enviar oferta
-                  </button>
+                  <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}><ArrowLeft size={13} /> Volver</button>
+                  <button type="submit" disabled={enviandoOferta} style={{ ...st.btnApproveBig, flex: 1 }}><Send size={15} /> Enviar oferta</button>
                 </div>
               </form>
             )}
@@ -2334,85 +2062,39 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           <div>
             <div className="pr-header-badges" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
               <span style={st.badge}>REPARTIDOR • {moneda.codigoMoneda}</span>
-              <button
-                type="button"
-                onClick={() => abrirReputacion(perfil.id, `${perfil.nombres} ${perfil.apellidos}`, 'repartidor')}
-                style={st.starPillBtn}
-                title="Ver todas las reseñas que te han dejado"
-              >
+              <button type="button" onClick={() => abrirReputacion(perfil.id, `${perfil.nombres} ${perfil.apellidos}`, 'repartidor')} style={st.starPillBtn}>
                 <Star size={12} fill="#f59e0b" color="#f59e0b" /> {promedioEstrellas || 'Nuevo'} ({misResenasRecibidas.length})
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  empujarHistorialRep('billetera_perfil')
-                  setModalBilleteraPerfil(true)
-                }}
-                style={st.btnHistorialTop}
-                title={`Configurar o modificar tu ${billetera1} y ${billetera2}`}
-              >
+              <button type="button" onClick={() => { empujarHistorialRep('billetera_perfil'); setModalBilleteraPerfil(true) }} style={st.btnHistorialTop}>
                 <CreditCard size={12} /> {esColombia ? 'Mi Nequi / Daviplata' : 'Mis Cuentas'}
               </button>
-              <button
-                type="button"
-                onClick={() => abrirHistorialChatsRep()}
-                style={st.btnHistorialTop}
-                title="Ver historial de chats y fotos de entrega"
-              >
+              <button type="button" onClick={() => abrirHistorialChatsRep()} style={st.btnHistorialTop}>
                 <History size={12} /> Chats y fotos
               </button>
-              <button
-                type="button"
-                onClick={() => setSilenciado((s) => !s)}
-                style={st.btnSoundTop}
-                title={silenciado ? 'Activar sonido de alertas' : 'Silenciar alertas'}
-              >
+              <button type="button" onClick={() => setSilenciado((s) => !s)} style={st.btnSoundTop}>
                 {silenciado ? <VolumeX size={13} color="#dc2626" /> : <Volume2 size={13} color="#ea580c" />}
               </button>
             </div>
             <h2 style={{ margin: '6px 0 2px', fontSize: '21px', fontWeight: '800', color: '#0f172a' }}>{perfil.nombres} {perfil.apellidos}</h2>
             <small style={{ color: '#64748b', fontWeight: '600' }}>@{perfil.usuario}</small>
           </div>
-          <button
-            className="pr-turno-btn"
-            onClick={toggleDisponible}
-            disabled={cambiandoEstado}
-            style={disponible ? st.btnOn : st.btnOff}
-          >
+          <button className="pr-turno-btn" onClick={toggleDisponible} disabled={cambiandoEstado} style={disponible ? st.btnOn : st.btnOff}>
             <Power size={15} /> {cambiandoEstado ? 'Guardando...' : disponible ? 'En turno' : 'Offline'}
           </button>
         </div>
 
-        {/* BANNER DE PLAN Y TOKENS DISPONIBLES DEL REPARTIDOR */}
-        <BannerTuPlan
-          perfil={perfilVivo}
-          rolActual="repartidor"
-          onAbrirPlanes={() => {
-            empujarHistorialRep('mi_plan')
-            setModalPlanAbierto(true)
-          }}
-        />
+        <BannerTuPlan perfil={perfilVivo} rolActual="repartidor" onAbrirPlanes={() => { empujarHistorialRep('mi_plan'); setModalPlanAbierto(true) }} />
 
-        {/* ALERTA ROJA DE BLOQUEO SI SE QUEDÓ SIN TOKENS */}
         {bloqueadoSinTokens && (
           <div className="anim-card" style={st.limitBlockedBanner}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '9px' }}>
               <Crown size={20} color="#dc2626" style={{ flexShrink: 0, marginTop: '2px' }} />
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '14px', fontWeight: '900', color: '#991b1b' }}>
-                  Sin tokens disponibles (0 tokens)
-                </div>
+                <div style={{ fontSize: '14px', fontWeight: '900', color: '#991b1b' }}>Sin tokens disponibles (0 tokens)</div>
                 <p style={{ margin: '3px 0 8px', fontSize: '12.5px', color: '#7f1d1d', lineHeight: '1.4' }}>
                   Necesitas al menos <strong>1 token</strong> para ponerte en turno y postularte a domicilios del barrio.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    empujarHistorialRep('mi_plan')
-                    setModalPlanAbierto(true)
-                  }}
-                  style={st.btnUpgradeLimit}
-                >
+                <button type="button" onClick={() => { empujarHistorialRep('mi_plan'); setModalPlanAbierto(true) }} style={st.btnUpgradeLimit}>
                   <Crown size={14} /> Recargar Tokens Ahora
                 </button>
               </div>
@@ -2420,63 +2102,92 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           </div>
         )}
 
-        {/* SOLO MOSTRAR AVISO DE GPS SI HAY ERROR O PERMISO DENEGADO */}
         {mostrarAvisoGpsSoloError && (
-          <AvisoGpsObligatorio
-            estadoGps={estadoGps}
-            precision={precision}
-            errorDetalle={errorDetalle}
-            onReintentar={reintentarGps}
-            rolTexto="repartidor"
-          />
+          <AvisoGpsObligatorio estadoGps={estadoGps} precision={precision} errorDetalle={errorDetalle} onReintentar={reintentarGps} rolTexto="repartidor" />
         )}
 
-        {/* MASCOTA VIRTUAL DEL REPARTIDOR */}
-        <MascotaRepartidor
-          contexto={contextoMascota}
-          nombreRepartidor={perfil.nombres}
-          libresCount={pedidosLibres.length}
-          infoMoneda={moneda}
-        />
+        <MascotaRepartidor contexto={contextoMascota} nombreRepartidor={perfil.nombres} libresCount={pedidosLibres.length} infoMoneda={moneda} />
 
-        {/* RESUMEN DE GANANCIAS (HOY / AYER / 7 DÍAS / 1 MES) */}
+        {/* MINI-PANEL "ME DEBEN LAS TIENDAS" */}
+        {listaDeudasTiendas.length > 0 && (
+          <div style={st.deudasBox}>
+            <div style={{ fontSize: '13.5px', fontWeight: '900', color: '#7c2d12', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Store size={16} color="#ea580c" /> Me deben las tiendas ({listaDeudasTiendas.length})
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {listaDeudasTiendas.map((d) => (
+                <div key={d.tienda_id} style={st.deudaItem}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                    <div>
+                      <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>{d.nombre_tienda}</div>
+                      <div style={{ fontSize: '12px', color: '#64748b' }}>{d.pedidosIds.length} domicilio(s) cobrado(s) por la tienda</div>
+                    </div>
+                    <strong style={{ fontSize: '16px', fontWeight: '900', color: '#ea580c' }}>
+                      {obtenerInfoMoneda(perfilVivo, d.moneda_codigo).fmt(d.total)}
+                    </strong>
+                  </div>
+
+                  {d.tienePagoPendienteConfirmar ? (
+                    <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #fed7aa' }}>
+                      <div style={{ fontSize: '12px', fontWeight: '800', color: '#15803d', marginBottom: '6px' }}>
+                        💸 La tienda marcó este saldo como PAGADO. ¿Lo recibiste?
+                      </div>
+                      <div className="pr-actions-row" style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          type="button"
+                          disabled={procesandoDeudaTiendaId === d.tienda_id}
+                          onClick={() => confirmarPagoTiendaRecibido(d)}
+                          style={{ ...st.btnApproveBig, padding: '9px 10px', fontSize: '13px' }}
+                        >
+                          <CheckCircle size={14} /> Aceptar (Recibido)
+                        </button>
+                        <button
+                          type="button"
+                          disabled={procesandoDeudaTiendaId === d.tienda_id}
+                          onClick={() => rechazarPagoTiendaNoRecibido(d)}
+                          style={{ ...st.btnRejectBig, padding: '9px 10px', fontSize: '13px' }}
+                        >
+                          <XCircle size={14} /> No recibido
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: '11.5px', color: '#9a3412', fontWeight: '700', marginTop: '5px' }}>
+                      ⏳ Pendiente que la tienda marque como pagado.
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* RESUMEN DE GANANCIAS */}
         <div style={st.gananciasBox}>
           <div className="pr-periodos-row" style={st.periodosRow}>
             {PERIODOS_GANANCIAS.map((per) => (
-              <button
-                key={per.id}
-                type="button"
-                onClick={() => setPeriodoGanancias(per.id)}
-                style={periodoGanancias === per.id ? st.periodoBtnOn : st.periodoBtnOff}
-              >
+              <button key={per.id} type="button" onClick={() => setPeriodoGanancias(per.id)} style={periodoGanancias === per.id ? st.periodoBtnOn : st.periodoBtnOff}>
                 {per.label}
               </button>
             ))}
           </div>
-
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '13px', fontWeight: '800', color: '#14532d', display: 'flex', alignItems: 'center', gap: '5px' }}>
               <Wallet size={15} color="#16a34a" /> Ganancias {etiquetaPeriodo} ({entregasFiltradas.length} {entregasFiltradas.length === 1 ? 'entrega' : 'entregas'})
             </span>
-            <strong style={{ fontSize: '18px', fontWeight: '900', color: '#15803d' }}>
-              {fmt(totalGanadoPeriodo)}
-            </strong>
+            <strong style={{ fontSize: '18px', fontWeight: '900', color: '#15803d' }}>{fmt(totalGanadoPeriodo)}</strong>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', fontSize: '12.5px', color: '#166534', fontWeight: '700', flexWrap: 'wrap', gap: '6px' }}>
             <span>💵 Efectivo: {entregasEfectivoPeriodo} • 📱 Digital: {entregasDigitalPeriodo}</span>
             {entregasFiltradas.length > 0 && (
-              <button
-                type="button"
-                onClick={() => abrirHistorialChatsRep(entregasFiltradas[0])}
-                style={st.btnMiniChatHist}
-              >
+              <button type="button" onClick={() => abrirHistorialChatsRep(entregasFiltradas[0])} style={st.btnMiniChatHist}>
                 <History size={12} /> Ver último chat
               </button>
             )}
           </div>
         </div>
 
-        {/* DOMICILIOS DISPONIBLES (SOLO SI NO TIENE UN PEDIDO ACTIVO) */}
+        {/* DOMICILIOS DISPONIBLES */}
         {!pedidoActivo && pedidosLibres.length > 0 && (
           <div className="anim-card" style={st.alertaLibre}>
             <strong className="float-pill" style={{ color: '#9a3412', display: 'inline-block', marginBottom: '8px', fontSize: '14.5px', fontWeight: '800' }}>
@@ -2486,22 +2197,14 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               const monPed = obtenerInfoMoneda(perfilVivo, p.moneda_codigo)
               const distTienda = calcularDistanciaKm(latActual, lonActual, p.tienda?.latitud, p.tienda?.longitud)
               const distEntrega = calcularDistanciaKm(
-                p.tienda?.latitud,
-                p.tienda?.longitud,
-                p.latitud_entrega ?? p.cliente?.latitud,
-                p.longitud_entrega ?? p.cliente?.longitud
+                p.tienda?.latitud, p.tienda?.longitud,
+                p.latitud_entrega ?? p.cliente?.latitud, p.longitud_entrega ?? p.cliente?.longitud
               )
               return (
                 <div key={p.id} style={st.freeOrderCard}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
                     <div style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>{p.tienda?.nombre_tienda}</div>
-                    <button
-                      type="button"
-                      onClick={() => abrirReputacion(p.cliente_id, `${p.cliente?.nombres || 'Vecino'}`, 'cliente')}
-                      style={st.btnMiniReputacion}
-                    >
-                      ⭐ Vecino
-                    </button>
+                    <button type="button" onClick={() => abrirReputacion(p.cliente_id, `${p.cliente?.nombres || 'Vecino'}`, 'cliente')} style={st.btnMiniReputacion}>⭐ Vecino</button>
                   </div>
                   <div style={{ fontSize: '13px', color: '#475569', marginTop: '3px' }}>Entregar en: {p.direccion_entrega}</div>
                   <div style={{ fontSize: '12.5px', color: '#7c2d12', fontWeight: '700', marginTop: '4px' }}>
@@ -2510,15 +2213,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                     {formatearDistancia(distEntrega) ? `Ruta tienda → cliente: ${formatearDistancia(distEntrega)}` : ''}
                   </div>
                   <div style={{ fontSize: '13px', color: '#475569', marginTop: '4px' }}>
-                    Preferencia cliente envío:{' '}
-                    <strong style={{ color: '#0f172a' }}>
-                      {formatearMetodoDomiEtiqueta(p.metodo_pago_domicilio).toUpperCase()}
-                    </strong>
+                    Preferencia cliente envío: <strong style={{ color: '#0f172a' }}>{formatearMetodoDomiEtiqueta(p.metodo_pago_domicilio).toUpperCase()}</strong>
                   </div>
                   <div style={{ fontSize: '14px', color: '#15803d', fontWeight: '800', margin: '5px 0 9px' }}>
                     Base mínima: {monPed.fmt(p.costo_domicilio || monPed.domiBase)} • Compra: {monPed.fmt(p.total_productos)}
                   </div>
-
                   <button onClick={() => postularseAlPedido(p)} style={st.btnTomar}>
                     <Hand size={15} /> {bloqueadoSinTokens ? 'Recargar tokens para tomar' : 'Postularme a este domicilio'}
                   </button>
@@ -2528,61 +2227,16 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           </div>
         )}
 
-        {/* DOMICILIO ACTIVO (MÁXIMO 1 A LA VEZ) */}
+        {/* DOMICILIO ACTIVO (PRIORIDAD: 1. NEGOCIACIÓN, 2. MAPA, 3. CHAT) */}
         {pedidoActivo && (
-        <div className="anim-card" style={st.pedidoCard}>
+          <div className="anim-card" style={st.pedidoCard}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
               <strong style={{ color: '#ea580c', fontSize: '14.5px', fontWeight: '800' }}>DOMICILIO EN CURSO (1/1)</strong>
               <span style={st.estadoTag}>{pedidoActivo.estado.replace('_', ' ').toUpperCase()}</span>
             </div>
 
-            {/* MAPA EN VIVO DEL PEDIDO (CON PROPS COMPLETAS) */}
-         <MapaPedido
-              pedidoId={pedidoActivo.id}
-              usuarioActualId={perfil.id}
-              tienda={pedidoActivo.tienda}
-              cliente={clienteMapaActivo}
-              clienteId={pedidoActivo.cliente_id}
-              repartidorId={pedidoActivo.repartidor_id}
-              latCliente={pedidoActivo.latitud_entrega ?? pedidoActivo.cliente?.latitud}
-              lngCliente={pedidoActivo.longitud_entrega ?? pedidoActivo.cliente?.longitud}
-              estadoPedido={pedidoActivo.estado}
-            />
-           {/* BOTONES RÁPIDOS DE NAVEGACIÓN GOOGLE MAPS */}
-            <div className="pr-maps-row" style={{ display: 'flex', gap: '7px', marginTop: '8px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => abrirGoogleMaps(pedidoActivo.tienda?.latitud, pedidoActivo.tienda?.longitud, pedidoActivo.tienda?.nombre_tienda)}
-                style={st.btnMapsMini}
-              >
-             <Navigation size={14} /> Mapa a Tienda
-              </button>
-              <button
-                type="button"
-                onClick={() => abrirGoogleMaps(
-                  pedidoActivo.latitud_entrega ?? pedidoActivo.cliente?.latitud,
-                  pedidoActivo.longitud_entrega ?? pedidoActivo.cliente?.longitud,
-                  pedidoActivo.cliente?.nombres || 'Entrega'
-                )}
-                style={st.btnMapsMini}
-              >
-                <MapPin size={14} /> Mapa a Cliente
-              </button>
-            </div>
-
-            {/* AVISO ESPECIAL SI EL CLIENTE PAGÓ EL DOMICILIO DIRECTO A LA TIENDA */}
-            {domiPagadoATienda && (
-              <div style={st.bannerDomiTienda}>
-                <strong style={{ display: 'block', fontSize: '13.5px', color: '#14532d' }}>
-                  🏪 ¡Envío pagado directo a la tienda!
-                </strong>
-                <span style={{ fontSize: '12.5px', color: '#166534' }}>
-                  El cliente transfirió tus <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> a la tienda. Pídelos en efectivo al tendero al recoger y <strong>no se los cobres al cliente</strong>.
-                </span>
-              </div>
-            )}
-
-            <div style={{ marginTop: '8px', padding: '12px', borderRadius: '14px', backgroundColor: '#ffffff', border: '1.5px solid #fdba74', fontSize: '13px' }}>
+            {/* 1. TARJETA DE NEGOCIACIÓN Y COBRO (ARRIBA DEL TODO) */}
+            <div style={{ marginBottom: '10px', padding: '12px', borderRadius: '14px', backgroundColor: '#ffffff', border: '1.5px solid #fdba74', fontSize: '13px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 <span style={{ fontWeight: '800', color: '#15803d', fontSize: '15px' }}>
                   💵 Domicilio: {fmt(pedidoActivo.costo_domicilio)}
@@ -2611,11 +2265,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                 </span>
               </div>
 
-              {/* ZONA DE NEGOCIACIÓN Y ELECCIÓN DE COBRO DEL DOMICILIO */}
               {pedidoActivo.ok_tienda && !acuerdoConfirmado && (
                 <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px dashed #fed7aa' }}>
                   {renderSelectorCobroDomicilio()}
-
                   <div style={{ marginTop: '8px' }}>
                     {!mostrarInputNegociar ? (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
@@ -2624,27 +2276,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                             <CheckCircle size={15} /> Aceptar {fmt(pedidoActivo.costo_domicilio)} ({metodoCobroDomi === 'nequi' ? billetera1 : metodoCobroDomi === 'daviplata' ? billetera2 : 'Efectivo'})
                           </button>
                         )}
-
                         <div className="pr-actions-row" style={{ display: 'flex', gap: '7px' }}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              empujarHistorialRep('negociar_inline')
-                              setPrecioManual('')
-                              setMostrarInputNegociar(true)
-                            }}
-                            style={st.btnNegotiateBig}
-                          >
+                          <button type="button" onClick={() => { empujarHistorialRep('negociar_inline'); setPrecioManual(''); setMostrarInputNegociar(true) }} style={st.btnNegotiateBig}>
                             <DollarSign size={15} /> Negociar precio
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              empujarHistorialRep('cancelar_domi')
-                              setModalCancelarDomi(true)
-                            }}
-                            style={st.btnRejectBig}
-                          >
+                          <button type="button" onClick={() => { empujarHistorialRep('cancelar_domi'); setModalCancelarDomi(true) }} style={st.btnRejectBig}>
                             <XCircle size={15} /> Rechazar
                           </button>
                         </div>
@@ -2656,26 +2292,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                         </label>
                         <div style={st.manualInputWrap}>
                           <span style={{ fontSize: '16px', fontWeight: '900', color: '#ea580c' }}>{simbolo}</span>
-                          <input
-                            type="number"
-                            min={domiBase}
-                            max={domiMax}
-                            step={step}
-                            autoFocus
-                            placeholder={`Ej: ${domiBase * 1.5} o ${domiBase * 2}`}
-                            value={precioManual}
-                            onChange={(e) => setPrecioManual(e.target.value)}
-                            required
-                            style={st.manualInput}
-                          />
+                          <input type="number" min={domiBase} max={domiMax} step={step} autoFocus placeholder={`Ej: ${domiBase * 1.5} o ${domiBase * 2}`} value={precioManual} onChange={(e) => setPrecioManual(e.target.value)} required style={st.manualInput} />
                         </div>
                         <div className="pr-actions-row" style={{ display: 'flex', gap: '7px' }}>
-                          <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>
-                            Cancelar
-                          </button>
-                          <button type="submit" disabled={enviandoOferta} style={{ ...st.btnApproveBig, flex: 1 }}>
-                            <Send size={14} /> Proponer precio
-                          </button>
+                          <button type="button" onClick={cerrarOverlayRep} style={st.btnCancelMini}>Cancelar</button>
+                          <button type="submit" disabled={enviandoOferta} style={{ ...st.btnApproveBig, flex: 1 }}><Send size={14} /> Proponer precio</button>
                         </div>
                       </form>
                     )}
@@ -2683,6 +2304,39 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                 </div>
               )}
             </div>
+
+            {/* 2. MAPA EN VIVO */}
+            <MapaPedido
+              pedidoId={pedidoActivo.id}
+              usuarioActualId={perfil.id}
+              tienda={pedidoActivo.tienda}
+              cliente={clienteMapaActivo}
+              clienteId={pedidoActivo.cliente_id}
+              repartidorId={pedidoActivo.repartidor_id}
+              latCliente={pedidoActivo.latitud_entrega ?? pedidoActivo.cliente?.latitud}
+              lngCliente={pedidoActivo.longitud_entrega ?? pedidoActivo.cliente?.longitud}
+              estadoPedido={pedidoActivo.estado}
+            />
+
+            <div className="pr-maps-row" style={{ display: 'flex', gap: '7px', marginTop: '8px', flexWrap: 'wrap' }}>
+              <button type="button" onClick={() => abrirGoogleMaps(pedidoActivo.tienda?.latitud, pedidoActivo.tienda?.longitud, pedidoActivo.tienda?.nombre_tienda)} style={st.btnMapsMini}>
+                <Navigation size={14} /> Mapa a Tienda
+              </button>
+              <button type="button" onClick={() => abrirGoogleMaps(pedidoActivo.latitud_entrega ?? pedidoActivo.cliente?.latitud, pedidoActivo.longitud_entrega ?? pedidoActivo.cliente?.longitud, pedidoActivo.cliente?.nombres || 'Entrega')} style={st.btnMapsMini}>
+                <MapPin size={14} /> Mapa a Cliente
+              </button>
+            </div>
+
+            {domiPagadoATienda && (
+              <div style={st.bannerDomiTienda}>
+                <strong style={{ display: 'block', fontSize: '13.5px', color: '#14532d' }}>
+                  🏪 ¡Envío pagado directo a la tienda!
+                </strong>
+                <span style={{ fontSize: '12.5px', color: '#166534' }}>
+                  El cliente transfirió tus <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> a la tienda. Se sumará a tu saldo <strong>"Me deben las tiendas"</strong> y <strong>no se los cobres al cliente</strong>.
+                </span>
+              </div>
+            )}
 
             {!pedidoActivo.ok_tienda ? (
               <div style={st.esperaTiendaBox}>
@@ -2700,11 +2354,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                     <strong>2. Negociando con {pedidoActivo.cliente?.nombres}</strong>
-                    <button
-                      type="button"
-                      onClick={() => abrirReputacion(pedidoActivo.cliente_id, `${pedidoActivo.cliente?.nombres || ''} ${pedidoActivo.cliente?.apellidos || ''}`, 'cliente')}
-                      style={st.btnMiniReputacion}
-                    >
+                    <button type="button" onClick={() => abrirReputacion(pedidoActivo.cliente_id, `${pedidoActivo.cliente?.nombres || ''} ${pedidoActivo.cliente?.apellidos || ''}`, 'cliente')} style={st.btnMiniReputacion}>
                       ⭐ Ver reseñas
                     </button>
                   </div>
@@ -2721,30 +2371,20 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   <div><strong>Tienda:</strong> {pedidoActivo.tienda?.nombre_tienda} ({pedidoActivo.tienda?.direccion_texto})</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                     <span><strong>Cliente:</strong> {pedidoActivo.cliente?.nombres} — {pedidoActivo.direccion_entrega}</span>
-                    <button
-                      type="button"
-                      onClick={() => abrirReputacion(pedidoActivo.cliente_id, `${pedidoActivo.cliente?.nombres || ''} ${pedidoActivo.cliente?.apellidos || ''}`, 'cliente')}
-                      style={st.btnMiniReputacion}
-                    >
+                    <button type="button" onClick={() => abrirReputacion(pedidoActivo.cliente_id, `${pedidoActivo.cliente?.nombres || ''} ${pedidoActivo.cliente?.apellidos || ''}`, 'cliente')} style={st.btnMiniReputacion}>
                       ⭐ Reseñas
                     </button>
                   </div>
                   <div>
-                    <strong>Productos:</strong> {fmt(pedidoActivo.total_productos)} •{' '}
-                    <strong>Domi:</strong> {fmt(pedidoActivo.costo_domicilio)}{' '}
+                    <strong>Productos:</strong> {fmt(pedidoActivo.total_productos)} • <strong>Domi:</strong> {fmt(pedidoActivo.costo_domicilio)}{' '}
                     <span style={{ backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11.5px', fontWeight: '800', padding: '2px 7px', borderRadius: '6px' }}>
                       {domiPagadoATienda
-                        ? '🏪 PAGADO EN TIENDA (RECOGER EN EFECTIVO)'
-                        : metodoDomiAcordado === 'nequi'
-                          ? `📱 ${billetera1.toUpperCase()}`
-                          : metodoDomiAcordado === 'daviplata'
-                            ? `🔴 ${billetera2.toUpperCase()}`
-                            : '💵 EFECTIVO'}
+                        ? '🏪 PAGADO EN TIENDA'
+                        : metodoDomiAcordado === 'nequi' ? `📱 ${billetera1.toUpperCase()}`
+                          : metodoDomiAcordado === 'daviplata' ? `🔴 ${billetera2.toUpperCase()}` : '💵 EFECTIVO'}
                     </span>
                   </div>
-                  <div style={{ color: '#ea580c', fontWeight: '800' }}>
-                    Total pedido + domi: {fmt(totalCobrarActivo)}
-                  </div>
+                  <div style={{ color: '#ea580c', fontWeight: '800' }}>Total pedido + domi: {fmt(totalCobrarActivo)}</div>
                 </div>
 
                 <div style={{ backgroundColor: '#ffffff', padding: '11px', borderRadius: '12px', fontSize: '13.5px', border: '1.5px solid #fed7aa' }}>
@@ -2774,37 +2414,19 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               </>
             )}
 
-            {/* MENSAJES RÁPIDOS CON UN TOQUE */}
             <div style={st.rapidosWrap}>
               {MENSAJES_RAPIDOS_REPARTIDOR.map((txt) => (
-                <button
-                  key={txt}
-                  type="button"
-                  onClick={() => enviarMensajeRapido(txt)}
-                  style={st.btnRapido}
-                >
-                  {txt}
-                </button>
+                <button key={txt} type="button" onClick={() => enviarMensajeRapido(txt)} style={st.btnRapido}>{txt}</button>
               ))}
-              <button
-                type="button"
-                onClick={reportarNovedadEnRuta}
-                style={st.btnNovedad}
-              >
+              <button type="button" onClick={reportarNovedadEnRuta} style={st.btnNovedad}>
                 <AlertTriangle size={12} /> Reportar novedad
               </button>
             </div>
 
+            {/* 3. CHAT DE 3 PARTES */}
             <ChatPedido pedidoId={pedidoActivo.id} perfil={perfil} />
 
-            <button
-              type="button"
-              onClick={() => {
-                empujarHistorialRep('cancelar_domi')
-                setModalCancelarDomi(true)
-              }}
-              style={st.btnLiberarDomicilio}
-            >
+            <button type="button" onClick={() => { empujarHistorialRep('cancelar_domi'); setModalCancelarDomi(true) }} style={st.btnLiberarDomicilio}>
               <XCircle size={14} /> Cancelar / Soltar domicilio
             </button>
           </div>
@@ -2817,15 +2439,12 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               ? 'Tienes 1 domicilio activo. Entrégalo y califica para quedar disponible nuevamente.'
               : disponible
                 ? 'Estás en turno y libre. Te llegarán alertas en vivo de tus tiendas aprobadas.'
-       : 'Activa "En turno" para recibir alertas de nuevos domicilios.'}
+                : 'Activa "En turno" para recibir alertas de nuevos domicilios.'}
           </span>
         </div>
 
         {!pedidoActivo && (
-         <TarjetaImpulsoBarrio
-  rol="repartidor"
-  cantidadActual={tiendasCercanas.length}
-/>
+          <TarjetaImpulsoBarrio rol="repartidor" cantidadActual={tiendasCercanas.length} />
         )}
 
         <h4 style={{ margin: '18px 0 10px', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
@@ -2858,11 +2477,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                 <div style={{ flex: 1, minWidth: '160px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
                     <strong style={{ fontSize: '15px', color: '#0f172a' }}>{t.nombre_tienda}</strong>
-                    <button
-                      type="button"
-                      onClick={() => abrirReputacion(t.id, t.nombre_tienda, 'tienda')}
-                      style={st.btnMiniReputacion}
-                    >
+                    <button type="button" onClick={() => abrirReputacion(t.id, t.nombre_tienda, 'tienda')} style={st.btnMiniReputacion}>
                       ⭐ {promTienda || 'Nueva'} ({resTienda.length})
                     </button>
                   </div>
@@ -2871,7 +2486,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                     {formatearDistancia(t.distancia) ? `A ${formatearDistancia(t.distancia)}` : 'Sin GPS registrado'}
                   </div>
                 </div>
-
                 {!estado && (
                   <button className="pr-tienda-action" onClick={() => solicitarAprobacion(t.id)} style={st.btnSolicitar}>
                     <Send size={13} /> Solicitar
@@ -2902,28 +2516,11 @@ const st = {
   histChipOn: { padding: '8px 12px', borderRadius: '11px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap', fontSize: '13px' },
   histChipOff: { padding: '8px 12px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap', fontSize: '13px' },
 
-  limitBlockedBanner: {
-    backgroundColor: '#fef2f2',
-    border: '2px solid #ef4444',
-    borderRadius: '16px',
-    padding: '13px 14px',
-    marginBottom: '12px',
-    boxShadow: '0 6px 16px rgba(220, 38, 38, 0.14)'
-  },
-  btnUpgradeLimit: {
-    background: 'linear-gradient(135deg, #fde047 0%, #f59e0b 100%)',
-    color: '#111827',
-    border: 'none',
-    borderRadius: '10px',
-    padding: '10px 14px',
-    fontSize: '13.5px',
-    fontWeight: '900',
-    cursor: 'pointer',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '6px',
-    boxShadow: '0 4px 10px rgba(245, 158, 11, 0.35)'
-  },
+  deudasBox: { backgroundColor: '#fff7ed', border: '1.5px solid #fb923c', borderRadius: '16px', padding: '12px 13px', marginBottom: '12px' },
+  deudaItem: { backgroundColor: '#ffffff', border: '1px solid #fed7aa', borderRadius: '12px', padding: '10px 11px' },
+
+  limitBlockedBanner: { backgroundColor: '#fef2f2', border: '2px solid #ef4444', borderRadius: '16px', padding: '13px 14px', marginBottom: '12px', boxShadow: '0 6px 16px rgba(220, 38, 38, 0.14)' },
+  btnUpgradeLimit: { background: 'linear-gradient(135deg, #fde047 0%, #f59e0b 100%)', color: '#111827', border: 'none', borderRadius: '10px', padding: '10px 14px', fontSize: '13.5px', fontWeight: '900', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 4px 10px rgba(245, 158, 11, 0.35)' },
 
   gananciasBox: { backgroundColor: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '16px', padding: '12px 13px', marginBottom: '14px' },
   periodosRow: { display: 'flex', gap: '6px', marginBottom: '10px' },
@@ -2955,7 +2552,7 @@ const st = {
   toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#18181b', color: '#ffffff', padding: '11px 17px', borderRadius: '999px', fontSize: '13.5px', fontWeight: '800', boxShadow: '0 10px 25px rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '92vw', textAlign: 'center' },
   intrusiveOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.72)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '14px', backdropFilter: 'blur(4px)' },
   intrusiveBox: { width: '100%', maxWidth: '410px', backgroundColor: '#ffffff', borderRadius: '24px', padding: '20px', textAlign: 'center', border: '2.5px solid #f97316', boxShadow: '0 24px 50px rgba(0,0,0,0.35)' },
-  intrusiveBadge: { display: 'inline-block', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '12px', fontWeight: '900', padding: '4px 12px', borderRadius: '999px', letterSpacing: '0.4px' },
+  intrusiveBadge: { display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '12px', fontWeight: '900', padding: '4px 12px', borderRadius: '999px', letterSpacing: '0.4px' },
   intrusivePrice: { fontSize: '36px', fontWeight: '900', color: '#16a34a', margin: '6px 0 8px', lineHeight: '1.1' },
 
   motivoBtnOn: { width: '100%', textAlign: 'left', padding: '11px 13px', borderRadius: '11px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '14px', fontWeight: '800', cursor: 'pointer' },

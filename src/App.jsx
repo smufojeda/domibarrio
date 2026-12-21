@@ -4,7 +4,7 @@ import {
   Store, Bike, ShoppingBag, MapPin, Camera, Image as ImageIcon, LogIn, UserPlus,
   CheckCircle, Sparkles, Home, X, Save, Package, KeyRound, Mail,
   ArrowLeft, ArrowRight, Volume2, VolumeX, RefreshCw, ShieldCheck, Navigation, ChevronRight,
-  Menu, Lock, Eye, EyeOff, Zap, Clock, Star, Flame, Banknote, Smartphone, HelpCircle
+  Menu, Lock, Eye, EyeOff, Zap, Clock, Star, Flame, Banknote, Smartphone, HelpCircle, Bell
 } from 'lucide-react'
 import PanelCliente from './PanelCliente'
 import PanelTendero from './PanelTendero'
@@ -122,7 +122,6 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false, combo = 1, 
   const vol = volumenOverride !== null ? volumenOverride : volumenGlobalUI
   if (vol <= 0.01) return
 
-  // Multiplicador de potencia para que se escuchen fuertes y claros en celular
   const boost = Math.max(0.05, Math.min(1.6, vol * 1.45))
 
   try {
@@ -142,6 +141,21 @@ export function reproducirEfectoUI(tipo = 'tap', silenciado = false, combo = 1, 
       gain.connect(ctx.destination)
       osc.start(ahora)
       osc.stop(ahora + 0.05)
+    } else if (tipo === 'alerta_negociacion') {
+      const notas = [783.99, 987.77, 1174.66]
+      notas.forEach((freq, idx) => {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'triangle'
+        const t = ahora + idx * 0.075
+        osc.frequency.setValueAtTime(freq, t)
+        gain.gain.setValueAtTime(0.28 * boost, t)
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start(t)
+        osc.stop(t + 0.24)
+      })
     } else if (tipo === 'capi_juego') {
       const escala = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66]
       const baseFreq = escala[(Math.max(1, combo) - 1) % escala.length]
@@ -470,26 +484,20 @@ function IlustracionCapiBarrio({
   )
 }
 
-// ============================================================================
-// OVERLAY GIGANTE CUANDO CAPIBARRIO SALTA FUERA DE SU RECUADRO A TODA PANTALLA
-// ============================================================================
 function CapiSaltoPantallaCompleta({ evento, onCerrar }) {
   if (!evento) return null
 
   return (
     <div onClick={onCerrar} style={stCapiGigante.overlay}>
       <div style={stCapiGigante.rayosFondo} />
-
       <div style={stCapiGigante.contenido}>
         <div style={stCapiGigante.badgeTop}>
           <Sparkles size={16} color="#ff441f" />
           <span>{evento.etiqueta || '¡CAPIBARRIO AL RESCATE!'}</span>
         </div>
-
         <div style={stCapiGigante.capiHeroWrapper}>
           <IlustracionCapiBarrio size={196} gesto="fiesta" uid="capiGigante" />
         </div>
-
         <h2 style={stCapiGigante.titulo}>{evento.titulo}</h2>
         <p style={stCapiGigante.subtitulo}>{evento.subtitulo}</p>
       </div>
@@ -563,7 +571,7 @@ const stCapiGigante = {
 }
 
 // ============================================================================
-// SELECTOR DE MÉTODOS DE COBRO DEL REPARTIDOR (MULTIPAÍS LATAM)
+// SELECTOR DE MÉTODOS DE COBRO (REPARTIDOR Y TIENDA, MULTIPAÍS LATAM)
 // ============================================================================
 function SelectorMetodosCobroDomi({
   paisCodigo = 'CO',
@@ -577,7 +585,10 @@ function SelectorMetodosCobroDomi({
   setUsaDaviplata,
   daviplataNumero,
   setDaviplataNumero,
-  sonidoActivo = true
+  sonidoActivo = true,
+  esTienda = false,
+  recibeDomiEnCuenta = false,
+  setRecibeDomiEnCuenta = null
 }) {
   const cfgMoneda = obtenerConfigMoneda(paisCodigo)
   const esColombia = cfgMoneda.paisCodigo === 'CO'
@@ -586,12 +597,27 @@ function SelectorMetodosCobroDomi({
     <div style={styles.cobroDomiBox}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <label style={styles.label}>
-          <Banknote size={17} color="#16a34a" /> ¿Cómo te pueden pagar el domicilio?
+          <Banknote size={17} color="#16a34a" /> {esTienda ? '¿Cómo te pueden pagar en tu tienda?' : '¿Cómo te pueden pagar el domicilio?'}
         </label>
         <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748b' }}>
           {cfgMoneda.bandera} {cfgMoneda.moneda}
         </span>
       </div>
+
+      {!esTienda && (
+        <div style={{
+          backgroundColor: '#eff6ff',
+          border: '1px solid #bfdbfe',
+          color: '#1e40af',
+          padding: '9px 11px',
+          borderRadius: '12px',
+          fontSize: '12px',
+          fontWeight: '700',
+          lineHeight: '1.35'
+        }}>
+          💡 Agregar tus métodos digitales (<strong>{cfgMoneda.billetera1.label.replace(/^[^\w]+/, '')}</strong> / <strong>{cfgMoneda.billetera2.label.replace(/^[^\w]+/, '')}</strong>) te ayudará a que las tiendas te escojan más rápido.
+        </div>
+      )}
 
       <button
         type="button"
@@ -635,7 +661,7 @@ function SelectorMetodosCobroDomi({
             maxLength={esColombia ? 10 : 40}
             placeholder={
               esColombia
-                ? 'Número Nequi del repartidor (Ej: 3001234567)'
+                ? `Número Nequi ${esTienda ? 'de tu tienda' : 'del repartidor'} (Ej: 3001234567)`
                 : `Tu cuenta / teléfono / alias para ${cfgMoneda.billetera1.label.replace(/^[^\w]+/, '')}`
             }
             value={nequiNumero}
@@ -676,7 +702,7 @@ function SelectorMetodosCobroDomi({
             maxLength={esColombia ? 10 : 40}
             placeholder={
               esColombia
-                ? 'Número Daviplata del repartidor (Ej: 3101234567)'
+                ? `Número Daviplata ${esTienda ? 'de tu tienda' : 'del repartidor'} (Ej: 3101234567)`
                 : `Tu cuenta / alias para ${cfgMoneda.billetera2.label.replace(/^[^\w]+/, '')}`
             }
             value={daviplataNumero}
@@ -691,13 +717,31 @@ function SelectorMetodosCobroDomi({
           />
         )}
       </div>
+
+      {esTienda && (usaNequi || usaDaviplata) && setRecibeDomiEnCuenta && (
+        <button
+          type="button"
+          onClick={() => {
+            reproducirEfectoUI('pop', !sonidoActivo)
+            setRecibeDomiEnCuenta((prev) => !prev)
+          }}
+          style={recibeDomiEnCuenta ? styles.metodoChipActiveGreen : styles.metodoChip}
+        >
+          <div style={{ textAlign: 'left', fontSize: '12.5px', lineHeight: '1.3' }}>
+            <strong>Recibir también el dinero del domicilio en mi cuenta</strong>
+            <div style={{ fontWeight: '600', opacity: 0.85 }}>
+              El cliente te transfiere Productos + Domicilio y luego tú le pagas el envío al repartidor.
+            </div>
+          </div>
+          <span style={recibeDomiEnCuenta ? styles.badgeOn : styles.badgeOff}>
+            {recibeDomiEnCuenta ? 'Sí' : 'No'}
+          </span>
+        </button>
+      )}
     </div>
   )
 }
 
-// ============================================================================
-// SELECTOR DOBLE DE FOTO: CÁMARA INSTANTÁNEA O GALERÍA + VISTA PREVIA
-// ============================================================================
 function SelectorFotoFachada({ etiqueta, archivo, urlActual = '', onSeleccionar, sonidoActivo = true }) {
   const inputCamaraRef = useRef(null)
   const inputGaleriaRef = useRef(null)
@@ -796,9 +840,6 @@ function SelectorFotoFachada({ etiqueta, archivo, urlActual = '', onSeleccionar,
   )
 }
 
-// ============================================================================
-// MASCOTA VIRTUAL INTERACTIVA QUE REACCIONA A CADA CAMPO Y BOTÓN
-// ============================================================================
 const BANCO_CONSEJOS_AUTH = {
   login: [
     '👋 ¡Hola! Escribe tu correo o clave y mira cómo reacciono en vivo.',
@@ -1154,7 +1195,6 @@ input:focus, select:focus {
   box-shadow: 0 0 0 4px rgba(255, 68, 31, 0.16) !important;
 }
 
-/* Slider de volumen estilizado */
 .db-volume-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -1327,7 +1367,6 @@ input:focus, select:focus {
   100% { opacity: 0; transform: translate(-50%, -50%) translateY(-36px) scale(1.5); }
 }
 
-/* ===== ANIMACIÓN HISTORIA NIVEL NASA (8s LOOP) ===== */
 @keyframes nasaRadarSweep {
   0% { left: -35%; }
   100% { left: 105%; }
@@ -1537,13 +1576,9 @@ function CinematicaBienvenida({ info }) {
   )
 }
 
-// ============================================================================
-// MINI-HISTORIA ANIMADA NIVEL NASA: RADAR + PEDIDO + TIENDA + REPARTIDOR
-// ============================================================================
 function HistoriaBarrioAnimada() {
   return (
     <div style={stHistoriaNasa.wrapper}>
-      {/* BARRA SUPERIOR DE TELEMETRÍA / ESCENA */}
       <div style={stHistoriaNasa.hudBar}>
         <div style={stHistoriaNasa.hudDotWrap}>
           <span style={stHistoriaNasa.hudDot} />
@@ -1568,20 +1603,13 @@ function HistoriaBarrioAnimada() {
         <span style={stHistoriaNasa.hudStep}>2 KM</span>
       </div>
 
-      {/* ESCENARIO ORBITAL */}
       <div style={stHistoriaNasa.stage}>
-        {/* Cuadrícula sutil tipo mapa satelital */}
         <div style={stHistoriaNasa.gridOverlay} />
-
-        {/* Barrido de radar */}
         <div style={stHistoriaNasa.radarSweep} />
-
-        {/* Barra de progreso orbital en el borde inferior */}
         <div style={stHistoriaNasa.progressTrack}>
           <div style={stHistoriaNasa.progressFill} />
         </div>
 
-        {/* Ruta curva SVG (Casa <-> Tienda) con pulso de energía */}
         <svg
           viewBox="0 0 320 62"
           preserveAspectRatio="none"
@@ -1594,7 +1622,6 @@ function HistoriaBarrioAnimada() {
               <stop offset="100%" stopColor="#4ade80" stopOpacity="0.95" />
             </linearGradient>
           </defs>
-          {/* Línea base */}
           <path
             d="M 40 42 Q 160 12 280 42"
             fill="none"
@@ -1602,7 +1629,6 @@ function HistoriaBarrioAnimada() {
             strokeWidth="2"
             strokeDasharray="5 5"
           />
-          {/* Arco de datos activo (Casa -> Tienda) */}
           <path
             d="M 280 42 Q 160 12 40 42"
             fill="none"
@@ -1611,7 +1637,6 @@ function HistoriaBarrioAnimada() {
             strokeLinecap="round"
             style={{ animation: 'nasaArcoDatos 8s ease-in-out infinite' }}
           />
-          {/* Línea recta de la calle por donde camina el repartidor */}
           <line
             x1="40"
             y1="48"
@@ -1623,23 +1648,19 @@ function HistoriaBarrioAnimada() {
           />
         </svg>
 
-        {/* CÁPSULA DE PEDIDO QUE VUELA DE CASA -> TIENDA */}
         <div style={stHistoriaNasa.paqueteVuelo}>
           <div style={stHistoriaNasa.paqueteCore}>
             <ShoppingBag size={11} color="#0f172a" strokeWidth={2.5} />
           </div>
         </div>
 
-        {/* NODO 1: TIENDA (IZQUIERDA) */}
         <div style={stHistoriaNasa.nodoTienda}>
           <div style={stHistoriaNasa.sonarTienda} />
           <div style={stHistoriaNasa.badgeTienda}>OK</div>
           <Store size={17} color="#ff441f" strokeWidth={2.4} />
         </div>
 
-        {/* ACTOR CENTRAL: REPARTIDOR CAMINANDO CON CELULAR EN MANO */}
         <div style={stHistoriaNasa.repartidorWrap}>
-          {/* Anillo orbital cuando la tienda lo selecciona */}
           <div style={stHistoriaNasa.anilloElegido} />
           <div style={stHistoriaNasa.badgeElegido}>✓</div>
 
@@ -1650,57 +1671,41 @@ function HistoriaBarrioAnimada() {
             fill="none"
             style={{ overflow: 'visible', display: 'block' }}
           >
-            {/* Sombra */}
             <ellipse cx="20" cy="39" rx="10" ry="2.2" fill="rgba(0,0,0,0.38)" />
-
-            {/* Pierna trasera */}
             <line
               x1="18" y1="26" x2="13" y2="37"
               stroke="#cbd5e1" strokeWidth="3.2" strokeLinecap="round"
               style={{ transformOrigin: '18px 26px', animation: 'nasaPiernaA 0.38s ease-in-out infinite alternate' }}
             />
-            {/* Pierna delantera */}
             <line
               x1="21" y1="26" x2="26" y2="37"
               stroke="#f8fafc" strokeWidth="3.2" strokeLinecap="round"
               style={{ transformOrigin: '21px 26px', animation: 'nasaPiernaB 0.38s ease-in-out infinite alternate' }}
             />
-
-            {/* Mochila / caja de domicilio */}
             <rect
               x="7" y="13.5" width="9" height="11" rx="2.5"
               fill="#facc15" stroke="#0f172a" strokeWidth="1.5"
             />
             <line x1="9" y1="18" x2="14" y2="18" stroke="#ff441f" strokeWidth="1.5" strokeLinecap="round" />
-
-            {/* Chaqueta */}
             <rect
               x="14.5" y="13" width="10.5" height="13.5" rx="4"
               fill="#0f172a" stroke="#fef08a" strokeWidth="1.2"
             />
-
-            {/* Cabeza */}
             <circle cx="20" cy="8" r="5" fill="#fde68a" stroke="#0f172a" strokeWidth="1.3" />
-            {/* Gorra DomiBarrio */}
             <path d="M14.8 7C14.8 3.5 17.5 2 20.5 2C23.5 2 25 3.8 25 7H14.8Z" fill="#ff441f" />
             <rect x="20" y="5.8" width="7.2" height="2" rx="1" fill="#facc15" />
-
-            {/* Brazo con CELULAR ENCENDIDO */}
             <g style={{ transformOrigin: '22px 16px', animation: 'nasaBrazoCel 0.38s ease-in-out infinite alternate' }}>
               <line x1="22" y1="16" x2="28" y2="19" stroke="#f8fafc" strokeWidth="2.8" strokeLinecap="round" />
-              {/* Celular */}
               <rect
                 x="27.2" y="14" width="5.5" height="8.5" rx="1.4"
                 fill="#38bdf8" stroke="#0f172a" strokeWidth="1.1"
               />
-              {/* Brillo pantalla */}
               <line x1="28.6" y1="16.8" x2="31.3" y2="16.8" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" />
               <line x1="28.6" y1="19" x2="30.6" y2="19" stroke="#e0f2fe" strokeWidth="0.9" strokeLinecap="round" />
             </g>
           </svg>
         </div>
 
-        {/* NODO 2: CASA DEL VECINO (DERECHA) */}
         <div style={stHistoriaNasa.nodoCasa}>
           <div style={stHistoriaNasa.sonarCasa} />
           <div style={stHistoriaNasa.badgeCasaPide}>
@@ -2033,6 +2038,20 @@ export default function App() {
     }
   }
 
+  // Toast global para notificaciones en tiempo real (negociación, capturas, liquidación)
+  const [toastGlobal, setToastGlobal] = useState(null)
+  const timerToastRef = useRef(null)
+  const mostrarNotificacionGlobal = useCallback((titulo, texto, tipo = 'alerta_negociacion') => {
+    reproducirEfectoUI(tipo, !sonidoActivo)
+    clearTimeout(timerToastRef.current)
+    setToastGlobal({ titulo, texto })
+    timerToastRef.current = setTimeout(() => setToastGlobal(null), 5000)
+  }, [sonidoActivo])
+
+  // Alerta 10 minutos antes de cerrar tienda
+  const [alertaCierreTienda, setAlertaCierreTienda] = useState(null)
+  const cierreAvisadoRef = useRef('')
+
   const [modo, setModo] = useState('login')
   const [pasoRegistro, setPasoRegistro] = useState(1)
   const [rolRegistro, setRolRegistro] = useState('cliente')
@@ -2076,11 +2095,20 @@ export default function App() {
   const [gpsTienda, setGpsTienda] = useState({ lat: null, lon: null })
   const [fotoTiendaFile, setFotoTiendaFile] = useState(null)
 
+  // Métodos de cobro para Repartidor
   const [aceptaEfectivoDomi, setAceptaEfectivoDomi] = useState(true)
   const [usaNequiDomi, setUsaNequiDomi] = useState(false)
   const [nequiDomiNum, setNequiDomiNum] = useState('')
   const [usaDaviplataDomi, setUsaDaviplataDomi] = useState(false)
   const [daviplataDomiNum, setDaviplataDomiNum] = useState('')
+
+  // Métodos de cobro para Tienda
+  const [aceptaEfectivoTienda, setAceptaEfectivoTienda] = useState(true)
+  const [usaNequiTienda, setUsaNequiTienda] = useState(false)
+  const [nequiTiendaNum, setNequiTiendaNum] = useState('')
+  const [usaDaviplataTienda, setUsaDaviplataTienda] = useState(false)
+  const [daviplataTiendaNum, setDaviplataTiendaNum] = useState('')
+  const [recibeDomiEnCuentaTienda, setRecibeDomiEnCuentaTienda] = useState(false)
 
   const [modalCasa, setModalCasa] = useState(false)
   const [menuNavAbierto, setMenuNavAbierto] = useState(false)
@@ -2183,6 +2211,41 @@ export default function App() {
     }
   }
 
+  const validarMetodosCobroTienda = (paisEval = paisDetectado) => {
+    const esCol = String(paisEval || 'CO').toUpperCase() === 'CO'
+    const b1Limpio = esCol ? nequiTiendaNum.replace(/\D/g, '') : nequiTiendaNum.trim()
+    const b2Limpio = esCol ? daviplataTiendaNum.replace(/\D/g, '') : daviplataTiendaNum.trim()
+
+    if (!aceptaEfectivoTienda && !usaNequiTienda && !usaDaviplataTienda) {
+      return { ok: false, error: 'Activa al menos 1 método de pago para tu tienda.' }
+    }
+    if (usaNequiTienda && b1Limpio.length < (esCol ? 10 : 5)) {
+      return {
+        ok: false,
+        error: esCol
+          ? 'Ingresa un número Nequi válido de 10 dígitos para tu tienda.'
+          : 'Ingresa un número, teléfono o alias válido para tu billetera digital.'
+      }
+    }
+    if (usaDaviplataTienda && b2Limpio.length < (esCol ? 10 : 5)) {
+      return {
+        ok: false,
+        error: esCol
+          ? 'Ingresa un número Daviplata válido de 10 dígitos para tu tienda.'
+          : 'Ingresa un número o alias válido para tu segunda billetera digital.'
+      }
+    }
+    return {
+      ok: true,
+      payload: {
+        acepta_efectivo: Boolean(aceptaEfectivoTienda),
+        nequi_tienda: usaNequiTienda ? b1Limpio : null,
+        daviplata_tienda: usaDaviplataTienda ? b2Limpio : null,
+        recibe_domi_en_cuenta: Boolean(recibeDomiEnCuentaTienda && (usaNequiTienda || usaDaviplataTienda))
+      }
+    }
+  }
+
   useEffect(() => {
     const leerConfigCobro = async () => {
       try {
@@ -2216,6 +2279,128 @@ export default function App() {
 
     return () => supabase.removeChannel(canalConfig)
   }, [])
+
+  // HEARTBEAT DE ACTIVIDAD (control real Online/Offline de repartidores)
+  useEffect(() => {
+    if (!session?.user?.id) return
+    if (esCuentaDemo(session?.user?.email)) return
+
+    let ultimoPing = 0
+    const registrarActividad = async (forzar = false) => {
+      const ahora = Date.now()
+      if (!forzar && ahora - ultimoPing < 60000) return
+      ultimoPing = ahora
+      try {
+        await supabase
+          .from('perfiles')
+          .update({ ultima_actividad: new Date().toISOString() })
+          .eq('id', session.user.id)
+      } catch (e) {}
+    }
+
+    registrarActividad(true)
+
+    const alInteractuar = () => registrarActividad(false)
+    const alCambiarVisibilidad = () => {
+      if (document.visibilityState === 'visible') registrarActividad(true)
+    }
+
+    window.addEventListener('pointerdown', alInteractuar, { passive: true })
+    document.addEventListener('visibilitychange', alCambiarVisibilidad)
+
+    return () => {
+      window.removeEventListener('pointerdown', alInteractuar)
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad)
+    }
+  }, [session?.user?.id, session?.user?.email])
+
+  // MONITOREO DE HORARIO DE CIERRE DE TIENDAS (ALERTA 10 MIN ANTES)
+  useEffect(() => {
+    if (!perfil?.id || !perfil?.es_tendero || esCuentaDemo(perfil?.correo)) return
+
+    const revisarCierre = async () => {
+      try {
+        const { data: tiendas } = await supabase
+          .from('tiendas')
+          .select('id, nombre_tienda, tienda_abierta, hora_cierre')
+          .eq('propietario_id', perfil.id)
+          .eq('tienda_abierta', true)
+
+        if (!tiendas || tiendas.length === 0) return
+
+        const ahora = new Date()
+        const minsAhora = ahora.getHours() * 60 + ahora.getMinutes()
+        const fechaHoy = ahora.toISOString().slice(0, 10)
+
+        for (const t of tiendas) {
+          if (!t.hora_cierre) continue
+          const [h, m] = String(t.hora_cierre).split(':').map(Number)
+          if (!Number.isFinite(h) || !Number.isFinite(m)) continue
+          const minsCierre = h * 60 + m
+          const diff = minsCierre - minsAhora
+
+          // Alerta 10 minutos antes de la hora de cierre
+          const claveAviso = `${t.id}_${fechaHoy}_${t.hora_cierre}`
+          if (diff > 0 && diff <= 10 && cierreAvisadoRef.current !== claveAviso) {
+            cierreAvisadoRef.current = claveAviso
+            reproducirEfectoUI('alerta_negociacion', !sonidoActivo)
+            setAlertaCierreTienda({
+              tiendaId: t.id,
+              nombreTienda: t.nombre_tienda,
+              horaCierre: t.hora_cierre,
+              minutosRestantes: diff
+            })
+          }
+
+          // Cierre automático si pasaron 15 minutos después de la hora de cierre sin respuesta
+          if (diff <= -15) {
+            await supabase
+              .from('tiendas')
+              .update({ tienda_abierta: false })
+              .eq('id', t.id)
+            setAlertaCierreTienda(null)
+            mostrarNotificacionGlobal(
+              'Tienda cerrada automáticamente',
+              `${t.nombre_tienda} se cerró según tu horario configurado (${t.hora_cierre}).`,
+              'pop'
+            )
+          }
+        }
+      } catch (e) {}
+    }
+
+    revisarCierre()
+    const intervalo = setInterval(revisarCierre, 60000)
+    return () => clearInterval(intervalo)
+  }, [perfil?.id, perfil?.es_tendero, perfil?.correo, sonidoActivo, mostrarNotificacionGlobal])
+
+  const extenderHorarioTienda1Hora = async () => {
+    if (!alertaCierreTienda) return
+    const [h, m] = String(alertaCierreTienda.horaCierre).split(':').map(Number)
+    const nuevaHora = `${String((h + 1) % 24).padStart(2, '0')}:${String(m || 0).padStart(2, '0')}`
+    try {
+      await supabase
+        .from('tiendas')
+        .update({ hora_cierre: nuevaHora, tienda_abierta: true })
+        .eq('id', alertaCierreTienda.tiendaId)
+      reproducirEfectoUI('exito', !sonidoActivo)
+      setAlertaCierreTienda(null)
+      mostrarNotificacionGlobal('Horario extendido', `Tu tienda seguirá abierta hasta las ${nuevaHora}.`, 'exito')
+    } catch (e) {}
+  }
+
+  const cerrarTiendaDesdeAlerta = async () => {
+    if (!alertaCierreTienda) return
+    try {
+      await supabase
+        .from('tiendas')
+        .update({ tienda_abierta: false })
+        .eq('id', alertaCierreTienda.tiendaId)
+      reproducirEfectoUI('pop', !sonidoActivo)
+      setAlertaCierreTienda(null)
+      mostrarNotificacionGlobal('Tienda cerrada', `${alertaCierreTienda.nombreTienda} ahora está cerrada.`, 'pop')
+    } catch (e) {}
+  }
 
   useEffect(() => {
     const manejarClickGlobal = (e) => {
@@ -2750,6 +2935,7 @@ export default function App() {
           .from('perfiles')
           .update({
             es_repartidor: true,
+            ultima_actividad: new Date().toISOString(),
             ...validacion.payload
           })
           .eq('id', perfil.id)
@@ -2762,6 +2948,13 @@ export default function App() {
           setCargando(false)
           return alert('Escribe el nombre de tu tienda')
         }
+        const validacionTienda = validarMetodosCobroTienda(paisActivoUsuario)
+        if (!validacionTienda.ok) {
+          reproducirEfectoUI('error', !sonidoActivo)
+          setCargando(false)
+          return alert(validacionTienda.error)
+        }
+
         let fotoUrl = perfil.foto_fachada_url || ''
         if (fotoTiendaFile) {
           fotoUrl = await subirFachada(perfil.id, fotoTiendaFile)
@@ -2784,7 +2977,8 @@ export default function App() {
           pais_codigo: cfgTienda.paisCodigo,
           moneda_codigo: cfgTienda.moneda,
           creada_en: ahoraIso,
-          ultima_actualizacion_dir: ahoraIso
+          ultima_actualizacion_dir: ahoraIso,
+          ...validacionTienda.payload
         }])
         if (tiendaErr) throw tiendaErr
 
@@ -3077,6 +3271,16 @@ export default function App() {
       payloadCobroDomi = validacion.payload
     }
 
+    let payloadCobroTienda = null
+    if (rolRegistro === 'tendero') {
+      const validacionTienda = validarMetodosCobroTienda(cfgFinal.paisCodigo)
+      if (!validacionTienda.ok) {
+        reproducirEfectoUI('error', !sonidoActivo)
+        return setMensaje({ tipo: 'error', texto: validacionTienda.error })
+      }
+      payloadCobroTienda = validacionTienda.payload
+    }
+
     const correoLimpio = form.correo.trim().toLowerCase()
     let nombresFinal = form.nombres.trim()
     let apellidosFinal = form.apellidos.trim()
@@ -3172,6 +3376,7 @@ export default function App() {
         lat_actual: latFinal,
         lng_actual: lonFinal,
         gps_actualizado_en: ahoraIso,
+        ultima_actividad: ahoraIso,
         pais_codigo: cfgFinal.paisCodigo,
         moneda_codigo: cfgFinal.moneda,
         creado_en: ahoraIso,
@@ -3193,7 +3398,8 @@ export default function App() {
           pais_codigo: cfgFinal.paisCodigo,
           moneda_codigo: cfgFinal.moneda,
           creada_en: ahoraIso,
-          ultima_actualizacion_dir: ahoraIso
+          ultima_actualizacion_dir: ahoraIso,
+          ...(payloadCobroTienda || {})
         }])
       }
 
@@ -3360,6 +3566,42 @@ export default function App() {
         <FondoAnimadoBarrio intenso={false} />
 
         {cinematica && <CinematicaBienvenida info={cinematica} />}
+
+        {/* Toast global en tiempo real */}
+        {toastGlobal && (
+          <div style={styles.toastGlobal}>
+            <Bell size={18} color="#fef08a" style={{ flexShrink: 0 }} />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: '13.5px', fontWeight: '900', color: '#ffffff' }}>{toastGlobal.titulo}</div>
+              <div style={{ fontSize: '12px', fontWeight: '600', color: '#e2e8f0' }}>{toastGlobal.texto}</div>
+            </div>
+            <button type="button" onClick={() => setToastGlobal(null)} style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '2px' }}>
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
+        {/* Modal de alerta 10 minutos antes de cerrar tienda */}
+        {alertaCierreTienda && (
+          <div style={styles.modalOverlay}>
+            <div style={styles.modalBox}>
+              <h3 style={{ margin: '0 0 8px', fontSize: '18px', fontWeight: '900', color: '#0f172a' }}>
+                ⏰ Tu tienda cierra pronto
+              </h3>
+              <p style={{ margin: '0 0 16px', fontSize: '14px', color: '#475569', lineHeight: '1.45' }}>
+                Tu hora de cierre para <strong>{alertaCierreTienda.nombreTienda}</strong> es a las <strong>{alertaCierreTienda.horaCierre}</strong> (faltan {alertaCierreTienda.minutosRestantes} min). ¿Te quedas abierta hoy un rato más o cerramos?
+              </p>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <button type="button" onClick={extenderHorarioTienda1Hora} style={{ ...styles.btnRappiPrimary, flex: 1 }}>
+                  Seguir abierta (+1 hora)
+                </button>
+                <button type="button" onClick={cerrarTiendaDesdeAlerta} style={{ ...styles.btnGhostCancel, flex: 1 }}>
+                  Cerrar ahora
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div style={styles.navWrapper}>
           <div className="db-nav-container" style={styles.navContainer}>
@@ -3589,6 +3831,8 @@ export default function App() {
               perfil={{ ...perfil, rol: 'cliente' }}
               onAbrirEditarCasa={abrirModalCasa}
               onCerrarSesion={cerrarSesion}
+              sonidoActivo={sonidoActivo}
+              onNotificar={mostrarNotificacionGlobal}
             />
           )}
 
@@ -3598,6 +3842,8 @@ export default function App() {
                 perfil={{ ...perfil, rol: 'repartidor' }}
                 onActualizarPerfil={() => cargarPerfil(perfil.id, false)}
                 onCerrarSesion={cerrarSesion}
+                sonidoActivo={sonidoActivo}
+                onNotificar={mostrarNotificacionGlobal}
                 onAbrirPlanes={() =>
                   setModalPlanesConfig({ abierto: true, rol: 'repartidor', esPostulacion: false })
                 }
@@ -3662,6 +3908,8 @@ export default function App() {
                 perfil={{ ...perfil, rol: 'tendero' }}
                 onActualizarPerfil={() => cargarPerfil(perfil.id, false)}
                 onCerrarSesion={cerrarSesion}
+                sonidoActivo={sonidoActivo}
+                onNotificar={mostrarNotificacionGlobal}
                 onAbrirPlanes={() =>
                   setModalPlanesConfig({ abierto: true, rol: 'tienda', esPostulacion: false })
                 }
@@ -3699,6 +3947,25 @@ export default function App() {
                       onChange={(e) => setNuevaDirTienda(e.target.value)}
                       style={styles.input}
                     />
+
+                    <SelectorMetodosCobroDomi
+                      esTienda={true}
+                      paisCodigo={paisActivoUsuario}
+                      aceptaEfectivo={aceptaEfectivoTienda}
+                      setAceptaEfectivo={setAceptaEfectivoTienda}
+                      usaNequi={usaNequiTienda}
+                      setUsaNequi={setUsaNequiTienda}
+                      nequiNumero={nequiTiendaNum}
+                      setNequiNumero={setNequiTiendaNum}
+                      usaDaviplata={usaDaviplataTienda}
+                      setUsaDaviplata={setUsaDaviplataTienda}
+                      daviplataNumero={daviplataTiendaNum}
+                      setDaviplataNumero={setDaviplataTiendaNum}
+                      recibeDomiEnCuenta={recibeDomiEnCuentaTienda}
+                      setRecibeDomiEnCuenta={setRecibeDomiEnCuentaTienda}
+                      sonidoActivo={sonidoActivo}
+                    />
+
                     <button
                       type="button"
                       onClick={() => {
@@ -3790,9 +4057,6 @@ export default function App() {
       ? 'error'
       : 'normal'
 
-  // ============================================================================
-  // PANTALLA DE LOGIN / REGISTRO (IMPACTO MÁXIMO + DEMO VISIBLE DE PRIMERO)
-  // ============================================================================
   return (
     <div style={styles.authShell}>
       <FondoAnimadoBarrio intenso={true} />
@@ -3819,7 +4083,6 @@ export default function App() {
         onCerrar={() => setCapiGiganteEvento(null)}
       />
 
-      {/* HERO BANNER ÚNICO CON LOGO + BARRA DE VOLUMEN */}
       <div style={styles.heroBanner}>
         <div style={styles.heroTopBar}>
           <div style={styles.heroBrandRow}>
@@ -3831,7 +4094,6 @@ export default function App() {
             </span>
           </div>
 
-          {/* CONTROL Y BARRA DE VOLUMEN */}
           <div style={styles.volumePill}>
             <button
               type="button"
@@ -3875,11 +4137,9 @@ export default function App() {
         <HistoriaBarrioAnimada />
       </div>
 
-      {/* TARJETA INFERIOR DE LOGIN / REGISTRO */}
       <div ref={authSheetRef} className="anim-card db-sheet-card" style={styles.sheetCard}>
         <div style={styles.sheetHandle} />
 
-        {/* 🔥 ACCESO DEMO VISIBLE ARRIBA DEL TODO EN LOGIN */}
         {modo === 'login' && (
           <div style={styles.demoCardDestacadoTop}>
             <div style={styles.demoBadgePlay}>
@@ -4376,6 +4636,26 @@ export default function App() {
                   />
                 )}
 
+                {rolRegistro === 'tendero' && (
+                  <SelectorMetodosCobroDomi
+                    esTienda={true}
+                    paisCodigo={paisDetectado}
+                    aceptaEfectivo={aceptaEfectivoTienda}
+                    setAceptaEfectivo={setAceptaEfectivoTienda}
+                    usaNequi={usaNequiTienda}
+                    setUsaNequi={setUsaNequiTienda}
+                    nequiNumero={nequiTiendaNum}
+                    setNequiNumero={setNequiTiendaNum}
+                    usaDaviplata={usaDaviplataTienda}
+                    setUsaDaviplata={setUsaDaviplataTienda}
+                    daviplataNumero={daviplataTiendaNum}
+                    setDaviplataNumero={setDaviplataTiendaNum}
+                    recibeDomiEnCuenta={recibeDomiEnCuentaTienda}
+                    setRecibeDomiEnCuenta={setRecibeDomiEnCuentaTienda}
+                    sonidoActivo={sonidoActivo}
+                  />
+                )}
+
                 <input
                   type="text"
                   name="direccionTexto"
@@ -4448,6 +4728,23 @@ export default function App() {
 }
 
 const styles = {
+  toastGlobal: {
+    position: 'fixed',
+    top: '76px',
+    left: '50%',
+    transform: 'translateX(-50%)',
+    width: 'calc(100% - 28px)',
+    maxWidth: '460px',
+    backgroundColor: '#0f172a',
+    border: '2px solid #ff441f',
+    borderRadius: '18px',
+    padding: '12px 14px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    zIndex: 1500,
+    boxShadow: '0 14px 36px rgba(15, 23, 42, 0.4)'
+  },
   authShell: {
     minHeight: '100vh',
     background: 'linear-gradient(155deg, #ff3b14 0%, #ff6b2b 52%, #f97316 100%)',
@@ -4554,50 +4851,6 @@ const styles = {
     color: 'rgba(255,255,255,0.92)',
     textAlign: 'center'
   },
-  heroTrack: {
-    marginTop: '9px',
-    padding: '5px 10px',
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    backdropFilter: 'blur(6px)',
-    borderRadius: '999px',
-    border: '1.5px solid rgba(255, 255, 255, 0.34)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between'
-  },
-  heroTrackNode: {
-    width: '26px',
-    height: '26px',
-    borderRadius: '50%',
-    backgroundColor: '#ffffff',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 2,
-    boxShadow: '0 3px 8px rgba(0,0,0,0.16)'
-  },
-  heroTrackLine: {
-    flex: 1,
-    height: '18px',
-    margin: '0 8px',
-    borderBottom: '2px dashed rgba(255, 255, 255, 0.72)',
-    position: 'relative'
-  },
-  heroTrackRider: {
-    position: 'absolute',
-    bottom: '2px',
-    animation: 'rodarRepartidor 3.8s ease-in-out infinite'
-  },
-  heroRiderPill: {
-    backgroundColor: '#111827',
-    padding: '3px 10px',
-    borderRadius: '999px',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '4px',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.28)'
-  },
-
   sheetCard: {
     width: '100%',
     maxWidth: '520px',
@@ -4619,8 +4872,6 @@ const styles = {
     backgroundColor: '#e2e8f0',
     margin: '0 auto 12px'
   },
-
-  // Tarjeta DEMO destacada arriba
   demoCardDestacadoTop: {
     marginBottom: '12px',
     padding: '11px 12px',
@@ -4695,7 +4946,6 @@ const styles = {
     textAlign: 'center',
     lineHeight: '1.35'
   },
-
   rappiTabGroup: {
     display: 'flex',
     gap: '6px',
@@ -4735,7 +4985,6 @@ const styles = {
     fontSize: '14.5px',
     boxShadow: '0 4px 14px rgba(15, 23, 42, 0.1)'
   },
-
   fieldLabel: {
     display: 'block',
     fontSize: '13.5px',
@@ -4865,7 +5114,6 @@ const styles = {
     animation: 'pulsarRadar 1.6s ease-in-out infinite',
     flexShrink: 0
   },
-
   paisDetectadoBox: {
     backgroundColor: '#f0fdf4',
     border: '1.5px solid #86efac',
@@ -4885,7 +5133,6 @@ const styles = {
     color: '#0f172a',
     outline: 'none'
   },
-
   cobroDomiBox: {
     border: '1.5px solid #e2e8f0',
     backgroundColor: '#f8fafc',
@@ -4995,7 +5242,6 @@ const styles = {
     borderRadius: '999px',
     whiteSpace: 'nowrap'
   },
-
   stepPill: { backgroundColor: '#fff1ee', color: '#ff441f', fontSize: '12px', fontWeight: '900', padding: '4px 12px', borderRadius: '999px' },
   rolGroup: { display: 'flex', gap: '10px', marginBottom: '2px' },
   rolBtn: { flex: 1, padding: '15px 8px', border: '2px solid #e2e8f0', borderRadius: '22px', background: '#f8fafc', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', fontWeight: '800', color: '#475569', fontSize: '14.5px' },
@@ -5011,7 +5257,6 @@ const styles = {
   paso2TopBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff5f2', padding: '9px 12px', borderRadius: '16px', border: '1.5px solid #ffd6cc', gap: '8px', flexWrap: 'wrap' },
   btnVolverPaso1: { background: '#ffffff', color: '#ff441f', border: '1.5px solid #ffbdad', padding: '6px 12px', borderRadius: '999px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
   rolElegidoChip: { fontSize: '13px', fontWeight: '800', color: '#c2410c', display: 'inline-flex', alignItems: 'center', gap: '5px' },
-
   cinematicaOverlay: { position: 'fixed', inset: 0, zIndex: 2000, background: 'linear-gradient(145deg, #ff441f 0%, #ff6b35 55%, #fbbf24 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' },
   cinematicaCard: { position: 'relative', zIndex: 2, width: '100%', maxWidth: '410px', backgroundColor: '#ffffff', borderRadius: '32px', padding: '24px 22px', textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.3)', border: '2px solid #ffd6cc', animation: 'cinematicaPop 0.45s ease forwards' },
   cinematicaBadge: { display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#fff1ee', color: '#ff441f', fontSize: '12px', fontWeight: '900', padding: '5px 12px', borderRadius: '999px' },
@@ -5023,7 +5268,6 @@ const styles = {
   cinematicaMotoPill: { background: 'linear-gradient(135deg, #18181b 0%, #ff441f 100%)', padding: '5px 9px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '3px', boxShadow: '0 6px 14px rgba(255,68,31,0.4)' },
   cinematicaBarraFondo: { width: '100%', height: '8px', backgroundColor: '#ffe4de', borderRadius: '999px', overflow: 'hidden' },
   cinematicaBarraRelleno: { height: '100%', background: 'linear-gradient(90deg, #ff441f, #16a34a)', borderRadius: '999px', animation: 'cinematicaProgreso 2.25s linear forwards' },
-
   navWrapper: { backgroundColor: '#111827', borderBottom: '3px solid #ff441f', padding: '11px 14px', position: 'sticky', top: 0, zIndex: 50, boxShadow: '0 8px 24px rgba(17,24,39,0.28)', width: '100%', boxSizing: 'border-box' },
   navContainer: { maxWidth: '760px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', boxSizing: 'border-box' },
   brandMini: { display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 },
@@ -5037,7 +5281,6 @@ const styles = {
   btnMenuNavActive: { position: 'relative', backgroundColor: '#27272a', border: '1.5px solid #ff441f', width: '40px', height: '40px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 },
   dropdownNav: { position: 'absolute', top: '48px', right: 0, backgroundColor: '#1f2937', border: '1.5px solid #374151', borderRadius: '20px', padding: '8px', minWidth: '225px', boxShadow: '0 14px 32px rgba(0,0,0,0.45)', zIndex: 100, display: 'flex', flexDirection: 'column', gap: '4px' },
   dropdownItem: { width: '100%', background: 'transparent', border: 'none', color: '#f8fafc', padding: '11px 12px', borderRadius: '12px', fontSize: '14px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
-
   modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(6px)' },
   modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '480px', padding: '22px', borderRadius: '28px', border: '2px solid #ffd6cc', boxShadow: '0 24px 50px rgba(0,0,0,0.28)' },
   btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '34px', height: '34px', borderRadius: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },

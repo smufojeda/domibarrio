@@ -7,7 +7,8 @@ import {
   LayoutGrid, List, Search, Image as ImageIcon, BarChart3, Calendar,
   Download, TrendingUp, MapPin, Camera, Menu, LogOut, Lock, Zap, ArrowLeft,
   Timer, Eye, EyeOff, Wallet, AlertTriangle, History, Sparkles, ChevronRight,
-  MessageCircle, Send, CreditCard, ShieldCheck, Ban, BellOff, Bell, Crown
+  MessageCircle, Send, CreditCard, ShieldCheck, Ban, BellOff, Bell, Crown,
+  Settings, Clock
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
@@ -123,9 +124,10 @@ function MascotaTendero({ contexto, nombreTienda, pedidosCount, solicitudesCount
     solicitudes_rep: `🛵 ¡Tienes ${solicitudesCount} repartidor(es) queriendo trabajar contigo! Revísalos con respeto y arma tu equipo.`,
     productos: '📦 Un catálogo con fotos claras y precios justos enamorará a tus clientes vecinos.',
     ventas: '📊 ¡Excelente trabajo! Cada venta bien atendida construye la reputación de tu negocio.',
+    cuentas: '💸 Mantener al día los pagos de domicilios a tus repartidores fortalece tu equipo del barrio.',
     repartidores: '🤝 Cuidar y respetar a tus domiciliarios garantiza entregas rápidas y vecinos felices.',
     resenas: '⭐ Las opiniones de tus vecinos son oro: agradece las buenas y aprende de cada sugerencia.',
-    ajustes: `📱 Mantén al día tu ${nombreBilletera1}, ${nombreBilletera2} y el nombre del titular para dar total confianza al cliente.`
+    ajustes: `⚙️ En Ajustes organizas tu perfil, ${nombreBilletera1}, ${nombreBilletera2} y tu horario de cierre.`
   }
 
   const totalTips = CONSEJOS_TENDERO_GENERALES.length + 1
@@ -274,7 +276,7 @@ const stMascota = {
     padding: 0,
     boxShadow: '0 6px 14px rgba(234, 88, 12, 0.24)'
   },
-nombreTag: {
+  nombreTag: {
     position: 'absolute',
     bottom: '-6px',
     backgroundColor: '#ea580c',
@@ -365,6 +367,7 @@ function verificarBloqueoDireccion(fechaUltimoCambio, locale = 'es-CO') {
 
   return { bloqueado: true, diasRestantes, fechaDisponible }
 }
+
 const CSS_RESPONSIVE_TENDERO = `
   @media (max-width: 440px) {
     .pt-header {
@@ -409,6 +412,7 @@ const CSS_RESPONSIVE_TENDERO = `
     }
   }
 `
+
 export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesion }) {
   const { estadoGps, coords: coordsGps, precision, errorDetalle, reintentarGps } = useGpsObligatorio({
     perfilId: perfil.id,
@@ -521,6 +525,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [nuevaTitularNequi, setNuevaTitularNequi] = useState('')
   const [nuevaDaviplata, setNuevaDaviplata] = useState('')
   const [nuevaTitularDaviplata, setNuevaTitularDaviplata] = useState('')
+  const [nuevaRecibeTodo, setNuevaRecibeTodo] = useState(false)
+  const [nuevaHoraCierre, setNuevaHoraCierre] = useState('21:00')
   const [nuevaGps, setNuevaGps] = useState({ lat: perfil.latitud, lon: perfil.longitud, capturado: false })
   const [nuevaFotoFile, setNuevaFotoFile] = useState(null)
   const [creandoTienda, setCreandoTienda] = useState(false)
@@ -544,10 +550,22 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [confirmacionTextoEliminar, setConfirmacionTextoEliminar] = useState('')
   const [eliminandoTienda, setEliminandoTienda] = useState(false)
 
-  // Menú y pestaña activa
+  // Menú, pestaña activa y sub-pestaña de Ajustes
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [pestana, setPestana] = useState('pedidos')
+  const [subTabAjustes, setSubTabAjustes] = useState('perfil') // 'perfil' | 'pagos' | 'horario'
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
+
+  // === Configuración de cierre y "Recibir todo" ===
+  const [editRecibeTodo, setEditRecibeTodo] = useState(false)
+  const [guardandoRecibeTodo, setGuardandoRecibeTodo] = useState(false)
+  const [editHoraCierre, setEditHoraCierre] = useState('21:00')
+  const [modalAlertaCierre, setModalAlertaCierre] = useState(false)
+  const alertaCierreMostradaParaRef = useRef(null)
+
+  // === Cuentas por pagar a repartidores ===
+  const [deudasRepartidores, setDeudasRepartidores] = useState([])
+  const [marcandoPagoRepId, setMarcandoPagoRepId] = useState(null)
 
   // Notificación flotante en pantalla
   const [toastAviso, setToastAviso] = useState(null)
@@ -688,12 +706,14 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     mostrarFormCrear,
     modalHistorialChats,
     modalCrearDesdeChat,
-    modalPlanAbierto
+    modalPlanAbierto,
+    modalAlertaCierre
   }
 
   useEffect(() => {
     const manejarAtrasCelular = () => {
       const m = modalesRef.current
+      if (m.modalAlertaCierre) { setModalAlertaCierre(false); return }
       if (m.modalPlanAbierto) { setModalPlanAbierto(false); return }
       if (m.modalCrearDesdeChat) { setModalCrearDesdeChat(false); return }
       if (m.pedidoACancelar) { setPedidoACancelar(null); return }
@@ -721,6 +741,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     if (window.history.state?.panel === 'tendero') {
       window.history.back()
     } else {
+      setModalAlertaCierre(false)
       setModalPlanAbierto(false)
       setModalCrearDesdeChat(false)
       setPedidoACancelar(null)
@@ -740,6 +761,141 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   function mostrarToast(texto) {
     setToastAviso(texto)
     setTimeout(() => setToastAviso(null), 4200)
+  }
+
+  // Sincronización inmediata en Supabase del interruptor Productos + Domicilio
+  const toggleRecibeTodoBD = async () => {
+    if (!tiendaActiva?.id || guardandoRecibeTodo) return
+    const nuevoValor = !editRecibeTodo
+    setEditRecibeTodo(nuevoValor)
+    setGuardandoRecibeTodo(true)
+    try {
+      const { error } = await supabase
+        .from('tiendas')
+        .update({ recibe_todo_en_tienda: nuevoValor })
+        .eq('id', tiendaActiva.id)
+
+      if (error) throw error
+
+      setTiendaActiva((prev) => (prev ? { ...prev, recibe_todo_en_tienda: nuevoValor } : prev))
+      setMisTiendas((prev) =>
+        prev.map((t) => (t.id === tiendaActiva.id ? { ...t, recibe_todo_en_tienda: nuevoValor } : t))
+      )
+      mostrarToast(
+        nuevoValor
+          ? '✅ Productos + domicilio habilitado y sincronizado'
+          : '🔄 Productos + domicilio deshabilitado'
+      )
+    } catch (err) {
+      setEditRecibeTodo(!nuevoValor)
+      alert('No se pudo sincronizar con la base de datos: ' + err.message)
+    } finally {
+      setGuardandoRecibeTodo(false)
+    }
+  }
+
+  // === Compatibilidad y puntos de color por método de pago ===
+  const obtenerCompatibilidadRep = (rep, metodoDomiPedido = '') => {
+    const tieneB1 = Boolean(rep?.nequi || rep?.billetera_1)
+    const tieneB2 = Boolean(rep?.daviplata || rep?.billetera_2)
+    const met = String(metodoDomiPedido || '').toLowerCase()
+
+    let compatible = true
+    if (met.includes('nequi') || met.includes('billetera1')) compatible = tieneB1
+    else if (met.includes('daviplata') || met.includes('billetera2')) compatible = tieneB2
+
+    return { compatible, tieneB1, tieneB2 }
+  }
+
+  // === Cargar "Cuentas por pagar a repartidores" ===
+  async function cargarDeudasRepartidores(tId) {
+    const { data } = await supabase
+      .from('pedidos')
+      .select(`
+        id, creado_en, costo_domicilio, estado, estado_liquidacion_domi,
+        repartidor_id,
+        repartidor:repartidor_id(id, nombres, apellidos, nequi, daviplata),
+        cliente:cliente_id(nombres, apellidos)
+      `)
+      .eq('tienda_id', tId)
+      .eq('domicilio_pagado_a_tienda', true)
+      .in('estado', ['entregado', 'en_camino', 'preparando', 'negociando_domicilio'])
+      .neq('estado_liquidacion_domi', 'pagado_confirmado')
+      .not('repartidor_id', 'is', null)
+      .order('creado_en', { ascending: false })
+
+    if (!data) return
+
+    const agrupado = Object.values(
+      data.reduce((acc, p) => {
+        const rid = p.repartidor_id
+        if (!acc[rid]) {
+          acc[rid] = {
+            repartidor: p.repartidor || { id: rid, nombres: 'Repartidor', apellidos: '' },
+            totalDeuda: 0,
+            pedidos: [],
+            tienePendienteConfirmar: false
+          }
+        }
+        acc[rid].totalDeuda += Number(p.costo_domicilio || 0)
+        acc[rid].pedidos.push(p)
+        if (p.estado_liquidacion_domi === 'pendiente_confirmacion') {
+          acc[rid].tienePendienteConfirmar = true
+        }
+        return acc
+      }, {})
+    )
+
+    setDeudasRepartidores(agrupado)
+  }
+
+  const marcarDeudaComoPagada = async (grupo) => {
+    if (!grupo?.repartidor?.id || !tiendaActiva?.id || marcandoPagoRepId) return
+    const ok = window.confirm(
+      `¿Confirmas que ya le transferiste o entregaste ${fmt(grupo.totalDeuda)} a ${grupo.repartidor.nombres}? Se le enviará una solicitud para que pulse "Aceptar (Recibido)".`
+    )
+    if (!ok) return
+
+    setMarcandoPagoRepId(grupo.repartidor.id)
+    try {
+      const ids = grupo.pedidos.map((p) => p.id)
+      const { error } = await supabase
+        .from('pedidos')
+        .update({ estado_liquidacion_domi: 'pendiente_confirmacion' })
+        .in('id', ids)
+
+      if (error) throw error
+
+      sonarAlertaNueva()
+      mostrarToast(`💸 Solicitud de confirmación enviada a ${grupo.repartidor.nombres}`)
+      await cargarDeudasRepartidores(tiendaActiva.id)
+    } catch (err) {
+      alert('No se pudo marcar como pagado: ' + err.message)
+    } finally {
+      setMarcandoPagoRepId(null)
+    }
+  }
+
+  const extenderHorarioUnaHora = async () => {
+    if (!tiendaActiva?.id) return
+    const [hh, mm] = (tiendaActiva.hora_cierre || '21:00').split(':').map(Number)
+    const nuevaH = String(((hh || 21) + 1) % 24).padStart(2, '0')
+    const nuevaHoraStr = `${nuevaH}:${String(mm || 0).padStart(2, '0')}`
+
+    await supabase.from('tiendas').update({ hora_cierre: nuevaHoraStr }).eq('id', tiendaActiva.id)
+    setEditHoraCierre(nuevaHoraStr)
+    setModalAlertaCierre(false)
+    alertaCierreMostradaParaRef.current = null
+    await cargarMisTiendas()
+    mostrarToast(`🕒 Horario extendido hasta las ${nuevaHoraStr}`)
+  }
+
+  const cerrarTiendaPorHorario = async () => {
+    if (!tiendaActiva?.id) return
+    await supabase.from('tiendas').update({ tienda_abierta: false }).eq('id', tiendaActiva.id)
+    setModalAlertaCierre(false)
+    await cargarMisTiendas()
+    mostrarToast('🔴 Tienda cerrada según tu horario')
   }
 
   const iniciarCalificacionObligatoria = async (ped) => {
@@ -820,6 +976,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     setTitularNequi(tiendaActiva.titular_nequi || '')
     setDaviplata(tiendaActiva.daviplata || '')
     setTitularDaviplata(tiendaActiva.titular_daviplata || '')
+    setEditRecibeTodo(Boolean(tiendaActiva.recibe_todo_en_tienda))
+    setEditHoraCierre(tiendaActiva.hora_cierre || '21:00')
 
     if (tiendaActiva.pais_codigo) {
       setPaisDetectado(tiendaActiva.pais_codigo)
@@ -836,6 +994,29 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     setClientePrecompraSel(null)
   }, [tiendaActiva?.id])
 
+  // Monitor automático de cierre (10 minutos antes)
+  useEffect(() => {
+    if (!tiendaActiva?.id || !tiendaActiva?.tienda_abierta || !tiendaActiva?.hora_cierre) return
+
+    const [hh, mm] = String(tiendaActiva.hora_cierre).split(':').map(Number)
+    if (!Number.isFinite(hh) || !Number.isFinite(mm)) return
+
+    const ahora = new Date(ahoraTick)
+    const cierreHoy = new Date(ahora)
+    cierreHoy.setHours(hh, mm, 0, 0)
+
+    const diffMin = Math.round((cierreHoy.getTime() - ahora.getTime()) / 60000)
+    const claveHoy = `${tiendaActiva.id}_${ahora.toDateString()}_${tiendaActiva.hora_cierre}`
+
+    if (diffMin > 0 && diffMin <= 10 && alertaCierreMostradaParaRef.current !== claveHoy) {
+      alertaCierreMostradaParaRef.current = claveHoy
+      sonarAlertaNueva()
+      setModalAlertaCierre(true)
+    } else if (diffMin <= 0 && diffMin >= -5 && alertaCierreMostradaParaRef.current === claveHoy) {
+      cerrarTiendaPorHorario()
+    }
+  }, [ahoraTick, tiendaActiva?.id, tiendaActiva?.tienda_abierta, tiendaActiva?.hora_cierre])
+
   useEffect(() => {
     if (!tiendaActiva?.id) return
     const tId = tiendaActiva.id
@@ -845,6 +1026,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     cargarRepartidoresOcupados()
     cargarPedidos(tId)
     cargarHistorialVentas(tId)
+    cargarDeudasRepartidores(tId)
     cargarResenas(tId)
     cargarClientesRestringidos(tId)
     cargarMensajesPrecompra(tId)
@@ -865,6 +1047,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         }
         cargarPedidos(tId)
         cargarHistorialVentas(tId)
+        cargarDeudasRepartidores(tId)
         cargarRepartidoresOcupados()
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'productos', filter: `tienda_id=eq.${tId}` }, () => {
@@ -890,6 +1073,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     const intervalo = setInterval(() => {
       setAhoraTick(Date.now())
       cargarPedidos(tId)
+      cargarDeudasRepartidores(tId)
       cargarRepartidoresOcupados()
       cargarSolicitudes(tId)
       cargarResenas(tId)
@@ -1091,7 +1275,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       .from('repartidores_autorizados')
       .select(`
         id, estado, permite_fiado,
-        repartidor:repartidor_id (id, nombres, apellidos, usuario, cedula, direccion_texto, foto_fachada_url, disponible)
+        repartidor:repartidor_id (id, nombres, apellidos, usuario, cedula, direccion_texto, foto_fachada_url, disponible, nequi, daviplata)
       `)
       .eq('tienda_id', tId)
 
@@ -1125,6 +1309,12 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       const totalActual = resenasTienda.filter((r) => r.estrellas_tienda).length
       setResenasVistasCount(totalActual)
     }
+    if (sec === 'cuentas' && tiendaActiva?.id) {
+      cargarDeudasRepartidores(tiendaActiva.id)
+    }
+    if (sec === 'ajustes') {
+      setSubTabAjustes('perfil')
+    }
   }
 
   const confirmarPagoDigitalPedido = async (pedido) => {
@@ -1152,12 +1342,14 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       pedidoId: pedido.id,
       perfil,
       texto: incluyeEnvio
-        ? `✅ La tienda confirmó el pago por ${metodoLabel} (${fmt(montoTotal)}, incluye ${fmt(pedido.costo_domicilio)} del domicilio que la tienda entregará al repartidor).`
+        ? `✅ La tienda confirmó el pago por ${metodoLabel} (${fmt(montoTotal)}, incluye ${fmt(pedido.costo_domicilio)} del domicilio que se liquida al repartidor).`
         : `✅ La tienda confirmó la recepción del pago de productos por ${metodoLabel} (${fmt(montoTotal)}).`
     })
 
+    sonarAlertaNueva()
     mostrarToast(`✅ Pago por ${metodoLabel} confirmado`)
     cargarPedidos(tiendaActiva.id)
+    cargarDeudasRepartidores(tiendaActiva.id)
   }
 
   const establecerTiempoPreparacion = async (pedido, minutos) => {
@@ -1411,6 +1603,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           titular_nequi: nuevaTitularNequi.trim() || null,
           daviplata: nuevaDaviplata.trim() || null,
           titular_daviplata: nuevaTitularDaviplata.trim() || null,
+          recibe_todo_en_tienda: Boolean(nuevaRecibeTodo),
+          hora_cierre: nuevaHoraCierre || null,
           latitud: latFinal,
           longitud: lonFinal,
           foto_fachada_url: fotoUrl,
@@ -1429,6 +1623,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       setNuevaTitularNequi('')
       setNuevaDaviplata('')
       setNuevaTitularDaviplata('')
+      setNuevaRecibeTodo(false)
+      setNuevaHoraCierre('21:00')
       setNuevaFotoFile(null)
       setNuevaGps({ lat: perfil.latitud, lon: perfil.longitud, capturado: false })
       setModalNuevaTienda(false)
@@ -1476,7 +1672,9 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         nequi: nequi.trim() || null,
         titular_nequi: titularNequi.trim() || null,
         daviplata: daviplata.trim() || null,
-        titular_daviplata: titularDaviplata.trim() || null
+        titular_daviplata: titularDaviplata.trim() || null,
+        recibe_todo_en_tienda: Boolean(editRecibeTodo),
+        hora_cierre: editHoraCierre || null
       }
 
       if (cambioDireccion) {
@@ -1502,7 +1700,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       mostrarToast(
         cambioDireccion
           ? '📍 Dirección y GPS actualizados y sincronizados'
-          : '✅ Datos y cuentas de pago guardados'
+          : '✅ Ajustes guardados y sincronizados'
       )
     } catch (err) {
       alert('Error al guardar cambios: ' + err.message)
@@ -1512,9 +1710,6 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   }
 
   const abrirModalEliminarTienda = () => {
-    if (misTiendas.length <= 1) {
-      return alert('No puedes eliminar tu única tienda activa. Crea otra tienda primero si deseas reemplazarla.')
-    }
     if (pedidosActivos.length > 0) {
       return alert('No puedes eliminar esta tienda mientras tenga pedidos activos en curso. Finalízalos o cancélalos primero.')
     }
@@ -2237,7 +2432,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
   const resenasConEstrellasTienda = resenasTienda.filter((r) => r.estrellas_tienda)
   const nuevasResenasSinLeer = Math.max(0, resenasConEstrellasTienda.length - resenasVistasCount)
-  const totalNotificacionesMenu = solicitudesPendientes.length + nuevasResenasSinLeer
+  const totalNotificacionesMenu = solicitudesPendientes.length + nuevasResenasSinLeer + deudasRepartidores.length
 
   const promedioEstrellas = resenasConEstrellasTienda.length > 0
     ? (resenasConEstrellasTienda.reduce((acc, r) => acc + Number(r.estrellas_tienda), 0) / resenasConEstrellasTienda.length).toFixed(1)
@@ -2247,7 +2442,31 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
     return (
       <div style={st.container}>
         <div className="anim-card" style={st.card}>
-          <p style={{ textAlign: 'center', color: '#9a3412', fontWeight: '700' }}>Cargando tus tiendas...</p>
+          <div style={{ padding: '28px 18px', textAlign: 'center' }}>
+            <div style={{ ...st.emptyIconCircle, margin: '0 auto 12px' }}>
+              <Store size={26} color="#ea580c" />
+            </div>
+            <h3 style={{ margin: '0 0 6px', fontSize: '17px', fontWeight: '900', color: '#0f172a' }}>
+              No tienes tiendas activas
+            </h3>
+            <p style={{ margin: '0 0 16px', fontSize: '12.5px', color: '#64748b' }}>
+              Crea tu primera tienda para empezar a recibir pedidos de tus vecinos.
+            </p>
+            <button
+              type="button"
+              onClick={() => setModalNuevaTienda(true)}
+              style={{ ...st.btnPrimary, width: '100%' }}
+            >
+              <Plus size={16} /> Crear nueva tienda
+            </button>
+            <button
+              type="button"
+              onClick={onCerrarSesion}
+              style={{ ...st.btnCancelarModal, width: '100%', marginTop: '8px' }}
+            >
+              Cerrar sesión
+            </button>
+          </div>
         </div>
       </div>
     )
@@ -2258,9 +2477,10 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
   const titulosSeccion = {
     ventas: `Reporte de Ventas (${cfgMoneda.moneda})`,
+    cuentas: 'Cuentas por pagar a repartidores',
     repartidores: 'Equipo de Repartidores',
     resenas: 'Reseñas y Calificaciones',
-    ajustes: 'Configuración de Tienda'
+    ajustes: 'Ajustes de la Tienda'
   }
 
   const contextoMascota = bloqueadoPorLimitePlan
@@ -2297,6 +2517,29 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         perfil={perfilPlanVivo}
         rolActual="tienda"
       />
+
+      {/* MODAL ALERTA 10 MINUTOS ANTES DE CERRAR */}
+      {modalAlertaCierre && (
+        <div style={st.modalOverlay}>
+          <div className="anim-card" style={st.califModalBox}>
+            <span style={st.obligatorioTag}>🕒 HORA DE CIERRE</span>
+            <h3 style={{ margin: '8px 0 6px', fontSize: '17px', fontWeight: '900', color: '#0f172a' }}>
+              Tu hora de cierre es a las {tiendaActiva.hora_cierre}
+            </h3>
+            <p style={{ margin: '0 0 14px', fontSize: '13px', color: '#475569', lineHeight: '1.4' }}>
+              ¿Quieres mantener "{tiendaActiva.nombre_tienda}" abierta más tiempo o cerrarla ahora? Si no respondes, se cerrará automáticamente al cumplir la hora.
+            </p>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button type="button" onClick={cerrarTiendaPorHorario} style={{ ...st.btnConfirmCancel, backgroundColor: '#dc2626' }}>
+                Cerrar ahora
+              </button>
+              <button type="button" onClick={extenderHorarioUnaHora} style={{ ...st.btnPrimary, flex: 1 }}>
+                +1 hora abierta
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL BLOQUEANTE OBLIGATORIO AL ENTREGAR / FINALIZAR PEDIDO */}
       {pedidoPorCalificar && (
@@ -2462,7 +2705,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   <div onClick={() => setMenuAbierto(false)} style={st.menuBackdrop} />
                   <div className="anim-card" style={st.menuDropdown}>
                     <div style={st.menuHeader}>Administración • {tiendaActiva.nombre_tienda}</div>
-{sistemaCobroActivo && (
+                    {sistemaCobroActivo && (
                       <button
                         type="button"
                         onClick={() => {
@@ -2480,6 +2723,14 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     <button type="button" onClick={() => seleccionarSeccion('ventas')} style={pestana === 'ventas' ? st.menuItemActive : st.menuItem}>
                       <div style={st.menuIconBox}><BarChart3 size={15} color="#ea580c" /></div>
                       <span style={{ flex: 1 }}>Reporte de Ventas</span>
+                    </button>
+
+                    <button type="button" onClick={() => seleccionarSeccion('cuentas')} style={pestana === 'cuentas' ? st.menuItemActive : st.menuItem}>
+                      <div style={{ ...st.menuIconBox, backgroundColor: '#ede9fe' }}><Wallet size={15} color="#7c3aed" /></div>
+                      <span style={{ flex: 1 }}>Debo a repartidores</span>
+                      {deudasRepartidores.length > 0 && (
+                        <span style={st.badgeNotifItem}>{deudasRepartidores.length}</span>
+                      )}
                     </button>
 
                     <button type="button" onClick={() => abrirHistorialChatsTienda()} style={st.menuItem}>
@@ -2506,8 +2757,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     </button>
 
                     <button type="button" onClick={() => seleccionarSeccion('ajustes')} style={pestana === 'ajustes' ? st.menuItemActive : st.menuItem}>
-                      <div style={st.menuIconBox}><Store size={15} color="#ea580c" /></div>
-                      <span style={{ flex: 1 }}>Perfil, {nombreBilletera1} y {nombreBilletera2}</span>
+                      <div style={st.menuIconBox}><Settings size={15} color="#ea580c" /></div>
+                      <span style={{ flex: 1 }}>Ajustes</span>
                     </button>
 
                     <div style={st.menuDivider} />
@@ -2543,7 +2794,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           </div>
 
           {/* MENÚ DE NAVEGACIÓN PRINCIPAL EN PÍLDORAS */}
-        <div className="pt-tabs" style={st.tabs}>
+          <div className="pt-tabs" style={st.tabs}>
             <button className="pt-tab-btn" onClick={() => seleccionarSeccion('pedidos')} style={pestana === 'pedidos' ? st.tabActive : st.tab}>
               <ShoppingBag size={15} />
               <span>Pedidos</span>
@@ -2552,7 +2803,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
               </span>
             </button>
 
-           <button className="pt-tab-btn" onClick={() => seleccionarSeccion('consultas')} style={pestana === 'consultas' ? st.tabActive : st.tab}>
+            <button className="pt-tab-btn" onClick={() => seleccionarSeccion('consultas')} style={pestana === 'consultas' ? st.tabActive : st.tab}>
               <MessageCircle size={15} />
               <span>Consultas</span>
               {consultasSinResponder > 0 && (
@@ -2583,7 +2834,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
           )}
 
           {/* BANNER DE ESTADO DEL PLAN Y CUPO DE PEDIDOS */}
-       {sistemaCobroActivo && (
+          {sistemaCobroActivo && (
             <BannerTuPlan
               perfil={perfilPlanVivo}
               rolActual="tienda"
@@ -2629,6 +2880,22 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             nombreBilletera1={nombreBilletera1}
             nombreBilletera2={nombreBilletera2}
           />
+
+          {deudasRepartidores.length > 0 && pestana === 'pedidos' && (
+            <div
+              onClick={() => seleccionarSeccion('cuentas')}
+              className="anim-card"
+              style={{ ...st.bannerSolicitudRep, backgroundColor: '#f5f3ff', borderColor: '#c4b5fd' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Wallet size={16} color="#7c3aed" />
+                <span style={{ fontSize: '12px', fontWeight: '800', color: '#5b21b6' }}>
+                  Tienes {deudasRepartidores.length} repartidor(es) con domicilios por liquidar
+                </span>
+              </div>
+              <span style={{ ...st.badgeNotifInline, backgroundColor: '#7c3aed' }}>Ver →</span>
+            </div>
+          )}
 
           {solicitudesPendientes.length > 0 && pestana !== 'repartidores' && (
             <div
@@ -2870,49 +3137,92 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             </div>
           )}
 
-          {/* MODAL PARA AGREGAR UNA NUEVA TIENDA INDEPENDIENTE */}
+          {/* MODAL PARA AGREGAR UNA NUEVA TIENDA INDEPENDIENTE (ORDENADO EN PERFIL, PAGOS Y HORARIO) */}
           {modalNuevaTienda && (
             <div style={st.modalOverlay}>
               <form onSubmit={crearNuevaTienda} className="anim-card" style={{ ...st.modalBox, maxHeight: '90vh', overflowY: 'auto' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                   <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
-                    Agregar nueva tienda ({cfgMoneda.bandera} {cfgMoneda.moneda})
+                    Nueva tienda ({cfgMoneda.bandera} {cfgMoneda.moneda})
                   </h3>
                   <button type="button" onClick={regresarConFlecha} style={st.btnCerrarMini}>
                     <X size={16} />
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <input
-                    type="text"
-                    placeholder="Nombre de la nueva tienda *"
-                    value={nuevaNombre}
-                    onChange={(e) => setNuevaNombre(e.target.value)}
-                    required
-                    style={st.input}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Dirección y barrio de esta tienda *"
-                    value={nuevaDireccion}
-                    onChange={(e) => setNuevaDireccion(e.target.value)}
-                    required
-                    style={st.input}
-                  />
-
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {/* 1. PERFIL */}
                   <div style={st.pagosConfigBox}>
-                    <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#7c2d12', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <CreditCard size={14} color="#ea580c" /> Cuentas de pago digital (Opcionales)
+                    <div style={{ fontSize: '12px', fontWeight: '800', color: '#7c2d12', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <Store size={14} color="#ea580c" /> 1. Perfil de la tienda
                     </div>
-                    <p style={{ margin: '4px 0 8px', fontSize: '11px', color: '#9a3412', lineHeight: '1.35' }}>
-                      ℹ️ Estos datos son opcionales. El cliente verá el número/alias y el nombre del titular únicamente cuando elija pagar su orden por {nombreBilletera1} o {nombreBilletera2} y se asigne repartidor.
-                    </p>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <input
+                        type="text"
+                        placeholder="Nombre de la nueva tienda *"
+                        value={nuevaNombre}
+                        onChange={(e) => setNuevaNombre(e.target.value)}
+                        required
+                        style={st.input}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Dirección y barrio de esta tienda *"
+                        value={nuevaDireccion}
+                        onChange={(e) => setNuevaDireccion(e.target.value)}
+                        required
+                        style={st.input}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (coordsGps?.lat && coordsGps?.lon) {
+                            setNuevaGps({ lat: coordsGps.lat, lon: coordsGps.lon, capturado: true })
+                          } else {
+                            navigator.geolocation?.getCurrentPosition((pos) =>
+                              setNuevaGps({ lat: pos.coords.latitude, lon: pos.coords.longitude, capturado: true })
+                            )
+                          }
+                        }}
+                        style={nuevaGps.capturado || coordsGps ? st.btnGpsOkMini : st.btnGpsMini}
+                      >
+                        <MapPin size={15} />{' '}
+                        {nuevaGps.capturado
+                          ? `GPS capturado (${nuevaGps.lat?.toFixed(4)}, ${nuevaGps.lon?.toFixed(4)})`
+                          : coordsGps
+                            ? `Usar GPS actual (${coordsGps.lat?.toFixed(4)}, ${coordsGps.lon?.toFixed(4)})`
+                            : 'Capturar GPS de esta tienda'}
+                      </button>
+                      <label style={st.uploadLabel}>
+                        <Camera size={16} color="#ea580c" />
+                        <span>{nuevaFotoFile ? nuevaFotoFile.name : 'Foto de la tienda (fachada)'}</span>
+                        <input type="file" accept="image/*" onChange={(e) => setNuevaFotoFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* 2. MÉTODOS DE PAGO */}
+                  <div style={st.pagosConfigBox}>
+                    <div style={{ fontSize: '12px', fontWeight: '800', color: '#7c2d12', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <CreditCard size={14} color="#ea580c" /> 2. Métodos de pago
+                    </div>
+                    <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer', marginBottom: '10px', backgroundColor: '#fff7ed', padding: '9px', borderRadius: '10px', border: '1px solid #fed7aa' }}>
+                      <input
+                        type="checkbox"
+                        checked={nuevaRecibeTodo}
+                        onChange={(e) => setNuevaRecibeTodo(e.target.checked)}
+                        style={{ marginTop: '3px', accentColor: '#ea580c', width: '16px', height: '16px' }}
+                      />
+                      <div>
+                        <div style={{ fontSize: '12px', fontWeight: '800', color: '#7c2d12' }}>Productos + domicilio en mi cuenta</div>
+                        <div style={{ fontSize: '10.5px', color: '#64748b' }}>El cliente paga todo junto y luego liquidas el envío al repartidor.</div>
+                      </div>
+                    </label>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '8px' }}>
                       <input
                         type="text"
-                        placeholder={`${labelBilletera1} - Número / Alias / Clave (Opcional)`}
+                        placeholder={`${labelBilletera1} - Número / Alias (Opcional)`}
                         value={nuevaNequi}
                         onChange={(e) => setNuevaNequi(e.target.value)}
                         style={st.input}
@@ -2929,7 +3239,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       <input
                         type="text"
-                        placeholder={`${labelBilletera2} - Número / Alias / Cuenta (Opcional)`}
+                        placeholder={`${labelBilletera2} - Número / Alias (Opcional)`}
                         value={nuevaDaviplata}
                         onChange={(e) => setNuevaDaviplata(e.target.value)}
                         style={st.input}
@@ -2944,31 +3254,21 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (coordsGps?.lat && coordsGps?.lon) {
-                        setNuevaGps({ lat: coordsGps.lat, lon: coordsGps.lon, capturado: true })
-                      } else {
-                        navigator.geolocation?.getCurrentPosition((pos) =>
-                          setNuevaGps({ lat: pos.coords.latitude, lon: pos.coords.longitude, capturado: true })
-                        )
-                      }
-                    }}
-                    style={nuevaGps.capturado || coordsGps ? st.btnGpsOkMini : st.btnGpsMini}
-                  >
-                    <MapPin size={15} />{' '}
-                    {nuevaGps.capturado
-                      ? `GPS capturado (${nuevaGps.lat?.toFixed(4)}, ${nuevaGps.lon?.toFixed(4)})`
-                      : coordsGps
-                        ? `Usar GPS actual (${coordsGps.lat?.toFixed(4)}, ${coordsGps.lon?.toFixed(4)})`
-                        : 'Capturar GPS de esta tienda'}
-                  </button>
-                  <label style={st.uploadLabel}>
-                    <Camera size={16} color="#ea580c" />
-                    <span>{nuevaFotoFile ? nuevaFotoFile.name : 'Foto fachada de esta tienda'}</span>
-                    <input type="file" accept="image/*" onChange={(e) => setNuevaFotoFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
-                  </label>
+                  {/* 3. HORARIO */}
+                  <div style={st.pagosConfigBox}>
+                    <div style={{ fontSize: '12px', fontWeight: '800', color: '#7c2d12', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <Clock size={14} color="#ea580c" /> 3. Horario de cierre
+                    </div>
+                    <p style={{ margin: '0 0 8px', fontSize: '11px', color: '#64748b', lineHeight: '1.35' }}>
+                      Te avisaremos <strong>10 minutos antes</strong> de cerrar para preguntarte si sigues abierto (+1 hora) o si ya cierras.
+                    </p>
+                    <input
+                      type="time"
+                      value={nuevaHoraCierre}
+                      onChange={(e) => setNuevaHoraCierre(e.target.value)}
+                      style={st.input}
+                    />
+                  </div>
 
                   <button type="submit" disabled={creandoTienda} style={st.btnPrimary}>
                     <Plus size={16} /> {creandoTienda ? 'Creando tienda...' : 'Crear y administrar tienda'}
@@ -3087,27 +3387,92 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             </div>
           )}
 
+          {/* SECCIÓN: CUENTAS POR PAGAR A REPARTIDORES */}
+          {pestana === 'cuentas' && (
+            <div key="cuentas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ backgroundColor: '#f5f3ff', border: '1.5px solid #c4b5fd', padding: '12px', borderRadius: '14px', fontSize: '12px', color: '#5b21b6', lineHeight: '1.4' }}>
+                💸 Aquí ves el dinero de domicilios que los clientes pagaron a tu cuenta y que te corresponde liquidar a tus repartidores aliados.
+              </div>
+
+              {deudasRepartidores.length === 0 ? (
+                <div style={st.emptyStateBox}>
+                  <div style={{ ...st.emptyIconCircle, backgroundColor: '#dcfce7' }}><Wallet size={24} color="#16a34a" /></div>
+                  <div style={{ fontWeight: '800', color: '#15803d', fontSize: '14px' }}>¡Estás al día!</div>
+                  <div style={{ color: '#64748b', fontSize: '12px', marginTop: '3px' }}>
+                    No tienes saldos pendientes por pagar a repartidores.
+                  </div>
+                </div>
+              ) : (
+                deudasRepartidores.map((g) => (
+                  <div key={g.repartidor.id} style={st.pedidoCard}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                      <div>
+                        <strong style={{ fontSize: '15px', color: '#0f172a' }}>
+                          {g.repartidor.nombres} {g.repartidor.apellidos}
+                        </strong>
+                        <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                          {g.pedidos.length} {g.pedidos.length === 1 ? 'pedido acumulado' : 'pedidos acumulados'}
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontSize: '11px', fontWeight: '800', color: '#7c2d12' }}>TOTAL A PAGAR</div>
+                        <div style={{ fontSize: '18px', fontWeight: '900', color: '#ea580c' }}>{fmt(g.totalDeuda)}</div>
+                      </div>
+                    </div>
+
+                    <div style={{ backgroundColor: '#fffaf5', border: '1px solid #fed7aa', borderRadius: '10px', padding: '8px', marginBottom: '10px', fontSize: '12px' }}>
+                      {g.pedidos.map((p) => (
+                        <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px', color: '#334155' }}>
+                          <span>• {p.cliente?.nombres || 'Vecino'} ({new Date(p.creado_en).toLocaleDateString(cfgMoneda.locale, { day: '2-digit', month: 'short' })})</span>
+                          <strong>{fmt(p.costo_domicilio || 0)}</strong>
+                        </div>
+                      ))}
+                    </div>
+
+                    {g.tienePendienteConfirmar ? (
+                      <div style={{ padding: '10px', borderRadius: '10px', backgroundColor: '#fef3c7', border: '1px solid #f59e0b', color: '#92400e', fontSize: '12px', fontWeight: '800', textAlign: 'center' }}>
+                        ⏳ Esperando que {g.repartidor.nombres} confirme de recibido...
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={marcandoPagoRepId === g.repartidor.id}
+                        onClick={() => marcarDeudaComoPagada(g)}
+                        style={{ ...st.btnConfirmarPago, backgroundColor: '#7c3aed' }}
+                      >
+                        <CheckCircle size={16} /> {marcandoPagoRepId === g.repartidor.id ? 'Enviando...' : `Marcar como pagado (${fmt(g.totalDeuda)})`}
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
           {/* SECCIÓN: PEDIDOS ACTIVOS */}
           {pestana === 'pedidos' && (
             <div key="pedidos" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-             {pedidosActivos.length === 0 && (
-  <div style={st.emptyStateBox}>
-    <div style={st.emptyIconCircle}>
-      <ShoppingBag size={26} color="#ea580c" />
-    </div>
-    <div style={{ fontWeight: '800', color: '#7c2d12', fontSize: '14px' }}>
-      Sin pedidos pendientes
-    </div>
-    <div style={{ color: '#9a3412', fontSize: '12px', marginTop: '3px' }}>
-      No hay pedidos activos en {tiendaActiva.nombre_tienda}.
-    </div>
-  </div>
-)}
+              {pedidosActivos.length === 0 && (
+                <>
+                  <div style={st.emptyStateBox}>
+                    <div style={st.emptyIconCircle}>
+                      <ShoppingBag size={26} color="#ea580c" />
+                    </div>
+                    <div style={{ fontWeight: '800', color: '#7c2d12', fontSize: '14px' }}>
+                      Sin pedidos pendientes
+                    </div>
+                    <div style={{ color: '#9a3412', fontSize: '12px', marginTop: '3px' }}>
+                      No hay pedidos activos en {tiendaActiva.nombre_tienda}.
+                    </div>
+                  </div>
 
-<TarjetaImpulsoBarrio
-  cantidadActual={pedidosActivos.length}
-  rol="tendero"
-/>
+                  {/* Solo se muestra cuando NO hay pedidos activos */}
+                  <TarjetaImpulsoBarrio
+                    cantidadActual={pedidosActivos.length}
+                    rol="tendero"
+                  />
+                </>
+              )}
 
               {pedidosActivos.map((ped) => {
                 const tratoCerrado = Boolean(ped.ok_tienda && ped.ok_repartidor && ped.ok_cliente)
@@ -3228,15 +3593,27 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                               style={st.selectRep}
                             >
                               <option value="">-- Escoger repartidor ({repartidoresDisponiblesLibres.length} libres) --</option>
-                              {repartidoresAprobados.map((s) => {
-                                const estaOcupado = repartidoresOcupadosIds.includes(s.repartidor.id)
-                                const icono = estaOcupado ? '🟠 (Ocupado)' : s.repartidor.disponible ? '🟢 (Libre)' : '⚪ (Offline)'
-                                return (
-                                  <option key={s.repartidor.id} value={s.repartidor.id} disabled={estaOcupado}>
-                                    {icono} {s.repartidor.nombres} {s.repartidor.apellidos}
-                                  </option>
-                                )
-                              })}
+                              {(() => {
+                                const metodoDomiPed = ped.metodo_domicilio || ped.metodo_pago || ''
+                                const ordenados = [...repartidoresAprobados].sort((a, b) => {
+                                  const compA = obtenerCompatibilidadRep(a.repartidor, metodoDomiPed).compatible ? 1 : 0
+                                  const compB = obtenerCompatibilidadRep(b.repartidor, metodoDomiPed).compatible ? 1 : 0
+                                  if (compB !== compA) return compB - compA
+                                  return Number(Boolean(b.repartidor?.disponible)) - Number(Boolean(a.repartidor?.disponible))
+                                })
+
+                                return ordenados.map((s) => {
+                                  const estaOcupado = repartidoresOcupadosIds.includes(s.repartidor.id)
+                                  const { compatible, tieneB1, tieneB2 } = obtenerCompatibilidadRep(s.repartidor, metodoDomiPed)
+                                  const iconoEstado = estaOcupado ? '🟠' : s.repartidor.disponible ? '🟢' : '⚪'
+                                  const puntosTxt = `${tieneB1 ? '🟣' : ''}${tieneB2 ? '🔴' : ''}🟢`
+                                  return (
+                                    <option key={s.repartidor.id} value={s.repartidor.id} disabled={estaOcupado}>
+                                      {iconoEstado} {s.repartidor.nombres} {s.repartidor.apellidos} {puntosTxt} {!compatible ? '(Sin digital)' : ''}
+                                    </option>
+                                  )
+                                })
+                              })()}
                             </select>
                             <button onClick={() => asignarRepartidorManual(ped)} style={st.btnAsignar}>
                               <UserCheck size={14} /> Dar
@@ -3259,7 +3636,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                             </div>
                             {incluyeEnvioEnTienda && (
                               <p style={{ margin: '4px 0', fontSize: '11.5px', color: '#14532d', fontWeight: '800', backgroundColor: '#dcfce7', padding: '5px 8px', borderRadius: '8px' }}>
-                                🛵 Incluye {fmt(ped.costo_domicilio)} del domicilio: entrégalos en efectivo al repartidor al recoger.
+                                🛵 Incluye {fmt(ped.costo_domicilio)} del domicilio (se suma en "Debo a repartidores").
                               </p>
                             )}
                             <p style={{ margin: '4px 0 8px', fontSize: '11.5px', color: '#78350f', lineHeight: '1.35' }}>
@@ -3283,7 +3660,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                             </div>
                             {incluyeEnvioEnTienda && (
                               <div style={{ marginTop: '4px', fontSize: '11px', color: '#166534' }}>
-                                💵 Recuerda entregar {fmt(ped.costo_domicilio)} en efectivo al repartidor por su envío.
+                                💸 {fmt(ped.costo_domicilio)} del domicilio registrado en "Debo a repartidores".
                               </div>
                             )}
                           </div>
@@ -3292,7 +3669,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     )}
 
                     {/* TIEMPO ESTIMADO DE PREPARACIÓN RÁPIDO */}
-                   <div className="pt-prep-bar" style={st.prepBar}>
+                    <div className="pt-prep-bar" style={st.prepBar}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', fontWeight: '800', color: '#7c2d12' }}>
                         <Timer size={14} color="#ea580c" />
                         <span>
@@ -3357,7 +3734,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             </div>
           )}
 
-          {/* SECCIÓN: CONSULTAS PRE-COMPRA (ELIMINAR, SILENCIAR Y BLOQUEAR CLIENTES) */}
+          {/* SECCIÓN: CONSULTAS PRE-COMPRA */}
           {pestana === 'consultas' && (
             <div key="consultas" className="anim-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {!chatActivoObj ? (
@@ -3691,8 +4068,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     style={st.searchInput}
                   />
                 </div>
-               <div className="pt-view-toggle" style={st.viewToggle}>
-  <button onClick={() => setVistaReporteVentas('pedidos')} style={vistaReporteVentas === 'pedidos' ? st.subTabBtnOn : st.subTabBtnOff}>
+                <div className="pt-view-toggle" style={st.viewToggle}>
+                  <button onClick={() => setVistaReporteVentas('pedidos')} style={vistaReporteVentas === 'pedidos' ? st.subTabBtnOn : st.subTabBtnOff}>
                     Pedidos
                   </button>
                   <button onClick={() => setVistaReporteVentas('productos')} style={vistaReporteVentas === 'productos' ? st.subTabBtnOn : st.subTabBtnOff}>
@@ -3902,7 +4279,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                 </form>
               )}
 
-             <div className="pt-search-row" style={{ display: 'flex', gap: '8px', marginTop: '14px', alignItems: 'center' }}>
+              <div className="pt-search-row" style={{ display: 'flex', gap: '8px', marginTop: '14px', alignItems: 'center' }}>
                 <div style={st.searchWrapper}>
                   <Search size={15} color="#ea580c" />
                   <input
@@ -3913,8 +4290,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     style={st.searchInput}
                   />
                 </div>
-               <div className="pt-view-toggle" style={st.viewToggle}>
-  <button type="button" onClick={() => setVistaCuadricula(true)} style={vistaCuadricula ? st.viewBtnActive : st.viewBtn} title="Vista en cuadrícula">
+                <div className="pt-view-toggle" style={st.viewToggle}>
+                  <button type="button" onClick={() => setVistaCuadricula(true)} style={vistaCuadricula ? st.viewBtnActive : st.viewBtn} title="Vista en cuadrícula">
                     <LayoutGrid size={15} />
                   </button>
                   <button type="button" onClick={() => setVistaCuadricula(false)} style={!vistaCuadricula ? st.viewBtnActive : st.viewBtn} title="Vista en lista">
@@ -4222,149 +4599,230 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             </div>
           )}
 
-          {/* SECCIÓN: PERFIL Y PAGOS DE ESTA TIENDA */}
+          {/* SECCIÓN: AJUSTES (PERFIL / MÉTODOS DE PAGO / HORARIO) */}
           {pestana === 'ajustes' && (
             <div key="ajustes" className="anim-card">
-              <form onSubmit={guardarDatosTiendaActiva} style={st.formBox}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label style={st.fieldLabel}>Nombre de la tienda:</label>
-                  <span style={st.badge}>{cfgMoneda.bandera} {cfgMoneda.pais} ({cfgMoneda.moneda})</span>
-                </div>
-                <input type="text" value={editNombreTienda} onChange={(e) => setEditNombreTienda(e.target.value)} required style={st.input} />
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label style={{ ...st.fieldLabel, marginBottom: 0 }}>Dirección de la tienda:</label>
-                  {bloqueoDir.bloqueado && (
-                    <span style={{ fontSize: '10px', fontWeight: '800', color: '#b45309', backgroundColor: '#fef3c7', padding: '2px 7px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                      <Lock size={10} /> Disponible el {bloqueoDir.fechaDisponible}
-                    </span>
-                  )}
-                </div>
-
-                <input
-                  type="text"
-                  value={editDirTienda}
-                  onChange={(e) => setEditDirTienda(e.target.value)}
-                  disabled={bloqueoDir.bloqueado}
-                  required
-                  style={{
-                    ...st.input,
-                    backgroundColor: bloqueoDir.bloqueado ? '#f1f5f9' : '#ffffff',
-                    color: bloqueoDir.bloqueado ? '#64748b' : '#0f172a'
-                  }}
-                />
-
+              {/* Sub-pestañas de Ajustes */}
+              <div style={st.ajustesSubTabs}>
                 <button
                   type="button"
-                  disabled={bloqueoDir.bloqueado}
-                  onClick={() => {
-                    if (coordsGps?.lat && coordsGps?.lon) {
-                      setEditGpsTienda({ lat: coordsGps.lat, lon: coordsGps.lon })
-                    } else {
-                      navigator.geolocation?.getCurrentPosition((pos) =>
-                        setEditGpsTienda({ lat: pos.coords.latitude, lon: pos.coords.longitude })
-                      )
-                    }
-                  }}
-                  style={bloqueoDir.bloqueado ? { ...st.btnGpsMini, opacity: 0.65, cursor: 'not-allowed' } : st.btnGpsOkMini}
+                  onClick={() => setSubTabAjustes('perfil')}
+                  style={subTabAjustes === 'perfil' ? st.ajustesSubTabOn : st.ajustesSubTabOff}
                 >
-                  <MapPin size={15} />{' '}
-                  {bloqueoDir.bloqueado
-                    ? `Ubicación bloqueada (${bloqueoDir.diasRestantes} días restantes)`
-                    : `Actualizar GPS tienda (${editGpsTienda.lat?.toFixed(4)}, ${editGpsTienda.lon?.toFixed(4)})`}
+                  <Store size={14} /> Perfil
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setSubTabAjustes('pagos')}
+                  style={subTabAjustes === 'pagos' ? st.ajustesSubTabOn : st.ajustesSubTabOff}
+                >
+                  <CreditCard size={14} /> Métodos de pago
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubTabAjustes('horario')}
+                  style={subTabAjustes === 'horario' ? st.ajustesSubTabOn : st.ajustesSubTabOff}
+                >
+                  <Clock size={14} /> Horario
+                </button>
+              </div>
 
-                <div style={st.pagosConfigBox}>
-                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#7c2d12', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <CreditCard size={14} color="#ea580c" /> Cuentas para transferencias en {cfgMoneda.pais} (Opcionales)
-                  </div>
-                  <p style={{ margin: '4px 0 8px', fontSize: '11px', color: '#9a3412', lineHeight: '1.35' }}>
-                    ℹ️ Estos datos son opcionales. El cliente los verá junto al nombre del titular cuando elija pagar por {nombreBilletera1} o {nombreBilletera2} y se asigne repartidor.
-                  </p>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
-                    <label style={st.fieldLabel}>{labelBilletera1} (Opcional):</label>
+              <form onSubmit={guardarDatosTiendaActiva} style={st.formBox}>
+                {/* 1. SUB-PESTAÑA: PERFIL */}
+                {subTabAjustes === 'perfil' && (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <label style={st.fieldLabel}>Nombre de la tienda:</label>
+                      <span style={st.badge}>{cfgMoneda.bandera} {cfgMoneda.pais} ({cfgMoneda.moneda})</span>
+                    </div>
                     <input
                       type="text"
-                      placeholder={`Número, alias o clave para ${nombreBilletera1}`}
-                      value={nequi}
-                      onChange={(e) => setNequi(e.target.value)}
+                      value={editNombreTienda}
+                      onChange={(e) => setEditNombreTienda(e.target.value)}
+                      required
                       style={st.input}
                     />
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
+                      <label style={{ ...st.fieldLabel, marginBottom: 0 }}>Dirección de la tienda:</label>
+                      {bloqueoDir.bloqueado && (
+                        <span style={{ fontSize: '10px', fontWeight: '800', color: '#b45309', backgroundColor: '#fef3c7', padding: '2px 7px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                          <Lock size={10} /> Disponible el {bloqueoDir.fechaDisponible}
+                        </span>
+                      )}
+                    </div>
+
                     <input
                       type="text"
-                      placeholder={`Nombre del titular de ${nombreBilletera1}`}
-                      value={titularNequi}
-                      onChange={(e) => setTitularNequi(e.target.value)}
-                      style={st.input}
+                      value={editDirTienda}
+                      onChange={(e) => setEditDirTienda(e.target.value)}
+                      disabled={bloqueoDir.bloqueado}
+                      required
+                      style={{
+                        ...st.input,
+                        backgroundColor: bloqueoDir.bloqueado ? '#f1f5f9' : '#ffffff',
+                        color: bloqueoDir.bloqueado ? '#64748b' : '#0f172a'
+                      }}
                     />
-                  </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <label style={st.fieldLabel}>{labelBilletera2} (Opcional):</label>
-                    <input
-                      type="text"
-                      placeholder={`Número, alias o cuenta para ${nombreBilletera2}`}
-                      value={daviplata}
-                      onChange={(e) => setDaviplata(e.target.value)}
-                      style={st.input}
-                    />
-                    <input
-                      type="text"
-                      placeholder={`Nombre del titular de ${nombreBilletera2}`}
-                      value={titularDaviplata}
-                      onChange={(e) => setTitularDaviplata(e.target.value)}
-                      style={st.input}
-                    />
-                  </div>
-                </div>
+                    <button
+                      type="button"
+                      disabled={bloqueoDir.bloqueado}
+                      onClick={() => {
+                        if (coordsGps?.lat && coordsGps?.lon) {
+                          setEditGpsTienda({ lat: coordsGps.lat, lon: coordsGps.lon })
+                        } else {
+                          navigator.geolocation?.getCurrentPosition((pos) =>
+                            setEditGpsTienda({ lat: pos.coords.latitude, lon: pos.coords.longitude })
+                          )
+                        }
+                      }}
+                      style={bloqueoDir.bloqueado ? { ...st.btnGpsMini, opacity: 0.65, cursor: 'not-allowed' } : st.btnGpsOkMini}
+                    >
+                      <MapPin size={15} />{' '}
+                      {bloqueoDir.bloqueado
+                        ? `Ubicación bloqueada (${bloqueoDir.diasRestantes} días restantes)`
+                        : `Actualizar GPS tienda (${editGpsTienda.lat?.toFixed(4)}, ${editGpsTienda.lon?.toFixed(4)})`}
+                    </button>
 
-                <label style={st.uploadLabel}>
-                  <Camera size={16} color="#ea580c" />
-                  <span>{editFotoTiendaFile ? editFotoTiendaFile.name : 'Cambiar foto de fachada de esta tienda'}</span>
-                  <input type="file" accept="image/*" onChange={manejarSeleccionFachadaEditar} style={{ display: 'none' }} />
-                </label>
+                    <label style={st.uploadLabel}>
+                      <Camera size={16} color="#ea580c" />
+                      <span>{editFotoTiendaFile ? editFotoTiendaFile.name : 'Cambiar foto de la tienda'}</span>
+                      <input type="file" accept="image/*" onChange={manejarSeleccionFachadaEditar} style={{ display: 'none' }} />
+                    </label>
 
-                {(previewFachadaEdit || tiendaActiva.foto_fachada_url) && (
-                  <div>
-                    <span style={{ display: 'block', fontSize: '10px', fontWeight: '700', color: '#64748b', marginBottom: '4px' }}>
-                      Vista previa de fachada actual:
-                    </span>
-                    <img
-                      src={previewFachadaEdit || tiendaActiva.foto_fachada_url}
-                      alt="Fachada tienda"
-                      style={{ width: '100%', height: '140px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' }}
-                    />
+                    {(previewFachadaEdit || tiendaActiva.foto_fachada_url) && (
+                      <div>
+                        <span style={{ display: 'block', fontSize: '10px', fontWeight: '700', color: '#64748b', marginBottom: '4px' }}>
+                          Vista previa de la tienda:
+                        </span>
+                        <img
+                          src={previewFachadaEdit || tiendaActiva.foto_fachada_url}
+                          alt="Foto tienda"
+                          style={{ width: '100%', height: '140px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' }}
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* 2. SUB-PESTAÑA: MÉTODOS DE PAGO */}
+                {subTabAjustes === 'pagos' && (
+                  <>
+                    <div style={{ backgroundColor: '#ffffff', border: '1.5px solid #fdba74', borderRadius: '13px', padding: '12px' }}>
+                      <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={editRecibeTodo}
+                          disabled={guardandoRecibeTodo}
+                          onChange={toggleRecibeTodoBD}
+                          style={{ marginTop: '3px', accentColor: '#ea580c', width: '18px', height: '18px' }}
+                        />
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontSize: '13px', fontWeight: '800', color: '#7c2d12', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                            <span>Productos + domicilio</span>
+                            <span style={editRecibeTodo ? st.tagOk : st.tagPend}>
+                              {guardandoRecibeTodo ? 'Sincronizando...' : editRecibeTodo ? 'ACTIVO' : 'INACTIVO'}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '11.5px', color: '#64748b', lineHeight: '1.35', marginTop: '2px' }}>
+                            Habilítalo si quieres recibir el dinero de los productos y el domicilio en una sola transferencia a tu cuenta. Se sincroniza al instante con la base de datos y se acumula en <strong>"Debo a repartidores"</strong>.
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+
+                    <div style={st.pagosConfigBox}>
+                      <div style={{ fontSize: '12px', fontWeight: '800', color: '#7c2d12', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                        <CreditCard size={14} color="#ea580c" /> Transferencias para {nombreBilletera1} y {nombreBilletera2}
+                      </div>
+                      <p style={{ margin: '4px 0 10px', fontSize: '11px', color: '#9a3412', lineHeight: '1.35' }}>
+                        ℹ️ Estos datos son opcionales. El cliente los verá junto al nombre del titular cuando elija pagar por {nombreBilletera1} o {nombreBilletera2} y se asigne repartidor.
+                      </p>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '12px' }}>
+                        <label style={st.fieldLabel}>{labelBilletera1} (Opcional):</label>
+                        <input
+                          type="text"
+                          placeholder={`Número, alias o clave para ${nombreBilletera1}`}
+                          value={nequi}
+                          onChange={(e) => setNequi(e.target.value)}
+                          style={st.input}
+                        />
+                        <input
+                          type="text"
+                          placeholder={`Nombre del titular de ${nombreBilletera1}`}
+                          value={titularNequi}
+                          onChange={(e) => setTitularNequi(e.target.value)}
+                          style={st.input}
+                        />
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <label style={st.fieldLabel}>{labelBilletera2} (Opcional):</label>
+                        <input
+                          type="text"
+                          placeholder={`Número, alias o cuenta para ${nombreBilletera2}`}
+                          value={daviplata}
+                          onChange={(e) => setDaviplata(e.target.value)}
+                          style={st.input}
+                        />
+                        <input
+                          type="text"
+                          placeholder={`Nombre del titular de ${nombreBilletera2}`}
+                          value={titularDaviplata}
+                          onChange={(e) => setTitularDaviplata(e.target.value)}
+                          style={st.input}
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* 3. SUB-PESTAÑA: HORARIO */}
+                {subTabAjustes === 'horario' && (
+                  <div style={{ backgroundColor: '#ffffff', border: '1.5px solid #fdba74', borderRadius: '13px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div style={{ fontSize: '13px', fontWeight: '900', color: '#7c2d12', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Clock size={16} color="#ea580c" /> Hora de cierre diario
+                    </div>
+                    <p style={{ margin: 0, fontSize: '12px', color: '#475569', lineHeight: '1.45' }}>
+                      Configura a qué hora cierras tu tienda. <strong>10 minutos antes de cerrar</strong> te saldrá un aviso en pantalla para preguntarte si deseas extender el horario (+1 hora abierta) o cerrar de una vez. Si no respondes, tu tienda se cerrará automáticamente al cumplir la hora.
+                    </p>
+                    <div>
+                      <label style={st.fieldLabel}>Selecciona tu hora de cierre:</label>
+                      <input
+                        type="time"
+                        value={editHoraCierre}
+                        onChange={(e) => setEditHoraCierre(e.target.value)}
+                        style={st.input}
+                      />
+                    </div>
                   </div>
                 )}
 
                 <button type="submit" disabled={guardandoTienda} style={st.btnPrimary}>
-                  <Save size={16} /> {guardandoTienda ? 'Guardando...' : 'Guardar Cambios de Tienda'}
+                  <Save size={16} /> {guardandoTienda ? 'Guardando...' : 'Guardar Cambios'}
                 </button>
               </form>
 
-              <div style={st.dangerZoneBox}>
-                <div style={{ fontSize: '12px', fontWeight: '800', color: '#991b1b', marginBottom: '4px' }}>
-                  Eliminar esta tienda
+              {/* ELIMINAR TIENDA SOLO EN PERFIL (PERMITIDO INCLUSO SI ES LA ÚNICA) */}
+              {subTabAjustes === 'perfil' && (
+                <div style={st.dangerZoneBox}>
+                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#991b1b', marginBottom: '4px' }}>
+                    Eliminar tienda
+                  </div>
+                  <p style={{ fontSize: '11.5px', color: '#7f1d1d', margin: '0 0 10px', lineHeight: '1.35' }}>
+                    Se eliminará <strong>"{tiendaActiva.nombre_tienda}"</strong> junto con su catálogo y repartidores vinculados, incluso si es la única tienda que tienes.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={abrirModalEliminarTienda}
+                    style={{ ...st.btnEliminarTienda, cursor: 'pointer' }}
+                  >
+                    <Trash2 size={15} /> Eliminar "{tiendaActiva.nombre_tienda}"
+                  </button>
                 </div>
-                <p style={{ fontSize: '11.5px', color: '#7f1d1d', margin: '0 0 10px', lineHeight: '1.35' }}>
-                  {misTiendas.length <= 1
-                    ? 'Debes tener al menos una tienda registrada. Agrega otra tienda antes de poder eliminar esta.'
-                    : 'Se eliminará esta sucursal y todo su catálogo de productos.'}
-                </p>
-                <button
-                  type="button"
-                  onClick={abrirModalEliminarTienda}
-                  disabled={misTiendas.length <= 1}
-                  style={{
-                    ...st.btnEliminarTienda,
-                    opacity: misTiendas.length <= 1 ? 0.5 : 1,
-                    cursor: misTiendas.length <= 1 ? 'not-allowed' : 'pointer'
-                  }}
-                >
-                  <Trash2 size={15} /> Eliminar "{tiendaActiva.nombre_tienda}"
-                </button>
-              </div>
+              )}
             </div>
           )}
         </div>
@@ -4400,6 +4858,48 @@ const st = {
   },
   bodyContainer: {
     padding: '14px 16px 20px'
+  },
+  ajustesSubTabs: {
+    display: 'flex',
+    gap: '6px',
+    backgroundColor: '#ffedd5',
+    padding: '4px',
+    borderRadius: '14px',
+    marginBottom: '12px',
+    border: '1px solid #fed7aa'
+  },
+  ajustesSubTabOn: {
+    flex: 1,
+    padding: '9px 6px',
+    minHeight: '40px',
+    border: 'none',
+    borderRadius: '10px',
+    backgroundColor: '#ea580c',
+    color: '#ffffff',
+    fontSize: '12px',
+    fontWeight: '800',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '5px',
+    boxShadow: '0 2px 8px rgba(234, 88, 12, 0.25)'
+  },
+  ajustesSubTabOff: {
+    flex: 1,
+    padding: '9px 6px',
+    minHeight: '40px',
+    border: 'none',
+    borderRadius: '10px',
+    backgroundColor: 'transparent',
+    color: '#9a3412',
+    fontSize: '12px',
+    fontWeight: '700',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '5px'
   },
   limitBlockedBanner: {
     backgroundColor: '#fef2f2',
@@ -4443,7 +4943,7 @@ const st = {
     justifyContent: 'center',
     marginBottom: '8px'
   },
- toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#18181b', color: '#ffffff', padding: '11px 18px', borderRadius: '999px', fontSize: '13px', fontWeight: '800', boxShadow: '0 10px 25px rgba(0,0,0,0.28)', display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '92vw', textAlign: 'center', border: '1.5px solid #f97316' },
+  toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#18181b', color: '#ffffff', padding: '11px 18px', borderRadius: '999px', fontSize: '13px', fontWeight: '800', boxShadow: '0 10px 25px rgba(0,0,0,0.28)', display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '92vw', textAlign: 'center', border: '1.5px solid #f97316' },
   storeChipsScroll: { display: 'flex', gap: '6px', overflowX: 'auto', scrollbarWidth: 'none', marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid rgba(255,255,255,0.22)' },
   storeChip: { whiteSpace: 'nowrap', padding: '7px 12px', borderRadius: '11px', border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.16)', color: '#ffffff', fontSize: '12.5px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' },
   storeChipActive: { whiteSpace: 'nowrap', padding: '7px 12px', borderRadius: '11px', border: '1px solid #ffffff', backgroundColor: '#ffffff', color: '#ea580c', fontSize: '12.5px', fontWeight: '900', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 8px rgba(0,0,0,0.12)' },
@@ -4512,122 +5012,126 @@ const st = {
   prepBtnOff: { padding: '8px 12px', minHeight: '38px', borderRadius: '9px', border: '1px solid #fdba74', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '12.5px', fontWeight: '700', cursor: 'pointer' },
 
   btnCancelarPedidoMini: { width: '100%', padding: '11px', minHeight: '44px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', borderRadius: '11px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', marginTop: '8px' },
-  motivoBtnOn: { width: '100%', textAlign: 'left', padding: '12px 13px', borderRadius: '11px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer' },
-  motivoBtnOff: { width: '100%', textAlign: 'left', padding: '12px 13px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '13.5px', fontWeight: '600', cursor: 'pointer' },
-  btnConfirmCancel: { flex: 1, padding: '13px', minHeight: '46px', backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  motivoBtnOn: { width: '100%', textAlign: 'left', padding: '12px', minHeight: '44px', borderRadius: '11px', border: '2px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '13px', fontWeight: '800', cursor: 'pointer' },
+  motivoBtnOff: { width: '100%', textAlign: 'left', padding: '12px', minHeight: '44px', borderRadius: '11px', border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#334155', fontSize: '13px', fontWeight: '600', cursor: 'pointer' },
+  btnConfirmCancel: { flex: 1, padding: '12px', minHeight: '46px', backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '11px', fontWeight: '800', fontSize: '13.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
+
+  bannerSolicitudRep: { backgroundColor: '#ffedd5', border: '1.5px solid #f97316', borderRadius: '14px', padding: '11px 13px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' },
+  badgeNotifMenu: { position: 'absolute', top: '-6px', right: '-6px', backgroundColor: '#18181b', color: '#fde047', fontSize: '11px', fontWeight: '900', minWidth: '20px', height: '20px', borderRadius: '999px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px', border: '2px solid #ffffff' },
+  badgeNotifItem: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11px', fontWeight: '800', padding: '3px 8px', borderRadius: '999px' },
+  badgeNotifInline: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12px', fontWeight: '800', padding: '5px 11px', borderRadius: '999px' },
+
+  btnMenu: { position: 'relative', backgroundColor: 'rgba(255,255,255,0.2)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.35)', width: '40px', height: '40px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  btnMenuActive: { position: 'relative', backgroundColor: '#18181b', color: '#ffffff', border: '1px solid #18181b', width: '40px', height: '40px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  menuBackdrop: { position: 'fixed', inset: 0, zIndex: 90, backgroundColor: 'rgba(0,0,0,0.2)' },
+  menuDropdown: { position: 'absolute', top: '46px', right: 0, zIndex: 100, width: '275px', backgroundColor: '#ffffff', borderRadius: '18px', border: '1.5px solid #fed7aa', boxShadow: '0 18px 40px rgba(234,88,12,0.2)', padding: '8px', display: 'flex', flexDirection: 'column', gap: '3px' },
+  menuHeader: { fontSize: '11px', fontWeight: '800', color: '#c2410c', textTransform: 'uppercase', letterSpacing: '0.4px', padding: '6px 10px 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+  menuItem: { width: '100%', padding: '10px 10px', minHeight: '44px', border: 'none', borderRadius: '11px', backgroundColor: 'transparent', color: '#1e293b', fontSize: '13.5px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
+  menuItemActive: { width: '100%', padding: '10px 10px', minHeight: '44px', border: 'none', borderRadius: '11px', backgroundColor: '#fff7ed', color: '#ea580c', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
+  menuIconBox: { width: '32px', height: '32px', borderRadius: '9px', backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  menuDivider: { height: '1px', backgroundColor: '#fed7aa', margin: '4px 6px' },
+
+  subSectionBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff7ed', border: '1.5px solid #fed7aa', padding: '10px 12px', borderRadius: '12px', marginBottom: '12px' },
+  btnVolverPedidos: { backgroundColor: '#ffffff', color: '#ea580c', border: '1.5px solid #fdba74', padding: '8px 12px', minHeight: '38px', borderRadius: '9px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
+
+  tabs: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', backgroundColor: 'rgba(0,0,0,0.16)', padding: '5px', borderRadius: '14px' },
+  tab: { padding: '10px 6px', minHeight: '44px', border: 'none', borderRadius: '10px', backgroundColor: 'transparent', color: '#ffedd5', fontWeight: '700', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', whiteSpace: 'nowrap' },
+  tabActive: { padding: '10px 6px', minHeight: '44px', border: 'none', borderRadius: '10px', backgroundColor: '#ffffff', color: '#ea580c', fontWeight: '900', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', boxShadow: '0 3px 10px rgba(0,0,0,0.14)', whiteSpace: 'nowrap' },
+
+  kpiBanner: { background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', padding: '16px', borderRadius: '18px', color: '#ffffff', boxShadow: '0 10px 24px rgba(234, 88, 12, 0.28)' },
+  btnExportCsv: { backgroundColor: 'rgba(255,255,255,0.2)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.35)', padding: '7px 12px', minHeight: '36px', borderRadius: '9px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' },
+  kpiGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(255,255,255,0.22)' },
+  kpiMiniBox: { backgroundColor: 'rgba(255,255,255,0.14)', padding: '8px 10px', borderRadius: '11px', display: 'flex', flexDirection: 'column', gap: '2px' },
+  kpiMiniLabel: { fontSize: '10.5px', color: '#ffedd5', fontWeight: '700', textTransform: 'uppercase' },
+  kpiMiniVal: { fontSize: '14.5px', color: '#ffffff', fontWeight: '900' },
+
+  cajaBox: { backgroundColor: '#fff7ed', border: '1.5px solid #fed7aa', borderRadius: '14px', padding: '10px 12px' },
+  cajaCard: { backgroundColor: '#ffffff', border: '1px solid #fed7aa', borderRadius: '10px', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '2px' },
+
+  subTabBtnOn: { flex: 1, padding: '8px 12px', minHeight: '38px', border: 'none', borderRadius: '8px', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' },
+  subTabBtnOff: { flex: 1, padding: '8px 12px', minHeight: '38px', border: 'none', borderRadius: '8px', backgroundColor: 'transparent', color: '#7c2d12', fontSize: '12.5px', fontWeight: '700', cursor: 'pointer' },
+  rankProdCard: { display: 'flex', alignItems: 'center', gap: '10px', padding: '11px 12px', backgroundColor: '#ffffff', border: '1.5px solid #fed7aa', borderRadius: '14px' },
+  rankNumber: { width: '32px', height: '32px', borderRadius: '10px', backgroundColor: '#ffedd5', color: '#ea580c', fontWeight: '900', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  ventaDetailCard: { padding: '12px', backgroundColor: '#ffffff', border: '1.5px solid #fed7aa', borderRadius: '15px' },
+  badgeEfectivo: { backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11.5px', fontWeight: '800', padding: '4px 9px', borderRadius: '999px' },
+  badgeNequi: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11.5px', fontWeight: '800', padding: '4px 9px', borderRadius: '999px' },
+
+  btnMiniReputacion: { backgroundColor: '#ffedd5', color: '#c2410c', border: '1px solid #fdba74', padding: '4px 9px', minHeight: '30px', borderRadius: '7px', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer' },
+  btnMiniCalificar: { backgroundColor: '#ea580c', color: '#ffffff', border: 'none', padding: '5px 10px', minHeight: '32px', borderRadius: '8px', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer' },
+
+  formBox: { display: 'flex', flexDirection: 'column', gap: '10px', backgroundColor: '#fffaf5', padding: '14px', borderRadius: '16px', border: '1.5px solid #fed7aa' },
+  input: { width: '100%', padding: '12px 13px', minHeight: '44px', borderRadius: '11px', border: '1.5px solid #fed7aa', fontSize: '14px', boxSizing: 'border-box', outline: 'none', backgroundColor: '#ffffff', color: '#0f172a' },
+  fieldLabel: { display: 'block', fontSize: '12px', fontWeight: '800', color: '#7c2d12', marginBottom: '4px' },
+  btnNuevoProd: { width: '100%', padding: '13px', minHeight: '48px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '800', fontSize: '14.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 6px 16px rgba(234,88,12,0.28)' },
+  btnPrimary: { padding: '13px 16px', minHeight: '48px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '14.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(234,88,12,0.25)' },
+  btnCerrarMini: { width: '36px', height: '36px', borderRadius: '9px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#c2410c', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+
+  photoActionsRow: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' },
+  btnCameraPick: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '11px 10px', minHeight: '44px', borderRadius: '11px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '13px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 3px 8px rgba(234,88,12,0.22)' },
+  btnGalleryPick: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '11px 10px', minHeight: '44px', borderRadius: '11px', border: '1.5px solid #fdba74', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '13px', fontWeight: '800', cursor: 'pointer' },
+
+  uploadLabel: { display: 'flex', alignItems: 'center', gap: '8px', padding: '12px', minHeight: '44px', borderRadius: '11px', border: '1.5px dashed #f97316', backgroundColor: '#ffffff', fontSize: '13px', color: '#9a3412', fontWeight: '700', cursor: 'pointer' },
+  btnGpsMini: { padding: '11px', minHeight: '44px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  btnGpsOkMini: { padding: '11px', minHeight: '44px', borderRadius: '11px', border: '1.5px solid #86efac', backgroundColor: '#dcfce7', color: '#15803d', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
 
   dangerZoneBox: { marginTop: '14px', padding: '14px', borderRadius: '16px', backgroundColor: '#fef2f2', border: '1.5px solid #fecaca' },
-  btnEliminarTienda: { width: '100%', padding: '13px', minHeight: '46px', backgroundColor: '#ffffff', color: '#dc2626', border: '1.5px solid #f87171', borderRadius: '12px', fontWeight: '800', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  btnEliminarTienda: { width: '100%', padding: '12px', minHeight: '46px', borderRadius: '11px', border: '1.5px solid #ef4444', backgroundColor: '#ffffff', color: '#dc2626', fontWeight: '800', fontSize: '13.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
 
-  btnMenu: { position: 'relative', width: '38px', height: '38px', borderRadius: '11px', border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.18)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  btnMenuActive: { position: 'relative', width: '38px', height: '38px', borderRadius: '11px', border: 'none', backgroundColor: '#ffffff', color: '#ea580c', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110, boxShadow: '0 4px 12px rgba(0,0,0,0.18)', flexShrink: 0 },
-  badgeNotifMenu: { position: 'absolute', top: '-6px', right: '-6px', minWidth: '19px', height: '19px', padding: '0 4px', borderRadius: '999px', backgroundColor: '#ef4444', color: '#ffffff', fontSize: '11px', fontWeight: '900', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #ea580c' },
-  badgeNotifItem: { backgroundColor: '#ef4444', color: '#ffffff', fontSize: '11px', fontWeight: '900', padding: '2px 8px', borderRadius: '999px', lineHeight: '1.2' },
-  badgeNotifInline: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11.5px', fontWeight: '800', padding: '4px 9px', borderRadius: '8px', whiteSpace: 'nowrap' },
-  bannerSolicitudRep: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', padding: '10px 12px', borderRadius: '13px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', cursor: 'pointer' },
+  previewImg: { width: '100%', height: '140px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' },
+  searchWrapper: { flex: 1, display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#fffaf5', border: '1.5px solid #fed7aa', borderRadius: '12px', padding: '0 10px', minHeight: '44px' },
+  searchInput: { border: 'none', backgroundColor: 'transparent', padding: '10px 0', width: '100%', fontSize: '14px', outline: 'none', color: '#0f172a' },
+  viewToggle: { display: 'flex', backgroundColor: '#ffedd5', padding: '4px', borderRadius: '11px', gap: '4px' },
+  viewBtn: { border: 'none', backgroundColor: 'transparent', color: '#9a3412', padding: '8px 10px', minHeight: '38px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
+  viewBtnActive: { border: 'none', backgroundColor: '#ea580c', color: '#ffffff', padding: '8px 10px', minHeight: '38px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
+  catScroll: { display: 'flex', gap: '6px', overflowX: 'auto', scrollbarWidth: 'none', paddingBottom: '4px', marginTop: '10px' },
+  catChip: { whiteSpace: 'nowrap', padding: '8px 13px', minHeight: '38px', borderRadius: '999px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '12.5px', fontWeight: '700', cursor: 'pointer' },
+  catChipActive: { whiteSpace: 'nowrap', padding: '8px 13px', minHeight: '38px', borderRadius: '999px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' },
 
-  menuBackdrop: { position: 'fixed', inset: 0, zIndex: 100 },
-  menuDropdown: { position: 'absolute', top: '48px', right: 0, width: '270px', backgroundColor: '#ffffff', borderRadius: '18px', border: '1.5px solid #fed7aa', boxShadow: '0 18px 40px rgba(15,23,42,0.2)', padding: '8px', zIndex: 110, display: 'flex', flexDirection: 'column', gap: '3px' },
-  menuHeader: { fontSize: '11px', fontWeight: '800', color: '#c2410c', textTransform: 'uppercase', padding: '6px 10px 4px', letterSpacing: '0.4px' },
-  menuIconBox: { width: '30px', height: '30px', borderRadius: '8px', backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  menuItem: { width: '100%', padding: '10px 10px', border: 'none', backgroundColor: 'transparent', borderRadius: '11px', cursor: 'pointer', fontSize: '13.5px', fontWeight: '700', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
-  menuItemActive: { width: '100%', padding: '10px 10px', border: 'none', backgroundColor: '#fff7ed', borderRadius: '11px', cursor: 'pointer', fontSize: '13.5px', fontWeight: '800', color: '#ea580c', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left' },
-  menuDivider: { height: '1px', backgroundColor: '#ffedd5', margin: '4px 6px' },
-
-  tabs: { display: 'flex', gap: '6px', backgroundColor: 'rgba(124, 45, 18, 0.28)', padding: '4px', borderRadius: '14px' },
-  tab: { flex: 1, padding: '11px 6px', minHeight: '44px', border: 'none', background: 'transparent', borderRadius: '11px', cursor: 'pointer', fontSize: '13px', fontWeight: '700', color: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
-  tabActive: { flex: 1, padding: '11px 6px', minHeight: '44px', border: 'none', backgroundColor: '#ffffff', borderRadius: '11px', cursor: 'pointer', fontSize: '13px', fontWeight: '900', color: '#ea580c', boxShadow: '0 3px 10px rgba(0,0,0,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
-
-  subSectionBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff7ed', border: '1.5px solid #fed7aa', padding: '10px 12px', borderRadius: '13px', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' },
-  btnVolverPedidos: { backgroundColor: '#ffffff', color: '#ea580c', border: '1px solid #fdba74', padding: '8px 13px', minHeight: '38px', borderRadius: '10px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' },
-
-  btnMiniReputacion: { backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fed7aa', padding: '4px 9px', borderRadius: '8px', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer' },
-  btnMiniCalificar: { backgroundColor: '#ffedd5', color: '#c2410c', border: '1px solid #fdba74', padding: '5px 10px', minHeight: '32px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
-
-  btnGpsMini: { padding: '11px 13px', minHeight: '44px', backgroundColor: '#fff7ed', border: '1.5px dashed #f97316', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '700', color: '#c2410c', fontSize: '13px' },
-  btnGpsOkMini: { padding: '11px 13px', minHeight: '44px', backgroundColor: '#dcfce7', border: '1.5px solid #16a34a', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: '800', color: '#15803d', fontSize: '13px' },
-
-  kpiBanner: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', padding: '16px', borderRadius: '18px', boxShadow: '0 8px 20px rgba(234,88,12,0.22)' },
-  btnExportCsv: { backgroundColor: '#ffffff', color: '#ea580c', border: 'none', padding: '8px 12px', minHeight: '36px', borderRadius: '9px', fontSize: '12px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
-  kpiGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '12px' },
-  kpiMiniBox: { backgroundColor: 'rgba(255,255,255,0.16)', padding: '9px 11px', borderRadius: '11px', display: 'flex', flexDirection: 'column', gap: '2px' },
-  kpiMiniLabel: { fontSize: '11px', color: '#ffedd5', fontWeight: '700', textTransform: 'uppercase' },
-  kpiMiniVal: { fontSize: '15px', color: '#ffffff', fontWeight: '900' },
-  cajaBox: { backgroundColor: '#fff7ed', border: '1.5px solid #fed7aa', borderRadius: '14px', padding: '11px' },
-  cajaCard: { backgroundColor: '#ffffff', border: '1px solid #ffedd5', borderRadius: '10px', padding: '9px 11px', display: 'flex', flexDirection: 'column', gap: '2px' },
-  subTabBtnOn: { border: 'none', backgroundColor: '#ea580c', color: '#ffffff', padding: '8px 12px', minHeight: '38px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
-  subTabBtnOff: { border: 'none', backgroundColor: 'transparent', color: '#78716c', padding: '8px 12px', minHeight: '38px', borderRadius: '8px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
-  ventaDetailCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', padding: '13px', backgroundColor: '#ffffff', boxShadow: '0 4px 12px rgba(234,88,12,0.05)' },
-  badgeEfectivo: { backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '800', padding: '3px 9px', borderRadius: '8px' },
-  badgeNequi: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '800', padding: '3px 9px', borderRadius: '8px' },
-  rankProdCard: { display: 'flex', alignItems: 'center', gap: '10px', padding: '11px 13px', border: '1.5px solid #fed7aa', borderRadius: '14px', backgroundColor: '#ffffff' },
-  rankNumber: { width: '30px', height: '30px', borderRadius: '9px', backgroundColor: '#ffedd5', color: '#c2410c', fontWeight: '900', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-
-  btnNuevoProd: { width: '100%', padding: '14px', minHeight: '48px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '800', fontSize: '15px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(234,88,12,0.25)' },
-  btnCerrarMini: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '34px', height: '34px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  photoActionsRow: { display: 'flex', gap: '8px' },
-  btnCameraPick: { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px', minHeight: '44px', borderRadius: '12px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '13px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 3px 10px rgba(234,88,12,0.25)' },
-  btnGalleryPick: { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px', minHeight: '44px', borderRadius: '12px', border: '1.5px solid #fdba74', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '13px', fontWeight: '800', cursor: 'pointer' },
-  uploadLabel: { display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 13px', minHeight: '44px', borderRadius: '12px', border: '1.5px dashed #f97316', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '13px', fontWeight: '700', cursor: 'pointer' },
-  previewImg: { width: '100%', height: '130px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' },
-  searchWrapper: { flex: 1, display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#fffaf5', border: '1.5px solid #fed7aa', borderRadius: '12px', padding: '0 10px' },
-  searchInput: { width: '100%', border: 'none', background: 'transparent', padding: '11px 0', fontSize: '16px', outline: 'none', color: '#0f172a' },
-  viewToggle: { display: 'flex', backgroundColor: '#fff7ed', padding: '3px', borderRadius: '10px', border: '1px solid #fed7aa' },
-  viewBtn: { border: 'none', background: 'transparent', color: '#78716c', padding: '9px 12px', minHeight: '40px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
-  viewBtnActive: { border: 'none', backgroundColor: '#ea580c', color: '#ffffff', padding: '9px 12px', minHeight: '40px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
-  catScroll: { display: 'flex', gap: '6px', overflowX: 'auto', padding: '10px 0 4px', scrollbarWidth: 'none' },
-  catChip: { whiteSpace: 'nowrap', padding: '8px 14px', minHeight: '38px', borderRadius: '20px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '13px', fontWeight: '700', cursor: 'pointer' },
-  catChipActive: { whiteSpace: 'nowrap', padding: '8px 14px', minHeight: '38px', borderRadius: '20px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '13px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 2px 6px rgba(234,88,12,0.25)' },
-
-  gridContainer: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', marginTop: '10px' },
-  gridCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 12px rgba(234,88,12,0.06)' },
-  gridCardAgotado: { border: '1.5px solid #fecaca', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#fff5f5', display: 'flex', flexDirection: 'column', opacity: 0.85 },
-  gridImgWrapper: { position: 'relative', width: '100%', height: '105px', backgroundColor: '#fff7ed' },
+  gridContainer: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '12px' },
+  gridCard: { backgroundColor: '#ffffff', border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 12px rgba(234,88,12,0.06)' },
+  gridCardAgotado: { backgroundColor: '#f8fafc', border: '1.5px solid #cbd5e1', borderRadius: '16px', overflow: 'hidden', display: 'flex', flexDirection: 'column', opacity: 0.72 },
+  gridImgWrapper: { position: 'relative', width: '100%', height: '115px', backgroundColor: '#fff7ed' },
   gridImg: { width: '100%', height: '100%', objectFit: 'cover' },
   gridPlaceholder: { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  gridCatBadge: { position: 'absolute', top: '6px', left: '6px', backgroundColor: 'rgba(124,45,18,0.86)', color: '#ffffff', fontSize: '11px', fontWeight: '700', padding: '3px 8px', borderRadius: '8px', backdropFilter: 'blur(4px)' },
-  stockBadgeOn: { position: 'absolute', bottom: '6px', right: '6px', backgroundColor: 'rgba(22,163,74,0.95)', color: '#ffffff', border: 'none', fontSize: '11px', fontWeight: '800', padding: '4px 8px', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
-  stockBadgeOff: { position: 'absolute', bottom: '6px', right: '6px', backgroundColor: 'rgba(220,38,38,0.95)', color: '#ffffff', border: 'none', fontSize: '11px', fontWeight: '800', padding: '4px 8px', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
-  gridTitle: { fontSize: '14px', fontWeight: '800', color: '#0f172a', lineHeight: '1.3', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' },
-  gridPrice: { color: '#ea580c', fontWeight: '900', fontSize: '15px', marginTop: '4px' },
-  btnEditGrid: { flex: 1, backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fdba74', padding: '9px', minHeight: '38px', borderRadius: '9px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
-  btnDelGrid: { backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', padding: '9px 11px', minHeight: '38px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  gridCatBadge: { position: 'absolute', top: '6px', left: '6px', backgroundColor: 'rgba(234,88,12,0.9)', color: '#ffffff', fontSize: '10px', fontWeight: '800', padding: '3px 7px', borderRadius: '7px' },
+  stockBadgeOn: { position: 'absolute', top: '6px', right: '6px', backgroundColor: '#dcfce7', color: '#15803d', border: '1px solid #86efac', fontSize: '10.5px', fontWeight: '900', padding: '3px 7px', borderRadius: '7px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  stockBadgeOff: { position: 'absolute', top: '6px', right: '6px', backgroundColor: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', fontSize: '10.5px', fontWeight: '900', padding: '3px 7px', borderRadius: '7px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  gridTitle: { fontSize: '13.5px', fontWeight: '800', color: '#0f172a', lineHeight: '1.25', marginBottom: '2px' },
+  gridPrice: { fontSize: '15px', fontWeight: '900', color: '#ea580c' },
+  btnEditGrid: { flex: 1, padding: '8px', minHeight: '38px', borderRadius: '9px', border: '1px solid #fdba74', backgroundColor: '#fff7ed', color: '#c2410c', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnDelGrid: { padding: '8px 10px', minHeight: '38px', borderRadius: '9px', border: '1px solid #fecaca', backgroundColor: '#fef2f2', color: '#dc2626', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
 
-  itemCard: { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px', border: '1.5px solid #fed7aa', borderRadius: '14px', backgroundColor: '#ffffff' },
-  itemCardAgotado: { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px', border: '1.5px solid #fecaca', borderRadius: '14px', backgroundColor: '#fff5f5', opacity: 0.85 },
-  prodImg: { width: '54px', height: '54px', objectFit: 'cover', borderRadius: '12px', border: '1px solid #fed7aa', flexShrink: 0 },
-  miniCatTag: { display: 'inline-block', fontSize: '11px', fontWeight: '700', color: '#c2410c', backgroundColor: '#ffedd5', padding: '2px 7px', borderRadius: '6px' },
-  miniStockOn: { display: 'inline-block', fontSize: '11px', fontWeight: '800', color: '#15803d', backgroundColor: '#dcfce7', padding: '2px 7px', borderRadius: '6px' },
-  miniStockOff: { display: 'inline-block', fontSize: '11px', fontWeight: '800', color: '#b91c1c', backgroundColor: '#fee2e2', padding: '2px 7px', borderRadius: '6px' },
-  btnIconStockOn: { background: '#dcfce7', color: '#15803d', border: '1px solid #86efac', padding: '10px', minWidth: '40px', minHeight: '40px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnIconStockOff: { background: '#fee2e2', color: '#dc2626', border: '1px solid #fecaca', padding: '10px', minWidth: '40px', minHeight: '40px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnIconEdit: { background: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '10px', minWidth: '40px', minHeight: '40px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnIconDanger: { background: '#fee2e2', color: '#dc2626', border: 'none', padding: '10px', minWidth: '40px', minHeight: '40px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  itemCard: { display: 'flex', alignItems: 'center', gap: '8px', padding: '10px', border: '1.5px solid #fed7aa', borderRadius: '14px', backgroundColor: '#ffffff' },
+  itemCardAgotado: { display: 'flex', alignItems: 'center', gap: '8px', padding: '10px', border: '1.5px solid #cbd5e1', borderRadius: '14px', backgroundColor: '#f8fafc', opacity: 0.72 },
+  prodImg: { width: '50px', height: '50px', borderRadius: '10px', objectFit: 'cover', flexShrink: 0 },
+  miniCatTag: { display: 'inline-block', fontSize: '10px', fontWeight: '800', color: '#c2410c', backgroundColor: '#ffedd5', padding: '2px 7px', borderRadius: '6px', marginBottom: '2px' },
+  miniStockOn: { display: 'inline-block', fontSize: '10px', fontWeight: '800', color: '#15803d', backgroundColor: '#dcfce7', padding: '2px 7px', borderRadius: '6px', marginBottom: '2px' },
+  miniStockOff: { display: 'inline-block', fontSize: '10px', fontWeight: '800', color: '#b91c1c', backgroundColor: '#fee2e2', padding: '2px 7px', borderRadius: '6px', marginBottom: '2px' },
+  btnIconStockOn: { backgroundColor: '#dcfce7', color: '#15803d', border: 'none', padding: '9px', minWidth: '38px', minHeight: '38px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnIconStockOff: { backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', padding: '9px', minWidth: '38px', minHeight: '38px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnIconEdit: { backgroundColor: '#ffedd5', color: '#ea580c', border: 'none', padding: '9px', minWidth: '38px', minHeight: '38px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnIconDanger: { backgroundColor: '#fef2f2', color: '#dc2626', border: 'none', padding: '9px', minWidth: '38px', minHeight: '38px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
 
-  modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.58)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1100, backdropFilter: 'blur(3px)' },
-  modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '400px', padding: '20px', borderRadius: '22px', boxShadow: '0 20px 45px rgba(0,0,0,0.22)', border: '1.5px solid #fed7aa' },
-  editImgPreview: { width: '110px', height: '110px', objectFit: 'cover', borderRadius: '16px', border: '2px solid #fdba74' },
-  fieldLabel: { display: 'block', fontSize: '12px', fontWeight: '800', color: '#475569', marginBottom: '4px' },
-  btnCancelarModal: { padding: '13px 15px', minHeight: '46px', backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', fontSize: '14px' },
+  modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(24, 24, 27, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '14px', zIndex: 1000 },
+  modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '400px', borderRadius: '22px', padding: '18px', boxShadow: '0 24px 50px rgba(0,0,0,0.28)', border: '1.5px solid #fed7aa' },
+  editImgPreview: { width: '115px', height: '115px', borderRadius: '16px', objectFit: 'cover', border: '2px solid #fdba74' },
+  btnCancelarModal: { flex: 0.6, padding: '12px', minHeight: '46px', borderRadius: '12px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#9a3412', fontWeight: '800', fontSize: '13.5px', cursor: 'pointer' },
 
-  pedidoCard: { border: '2px solid #fb923c', padding: '14px', borderRadius: '18px', backgroundColor: '#ffffff', boxShadow: '0 6px 18px rgba(249,115,22,0.1)' },
-  alertaConfirmarRep: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', padding: '12px', borderRadius: '12px', marginTop: '8px' },
-  asignarBox: { backgroundColor: '#fffaf5', padding: '11px', borderRadius: '12px', marginTop: '8px', border: '1px solid #fed7aa' },
-  selectRep: { flex: 1, padding: '11px 10px', minHeight: '44px', borderRadius: '10px', border: '1.5px solid #fdba74', fontSize: '15.5px', backgroundColor: '#ffffff', fontWeight: '600' },
-  btnAsignar: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', padding: '11px 16px', minHeight: '44px', borderRadius: '10px', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
-  pillOnline: { backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11.5px', fontWeight: '800', padding: '3px 9px', borderRadius: '12px' },
-  pillBusy: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11.5px', fontWeight: '800', padding: '3px 9px', borderRadius: '12px', border: '1px solid #fdba74' },
-  pillOffline: { backgroundColor: '#f1f5f9', color: '#64748b', fontSize: '11.5px', fontWeight: '700', padding: '3px 9px', borderRadius: '12px' },
-  formBox: { backgroundColor: '#fff7ed', padding: '14px', borderRadius: '16px', border: '1.5px solid #fed7aa', display: 'flex', flexDirection: 'column', gap: '9px' },
-  input: { width: '100%', padding: '12px 13px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '16px', backgroundColor: '#ffffff', color: '#0f172a', boxSizing: 'border-box' },
-  btnPrimary: { padding: '14px', minHeight: '48px', fontSize: '15px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(234,88,12,0.28)' },
-  repCard: { border: '1.5px solid #fed7aa', padding: '13px', borderRadius: '16px', backgroundColor: '#fffaf5' },
-  repCardPendiente: { border: '2px solid #f97316', padding: '13px', borderRadius: '16px', backgroundColor: '#fff7ed', boxShadow: '0 4px 14px rgba(249,115,22,0.16)' },
-  casaImg: { width: '64px', height: '64px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74' },
-  tagOk: { display: 'inline-block', fontSize: '11.5px', backgroundColor: '#dcfce7', color: '#15803d', padding: '4px 10px', borderRadius: '10px', fontWeight: '800' },
-  tagPend: { display: 'inline-block', marginTop: '4px', fontSize: '11.5px', backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 10px', borderRadius: '10px', fontWeight: '800' },
-  btnApprove: { flex: 1, padding: '11px', minHeight: '44px', backgroundColor: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', fontSize: '13.5px' },
-  btnReject: { padding: '11px 14px', minHeight: '44px', backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', fontSize: '13.5px' },
-  btnFiadoOn: { flex: 1, padding: '10px', minHeight: '40px', backgroundColor: '#ffedd5', color: '#9a3412', border: '1px solid #fdba74', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
-  btnFiadoOff: { flex: 1, padding: '10px', minHeight: '40px', backgroundColor: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', borderRadius: '10px', fontSize: '12px', cursor: 'pointer' }
+  pedidoCard: { padding: '14px', borderRadius: '18px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', boxShadow: '0 6px 18px rgba(234,88,12,0.06)' },
+  alertaConfirmarRep: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', padding: '11px', borderRadius: '12px', marginTop: '8px' },
+  asignarBox: { backgroundColor: '#fffaf5', border: '1px solid #fed7aa', padding: '11px', borderRadius: '12px', marginTop: '8px' },
+  selectRep: { flex: 1, minWidth: 0, padding: '10px', minHeight: '44px', borderRadius: '10px', border: '1.5px solid #fdba74', fontSize: '13px', outline: 'none', backgroundColor: '#ffffff', color: '#0f172a' },
+  btnAsignar: { padding: '10px 15px', minHeight: '44px', backgroundColor: '#ea580c', color: '#ffffff', border: 'none', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', whiteSpace: 'nowrap' },
+  repCard: { padding: '13px', borderRadius: '16px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff' },
+  repCardPendiente: { padding: '13px', borderRadius: '16px', border: '2px solid #f97316', backgroundColor: '#fff7ed' },
+  casaImg: { width: '56px', height: '56px', borderRadius: '12px', objectFit: 'cover', flexShrink: 0, border: '1.5px solid #fed7aa' },
+  pillOnline: { backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '800', padding: '3px 8px', borderRadius: '999px', whiteSpace: 'nowrap' },
+  pillBusy: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '800', padding: '3px 8px', borderRadius: '999px', whiteSpace: 'nowrap' },
+  pillOffline: { backgroundColor: '#e2e8f0', color: '#475569', fontSize: '11px', fontWeight: '800', padding: '3px 8px', borderRadius: '999px', whiteSpace: 'nowrap' },
+  tagOk: { backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '800', padding: '3px 8px', borderRadius: '7px' },
+  tagPend: { backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '800', padding: '3px 8px', borderRadius: '7px' },
+  btnApprove: { flex: 1, padding: '11px', minHeight: '44px', backgroundColor: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '10px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnReject: { flex: 1, padding: '11px', minHeight: '44px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', borderRadius: '10px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
+  btnFiadoOff: { flex: 1, padding: '10px', minHeight: '44px', backgroundColor: '#fff7ed', color: '#7c2d12', border: '1px solid #fdba74', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
+  btnFiadoOn: { flex: 1, padding: '10px', minHeight: '44px', backgroundColor: '#ffedd5', color: '#c2410c', border: '1.5px solid #ea580c', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' }
 }

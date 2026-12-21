@@ -4,7 +4,7 @@ import {
   ShoppingBag, Plus, Minus, CheckCircle, Clock, Sparkles, Star,
   ChevronRight, ShieldCheck, Search, LayoutGrid, List,
   Package, MessageSquareText, X, XCircle, Zap, DollarSign, Heart, Lock, ArrowLeft, History, Camera, MapPin,
-  MessageCircle, Send, Bike, Store, Volume2, VolumeX
+  MessageCircle, Send, Bike, Store, Volume2, VolumeX, Upload
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
@@ -32,19 +32,8 @@ const CONSEJOS_MASCOTA_GENERALES = [
    ADAPTADOR DE MONEDA LATAM (CONECTADO A src/utils/monedasLatam.js)
 ============================================================================ */
 const MAPA_MONEDA_A_PAIS = {
-  COP: 'CO',
-  MXN: 'MX',
-  ARS: 'AR',
-  VES: 'VE',
-  PEN: 'PE',
-  CLP: 'CL',
-  BRL: 'BR',
-  DOP: 'DO',
-  CRC: 'CR',
-  GTQ: 'GT',
-  BOB: 'BO',
-  PYG: 'PY',
-  UYU: 'UY'
+  COP: 'CO', MXN: 'MX', ARS: 'AR', VES: 'VE', PEN: 'PE', CLP: 'CL',
+  BRL: 'BR', DOP: 'DO', CRC: 'CR', GTQ: 'GT', BOB: 'BO', PYG: 'PY', UYU: 'UY'
 }
 
 function normalizarCodigoPais(codigoRaw, fallbackPais = 'CO') {
@@ -131,44 +120,40 @@ function obtenerInfoMoneda(perfil, monedaOPaisOverride = null) {
   }
 
   return {
-    codigoMoneda,
-    codigoPais,
-    esColombia,
-    domiBase,
-    domiMax,
-    step,
-    decimales,
-    simbolo,
-    billetera1,
-    billetera2,
-    billetera1Nombre,
-    billetera2Nombre,
-    billetes,
-    ofertasRapidas,
-    fmt
+    codigoMoneda, codigoPais, esColombia, domiBase, domiMax, step, decimales,
+    simbolo, billetera1, billetera2, billetera1Nombre, billetera2Nombre,
+    billetes, ofertasRapidas, fmt
   }
 }
 
-/* ============================================================================
-   HELPER DE VALIDACIÓN DE TOKENS DE TIENDA
-============================================================================ */
 function tiendaTieneTokensDisponibles(duenoPerfil, configApp) {
   const controlActivo =
     configApp?.modo_sistema === 'cobro_oficial' || Boolean(duenoPerfil?.modo_prueba_activo)
   if (!controlActivo) return true
-
   const rawTokens =
-    duenoPerfil?.tokens_tienda ??
-    duenoPerfil?.tokens ??
-    duenoPerfil?.saldo_tokens ??
-    null
-
+    duenoPerfil?.tokens_tienda ?? duenoPerfil?.tokens ?? duenoPerfil?.saldo_tokens ?? null
   if (rawTokens === null || rawTokens === undefined) return false
   return Number(rawTokens) > 0
 }
 
 /* ============================================================================
-   MOTOR DE SONIDOS UI (WEB AUDIO API SINGLETON - SIN SATURAR EN ANDROID/TWA)
+   HELPER: MÉTODOS REALES QUE TIENE ACTIVA LA TIENDA
+============================================================================ */
+function obtenerMetodosTienda(tienda) {
+  const tieneB1 = Boolean(String(tienda?.nequi || '').trim())
+  const tieneB2 = Boolean(String(tienda?.daviplata || '').trim())
+  const aceptaTodoJunto = Boolean(
+    tienda?.recibe_domi_en_cuenta ??
+    tienda?.acepta_domicilio_en_cuenta ??
+    tienda?.acepta_todo_en_una_transferencia ??
+    false
+  ) && (tieneB1 || tieneB2)
+
+  return { tieneB1, tieneB2, aceptaTodoJunto }
+}
+
+/* ============================================================================
+   MOTOR DE SONIDOS UI (WEB AUDIO API SINGLETON)
 ============================================================================ */
 let sharedAudioCtx = null
 
@@ -177,12 +162,8 @@ function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext
     if (!AudioCtx) return
-    if (!sharedAudioCtx) {
-      sharedAudioCtx = new AudioCtx()
-    }
-    if (sharedAudioCtx.state === 'suspended') {
-      sharedAudioCtx.resume().catch(() => {})
-    }
+    if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx()
+    if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => {})
 
     const ctx = sharedAudioCtx
     const osc = ctx.createOscillator()
@@ -197,24 +178,21 @@ function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
       osc.frequency.exponentialRampToValueAtTime(880, now + 0.09)
       gain.gain.setValueAtTime(0.08, now)
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11)
-      osc.start(now)
-      osc.stop(now + 0.11)
+      osc.start(now); osc.stop(now + 0.11)
     } else if (tipo === 'remove') {
       osc.type = 'sine'
       osc.frequency.setValueAtTime(440, now)
       osc.frequency.exponentialRampToValueAtTime(260, now + 0.09)
       gain.gain.setValueAtTime(0.06, now)
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1)
-      osc.start(now)
-      osc.stop(now + 0.1)
+      osc.start(now); osc.stop(now + 0.1)
     } else if (tipo === 'fav') {
       osc.type = 'triangle'
       osc.frequency.setValueAtTime(660, now)
       osc.frequency.exponentialRampToValueAtTime(990, now + 0.06)
       gain.gain.setValueAtTime(0.08, now)
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16)
-      osc.start(now)
-      osc.stop(now + 0.16)
+      osc.start(now); osc.stop(now + 0.16)
     } else if (tipo === 'miau') {
       osc.type = 'triangle'
       osc.frequency.setValueAtTime(580, now)
@@ -222,22 +200,17 @@ function reproducirEfectoUI(tipo = 'tap', silenciado = false) {
       osc.frequency.exponentialRampToValueAtTime(490, now + 0.28)
       gain.gain.setValueAtTime(0.07, now)
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3)
-      osc.start(now)
-      osc.stop(now + 0.3)
+      osc.start(now); osc.stop(now + 0.3)
     } else {
       osc.type = 'sine'
       osc.frequency.setValueAtTime(600, now)
       gain.gain.setValueAtTime(0.04, now)
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05)
-      osc.start(now)
-      osc.stop(now + 0.05)
+      osc.start(now); osc.stop(now + 0.05)
     }
   } catch (e) {}
 }
 
-/* ============================================================================
-   ESTILOS CSS GLOBALES INYECTADOS
-============================================================================ */
 const ESTILOS_DINAMICOS_CLIENTE = `
 @keyframes michiFloat {
   0%, 100% { transform: translateY(0px) rotate(0deg); }
@@ -268,54 +241,21 @@ const ESTILOS_DINAMICOS_CLIENTE = `
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.domi-card-anim {
-  animation: slideUpFade 0.28s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.domi-store-card {
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-}
-.domi-store-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 24px rgba(234, 88, 12, 0.12);
-  border-color: #f97316 !important;
-}
-.domi-store-card:active {
-  transform: scale(0.985);
-}
-.domi-btn-press {
-  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
-}
-.domi-btn-press:hover {
-  filter: brightness(1.04);
-}
-.domi-btn-press:active {
-  transform: scale(0.96);
-}
-.michi-idle {
-  animation: michiFloat 3.2s ease-in-out infinite;
-}
-.michi-jump {
-  animation: michiJump 0.48s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.michi-ear-l {
-  transform-origin: 24px 28px;
-  animation: michiEarLeft 4.5s ease-in-out infinite;
-}
-.michi-ear-r {
-  transform-origin: 56px 28px;
-  animation: michiEarRight 5.2s ease-in-out infinite;
-}
-.domi-pulse-cta {
-  animation: pulseRing 2.2s infinite;
-}
+.domi-card-anim { animation: slideUpFade 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+.domi-store-card { transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+.domi-store-card:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(234, 88, 12, 0.12); border-color: #f97316 !important; }
+.domi-store-card:active { transform: scale(0.985); }
+.domi-btn-press { transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease; }
+.domi-btn-press:hover { filter: brightness(1.04); }
+.domi-btn-press:active { transform: scale(0.96); }
+.michi-idle { animation: michiFloat 3.2s ease-in-out infinite; }
+.michi-jump { animation: michiJump 0.48s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.michi-ear-l { transform-origin: 24px 28px; animation: michiEarLeft 4.5s ease-in-out infinite; }
+.michi-ear-r { transform-origin: 56px 28px; animation: michiEarRight 5.2s ease-in-out infinite; }
+.domi-pulse-cta { animation: pulseRing 2.2s infinite; }
 @media (max-width: 440px) {
-  .domi-cli-hero-row {
-    flex-wrap: wrap;
-    row-gap: 8px;
-  }
-  .domi-cli-pay-row {
-    flex-wrap: wrap;
-  }
+  .domi-cli-hero-row { flex-wrap: wrap; row-gap: 8px; }
+  .domi-cli-pay-row { flex-wrap: wrap; }
 }
 `
 
@@ -356,7 +296,7 @@ async function comprimirImagen(archivo, maxAncho = 800, calidad = 0.8) {
 /* ============================================================================
    MASCOTA INTERACTIVA MICHI
 ============================================================================ */
-function MascotaVecina({ estadoContexto, nombreUsuario, silenciado, infoMoneda }) {
+function MascotaVecina({ estadoContexto, nombreUsuario, silenciado }) {
   const [indiceTip, setIndiceTip] = useState(0)
   const [saltando, setSaltando] = useState(false)
   const [parpadeando, setParpadeando] = useState(false)
@@ -365,17 +305,15 @@ function MascotaVecina({ estadoContexto, nombreUsuario, silenciado, infoMoneda }
   const mensajesContextuales = {
     explorando: `¡Hola ${nombreUsuario || 'vecino'}! 🐾 Pide en tiendas de tu barrio a menos de 2 km.`,
     visitando_barrio: '📍 Estás en otro barrio: solo vista (pide desde tu casa registrada).',
-    catalogo: `🛒 Envía tu orden primero; verás ${infoMoneda.billetera1Nombre}/${infoMoneda.billetera2Nombre} al asignar domiciliario.`,
-    negociando: '🏪 Orden recibida. Acuerda el envío y revisa los datos de pago.',
-    en_camino: '🛵 ¡Tu domicilio va en camino! Quédate atento en tu casa.',
+    catalogo: '🛒 Elige tus productos. El envío se negocia con tu repartidor vecino.',
+    negociando: '🛵 Acuerda el valor del envío para desbloquear los datos de pago.',
+    en_camino: '🚀 ¡Trato cerrado! Revisa tus capturas y estate atento en casa.',
     calificando: '⭐ ¡Gracias! Tu calificación ayuda a mejorar todo el barrio.'
   }
 
   const totalTips = CONSEJOS_MASCOTA_GENERALES.length + 1
 
-  useEffect(() => {
-    setIndiceTip(0)
-  }, [estadoContexto])
+  useEffect(() => { setIndiceTip(0) }, [estadoContexto])
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -416,7 +354,6 @@ function MascotaVecina({ estadoContexto, nombreUsuario, silenciado, infoMoneda }
     <div style={stMascota.wrap} onClick={tocarMascota} title="Toca a Michi para otro consejo">
       <div className={saltando ? 'michi-jump' : 'michi-idle'} style={stMascota.avatarBtn}>
         {burbujaMiau && <span style={stMascota.miauBadge}>¡Miau! 🧡</span>}
-
         <svg width="44" height="44" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <radialGradient id="michiPelajeGrad" cx="42%" cy="32%" r="68%">
@@ -433,10 +370,8 @@ function MascotaVecina({ estadoContexto, nombreUsuario, silenciado, infoMoneda }
               <stop offset="100%" stopColor="#fed7aa" />
             </linearGradient>
           </defs>
-
           <path d="M22 61L40 71L58 61L51 55H29L22 61Z" fill="#0f172a" stroke="#f97316" strokeWidth="2.5" strokeLinejoin="round" />
           <circle cx="40" cy="63.5" r="2.8" fill="#fbbf24" />
-
           <g className="michi-ear-l">
             <path d="M18 33L12 10L33 21Z" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.5" strokeLinejoin="round" />
             <path d="M20 29L16 14.5L29 22Z" fill="url(#michiOrejaInt)" />
@@ -445,10 +380,8 @@ function MascotaVecina({ estadoContexto, nombreUsuario, silenciado, infoMoneda }
             <path d="M62 33L68 10L47 21Z" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.5" strokeLinejoin="round" />
             <path d="M60 29L64 14.5L51 22Z" fill="url(#michiOrejaInt)" />
           </g>
-
           <ellipse cx="40" cy="43" rx="26" ry="22" fill="url(#michiPelajeGrad)" stroke="#7c2d12" strokeWidth="2.5" />
           <path d="M40 22V29M34 23.5L35.5 29M46 23.5L44.5 29" stroke="#7c2d12" strokeWidth="2.3" strokeLinecap="round" />
-
           {saltando ? (
             <>
               <path d="M25.5 40.5C27.2 37.5 31.8 37.5 33.5 40.5" stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
@@ -467,17 +400,14 @@ function MascotaVecina({ estadoContexto, nombreUsuario, silenciado, infoMoneda }
               <circle cx="52" cy="38.2" r="1.6" fill="#ffffff" />
             </>
           )}
-
           <ellipse cx="21.5" cy="46.2" rx="3.8" ry="2.1" fill="#fb7185" opacity="0.8" />
           <ellipse cx="58.5" cy="46.2" rx="3.8" ry="2.1" fill="#fb7185" opacity="0.8" />
-
           <ellipse cx="40" cy="50.5" rx="11.2" ry="7.6" fill="url(#michiHocicoGrad)" />
           <path d="M37.5 46.5H42.5L40 49.5Z" fill="#e11d48" />
           <path d="M34 51.5C36 54 38.8 54 40 51C41.2 54 44 54 46 51.5" stroke="#7c2d12" strokeWidth="2.3" strokeLinecap="round" />
           <path d="M13 44H22M12 48.5H21.5M58 44H67M58.5 48.5H68" stroke="#7c2d12" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       </div>
-
       <p style={stMascota.bubbleText}>{mensajeMostrar}</p>
     </div>
   )
@@ -485,58 +415,28 @@ function MascotaVecina({ estadoContexto, nombreUsuario, silenciado, infoMoneda }
 
 const stMascota = {
   wrap: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-    marginBottom: '14px',
+    display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px',
     background: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)',
-    padding: '10px 13px',
-    borderRadius: '18px',
-    border: '1.5px solid #fdba74',
-    cursor: 'pointer',
-    boxShadow: '0 4px 12px rgba(249, 115, 22, 0.08)'
+    padding: '10px 13px', borderRadius: '18px', border: '1.5px solid #fdba74',
+    cursor: 'pointer', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.08)'
   },
   avatarBtn: {
-    position: 'relative',
-    width: '48px',
-    height: '48px',
-    borderRadius: '15px',
-    border: '2px solid #f97316',
-    backgroundColor: '#ffffff',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
+    position: 'relative', width: '48px', height: '48px', borderRadius: '15px',
+    border: '2px solid #f97316', backgroundColor: '#ffffff',
+    display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
     boxShadow: '0 4px 10px rgba(249, 115, 22, 0.2)'
   },
   miauBadge: {
-    position: 'absolute',
-    top: '-13px',
-    left: '50%',
-    transform: 'translateX(-50%)',
-    backgroundColor: '#ea580c',
-    color: '#ffffff',
-    fontSize: '10px',
-    fontWeight: '900',
-    padding: '2px 8px',
-    borderRadius: '999px',
-    whiteSpace: 'nowrap',
+    position: 'absolute', top: '-13px', left: '50%', transform: 'translateX(-50%)',
+    backgroundColor: '#ea580c', color: '#ffffff', fontSize: '10px', fontWeight: '900',
+    padding: '2px 8px', borderRadius: '999px', whiteSpace: 'nowrap',
     boxShadow: '0 3px 8px rgba(234, 88, 12, 0.35)'
   },
-  bubbleText: {
-    margin: 0,
-    fontSize: '13.5px',
-    fontWeight: '700',
-    color: '#7c2d12',
-    lineHeight: '1.4',
-    flex: 1
-  }
+  bubbleText: { margin: 0, fontSize: '13.5px', fontWeight: '700', color: '#7c2d12', lineHeight: '1.4', flex: 1 }
 }
 
 function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
-  if (![lat1, lon1, lat2, lon2].every((v) => typeof v === 'number' && Number.isFinite(v))) {
-    return Infinity
-  }
+  if (![lat1, lon1, lat2, lon2].every((v) => typeof v === 'number' && Number.isFinite(v))) return Infinity
   const R = 6371
   const dLat = (lat2 - lat1) * Math.PI / 180
   const dLon = (lon2 - lon1) * Math.PI / 180
@@ -554,10 +454,7 @@ function esTiendaNueva24h(fechaCreacion) {
 }
 
 function verificarBloqueoDireccion(fechaUltimoCambio, fechaCreacionCuenta) {
-  if (!fechaUltimoCambio) {
-    return { bloqueado: false, diasRestantes: 0, fechaDisponible: null, enPeriodoGracia: false }
-  }
-
+  if (!fechaUltimoCambio) return { bloqueado: false, diasRestantes: 0, fechaDisponible: null, enPeriodoGracia: false }
   const ahora = Date.now()
   if (fechaCreacionCuenta) {
     const horasDesdeRegistro = (ahora - new Date(fechaCreacionCuenta).getTime()) / (1000 * 60 * 60)
@@ -565,22 +462,12 @@ function verificarBloqueoDireccion(fechaUltimoCambio, fechaCreacionCuenta) {
       return { bloqueado: false, diasRestantes: 0, fechaDisponible: null, enPeriodoGracia: true }
     }
   }
-
   const ultimo = new Date(fechaUltimoCambio).getTime()
   const ms30Dias = 30 * 24 * 60 * 60 * 1000
   const diferencia = ahora - ultimo
-
-  if (diferencia >= ms30Dias) {
-    return { bloqueado: false, diasRestantes: 0, fechaDisponible: null, enPeriodoGracia: false }
-  }
-
+  if (diferencia >= ms30Dias) return { bloqueado: false, diasRestantes: 0, fechaDisponible: null, enPeriodoGracia: false }
   const diasRestantes = Math.ceil((ms30Dias - diferencia) / (24 * 60 * 60 * 1000))
-  const fechaDisponible = new Date(ultimo + ms30Dias).toLocaleDateString('es-419', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric'
-  })
-
+  const fechaDisponible = new Date(ultimo + ms30Dias).toLocaleDateString('es-419', { day: '2-digit', month: 'short', year: 'numeric' })
   return { bloqueado: true, diasRestantes, fechaDisponible, enPeriodoGracia: false }
 }
 
@@ -607,16 +494,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       null
   )
   const {
-    domiBase,
-    domiMax,
-    step,
-    fmt,
-    billetera1,
-    billetera2,
-    billetera1Nombre,
-    billetera2Nombre,
-    billetes,
-    ofertasRapidas
+    domiBase, domiMax, step, fmt, billetera1, billetera2,
+    billetera1Nombre, billetera2Nombre, billetes, ofertasRapidas
   } = moneda
 
   const METODOS_DOMICILIO = [
@@ -644,9 +523,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     ? coordsGps.lon
     : (perfil.lng_actual != null && Number.isFinite(Number(perfil.lng_actual)) ? Number(perfil.lng_actual) : lngCasa)
 
-  const distanciaDeCasaKm = tieneCasaRegistrada
-    ? calcularDistanciaKm(latCasa, lngCasa, latGpsVivo, lngGpsVivo)
-    : 0
+  const distanciaDeCasaKm = tieneCasaRegistrada ? calcularDistanciaKm(latCasa, lngCasa, latGpsVivo, lngGpsVivo) : 0
   const estaEnOtroBarrio = !esCuentaDemo && tieneCasaRegistrada && distanciaDeCasaKm > 0.35
   const estaFueraDeCasaParaPedir = !esCuentaDemo && tieneCasaRegistrada && distanciaDeCasaKm > 0.12
 
@@ -667,11 +544,19 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [productos, setProductos] = useState([])
   const [carrito, setCarrito] = useState({})
 
+  // Checkout simplificado
   const [metodoPago, setMetodoPago] = useState('efectivo_total')
   const [pagoConEfectivo, setPagoConEfectivo] = useState('')
   const [metodoPagoDomi, setMetodoPagoDomi] = useState('efectivo')
-  const [ofertaInicialDomi, setOfertaInicialDomi] = useState(domiBase)
+  const [pagarTodoATienda, setPagarTodoATienda] = useState(false)
 
+  // Capturas de comprobantes directo al chat
+  const [subiendoCaptura, setSubiendoCaptura] = useState(null) // 'todo' | 'tienda' | 'domicilio' | null
+  const [capturaTodoLista, setCapturaTodoLista] = useState(false)
+  const [capturaTiendaLista, setCapturaTiendaLista] = useState(false)
+  const [capturaDomiLista, setCapturaDomiLista] = useState(false)
+
+  // Chat precompra
   const [modalChatPrecompra, setModalChatPrecompra] = useState(false)
   const [mensajesPrecompra, setMensajesPrecompra] = useState([])
   const [textoPrecompra, setTextoPrecompra] = useState('')
@@ -680,19 +565,20 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [pagoPropuestaSel, setPagoPropuestaSel] = useState({})
   const [billetePropuestaSel, setBilletePropuestaSel] = useState({})
   const [pagoDomiPropuestaSel, setPagoDomiPropuestaSel] = useState({})
-  const [ofertaDomiPropuestaSel, setOfertaDomiPropuestaSel] = useState({})
   const [confirmandoPropuestaId, setConfirmandoPropuestaId] = useState(null)
   const finChatPrecompraRef = useRef(null)
   const prevPrecompraLenRef = useRef(null)
 
+  // Negociación
+  const [mostrarContraoferta, setMostrarContraoferta] = useState(false)
   const [contraofertaInput, setContraofertaInput] = useState(domiBase)
-  const [cambiandoModalidadDomi, setCambiandoModalidadDomi] = useState(false)
   const [pedidoPorCalificar, setPedidoPorCalificar] = useState(null)
   const [fotoEvidenciaCalificar, setFotoEvidenciaCalificar] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const [respondiendoTarifa, setRespondiendoTarifa] = useState(false)
   const [toastAviso, setToastAviso] = useState(null)
 
+  // Modales
   const [modalHistorial, setModalHistorial] = useState(false)
   const [historialPedidos, setHistorialPedidos] = useState([])
   const [pedidoHistorialSel, setPedidoHistorialSel] = useState(null)
@@ -701,7 +587,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [modalCancelarPedido, setModalCancelarPedido] = useState(false)
   const [motivoCancelacion, setMotivoCancelacion] = useState(MOTIVOS_CANCELACION_CLIENTE[0])
   const [cancelandoPedido, setCancelandoPedido] = useState(false)
-
   const [modalResenas, setModalResenas] = useState(null)
 
   const [categoriaFiltro, setCategoriaFiltro] = useState('Todas')
@@ -732,7 +617,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   modalChatPrecompraRef.current = modalChatPrecompra
 
   useEffect(() => {
-    setOfertaInicialDomi(domiBase)
     setContraofertaInput(domiBase)
   }, [domiBase])
 
@@ -750,15 +634,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       if (modalResenasRef.current) { setModalResenas(null); return }
       if (tiendaSelRef.current) { setTiendaSel(null); return }
     }
-
     window.addEventListener('popstate', manejarBotonAtrasCelular)
     return () => window.removeEventListener('popstate', manejarBotonAtrasCelular)
   }, [])
 
   const empujarHistorialVista = (vista) => {
-    try {
-      window.history.pushState({ panel: 'cliente', vista }, '')
-    } catch (e) {}
+    try { window.history.pushState({ panel: 'cliente', vista }, '') } catch (e) {}
   }
 
   const regresarConFlecha = () => {
@@ -783,7 +664,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     setErrorResena('')
     setFotoEvidenciaCalificar(null)
     setPasoCalificacion(pedidoEntregado?.repartidor_id ? 'domicilio' : 'tienda')
-
     if (pedidoEntregado?.id) {
       const { data: msgsFoto } = await supabase
         .from('mensajes')
@@ -792,9 +672,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         .not('imagen_url', 'is', null)
         .order('creado_en', { ascending: false })
         .limit(1)
-      if (msgsFoto?.[0]?.imagen_url) {
-        setFotoEvidenciaCalificar(msgsFoto[0].imagen_url)
-      }
+      if (msgsFoto?.[0]?.imagen_url) setFotoEvidenciaCalificar(msgsFoto[0].imagen_url)
     }
   }
 
@@ -838,9 +716,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'productos' }, () => {
-        if (tiendaSelRef.current?.id) {
-          recargarProductosTienda(tiendaSelRef.current.id)
-        }
+        if (tiendaSelRef.current?.id) recargarProductosTienda(tiendaSelRef.current.id)
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `cliente_id=eq.${perfil.id}` }, (payload) => {
         if (payload.new?.estado === 'entregado' && pedidoActivoRef.current) {
@@ -877,16 +753,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
     const tId = tiendaSel.id
     cargarMensajesPrecompraTienda(tId)
-
     const canalPre = supabase
       .channel(`precompra_cli_${tId}_${perfil.id}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'mensajes_precompra', filter: `tienda_id=eq.${tId}` },
-        () => cargarMensajesPrecompraTienda(tId)
-      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'mensajes_precompra', filter: `tienda_id=eq.${tId}` }, () => cargarMensajesPrecompraTienda(tId))
       .subscribe()
-
     return () => supabase.removeChannel(canalPre)
   }, [tiendaSel?.id, perfil.id])
 
@@ -926,16 +796,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     if (prevFirmaPedidoRef.current && prevFirmaPedidoRef.current !== firma) {
       if (pedidoActivo.repartidor_id && !prevFirmaPedidoRef.current.startsWith(pedidoActivo.repartidor_id)) {
         if (!silenciadoRef.current) sonarAlertaNueva()
-        mostrarToast(`🛵 ¡La tienda asignó domiciliario! Ya puedes ver ${billetera1Nombre} y ${billetera2Nombre}.`)
-      } else if (pedidoActivo.ok_tienda && pedidoActivo.ok_repartidor && !pedidoActivo.ok_cliente) {
+        mostrarToast('🛵 ¡La tienda asignó domiciliario! Pronto te propondrá el valor del envío.')
+      } else if (pedidoActivo.ok_repartidor && !pedidoActivo.ok_cliente) {
         if (!silenciadoRef.current) sonarAlertaNueva()
-        mostrarToast(`🛵 El repartidor propone ${fmt(pedidoActivo.costo_domicilio)} por el envío`)
+        setMostrarContraoferta(false)
+        mostrarToast(`🛵 El domiciliario propone ${fmt(pedidoActivo.costo_domicilio)} por el envío`)
       } else if (pedidoActivo.ok_tienda && pedidoActivo.ok_repartidor && pedidoActivo.ok_cliente) {
         if (!silenciadoRef.current) sonarAlertaNueva()
-        mostrarToast(`✅ ¡Tarifa acordada en ${fmt(pedidoActivo.costo_domicilio)}!`)
+        mostrarToast(`✅ ¡Tarifa acordada (${fmt(pedidoActivo.costo_domicilio)})! Ya puedes ver los datos de pago.`)
       } else if (pedidoActivo.pago_confirmado) {
         if (!silenciadoRef.current) sonarAlertaNueva()
-        mostrarToast('✅ La tienda confirmó tu transferencia')
+        mostrarToast('✅ La tienda confirmó tu pago')
       }
     }
     prevFirmaPedidoRef.current = firma
@@ -943,7 +814,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   function mostrarToast(texto) {
     setToastAviso(texto)
-    setTimeout(() => setToastAviso(null), 4000)
+    setTimeout(() => setToastAviso(null), 4200)
   }
 
   const abrirHistorialChats = async () => {
@@ -952,7 +823,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     setModalHistorial(true)
     setPedidoHistorialSel(null)
     setCargandoHistorial(true)
-
     const { data } = await supabase
       .from('pedidos')
       .select(`*, tienda:tienda_id(nombre_tienda, pais_codigo), repartidor:repartidor_id(nombres, apellidos)`)
@@ -960,27 +830,19 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .in('estado', ['entregado', 'cancelado'])
       .order('creado_en', { ascending: false })
       .limit(20)
-
     const lista = data || []
     setHistorialPedidos(lista)
     if (lista.length > 0) setPedidoHistorialSel(lista[0])
     setCargandoHistorial(false)
   }
 
-  const bloqueoDir = verificarBloqueoDireccion(
-    perfil.ultima_actualizacion_dir,
-    perfil.creado_en
-  )
+  const bloqueoDir = verificarBloqueoDireccion(perfil.ultima_actualizacion_dir, perfil.creado_en)
 
   const manejarClickCambiarDireccion = () => {
     reproducirEfectoUI('tap', silenciado)
-    if (pedidoActivo) {
-      return alert('No puedes cambiar la dirección de tu casa mientras tienes un pedido activo.')
-    }
+    if (pedidoActivo) return alert('No puedes cambiar la dirección de tu casa mientras tienes un pedido activo.')
     if (bloqueoDir.bloqueado) {
-      return alert(
-        `Por seguridad, solo puedes cambiar la dirección de tu casa 1 vez cada 30 días. Podrás modificarla nuevamente el ${bloqueoDir.fechaDisponible} (faltan ${bloqueoDir.diasRestantes} días).`
-      )
+      return alert(`Por seguridad, solo puedes cambiar la dirección de tu casa 1 vez cada 30 días. Podrás modificarla nuevamente el ${bloqueoDir.fechaDisponible} (faltan ${bloqueoDir.diasRestantes} días).`)
     }
     if (onAbrirEditarCasa) onAbrirEditarCasa()
   }
@@ -998,25 +860,16 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     if (e) e.stopPropagation()
     const yaEsFav = tiendasFavIds.has(tiendaId)
     reproducirEfectoUI(yaEsFav ? 'remove' : 'fav', silenciado)
-
     setTiendasFavIds((prev) => {
       const next = new Set(prev)
-      if (yaEsFav) next.delete(tiendaId)
-      else next.add(tiendaId)
+      if (yaEsFav) next.delete(tiendaId); else next.add(tiendaId)
       return next
     })
-
     if (yaEsFav) {
-      await supabase
-        .from('tiendas_favoritas')
-        .delete()
-        .eq('usuario_id', perfil.id)
-        .eq('tienda_id', tiendaId)
+      await supabase.from('tiendas_favoritas').delete().eq('usuario_id', perfil.id).eq('tienda_id', tiendaId)
       mostrarToast('💔 Tienda quitada de favoritos')
     } else {
-      await supabase
-        .from('tiendas_favoritas')
-        .insert([{ usuario_id: perfil.id, tienda_id: tiendaId }])
+      await supabase.from('tiendas_favoritas').insert([{ usuario_id: perfil.id, tienda_id: tiendaId }])
       mostrarToast('❤️ Tienda agregada a favoritos')
     }
   }
@@ -1025,29 +878,16 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     if (e) e.stopPropagation()
     const yaEsFav = productosFavIds.has(prod.id)
     reproducirEfectoUI(yaEsFav ? 'remove' : 'fav', silenciado)
-
     setProductosFavIds((prev) => {
       const next = new Set(prev)
-      if (yaEsFav) next.delete(prod.id)
-      else next.add(prod.id)
+      if (yaEsFav) next.delete(prod.id); else next.add(prod.id)
       return next
     })
-
     if (yaEsFav) {
-      await supabase
-        .from('productos_favoritos')
-        .delete()
-        .eq('usuario_id', perfil.id)
-        .eq('producto_id', prod.id)
+      await supabase.from('productos_favoritos').delete().eq('usuario_id', perfil.id).eq('producto_id', prod.id)
       mostrarToast('💔 Producto quitado de favoritos')
     } else {
-      await supabase
-        .from('productos_favoritos')
-        .insert([{
-          usuario_id: perfil.id,
-          producto_id: prod.id,
-          tienda_id: prod.tienda_id || tiendaSel.id
-        }])
+      await supabase.from('productos_favoritos').insert([{ usuario_id: perfil.id, producto_id: prod.id, tienda_id: prod.tienda_id || tiendaSel.id }])
       mostrarToast('❤️ Producto guardado en favoritos')
     }
   }
@@ -1068,21 +908,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     const propietariosIds = [...new Set((tiendasData || []).map((t) => t.propietario_id).filter(Boolean))]
     let mapaPropietarios = {}
     if (propietariosIds.length > 0) {
-      const { data: duenos, error: errDuenos } = await supabase
-        .from('perfiles')
-        .select('*')
-        .in('id', propietariosIds)
-
+      const { data: duenos, error: errDuenos } = await supabase.from('perfiles').select('*').in('id', propietariosIds)
       if (!errDuenos && Array.isArray(duenos)) {
         mapaPropietarios = Object.fromEntries(duenos.map((d) => [d.id, d]))
       } else if (errDuenos) {
-        const { data: duenosBasicos } = await supabase
-          .from('perfiles')
-          .select('id')
-          .in('id', propietariosIds)
-        if (Array.isArray(duenosBasicos)) {
-          mapaPropietarios = Object.fromEntries(duenosBasicos.map((d) => [d.id, { id: d.id }]))
-        }
+        const { data: duenosBasicos } = await supabase.from('perfiles').select('id').in('id', propietariosIds)
+        if (Array.isArray(duenosBasicos)) mapaPropietarios = Object.fromEntries(duenosBasicos.map((d) => [d.id, { id: d.id }]))
       }
     }
 
@@ -1108,18 +939,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
     if (tiendasData) {
       const cercanas = tiendasData
-        .filter((t) => {
-          const dueno = mapaPropietarios[t.propietario_id]
-          return tiendaTieneTokensDisponibles(dueno, cfgData)
-        })
+        .filter((t) => tiendaTieneTokensDisponibles(mapaPropietarios[t.propietario_id], cfgData))
         .map((t) => {
           const rat = mapaTiendas[t.id]
           const promedioEstrellas = rat && rat.total > 0 ? rat.suma / rat.total : 0
           const distDesdeGps = calcularDistanciaKm(latExploracion, lngExploracion, t.latitud, t.longitud)
-          const distDesdeCasa = tieneCasaRegistrada
-            ? calcularDistanciaKm(latCasa, lngCasa, t.latitud, t.longitud)
-            : distDesdeGps
-
+          const distDesdeCasa = tieneCasaRegistrada ? calcularDistanciaKm(latCasa, lngCasa, t.latitud, t.longitud) : distDesdeGps
           return {
             ...t,
             esNueva: esTiendaNueva24h(t.creada_en),
@@ -1134,17 +959,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         .sort((a, b) => {
           if (a.esNueva && !b.esNueva) return -1
           if (!a.esNueva && b.esNueva) return 1
-          if (b.promedioEstrellas !== a.promedioEstrellas) {
-            return b.promedioEstrellas - a.promedioEstrellas
-          }
-          if (b.totalResenas !== a.totalResenas) {
-            return b.totalResenas - a.totalResenas
-          }
+          if (b.promedioEstrellas !== a.promedioEstrellas) return b.promedioEstrellas - a.promedioEstrellas
+          if (b.totalResenas !== a.totalResenas) return b.totalResenas - a.totalResenas
           return a.distancia - b.distancia
         })
 
       setTiendas(cercanas)
-
       if (tiendaSelRef.current && !cercanas.some((item) => item.id === tiendaSelRef.current.id)) {
         setTiendaSel(null)
         setModalChatPrecompra(false)
@@ -1179,6 +999,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       }
     }
 
+    if (data?.id !== pedidoActivoRef.current?.id) {
+      setCapturaTodoLista(false)
+      setCapturaTiendaLista(false)
+      setCapturaDomiLista(false)
+      setMostrarContraoferta(false)
+    }
+
     setPedidoActivo(data || null)
     if (data && !esPolling) {
       const infoPed = obtenerInfoMoneda(perfil, data.tienda?.pais_codigo || data.moneda_codigo || null)
@@ -1198,12 +1025,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const seleccionarTienda = async (tienda) => {
     reproducirEfectoUI('tap', silenciado)
     empujarHistorialVista('catalogo')
-    const infoTienda = obtenerInfoMoneda(perfil, tienda?.pais_codigo || tienda?.moneda_codigo || null)
+    const { tieneB1, tieneB2 } = obtenerMetodosTienda(tienda)
     setTiendaSel(tienda)
     setCarrito({})
     setPagoConEfectivo('')
-    setMetodoPagoDomi('efectivo')
-    setOfertaInicialDomi(infoTienda.domiBase)
+    setMetodoPago('efectivo_total')
+    setPagarTodoATienda(false)
+    setMetodoPagoDomi(tieneB1 ? 'cualquiera' : tieneB2 ? 'cualquiera' : 'efectivo')
     setCategoriaFiltro('Todas')
     setBusquedaProd('')
     setSoloProductosFav(false)
@@ -1249,8 +1077,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const itemsCarrito = Object.values(carrito)
   const totalUnidadesCarrito = itemsCarrito.reduce((acc, item) => acc + item.cantidad, 0)
   const totalProductos = itemsCarrito.reduce((acc, item) => acc + item.precio * item.cantidad, 0)
-  const ofertaDomiActual = Math.min(domiMax, Math.max(domiBase, Number(ofertaInicialDomi) || domiBase))
-  const totalEstimado = totalProductos + ofertaDomiActual
+  const totalEstimadoConMinimo = totalProductos + domiBase
+
+  const metodosTiendaSel = obtenerMetodosTienda(tiendaSel)
 
   const distanciaTiendaDesdeCasa = tiendaSel && tieneCasaRegistrada
     ? calcularDistanciaKm(latCasa, lngCasa, tiendaSel.latitud, tiendaSel.longitud)
@@ -1300,7 +1129,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       const { error: upErr } = await supabase.storage.from('productos').upload(nombre, opt)
       if (upErr) throw upErr
       const { data: urlData } = supabase.storage.from('productos').getPublicUrl(nombre)
-
       await supabase.from('mensajes_precompra').insert([{
         tienda_id: tiendaSel.id,
         cliente_id: perfil.id,
@@ -1318,35 +1146,81 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }
 
+  /* ============================================================================
+     SUBIR CAPTURA DE COMPROBANTE DIRECTO AL CHAT DE 3 PARTES
+  ============================================================================ */
+  const subirCapturaComprobante = async (e, tipo) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !pedidoActivo) return
+    setSubiendoCaptura(tipo)
+
+    try {
+      const opt = await comprimirImagen(file, 1000, 0.82)
+      const nombre = `comprobante_${tipo}_${pedidoActivo.id}_${Date.now()}.jpg`
+      const { error: upErr } = await supabase.storage.from('productos').upload(nombre, opt)
+      if (upErr) throw upErr
+      const { data: urlData } = supabase.storage.from('productos').getPublicUrl(nombre)
+
+      const montoTotal = Number(pedidoActivo.total_productos || 0) + Number(pedidoActivo.costo_domicilio || 0)
+      const etiquetaTexto =
+        tipo === 'todo'
+          ? `🧾 Comprobante de PAGO COMPLETO a la tienda (${fmt(montoTotal)}: productos + domicilio).`
+          : tipo === 'tienda'
+            ? `🧾 Comprobante de pago a la TIENDA (${fmt(pedidoActivo.total_productos)}).`
+            : `🧾 Comprobante de pago al DOMICILIARIO (${fmt(pedidoActivo.costo_domicilio)}).`
+
+      const { error: msgErr } = await supabase.from('mensajes').insert([{
+        pedido_id: pedidoActivo.id,
+        usuario_id: perfil.id,
+        emisor_id: perfil.id,
+        texto: etiquetaTexto,
+        imagen_url: urlData.publicUrl
+      }])
+
+      if (msgErr) {
+        // Fallback por si el esquema de mensajes usa solo usuario_id o emisor_id
+        await supabase.from('mensajes').insert([{
+          pedido_id: pedidoActivo.id,
+          emisor_id: perfil.id,
+          texto: etiquetaTexto,
+          imagen_url: urlData.publicUrl
+        }])
+      }
+
+      if (tipo === 'todo') setCapturaTodoLista(true)
+      if (tipo === 'tienda') setCapturaTiendaLista(true)
+      if (tipo === 'domicilio') setCapturaDomiLista(true)
+
+      reproducirEfectoUI('fav', silenciado)
+      mostrarToast('✅ Captura enviada al chat de 3 partes')
+    } catch (err) {
+      alert('No se pudo subir la captura: ' + err.message)
+    } finally {
+      setSubiendoCaptura(null)
+    }
+  }
+
   const crearPedidoDirectoATienda = async ({
     itemsLista,
     subTotal,
     metodoProductos,
     billeteEfectivo,
     metodoDomicilio,
-    ofertaDomi,
+    todoATienda = false,
     mensajePropuestaId = null
   }) => {
-    if (motivoBloqueoPedido) {
-      return alert(motivoBloqueoPedido)
-    }
+    if (motivoBloqueoPedido) return alert(motivoBloqueoPedido)
 
     const [{ data: cfgVivo }, { data: tiendaViva }] = await Promise.all([
       supabase.from('configuracion_app').select('modo_sistema').eq('id', 1).maybeSingle(),
-      supabase
-        .from('tiendas')
-        .select('id, tienda_abierta, propietario_id')
-        .eq('id', tiendaSel.id)
-        .maybeSingle()
+      supabase.from('tiendas').select('id, tienda_abierta, propietario_id').eq('id', tiendaSel.id).maybeSingle()
     ])
 
     let duenoVivo = null
     if (tiendaViva?.propietario_id) {
       const { data: perfilDueno, error: errPerfilDueno } = await supabase
-        .from('perfiles')
-        .select('*')
-        .eq('id', tiendaViva.propietario_id)
-        .maybeSingle()
+        .from('perfiles').select('*').eq('id', tiendaViva.propietario_id).maybeSingle()
       if (!errPerfilDueno) duenoVivo = perfilDueno
     }
 
@@ -1357,22 +1231,22 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       return alert('Esta tienda no tiene tokens/cupos disponibles en este momento.')
     }
 
-    const ofertaLimpia = Math.min(domiMax, Math.max(domiBase, Number(ofertaDomi) || domiBase))
-    const totalEst = subTotal + ofertaLimpia
+    const totalEst = subTotal + domiBase
     const montoBillete = Number(billeteEfectivo)
-
-    if (metodoProductos === 'efectivo_total' && billeteEfectivo !== '' && montoBillete > 0 && montoBillete < totalEst) {
-      return alert(
-        `El billete con el que vas a pagar (${fmt(montoBillete)}) es menor al total estimado (${fmt(totalEst)}).`
-      )
+    if (!todoATienda && metodoProductos === 'efectivo_total' && billeteEfectivo !== '' && montoBillete > 0 && montoBillete < totalEst) {
+      return alert(`El billete con el que vas a pagar (${fmt(montoBillete)}) es menor al total estimado (${fmt(totalEst)}).`)
     }
 
-    const metodoPagoGuardar =
-      metodoProductos === 'efectivo_total'
-        ? (billeteEfectivo !== '' && montoBillete > 0 ? `efectivo_total:${montoBillete}` : 'efectivo_total:exacto')
-        : metodoProductos
+    const metodoProductosFinal = todoATienda
+      ? (metodosTiendaSel.tieneB1 ? 'nequi' : 'daviplata')
+      : metodoProductos
 
-    const esEfectivoProd = metodoProductos === 'efectivo_total'
+    const metodoPagoGuardar =
+      metodoProductosFinal === 'efectivo_total'
+        ? (billeteEfectivo !== '' && montoBillete > 0 ? `efectivo_total:${montoBillete}` : 'efectivo_total:exacto')
+        : metodoProductosFinal
+
+    const esEfectivoProd = metodoProductosFinal === 'efectivo_total'
 
     setEnviando(true)
     if (mensajePropuestaId) setConfirmandoPropuestaId(mensajePropuestaId)
@@ -1387,13 +1261,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           estado_repartidor_tienda: 'sin_postular',
           items: itemsLista,
           total_productos: subTotal,
-          costo_domicilio: ofertaLimpia,
+          costo_domicilio: domiBase,
           moneda_codigo: tiendaSel.moneda_codigo || moneda.codigoMoneda,
           metodo_pago: metodoPagoGuardar,
-          metodo_pago_domicilio: metodoDomicilio,
-          domicilio_pagado_a_tienda: false,
+          metodo_pago_domicilio: todoATienda ? 'efectivo' : metodoDomicilio,
+          domicilio_pagado_a_tienda: todoATienda,
           pago_confirmado: esEfectivoProd,
-          ok_cliente: true,
+          ok_cliente: false,
           ok_repartidor: false,
           ok_tienda: false,
           direccion_entrega: perfil.direccion_texto,
@@ -1412,30 +1286,31 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           cliente_id: perfil.id,
           emisor_id: perfil.id,
           emisor_rol: 'cliente',
-          texto: `✅ Orden enviada a la tienda (Preferencia envío: ${formatearMetodoDomi(metodoDomicilio)} • Oferta base: ${fmt(ofertaLimpia)}).`
+          texto: `✅ Orden enviada a la tienda (${todoATienda ? 'Todo en 1 transferencia a la tienda' : `Envío: ${formatearMetodoDomi(metodoDomicilio)}`}).`
         }])
         setModalChatPrecompra(false)
       }
 
       if (pedidoCreado?.id) {
-        const descProd = esEfectivoProd
-          ? (billeteEfectivo !== '' && montoBillete > 0
-              ? `Efectivo (paga con ${fmt(montoBillete)})`
-              : 'Efectivo (monto exacto)')
-          : (metodoProductos === 'daviplata' ? billetera2Nombre : billetera1Nombre)
+        const descPago = todoATienda
+          ? `Todo en 1 transferencia a la tienda (Productos + Domicilio)`
+          : esEfectivoProd
+            ? (billeteEfectivo !== '' && montoBillete > 0 ? `Efectivo (paga con ${fmt(montoBillete)})` : 'Efectivo (monto exacto)')
+            : (metodoProductosFinal === 'daviplata' ? billetera2Nombre : billetera1Nombre)
 
         await registrarEventoChat({
           pedidoId: pedidoCreado.id,
           perfil,
-          texto: `🛒 Nueva orden en ${tiendaSel.nombre_tienda}. Pago productos: ${descProd} • Preferencia pago domicilio: ${formatearMetodoDomi(metodoDomicilio)} (Oferta base: ${fmt(ofertaLimpia)}). Esperando que la tienda asigne domiciliario.`
+          texto: `🛒 Nueva orden en ${tiendaSel.nombre_tienda}. Pago: ${descPago}${todoATienda ? '' : ` • Envío: ${formatearMetodoDomi(metodoDomicilio)}`}. Envío mínimo ${fmt(domiBase)}, negociable con el domiciliario.`
         })
       }
 
       setTiendaSel(null)
       setCarrito({})
       setPagoConEfectivo('')
+      setPagarTodoATienda(false)
       if (!silenciado) sonarAlertaNueva()
-      mostrarToast(`✅ Orden enviada. Cuando la tienda asigne domiciliario verás ${billetera1Nombre} y ${billetera2Nombre}.`)
+      mostrarToast('✅ Orden enviada. Te avisaremos apenas el domiciliario proponga el valor del envío.')
       await cargarPedidoActivo()
     } catch (err) {
       alert('No se pudo enviar el pedido a la tienda: ' + err.message)
@@ -1453,7 +1328,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       metodoProductos: metodoPago,
       billeteEfectivo: pagoConEfectivo,
       metodoDomicilio: metodoPagoDomi,
-      ofertaDomi: ofertaDomiActual
+      todoATienda: pagarTodoATienda
     })
   }
 
@@ -1470,73 +1345,23 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       metodoProductos: pagoPropuestaSel[mensajePropuesta.id] || 'efectivo_total',
       billeteEfectivo: billetePropuestaSel[mensajePropuesta.id] || '',
       metodoDomicilio: pagoDomiPropuestaSel[mensajePropuesta.id] || 'efectivo',
-      ofertaDomi: ofertaDomiPropuestaSel[mensajePropuesta.id] || domiBase,
+      todoATienda: false,
       mensajePropuestaId: mensajePropuesta.id
     })
-  }
-
-  const alternarDomicilioPagadoATienda = async (pagarATienda) => {
-    if (!pedidoActivo || cambiandoModalidadDomi) return
-    reproducirEfectoUI('tap', silenciado)
-    setCambiandoModalidadDomi(true)
-
-    const valorDomi = Number(pedidoActivo.costo_domicilio || 0)
-    const totalUnificado = Number(pedidoActivo.total_productos || 0) + valorDomi
-    const medioDigital = pedidoActivo.metodo_pago === 'daviplata' ? billetera2Nombre : billetera1Nombre
-
-    setPedidoActivo((prev) => ({
-      ...prev,
-      domicilio_pagado_a_tienda: pagarATienda
-    }))
-
-    try {
-      const { error } = await supabase
-        .from('pedidos')
-        .update({ domicilio_pagado_a_tienda: pagarATienda })
-        .eq('id', pedidoActivo.id)
-
-      if (error) throw error
-
-      await registrarEventoChat({
-        pedidoId: pedidoActivo.id,
-        perfil,
-        texto: pagarATienda
-          ? `🏪➡️🛵 El cliente eligió transferir TODO junto (${fmt(totalUnificado)}: productos + ${fmt(valorDomi)} del envío) por ${medioDigital} a la tienda, para que la tienda le entregue los ${fmt(valorDomi)} en efectivo al domiciliario.`
-          : `🔄 El cliente eligió pagar por separado: ${fmt(pedidoActivo.total_productos)} a la tienda y ${fmt(valorDomi)} directo al domiciliario (${formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}).`
-      })
-
-      mostrarToast(
-        pagarATienda
-          ? `✅ Pagas ${fmt(totalUnificado)} directo a la tienda`
-          : '✅ Pagas productos a la tienda y envío aparte al domiciliario'
-      )
-    } catch (err) {
-      alert('No se pudo actualizar la opción de pago del domicilio: ' + err.message)
-      cargarPedidoActivo(true)
-    } finally {
-      setCambiandoModalidadDomi(false)
-    }
   }
 
   const cancelarPedidoCliente = async (e) => {
     e.preventDefault()
     if (!pedidoActivo || cancelandoPedido) return
     setCancelandoPedido(true)
-
     try {
       await registrarEventoChat({
         pedidoId: pedidoActivo.id,
         perfil,
         texto: `❌ El cliente canceló el pedido. Motivo: ${motivoCancelacion}`
       })
-
-      const { error } = await supabase
-        .from('pedidos')
-        .update({ estado: 'cancelado' })
-        .eq('id', pedidoActivo.id)
-
+      const { error } = await supabase.from('pedidos').update({ estado: 'cancelado' }).eq('id', pedidoActivo.id)
       if (error) throw error
-
       reproducirEfectoUI('remove', silenciado)
       setModalCancelarPedido(false)
       setPedidoActivo(null)
@@ -1557,6 +1382,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     setPedidoActivo((prev) => ({
       ...prev,
       ok_cliente: true,
+      ok_tienda: true,
       estado: 'aceptado'
     }))
 
@@ -1564,6 +1390,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       .from('pedidos')
       .update({
         ok_cliente: true,
+        ok_tienda: true,
         estado: 'aceptado'
       })
       .eq('id', pedidoActivo.id)
@@ -1571,10 +1398,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     await registrarEventoChat({
       pedidoId: pedidoActivo.id,
       perfil,
-      texto: `🤝 ¡Trato cerrado! El vecino ${perfil.nombres} aceptó ${fmt(valorAcordado)} por el domicilio.`
+      texto: `🤝 ¡Trato cerrado! El vecino ${perfil.nombres} aceptó ${fmt(valorAcordado)} por el domicilio. Datos de pago desbloqueados.`
     })
 
-    mostrarToast(`✅ Aceptaste ${fmt(valorAcordado)} de domicilio`)
+    mostrarToast(`✅ ¡Aceptaste ${fmt(valorAcordado)}! Ya puedes ver los datos de pago y subir tu captura.`)
     setRespondiendoTarifa(false)
     cargarPedidoActivo(true)
   }
@@ -1590,7 +1417,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       costo_domicilio: nuevoValor,
       ok_cliente: true,
       ok_repartidor: false,
-      domicilio_pagado_a_tienda: false,
       estado: 'negociando_domicilio'
     }))
 
@@ -1600,7 +1426,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         costo_domicilio: nuevoValor,
         ok_cliente: true,
         ok_repartidor: false,
-        domicilio_pagado_a_tienda: false,
         estado: 'negociando_domicilio'
       })
       .eq('id', pedidoActivo.id)
@@ -1608,10 +1433,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     await registrarEventoChat({
       pedidoId: pedidoActivo.id,
       perfil,
-      texto: `💬 El vecino ${perfil.nombres} propuso ${fmt(nuevoValor)} por el domicilio.`
+      texto: `💬 El vecino ${perfil.nombres} contraofertó ${fmt(nuevoValor)} por el domicilio.`
     })
 
-    mostrarToast(`💸 Propuesta de ${fmt(nuevoValor)} enviada al repartidor`)
+    setMostrarContraoferta(false)
+    mostrarToast(`💸 Contraoferta de ${fmt(nuevoValor)} enviada`)
     setRespondiendoTarifa(false)
     cargarPedidoActivo(true)
   }
@@ -1621,32 +1447,22 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     if (!window.confirm('¿Rechazar la tarifa de este repartidor para que la tienda asigne otro domiciliario?')) return
     reproducirEfectoUI('remove', silenciado)
     setRespondiendoTarifa(true)
-
     const idPed = pedidoActivo.id
     const nombreRep = pedidoActivo.repartidor?.nombres || 'el repartidor'
 
     setPedidoActivo((prev) => ({
       ...prev,
-      repartidor_id: null,
-      repartidor: null,
-      costo_domicilio: domiBase,
-      ok_repartidor: false,
-      ok_cliente: true,
-      domicilio_pagado_a_tienda: false,
-      estado: 'buscando_repartidor',
-      estado_repartidor_tienda: 'sin_postular'
+      repartidor_id: null, repartidor: null, costo_domicilio: domiBase,
+      ok_repartidor: false, ok_cliente: false,
+      estado: 'buscando_repartidor', estado_repartidor_tienda: 'sin_postular'
     }))
 
     await supabase
       .from('pedidos')
       .update({
-        repartidor_id: null,
-        costo_domicilio: domiBase,
-        ok_repartidor: false,
-        ok_cliente: true,
-        domicilio_pagado_a_tienda: false,
-        estado: 'buscando_repartidor',
-        estado_repartidor_tienda: 'sin_postular'
+        repartidor_id: null, costo_domicilio: domiBase,
+        ok_repartidor: false, ok_cliente: false,
+        estado: 'buscando_repartidor', estado_repartidor_tienda: 'sin_postular'
       })
       .eq('id', idPed)
 
@@ -1663,41 +1479,22 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   const guardarResenaCliente = async (pedidoObj, camposActualizar) => {
     const { data: existente, error: errBusca } = await supabase
-      .from('resenas')
-      .select('id')
-      .eq('pedido_id', pedidoObj.id)
-      .maybeSingle()
-
+      .from('resenas').select('id').eq('pedido_id', pedidoObj.id).maybeSingle()
     if (errBusca) throw errBusca
-
     if (existente) {
-      const { error: errUpd } = await supabase
-        .from('resenas')
-        .update(camposActualizar)
-        .eq('id', existente.id)
-
+      const { error: errUpd } = await supabase.from('resenas').update(camposActualizar).eq('id', existente.id)
       if (errUpd) throw errUpd
     } else {
-      const { error: errIns } = await supabase
-        .from('resenas')
-        .insert([{
-          pedido_id: pedidoObj.id,
-          cliente_id: perfil.id,
-          tienda_id: pedidoObj.tienda_id,
-          repartidor_id: pedidoObj.repartidor_id || null,
-          ...camposActualizar
-        }])
-
+      const { error: errIns } = await supabase.from('resenas').insert([{
+        pedido_id: pedidoObj.id, cliente_id: perfil.id,
+        tienda_id: pedidoObj.tienda_id, repartidor_id: pedidoObj.repartidor_id || null,
+        ...camposActualizar
+      }])
       if (errIns) {
         if (errIns.code === '23505' || errIns.message?.includes('duplicate') || errIns.status === 409) {
-          const { error: errRetry } = await supabase
-            .from('resenas')
-            .update(camposActualizar)
-            .eq('pedido_id', pedidoObj.id)
+          const { error: errRetry } = await supabase.from('resenas').update(camposActualizar).eq('pedido_id', pedidoObj.id)
           if (errRetry) throw errRetry
-        } else {
-          throw errIns
-        }
+        } else throw errIns
       }
     }
   }
@@ -1709,21 +1506,16 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       setErrorResena('Debes elegir de 1 a 5 estrellas para el domicilio/repartidor.')
       return
     }
-    setErrorResena('')
-    setEnviandoResena(true)
-
+    setErrorResena(''); setEnviandoResena(true)
     try {
       const payloadPaso1 = { estrellas_repartidor: estrellasRep }
       if (comentarioResena.trim()) payloadPaso1.comentario = comentarioResena.trim()
-
       await guardarResenaCliente(pedidoPorCalificar, payloadPaso1)
       reproducirEfectoUI('fav', silenciado)
       setPasoCalificacion('tienda')
     } catch (err) {
       setErrorResena('Error al guardar calificación del domicilio: ' + (err.message || 'Intenta de nuevo'))
-    } finally {
-      setEnviandoResena(false)
-    }
+    } finally { setEnviandoResena(false) }
   }
 
   const finalizarCalificacionTienda = async (e) => {
@@ -1733,29 +1525,19 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       setErrorResena('Debes elegir de 1 a 5 estrellas para la tienda.')
       return
     }
-    setErrorResena('')
-    setEnviandoResena(true)
-
+    setErrorResena(''); setEnviandoResena(true)
     try {
       const payloadPaso2 = { estrellas_tienda: estrellasTienda }
-      if (pedidoPorCalificar.repartidor_id && estrellasRep > 0) {
-        payloadPaso2.estrellas_repartidor = estrellasRep
-      }
+      if (pedidoPorCalificar.repartidor_id && estrellasRep > 0) payloadPaso2.estrellas_repartidor = estrellasRep
       if (comentarioResena.trim()) payloadPaso2.comentario = comentarioResena.trim()
-
       await guardarResenaCliente(pedidoPorCalificar, payloadPaso2)
-
       reproducirEfectoUI('fav', silenciado)
-      setPedidoPorCalificar(null)
-      setFotoEvidenciaCalificar(null)
-      setComentarioResena('')
+      setPedidoPorCalificar(null); setFotoEvidenciaCalificar(null); setComentarioResena('')
       mostrarToast('⭐ ¡Gracias por calificar tu domicilio y la tienda!')
       cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
     } catch (err) {
       setErrorResena('Error al guardar reseña: ' + (err.message || 'Intenta de nuevo'))
-    } finally {
-      setEnviandoResena(false)
-    }
+    } finally { setEnviandoResena(false) }
   }
 
   const misResenasComoCliente = todasResenas.filter((r) => r.cliente_id === perfil.id && r.estrellas_cliente)
@@ -1763,9 +1545,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     ? (misResenasComoCliente.reduce((acc, r) => acc + Number(r.estrellas_cliente), 0) / misResenasComoCliente.length).toFixed(1)
     : null
 
-  const tiendasVisibles = soloTiendasFav
-    ? tiendas.filter((t) => tiendasFavIds.has(t.id))
-    : tiendas
+  const tiendasVisibles = soloTiendasFav ? tiendas.filter((t) => tiendasFavIds.has(t.id)) : tiendas
 
   const categoriasDisponibles = ['Todas', ...new Set(productos.map((p) => p.categoria || 'General'))]
   const productosFiltrados = productos
@@ -1776,45 +1556,41 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       const coincideFav = !soloProductosFav || productosFavIds.has(p.id)
       return coincideCat && coincideTexto && coincideFav
     })
-    .sort((a, b) => {
-      const aFav = productosFavIds.has(a.id) ? 1 : 0
-      const bFav = productosFavIds.has(b.id) ? 1 : 0
-      return bFav - aFav
-    })
+    .sort((a, b) => (productosFavIds.has(b.id) ? 1 : 0) - (productosFavIds.has(a.id) ? 1 : 0))
 
-  const cuentasDesbloqueadas = Boolean(pedidoActivo && pedidoActivo.repartidor_id)
-
+  // REGLA CLAVE: El resumen y los datos de pago se desbloquean RECIÉN al acordar el valor del envío
   const acuerdoListo = Boolean(
     pedidoActivo &&
-    pedidoActivo.ok_tienda &&
+    pedidoActivo.repartidor_id &&
     pedidoActivo.ok_repartidor &&
     pedidoActivo.ok_cliente
   )
 
   const esperandoPropuestaRepartidor = Boolean(
-    pedidoActivo &&
-    pedidoActivo.repartidor_id &&
-    !pedidoActivo.ok_repartidor
+    pedidoActivo && pedidoActivo.repartidor_id && !pedidoActivo.ok_repartidor
   )
 
   const repartidorPropusoTarifa = Boolean(
-    pedidoActivo &&
-    pedidoActivo.repartidor_id &&
-    pedidoActivo.ok_repartidor &&
-    !pedidoActivo.ok_cliente
+    pedidoActivo && pedidoActivo.repartidor_id && pedidoActivo.ok_repartidor && !pedidoActivo.ok_cliente
   )
 
   const puedeCancelarCliente = Boolean(
-    pedidoActivo &&
-    pedidoActivo.estado !== 'en_camino' &&
-    pedidoActivo.estado !== 'entregado'
+    pedidoActivo && pedidoActivo.estado !== 'en_camino' && pedidoActivo.estado !== 'entregado'
   )
 
   const esDigitalActivo = Boolean(
     pedidoActivo && (pedidoActivo.metodo_pago === 'nequi' || pedidoActivo.metodo_pago === 'daviplata')
   )
   const esperandoValidacionPagoTienda = Boolean(
-    cuentasDesbloqueadas && esDigitalActivo && !pedidoActivo.pago_confirmado
+    acuerdoListo && esDigitalActivo && !pedidoActivo.pago_confirmado
+  )
+
+  const domiEsDigitalActivo = Boolean(
+    pedidoActivo &&
+    !pedidoActivo.domicilio_pagado_a_tienda &&
+    (pedidoActivo.metodo_pago_domicilio === 'nequi' ||
+      pedidoActivo.metodo_pago_domicilio === 'daviplata' ||
+      pedidoActivo.metodo_pago_domicilio === 'cualquiera')
   )
 
   const infoEfectivoActivo = pedidoActivo?.metodo_pago?.startsWith('efectivo_total')
@@ -1860,7 +1636,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               <p style={{ margin: '0 0 12px', fontSize: '13.5px', color: '#64748b' }}>
                 Elige estrellas obligatorias para continuar (el comentario es opcional).
               </p>
-
               {fotoEvidenciaCalificar && (
                 <div style={{ marginBottom: '12px', backgroundColor: '#ffffff', padding: '8px', borderRadius: '12px', border: '1px solid #fed7aa', textAlign: 'center' }}>
                   <div style={{ fontSize: '12px', fontWeight: '800', color: '#c2410c', marginBottom: '5px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
@@ -1869,13 +1644,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   <img src={fotoEvidenciaCalificar} alt="Evidencia de entrega" style={{ width: '100%', maxHeight: '140px', objectFit: 'cover', borderRadius: '9px' }} />
                 </div>
               )}
-
               <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
-                    type="button"
-                    key={n}
-                    className="domi-btn-press"
+                    type="button" key={n} className="domi-btn-press"
                     onClick={() => { reproducirEfectoUI('fav', silenciado); setEstrellasRep(n); setErrorResena('') }}
                     style={estrellasRep === n ? st.starBtnSelected : estrellasRep >= n ? st.starBtnOn : st.starBtnOff}
                   >
@@ -1883,17 +1655,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </button>
                 ))}
               </div>
-
-              <input
-                type="text"
-                placeholder="Comentario opcional del domicilio..."
-                value={comentarioResena}
-                onChange={(e) => setComentarioResena(e.target.value)}
-                style={st.input}
-              />
-
+              <input type="text" placeholder="Comentario opcional del domicilio..." value={comentarioResena} onChange={(e) => setComentarioResena(e.target.value)} style={st.input} />
               {errorResena && <div style={st.errorResenaBox}>{errorResena}</div>}
-
               <button type="submit" disabled={enviandoResena} className="domi-btn-press" style={{ ...st.btnPedir, width: '100%', marginTop: '14px' }}>
                 {enviandoResena ? 'Guardando...' : 'Siguiente: Calificar Tienda →'}
               </button>
@@ -1901,9 +1664,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           ) : (
             <form onSubmit={finalizarCalificacionTienda} className="domi-card-anim" style={st.resenaModalBox}>
               <span style={st.obligatorioTag}>
-                {pedidoPorCalificar.repartidor_id
-                  ? '⚠️ OBLIGATORIO • PASO 2 DE 2 (TIENDA)'
-                  : '⚠️ OBLIGATORIO • CALIFICAR TIENDA'}
+                {pedidoPorCalificar.repartidor_id ? '⚠️ OBLIGATORIO • PASO 2 DE 2 (TIENDA)' : '⚠️ OBLIGATORIO • CALIFICAR TIENDA'}
               </span>
               <h3 style={{ margin: '10px 0 4px', fontSize: '18.5px', fontWeight: '900', color: '#0f172a' }}>
                 Califica a {pedidoPorCalificar.tienda?.nombre_tienda || 'la tienda'}
@@ -1911,13 +1672,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               <p style={{ margin: '0 0 12px', fontSize: '13.5px', color: '#64748b' }}>
                 Elige estrellas obligatorias para finalizar (el comentario es opcional).
               </p>
-
               <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
-                    type="button"
-                    key={n}
-                    className="domi-btn-press"
+                    type="button" key={n} className="domi-btn-press"
                     onClick={() => { reproducirEfectoUI('fav', silenciado); setEstrellasTienda(n); setErrorResena('') }}
                     style={estrellasTienda === n ? st.starBtnSelected : estrellasTienda >= n ? st.starBtnOn : st.starBtnOff}
                   >
@@ -1925,17 +1683,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </button>
                 ))}
               </div>
-
-              <input
-                type="text"
-                placeholder="Comentario opcional (Ej: Llegó súper rápido y completo)"
-                value={comentarioResena}
-                onChange={(e) => setComentarioResena(e.target.value)}
-                style={st.input}
-              />
-
+              <input type="text" placeholder="Comentario opcional (Ej: Llegó súper rápido y completo)" value={comentarioResena} onChange={(e) => setComentarioResena(e.target.value)} style={st.input} />
               {errorResena && <div style={st.errorResenaBox}>{errorResena}</div>}
-
               <button type="submit" disabled={enviandoResena} className="domi-btn-press" style={{ ...st.btnPedir, width: '100%', marginTop: '14px' }}>
                 {enviandoResena ? 'Guardando...' : 'Completar Calificación'}
               </button>
@@ -1957,11 +1706,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </div>
               <button type="button" onClick={regresarConFlecha} style={st.btnCloseModal}><X size={17} /></button>
             </div>
-
             <div style={{ fontSize: '12.5px', color: '#7c2d12', backgroundColor: '#fff7ed', padding: '8px 11px', borderRadius: '10px', border: '1px solid #fed7aa', marginBottom: '10px', lineHeight: '1.4' }}>
-              💬 Pregunta por productos que no veas en el catálogo. Cuando envíes tu orden y la tienda asigne domiciliario, verás las cuentas para transferir.
+              💬 Pregunta por productos que no veas en el catálogo. Los datos de pago se desbloquean cuando acuerdes el valor del envío.
             </div>
-
             <div style={st.precompraList}>
               {mensajesPrecompra.length === 0 ? (
                 <p style={{ textAlign: 'center', color: '#94a3b8', fontSize: '13.5px', margin: 'auto 0', padding: '24px 10px' }}>
@@ -1974,115 +1721,50 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   const metodoProp = pagoPropuestaSel[m.id] || 'efectivo_total'
                   const billeteProp = billetePropuestaSel[m.id] || ''
                   const metodoDomiProp = pagoDomiPropuestaSel[m.id] || 'efectivo'
-                  const ofertaDomiProp = Math.min(domiMax, Math.max(domiBase, Number(ofertaDomiPropuestaSel[m.id] ?? domiBase)))
                   const subTotalProp = prop ? Number(prop.precio || 0) * Math.max(1, Number(prop.cantidad || 1)) : 0
-                  const totalEstProp = subTotalProp + ofertaDomiProp
+                  const totalEstProp = subTotalProp + domiBase
 
                   return (
                     <div key={m.id} style={esMio ? st.preBubbleMine : st.preBubbleStore}>
-                      {m.imagen_url && (
-                        <img
-                          src={m.imagen_url}
-                          alt="Adjunto"
-                          style={{ width: '100%', maxHeight: '170px', objectFit: 'cover', borderRadius: '10px', marginBottom: '5px' }}
-                        />
-                      )}
+                      {m.imagen_url && <img src={m.imagen_url} alt="Adjunto" style={{ width: '100%', maxHeight: '170px', objectFit: 'cover', borderRadius: '10px', marginBottom: '5px' }} />}
                       {m.texto && <div style={{ fontSize: '14px', lineHeight: '1.4' }}>{m.texto}</div>}
-
                       {prop && (
                         <div style={st.propuestaClienteCard}>
-                          <div style={{ fontSize: '11.5px', fontWeight: '900', color: '#ea580c', textTransform: 'uppercase' }}>
-                            🛍️ Producto listo para ordenar
-                          </div>
-                          <div style={{ fontSize: '15px', fontWeight: '900', color: '#0f172a', marginTop: '3px' }}>
-                            {prop.cantidad}x {prop.nombre}
-                          </div>
-                          <div style={{ fontSize: '14px', fontWeight: '800', color: '#ea580c', marginTop: '2px' }}>
-                            Productos: {fmt(subTotalProp)}
-                          </div>
+                          <div style={{ fontSize: '11.5px', fontWeight: '900', color: '#ea580c', textTransform: 'uppercase' }}>🛍️ Producto listo para ordenar</div>
+                          <div style={{ fontSize: '15px', fontWeight: '900', color: '#0f172a', marginTop: '3px' }}>{prop.cantidad}x {prop.nombre}</div>
+                          <div style={{ fontSize: '14px', fontWeight: '800', color: '#ea580c', marginTop: '2px' }}>Productos: {fmt(subTotalProp)}</div>
 
                           <div style={{ marginTop: '9px' }}>
-                            <div style={{ fontSize: '12px', fontWeight: '800', color: '#334155', marginBottom: '5px' }}>
-                              1. Pago de productos (a la tienda):
-                            </div>
+                            <div style={{ fontSize: '12px', fontWeight: '800', color: '#334155', marginBottom: '5px' }}>Pago de productos:</div>
                             <div className="domi-cli-pay-row" style={{ display: 'flex', gap: '5px' }}>
-                              <button
-                                type="button"
-                                onClick={() => setPagoPropuestaSel({ ...pagoPropuestaSel, [m.id]: 'efectivo_total' })}
-                                style={metodoProp === 'efectivo_total' ? st.miniPayOn : st.miniPayOff}
-                              >
-                                💵 Efectivo
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setPagoPropuestaSel({ ...pagoPropuestaSel, [m.id]: 'nequi' })}
-                                style={metodoProp === 'nequi' ? st.miniPayOn : st.miniPayOff}
-                              >
-                                {billetera1}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setPagoPropuestaSel({ ...pagoPropuestaSel, [m.id]: 'daviplata' })}
-                                style={metodoProp === 'daviplata' ? st.miniPayOn : st.miniPayOff}
-                              >
-                                {billetera2}
-                              </button>
+                              <button type="button" onClick={() => setPagoPropuestaSel({ ...pagoPropuestaSel, [m.id]: 'efectivo_total' })} style={metodoProp === 'efectivo_total' ? st.miniPayOn : st.miniPayOff}>💵 Efectivo</button>
+                              {metodosTiendaSel.tieneB1 && (
+                                <button type="button" onClick={() => setPagoPropuestaSel({ ...pagoPropuestaSel, [m.id]: 'nequi' })} style={metodoProp === 'nequi' ? st.miniPayOn : st.miniPayOff}>{billetera1}</button>
+                              )}
+                              {metodosTiendaSel.tieneB2 && (
+                                <button type="button" onClick={() => setPagoPropuestaSel({ ...pagoPropuestaSel, [m.id]: 'daviplata' })} style={metodoProp === 'daviplata' ? st.miniPayOn : st.miniPayOff}>{billetera2}</button>
+                              )}
                             </div>
                           </div>
 
                           {metodoProp === 'efectivo_total' && (
-                            <div style={{ marginTop: '7px' }}>
-                              <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
-                                <button
-                                  type="button"
-                                  onClick={() => setBilletePropuestaSel({ ...billetePropuestaSel, [m.id]: '' })}
-                                  style={billeteProp === '' ? st.domiPillOn : st.domiPillOff}
-                                >
-                                  Exacto
-                                </button>
-                                {billetes
-                                  .filter((b) => b >= totalEstProp)
-                                  .map((b) => (
-                                    <button
-                                      key={b}
-                                      type="button"
-                                      onClick={() => setBilletePropuestaSel({ ...billetePropuestaSel, [m.id]: String(b) })}
-                                      style={Number(billeteProp) === b ? st.domiPillOn : st.domiPillOff}
-                                    >
-                                      {fmt(b)}
-                                    </button>
-                                  ))}
-                              </div>
+                            <div style={{ marginTop: '7px', display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                              <button type="button" onClick={() => setBilletePropuestaSel({ ...billetePropuestaSel, [m.id]: '' })} style={billeteProp === '' ? st.domiPillOn : st.domiPillOff}>Exacto</button>
+                              {billetes.filter((b) => b >= totalEstProp).map((b) => (
+                                <button key={b} type="button" onClick={() => setBilletePropuestaSel({ ...billetePropuestaSel, [m.id]: String(b) })} style={Number(billeteProp) === b ? st.domiPillOn : st.domiPillOff}>{fmt(b)}</button>
+                              ))}
                             </div>
                           )}
 
                           <div style={{ marginTop: '9px', paddingTop: '8px', borderTop: '1px dashed #fed7aa' }}>
-                            <div style={{ fontSize: '12px', fontWeight: '800', color: '#334155', marginBottom: '5px' }}>
-                              2. Preferencia de pago del domicilio:
-                            </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '5px', marginBottom: '7px' }}>
+                            <div style={{ fontSize: '12px', fontWeight: '800', color: '#334155', marginBottom: '5px' }}>¿Cómo prefieres pagar el envío?</div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '5px' }}>
                               {METODOS_DOMICILIO.map((md) => (
-                                <button
-                                  key={md.id}
-                                  type="button"
-                                  onClick={() => setPagoDomiPropuestaSel({ ...pagoDomiPropuestaSel, [m.id]: md.id })}
-                                  style={metodoDomiProp === md.id ? st.miniPayOn : st.miniPayOff}
-                                >
-                                  {md.label}
-                                </button>
+                                <button key={md.id} type="button" onClick={() => setPagoDomiPropuestaSel({ ...pagoDomiPropuestaSel, [m.id]: md.id })} style={metodoDomiProp === md.id ? st.miniPayOn : st.miniPayOff}>{md.label}</button>
                               ))}
                             </div>
-                            <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
-                              {ofertasRapidas.slice(0, 4).map((val) => (
-                                <button
-                                  key={val}
-                                  type="button"
-                                  onClick={() => setOfertaDomiPropuestaSel({ ...ofertaDomiPropuestaSel, [m.id]: val })}
-                                  style={ofertaDomiProp === val ? st.domiPillOn : st.domiPillOff}
-                                >
-                                  Envío {fmt(val)}
-                                </button>
-                              ))}
+                            <div style={{ fontSize: '11.5px', color: '#7c2d12', marginTop: '6px', fontWeight: '700' }}>
+                              🛵 Envío mínimo: {fmt(domiBase)}, negociable con tu repartidor vecino.
                             </div>
                           </div>
 
@@ -2098,14 +1780,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                               style={{ ...st.btnPedir, width: '100%', padding: '12px', fontSize: '14px', marginTop: '9px' }}
                             >
                               <ShoppingBag size={16} />{' '}
-                              {confirmandoPropuestaId === m.id
-                                ? 'Creando orden...'
-                                : `Crear orden en tienda (${fmt(totalEstProp)})`}
+                              {confirmandoPropuestaId === m.id ? 'Creando orden...' : `Crear orden (${fmt(subTotalProp)} + envío)`}
                             </button>
                           )}
                         </div>
                       )}
-
                       <div style={{ fontSize: '10.5px', opacity: 0.78, marginTop: '4px', textAlign: 'right' }}>
                         {new Date(m.creado_en).toLocaleTimeString('es-419', { hour: '2-digit', minute: '2-digit' })}
                       </div>
@@ -2115,35 +1794,23 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               )}
               <div ref={finChatPrecompraRef} />
             </div>
-
             <form onSubmit={enviarMensajePrecompra} style={st.precompraForm}>
               <label style={st.btnPreAttach} title="Enviar foto">
                 <Camera size={18} color="#ea580c" />
                 <input type="file" accept="image/*" onChange={subirFotoPrecompra} disabled={subiendoFotoPrecompra} style={{ display: 'none' }} />
               </label>
-              <input
-                type="text"
-                placeholder="Escribe tu pregunta a la tienda..."
-                value={textoPrecompra}
-                onChange={(e) => setTextoPrecompra(e.target.value)}
-                style={{ ...st.input, marginTop: 0, flex: 1, padding: '11px 12px' }}
-              />
-              <button type="submit" disabled={enviandoPrecompra || !textoPrecompra.trim()} style={st.btnPreSend}>
-                <Send size={17} />
-              </button>
+              <input type="text" placeholder="Escribe tu pregunta a la tienda..." value={textoPrecompra} onChange={(e) => setTextoPrecompra(e.target.value)} style={{ ...st.input, marginTop: 0, flex: 1, padding: '11px 12px' }} />
+              <button type="submit" disabled={enviandoPrecompra || !textoPrecompra.trim()} style={st.btnPreSend}><Send size={17} /></button>
             </form>
           </div>
         </div>
       )}
 
       <div className="domi-card-anim" style={st.card}>
-        {/* CABECERA LIMPIA, NARANJA Y ESPACIADA */}
+        {/* CABECERA */}
         <div style={st.heroHeader}>
           <div className="domi-cli-hero-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-            <div
-              onClick={onAbrirEditarCasa ? manejarClickCambiarDireccion : undefined}
-              style={{ flex: 1, minWidth: 0, cursor: onAbrirEditarCasa ? 'pointer' : 'default' }}
-            >
+            <div onClick={onAbrirEditarCasa ? manejarClickCambiarDireccion : undefined} style={{ flex: 1, minWidth: 0, cursor: onAbrirEditarCasa ? 'pointer' : 'default' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <span style={st.heroEyebrow}>Entregar en ({moneda.codigoMoneda})</span>
                 {onAbrirEditarCasa && (
@@ -2152,60 +1819,29 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </span>
                 )}
               </div>
-
               <div style={st.addressRow}>
                 <MapPin size={16} color="#ffffff" style={{ flexShrink: 0 }} />
                 <span style={st.addressText}>{perfil.direccion_texto}</span>
               </div>
             </div>
-
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0 }}>
-              <button
-                type="button"
-                onClick={abrirMisResenasCliente}
-                className="domi-btn-press"
-                style={st.heroStarBtn}
-                title="Tu reputación como vecino"
-              >
+              <button type="button" onClick={abrirMisResenasCliente} className="domi-btn-press" style={st.heroStarBtn} title="Tu reputación como vecino">
                 <Star size={12} fill="#fbbf24" color="#fbbf24" /> {promedioCliente || '5.0'}
               </button>
-
-              <button
-                type="button"
-                onClick={() => setSilenciado((s) => !s)}
-                className="domi-btn-press"
-                style={st.heroIconBtn}
-                title={silenciado ? 'Activar sonido' : 'Silenciar'}
-              >
+              <button type="button" onClick={() => setSilenciado((s) => !s)} className="domi-btn-press" style={st.heroIconBtn} title={silenciado ? 'Activar sonido' : 'Silenciar'}>
                 {silenciado ? <VolumeX size={16} color="#fed7aa" /> : <Volume2 size={16} color="#ffffff" />}
               </button>
-
-              <button
-                type="button"
-                onClick={abrirHistorialChats}
-                className="domi-btn-press"
-                style={st.heroIconBtn}
-                title="Historial de pedidos"
-              >
+              <button type="button" onClick={abrirHistorialChats} className="domi-btn-press" style={st.heroIconBtn} title="Historial de pedidos">
                 <History size={16} color="#ffffff" />
               </button>
-
-              <button onClick={onCerrarSesion} className="domi-btn-press" style={st.heroSalirBtn}>
-                Salir
-              </button>
+              <button onClick={onCerrarSesion} className="domi-btn-press" style={st.heroSalirBtn}>Salir</button>
             </div>
           </div>
         </div>
 
         <div style={{ padding: '16px 18px 22px' }}>
           {mostrarAvisoGpsSoloError && (
-            <AvisoGpsObligatorio
-              estadoGps={estadoGps}
-              precision={precision}
-              errorDetalle={errorDetalle}
-              onReintentar={reintentarGps}
-              rolTexto="cliente / vecino"
-            />
+            <AvisoGpsObligatorio estadoGps={estadoGps} precision={precision} errorDetalle={errorDetalle} onReintentar={reintentarGps} rolTexto="cliente / vecino" />
           )}
 
           {!pedidoActivo && estaEnOtroBarrio && (
@@ -2217,48 +1853,31 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             </div>
           )}
 
-          <MascotaVecina
-            estadoContexto={contextoMascota}
-            nombreUsuario={perfil.nombres}
-            silenciado={silenciado}
-            infoMoneda={moneda}
-          />
+          <MascotaVecina estadoContexto={contextoMascota} nombreUsuario={perfil.nombres} silenciado={silenciado} />
 
-          {/* MODAL HISTORIAL DE CHATS Y EVIDENCIAS DE ENTREGA */}
+          {/* MODAL HISTORIAL */}
           {modalHistorial && (
             <div style={st.modalOverlay}>
               <div className="domi-card-anim" style={{ ...st.modalBox, maxWidth: '460px', maxHeight: '88vh', overflowY: 'auto' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                   <div>
                     <span style={st.badge}>HISTORIAL • CHATS Y FOTOS</span>
-                    <h3 style={{ margin: '6px 0 0', fontSize: '18px', fontWeight: '800', color: '#0f172a' }}>
-                      Mis pedidos anteriores
-                    </h3>
+                    <h3 style={{ margin: '6px 0 0', fontSize: '18px', fontWeight: '800', color: '#0f172a' }}>Mis pedidos anteriores</h3>
                   </div>
                   <button type="button" onClick={regresarConFlecha} style={st.btnCloseModal}><X size={17} /></button>
                 </div>
-
                 {cargandoHistorial ? (
                   <p style={{ textAlign: 'center', color: '#64748b', fontSize: '14px', padding: '20px 0' }}>Cargando historial...</p>
                 ) : historialPedidos.length === 0 ? (
-                  <p style={{ textAlign: 'center', color: '#64748b', fontSize: '14px', padding: '20px 0' }}>
-                    Aún no tienes pedidos finalizados o cancelados.
-                  </p>
+                  <p style={{ textAlign: 'center', color: '#64748b', fontSize: '14px', padding: '20px 0' }}>Aún no tienes pedidos finalizados o cancelados.</p>
                 ) : (
                   <>
                     <div style={{ display: 'flex', gap: '7px', overflowX: 'auto', paddingBottom: '8px' }}>
                       {historialPedidos.map((h) => {
                         const sel = pedidoHistorialSel?.id === h.id
                         return (
-                          <button
-                            key={h.id}
-                            type="button"
-                            onClick={() => { reproducirEfectoUI('tap', silenciado); setPedidoHistorialSel(h) }}
-                            style={sel ? st.histChipOn : st.histChipOff}
-                          >
-                            <div style={{ fontWeight: '800', fontSize: '12.5px' }}>
-                              {h.tienda?.nombre_tienda || 'Tienda'}
-                            </div>
+                          <button key={h.id} type="button" onClick={() => { reproducirEfectoUI('tap', silenciado); setPedidoHistorialSel(h) }} style={sel ? st.histChipOn : st.histChipOff}>
+                            <div style={{ fontWeight: '800', fontSize: '12.5px' }}>{h.tienda?.nombre_tienda || 'Tienda'}</div>
                             <div style={{ fontSize: '11px', opacity: 0.9 }}>
                               {new Date(h.creado_en).toLocaleDateString('es-419', { day: '2-digit', month: 'short' })} • {h.estado === 'entregado' ? '✅' : '❌'}
                             </div>
@@ -2266,15 +1885,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         )
                       })}
                     </div>
-
                     {pedidoHistorialSel && (
                       <div style={{ marginTop: '10px' }}>
                         <div style={{ backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '12px', padding: '12px', fontSize: '13px' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '800', color: '#0f172a' }}>
                             <span>🏪 {pedidoHistorialSel.tienda?.nombre_tienda}</span>
-                            <span style={{ color: pedidoHistorialSel.estado === 'entregado' ? '#16a34a' : '#dc2626' }}>
-                              {pedidoHistorialSel.estado.toUpperCase()}
-                            </span>
+                            <span style={{ color: pedidoHistorialSel.estado === 'entregado' ? '#16a34a' : '#dc2626' }}>{pedidoHistorialSel.estado.toUpperCase()}</span>
                           </div>
                           <div style={{ color: '#475569', marginTop: '4px' }}>
                             🛵 Repartidor: <strong>{pedidoHistorialSel.repartidor ? `${pedidoHistorialSel.repartidor.nombres} ${pedidoHistorialSel.repartidor.apellidos}` : 'Sin asignar'}</strong>
@@ -2283,7 +1899,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             Total: {obtenerInfoMoneda(perfil, pedidoHistorialSel.tienda?.pais_codigo || pedidoHistorialSel.moneda_codigo).fmt(Number(pedidoHistorialSel.total_productos || 0) + Number(pedidoHistorialSel.costo_domicilio || 0))}
                           </div>
                         </div>
-
                         <ChatPedido pedidoId={pedidoHistorialSel.id} perfil={perfil} soloLectura={true} />
                       </div>
                     )}
@@ -2293,37 +1908,25 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             </div>
           )}
 
-          {/* MODAL CANCELAR PEDIDO (CLIENTE) */}
+          {/* MODAL CANCELAR PEDIDO */}
           {modalCancelarPedido && pedidoActivo && (
             <div style={st.modalOverlay}>
               <form onSubmit={cancelarPedidoCliente} className="domi-card-anim" style={st.modalBox}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <div>
                     <span style={{ ...st.badge, backgroundColor: '#fee2e2', color: '#b91c1c', borderColor: '#fecaca' }}>CANCELAR PEDIDO</span>
-                    <h3 style={{ margin: '7px 0 0', fontSize: '17.5px', fontWeight: '800', color: '#0f172a' }}>
-                      ¿Seguro deseas cancelar el pedido?
-                    </h3>
+                    <h3 style={{ margin: '7px 0 0', fontSize: '17.5px', fontWeight: '800', color: '#0f172a' }}>¿Seguro deseas cancelar el pedido?</h3>
                   </div>
                   <button type="button" onClick={regresarConFlecha} style={st.btnCloseModal}><X size={17} /></button>
                 </div>
-
-                <p style={{ fontSize: '13.5px', color: '#64748b', margin: '0 0 12px' }}>
-                  Selecciona el motivo para avisarle a la tienda y al repartidor:
-                </p>
-
+                <p style={{ fontSize: '13.5px', color: '#64748b', margin: '0 0 12px' }}>Selecciona el motivo para avisarle a la tienda y al repartidor:</p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '14px' }}>
                   {MOTIVOS_CANCELACION_CLIENTE.map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setMotivoCancelacion(m)}
-                      style={motivoCancelacion === m ? st.motivoBtnOn : st.motivoBtnOff}
-                    >
+                    <button key={m} type="button" onClick={() => setMotivoCancelacion(m)} style={motivoCancelacion === m ? st.motivoBtnOn : st.motivoBtnOff}>
                       {motivoCancelacion === m ? '● ' : '○ '} {m}
                     </button>
                   ))}
                 </div>
-
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button type="button" onClick={regresarConFlecha} style={st.btnOmitir}>Volver</button>
                   <button type="submit" disabled={cancelandoPedido} style={st.btnConfirmCancel}>
@@ -2334,50 +1937,33 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             </div>
           )}
 
-          {/* MODAL PARA LEER RESEÑAS 360° */}
+          {/* MODAL RESEÑAS */}
           {modalResenas && (
             <div style={st.modalOverlay}>
               <div className="domi-card-anim" style={st.modalBox}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                   <div>
                     <span style={st.badge}>
-                      {modalResenas.tipo === 'tienda'
-                        ? 'RESEÑAS DE LA TIENDA'
-                        : modalResenas.tipo === 'repartidor'
-                          ? 'RESEÑAS DEL REPARTIDOR'
-                          : 'TUS RESEÑAS COMO VECINO'}
+                      {modalResenas.tipo === 'tienda' ? 'RESEÑAS DE LA TIENDA' : modalResenas.tipo === 'repartidor' ? 'RESEÑAS DEL REPARTIDOR' : 'TUS RESEÑAS COMO VECINO'}
                     </span>
                     <h3 style={{ margin: '6px 0 0', fontSize: '18.5px', fontWeight: '800', color: '#0f172a' }}>{modalResenas.titulo}</h3>
                   </div>
                   <button onClick={regresarConFlecha} style={st.btnCloseModal}><X size={17} /></button>
                 </div>
-
                 <div style={{ maxHeight: '340px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '9px', marginTop: '10px' }}>
                   {modalResenas.lista.length === 0 ? (
-                    <p style={{ textAlign: 'center', color: '#64748b', fontSize: '14px', padding: '20px 0' }}>
-                      Aún no tiene reseñas escritas.
-                    </p>
+                    <p style={{ textAlign: 'center', color: '#64748b', fontSize: '14px', padding: '20px 0' }}>Aún no tiene reseñas escritas.</p>
                   ) : (
                     modalResenas.lista.map((r) => {
-                      const est =
-                        modalResenas.tipo === 'tienda'
-                          ? r.estrellas_tienda
-                          : modalResenas.tipo === 'repartidor'
-                            ? r.estrellas_repartidor
-                            : r.estrellas_cliente
-                      const textoComentario =
-                        modalResenas.tipo === 'cliente'
-                          ? r.comentario_cliente
-                          : modalResenas.tipo === 'tienda'
-                            ? [r.comentario, r.comentario_tienda_rep ? `(Repartidor: ${r.comentario_tienda_rep})` : '']
-                                .filter(Boolean)
-                                .join(' • ')
-                            : r.comentario
-                      const nombreAutor =
-                        modalResenas.tipo === 'cliente'
-                          ? `${r.tienda?.nombre_tienda || 'Tienda'}${r.repartidor ? ` / ${r.repartidor.nombres}` : ''}`
-                          : r.cliente?.nombres || 'Vecino'
-
+                      const est = modalResenas.tipo === 'tienda' ? r.estrellas_tienda : modalResenas.tipo === 'repartidor' ? r.estrellas_repartidor : r.estrellas_cliente
+                      const textoComentario = modalResenas.tipo === 'cliente'
+                        ? r.comentario_cliente
+                        : modalResenas.tipo === 'tienda'
+                          ? [r.comentario, r.comentario_tienda_rep ? `(Repartidor: ${r.comentario_tienda_rep})` : ''].filter(Boolean).join(' • ')
+                          : r.comentario
+                      const nombreAutor = modalResenas.tipo === 'cliente'
+                        ? `${r.tienda?.nombre_tienda || 'Tienda'}${r.repartidor ? ` / ${r.repartidor.nombres}` : ''}`
+                        : r.cliente?.nombres || 'Vecino'
                       return (
                         <div key={r.id} style={st.reviewItem}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -2401,26 +1987,127 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             </div>
           )}
 
-          {/* SEGUIMIENTO DE PEDIDO ACTIVO EN LA TIENDA */}
+          {/* ================================================================
+              SEGUIMIENTO DE PEDIDO ACTIVO
+          ================================================================ */}
           {!pedidoPorCalificar && pedidoActivo ? (
             <div className="domi-card-anim" style={st.pedidoBox}>
               <div style={st.estadoBanner}>
-                <div style={st.estadoIconWrap}>
-                  <Clock size={22} color="#ffffff" />
-                </div>
+                <div style={st.estadoIconWrap}><Clock size={22} color="#ffffff" /></div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: '12.5px', fontWeight: '700', color: '#fed7aa' }}>Pedido en {pedidoActivo.tienda?.nombre_tienda}:</div>
                   <strong style={{ fontSize: '15.5px', textTransform: 'uppercase', letterSpacing: '0.3px', color: '#ffffff' }}>
                     {!pedidoActivo.repartidor_id
                       ? 'TIENDA ASIGNANDO DOMICILIARIO'
                       : !acuerdoListo
-                        ? 'NEGOCIANDO VALOR DE DOMICILIO'
+                        ? 'ACORDANDO VALOR DEL ENVÍO'
                         : esperandoValidacionPagoTienda
-                          ? 'SUBE TU COMPROBANTE DE PAGO'
+                          ? 'SUBE TU CAPTURA DE PAGO'
                           : pedidoActivo.estado.replace('_', ' ')}
                   </strong>
                 </div>
               </div>
+
+              {/* TARJETA DE NEGOCIACIÓN INTUITIVA (ARRIBA DEL TODO CUANDO EL REPARTIDOR PROPONE) */}
+              {repartidorPropusoTarifa && (
+                <div className="domi-card-anim" style={st.negociacionHeroCard}>
+                  <div style={{ fontSize: '12px', fontWeight: '900', color: '#ea580c', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                    🛵 Oferta del domiciliario
+                  </div>
+                  <div style={{ fontSize: '16.5px', fontWeight: '900', color: '#0f172a', marginTop: '4px' }}>
+                    El domiciliario propone <span style={{ color: '#ea580c' }}>{fmt(pedidoActivo.costo_domicilio)}</span> por el envío
+                  </div>
+
+                  {!mostrarContraoferta ? (
+                    <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                      <button
+                        onClick={aceptarPropuestaRepartidor}
+                        disabled={respondiendoTarifa}
+                        className="domi-btn-press"
+                        style={st.btnAceptarBig}
+                      >
+                        <ShieldCheck size={18} /> Aceptar {fmt(pedidoActivo.costo_domicilio)}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          reproducirEfectoUI('tap', silenciado)
+                          setContraofertaInput(pedidoActivo.costo_domicilio)
+                          setMostrarContraoferta(true)
+                        }}
+                        className="domi-btn-press"
+                        style={st.btnContraofertarBig}
+                      >
+                        Contraofertar
+                      </button>
+                    </div>
+                  ) : (
+                    <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px dashed #fdba74' }}>
+                      <div style={{ fontSize: '12px', fontWeight: '800', color: '#475569', marginBottom: '6px' }}>
+                        Propón otro valor ({fmt(domiBase)} - {fmt(domiMax)}):
+                      </div>
+                      <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                        {ofertasRapidas.map((val) => (
+                          <button
+                            key={val} type="button"
+                            onClick={() => { reproducirEfectoUI('tap', silenciado); setContraofertaInput(val) }}
+                            style={Number(contraofertaInput) === val ? st.domiPillOn : st.domiPillOff}
+                          >
+                            {fmt(val)}
+                          </button>
+                        ))}
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #f97316', borderRadius: '11px', padding: '0 10px', flex: 1 }}>
+                          <DollarSign size={15} color="#ea580c" />
+                          <input
+                            type="number" min={domiBase} max={domiMax} step={step}
+                            value={contraofertaInput} onChange={(e) => setContraofertaInput(e.target.value)}
+                            style={{ border: 'none', background: 'transparent', width: '100%', padding: '10px 0', fontSize: '15.5px', fontWeight: '800', outline: 'none' }}
+                          />
+                        </div>
+                        <button onClick={() => enviarContraofertaDomi()} disabled={respondiendoTarifa} className="domi-btn-press" style={st.btnContraoferta}>
+                          Enviar
+                        </button>
+                        <button onClick={() => setMostrarContraoferta(false)} className="domi-btn-press" style={st.btnOmitir}>
+                          <X size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={rechazarOfertaRepartidor}
+                    disabled={respondiendoTarifa}
+                    style={{ marginTop: '9px', background: 'none', border: 'none', color: '#dc2626', fontSize: '12px', fontWeight: '700', cursor: 'pointer', textDecoration: 'underline', padding: 0 }}
+                  >
+                    No acordar y pedir otro repartidor
+                  </button>
+                </div>
+              )}
+
+              {esperandoPropuestaRepartidor && (
+                <div style={st.acuerdoPendBox}>
+                  <div style={{ fontSize: '13.5px', fontWeight: '800', color: '#9a3412' }}>
+                    🛵 {pedidoActivo.repartidor?.nombres} ya fue asignado.
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#7c2d12', marginTop: '3px' }}>
+                    En segundos te enviará su propuesta de envío. Cuando la acuerden, se desbloquearán los datos de pago.
+                  </div>
+                </div>
+              )}
+
+              {pedidoActivo.repartidor_id && pedidoActivo.ok_cliente && !pedidoActivo.ok_repartidor && (
+                <div style={{ ...st.acuerdoPendBox, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '13px', fontWeight: '700' }}>
+                    ⏳ Tu contraoferta: <strong>{fmt(pedidoActivo.costo_domicilio)}</strong>. Esperando respuesta...
+                  </span>
+                  <button type="button" onClick={rechazarOfertaRepartidor} style={st.btnCancelarBusquedaMini}>
+                    Pedir otro repartidor
+                  </button>
+                </div>
+              )}
 
               <MapaPedido
                 pedidoId={pedidoActivo.id}
@@ -2434,139 +2121,30 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 estadoPedido={pedidoActivo.estado}
               />
 
-              <div style={acuerdoListo ? st.acuerdoOkBox : st.acuerdoPendBox}>
-                <div style={{ fontSize: '14px', fontWeight: '800', lineHeight: '1.4' }}>
-                  💵 Domicilio: <strong>{fmt(pedidoActivo.costo_domicilio)}</strong>{' '}
-                  {pedidoActivo.metodo_pago_domicilio && (
-                    <span>
-                      - Preferencia envío:{' '}
-                      <strong>
-                        {pedidoActivo.domicilio_pagado_a_tienda
-                          ? '🏪 Pagado a la tienda (tienda entrega efectivo al domi)'
-                          : formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}
-                      </strong>
-                    </span>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px', fontSize: '11.5px', fontWeight: '800' }}>
-                  <span style={pedidoActivo.repartidor_id ? st.chipOk : st.chipWait}>
-                    {pedidoActivo.repartidor_id ? '✅ Domiciliario asignado' : '⏳ Esperando domiciliario'}
-                  </span>
-                  {esDigitalActivo && (
-                    <span style={pedidoActivo.pago_confirmado ? st.chipOk : st.chipWait}>
-                      {pedidoActivo.pago_confirmado ? '✅ Comprobante validado' : '⏳ Comprobante pendiente'}
-                    </span>
-                  )}
-                  <span style={pedidoActivo.ok_tienda ? st.chipOk : st.chipWait}>
-                    {pedidoActivo.ok_tienda ? '✅ Tienda confirmó' : '⏳ Tienda alistando'}
-                  </span>
-                  <span style={pedidoActivo.ok_repartidor ? st.chipOk : st.chipWait}>
-                    {pedidoActivo.ok_repartidor ? '✅ Tarifa repartidor' : '⏳ Repartidor'}
-                  </span>
-                  <span style={pedidoActivo.ok_cliente ? st.chipOk : st.chipWait}>
-                    {pedidoActivo.ok_cliente ? '✅ Tú aceptaste' : '⏳ Tu confirmación'}
-                  </span>
-                </div>
-
-                {esperandoPropuestaRepartidor && (
-                  <div style={{ marginTop: '9px', fontSize: '13px', fontWeight: '700', color: '#9a3412' }}>
-                    🛵 La tienda ya asignó a tu domiciliario. En segundos confirmará o propondrá el valor del envío.
-                  </div>
-                )}
-
-                {repartidorPropusoTarifa && (
-                  <div style={{ marginTop: '11px', padding: '13px', backgroundColor: '#ffffff', borderRadius: '14px', border: '1.5px solid #f97316', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.14)' }}>
-                    <div style={{ fontSize: '14px', fontWeight: '800', color: '#9a3412', marginBottom: '9px' }}>
-                      🛵 Tu domiciliario propone cobrar <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> por el envío:
-                    </div>
-
-                    <button
-                      onClick={aceptarPropuestaRepartidor}
-                      disabled={respondiendoTarifa}
-                      className="domi-btn-press"
-                      style={{ ...st.btnPedir, width: '100%', padding: '13px', fontSize: '14.5px', marginBottom: '10px', background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)', boxShadow: '0 4px 12px rgba(22,163,74,0.25)' }}
-                    >
-                      <ShieldCheck size={17} /> Aceptar {fmt(pedidoActivo.costo_domicilio)} y cerrar trato
-                    </button>
-
-                    <div style={{ fontSize: '12px', fontWeight: '800', color: '#475569', marginBottom: '6px' }}>
-                      O propón otro valor ({fmt(domiBase)} - {fmt(domiMax)}):
-                    </div>
-                    <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '8px' }}>
-                      {ofertasRapidas.map((val) => (
-                        <button
-                          key={val}
-                          type="button"
-                          onClick={() => { reproducirEfectoUI('tap', silenciado); setContraofertaInput(val) }}
-                          style={Number(contraofertaInput) === val ? st.domiPillOn : st.domiPillOff}
-                        >
-                          {fmt(val)}
-                        </button>
-                      ))}
-                    </div>
-                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #f97316', borderRadius: '11px', padding: '0 10px', flex: 1 }}>
-                        <DollarSign size={15} color="#ea580c" />
-                        <input
-                          type="number"
-                          min={domiBase}
-                          max={domiMax}
-                          step={step}
-                          value={contraofertaInput}
-                          onChange={(e) => setContraofertaInput(e.target.value)}
-                          style={{ border: 'none', background: 'transparent', width: '100%', padding: '10px 0', fontSize: '15.5px', fontWeight: '800', outline: 'none' }}
-                        />
-                      </div>
-                      <button onClick={() => enviarContraofertaDomi()} disabled={respondiendoTarifa} className="domi-btn-press" style={st.btnContraoferta}>
-                        Proponer
-                      </button>
-                      <button onClick={rechazarOfertaRepartidor} disabled={respondiendoTarifa} className="domi-btn-press" style={st.btnRechazarDomi} title="Rechazar para que la tienda asigne otro repartidor">
-                        <XCircle size={17} />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {pedidoActivo.repartidor_id && pedidoActivo.ok_cliente && !pedidoActivo.ok_repartidor && (
-                  <div style={{ marginTop: '9px', fontSize: '13px', fontWeight: '700', color: '#9a3412', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span>⏳ Oferta actual de domicilio: <strong>{fmt(pedidoActivo.costo_domicilio)}</strong>. Esperando respuesta del repartidor...</span>
-                    <button type="button" onClick={rechazarOfertaRepartidor} style={st.btnCancelarBusquedaMini}>
-                      Pedir otro repartidor
-                    </button>
-                  </div>
-                )}
-              </div>
-
               {pedidoActivo.repartidor ? (
                 <div style={st.repInfo}>
                   <CheckCircle size={20} color="#16a34a" />
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
                       <strong style={{ fontSize: '14px' }}>Repartidor: {pedidoActivo.repartidor.nombres} {pedidoActivo.repartidor.apellidos}</strong>
-                      <button
-                        type="button"
-                        onClick={() => abrirResenasRepartidor(pedidoActivo.repartidor)}
-                        style={st.btnVerResenasMini}
-                      >
+                      <button type="button" onClick={() => abrirResenasRepartidor(pedidoActivo.repartidor)} style={st.btnVerResenasMini}>
                         ⭐ {ratingsRepartidores[pedidoActivo.repartidor.id]
                           ? `${(ratingsRepartidores[pedidoActivo.repartidor.id].suma / ratingsRepartidores[pedidoActivo.repartidor.id].total).toFixed(1)} (${ratingsRepartidores[pedidoActivo.repartidor.id].total})`
                           : 'Ver reseñas'}
                       </button>
                     </div>
                     <div style={{ fontSize: '12.5px', color: '#15803d', fontWeight: '600', marginTop: '2px' }}>
-                      {!acuerdoListo
-                        ? 'Asignado por la tienda • Acordando tarifa de envío...'
-                        : 'Trato cerrado y en marcha'}
+                      {!acuerdoListo ? 'Acordando tarifa de envío...' : `✅ Tarifa acordada: ${fmt(pedidoActivo.costo_domicilio)}`}
                     </div>
                   </div>
                 </div>
               ) : (
                 <p style={{ fontSize: '13.5px', color: '#9a3412', backgroundColor: '#ffedd5', border: '1px solid #fdba74', padding: '12px', borderRadius: '12px', margin: 0, fontWeight: '600', lineHeight: '1.45' }}>
-                  🏪 Tu orden ya llegó a <strong>{pedidoActivo.tienda?.nombre_tienda}</strong>. La tienda está revisando tu preferencia de pago de envío ({formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}) para asignarte un domiciliario compatible...
+                  🏪 Tu orden llegó a <strong>{pedidoActivo.tienda?.nombre_tienda}</strong>. Está asignando un domiciliario vecino compatible con tu pago.
                 </p>
               )}
 
+              {/* RESUMEN FINAL + DESBLOQUEO DE PAGOS Y CAPTURAS RECIÉN AL ACORDAR */}
               <div style={st.resumenBox}>
                 <strong style={{ color: '#0f172a', fontSize: '15px' }}>Resumen del pedido:</strong>
                 {pedidoActivo.items.map((it, idx) => (
@@ -2577,135 +2155,113 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 ))}
                 <hr style={{ border: 'none', borderTop: '1px solid #fed7aa', margin: '11px 0' }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', color: '#475569' }}>
-                  <span>Domicilio barrio ({formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}):</span>
-                  <span>{fmt(pedidoActivo.costo_domicilio)}</span>
+                  <span>Domicilio barrio:</span>
+                  <span>{acuerdoListo ? fmt(pedidoActivo.costo_domicilio) : `Por acordar (mín. ${fmt(domiBase)})`}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '900', marginTop: '7px', fontSize: '18px', color: '#ea580c' }}>
                   <span>Total:</span>
-                  <span>{fmt(Number(pedidoActivo.total_productos) + Number(pedidoActivo.costo_domicilio))}</span>
+                  <span>{fmt(Number(pedidoActivo.total_productos) + Number(acuerdoListo ? pedidoActivo.costo_domicilio : domiBase))}</span>
                 </div>
 
-                {!cuentasDesbloqueadas ? (
+                {!acuerdoListo ? (
                   <div style={{ marginTop: '12px', padding: '12px', backgroundColor: '#fff7ed', border: '1.5px dashed #fdba74', borderRadius: '11px', fontSize: '13px', color: '#7c2d12', lineHeight: '1.45' }}>
                     <div style={{ fontWeight: '800', color: '#9a3412', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <Lock size={15} color="#ea580c" /> Datos de {billetera1Nombre} y {billetera2Nombre} bloqueados
+                      <Lock size={15} color="#ea580c" /> Datos de pago y capturas bloqueados
                     </div>
                     <div style={{ marginTop: '4px' }}>
-                      Apenas la tienda asigne a tu domiciliario, aquí se desbloquearán los datos de <strong>{billetera1Nombre} y {billetera2Nombre}</strong> para que realices el pago y subas los comprobantes en el chat.
+                      Apenas tú y el repartidor acuerden el valor del envío, aquí se desbloquearán los datos exactos y los botones para subir tu comprobante directo al chat.
                     </div>
                   </div>
                 ) : (
                   <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '9px' }}>
                     <div style={{ fontSize: '12px', fontWeight: '900', color: '#15803d', textTransform: 'uppercase' }}>
-                      🔓 ¡Domiciliario asignado! Datos desbloqueados para pago:
+                      🔓 ¡Acuerdo cerrado! Realiza tu pago y adjunta la captura:
                     </div>
 
-                    {acuerdoListo && (
-                      <div style={{ padding: '11px', backgroundColor: '#f0fdf4', border: '1.5px solid #22c55e', borderRadius: '12px', fontSize: '13px' }}>
-                        <div style={{ fontWeight: '800', color: '#14532d', marginBottom: '7px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                          <Store size={15} color="#16a34a" /> ¿Cómo deseas pagar el envío acordado ({fmt(pedidoActivo.costo_domicilio)})?
+                    {pedidoActivo.domicilio_pagado_a_tienda ? (
+                      /* MODO 1 CAPTURA: TODO A LA TIENDA */
+                      <div style={{ padding: '12px', backgroundColor: '#f0fdf4', border: '1.5px solid #22c55e', borderRadius: '12px', fontSize: '13px', color: '#14532d', lineHeight: '1.45' }}>
+                        <div style={{ fontWeight: '900', marginBottom: '4px' }}>
+                          🏪 Pago completo a la tienda (Productos + Domicilio): {fmt(montoTransferirTienda)}
                         </div>
-                        <div className="domi-cli-pay-row" style={{ display: 'flex', gap: '6px' }}>
-                          <button
-                            type="button"
-                            disabled={cambiandoModalidadDomi}
-                            onClick={() => alternarDomicilioPagadoATienda(false)}
-                            style={!pedidoActivo.domicilio_pagado_a_tienda ? st.modalidadDomiOn : st.modalidadDomiOff}
-                          >
-                            🛵 Aparte al domiciliario ({formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)})
-                          </button>
-                          <button
-                            type="button"
-                            disabled={cambiandoModalidadDomi}
-                            onClick={() => alternarDomicilioPagadoATienda(true)}
-                            style={pedidoActivo.domicilio_pagado_a_tienda ? st.modalidadDomiOn : st.modalidadDomiOff}
-                          >
-                            🏪 Todo directo a la tienda (tienda le da efectivo al domi)
-                          </button>
-                        </div>
-                        {pedidoActivo.domicilio_pagado_a_tienda && (
-                          <div style={{ marginTop: '7px', fontSize: '12.5px', color: '#166534', fontWeight: '700', lineHeight: '1.4' }}>
-                            ✅ Transfieres <strong>{fmt(montoTransferirTienda)}</strong> en un solo pago a la tienda y subes el comprobante abajo; la tienda le entregará los <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> en efectivo al domiciliario.
+                        {pedidoActivo.tienda?.nequi && (
+                          <div>{billetera1}: <strong>{pedidoActivo.tienda.nequi}</strong> {pedidoActivo.tienda.titular_nequi ? `(${pedidoActivo.tienda.titular_nequi})` : ''}</div>
+                        )}
+                        {pedidoActivo.tienda?.daviplata && (
+                          <div>{billetera2}: <strong>{pedidoActivo.tienda.daviplata}</strong> {pedidoActivo.tienda.titular_daviplata ? `(${pedidoActivo.tienda.titular_daviplata})` : ''}</div>
+                        )}
+                        <label className="domi-btn-press" style={capturaTodoLista ? st.btnCapturaOk : st.btnCapturaPrimary}>
+                          <Upload size={16} />{' '}
+                          {subiendoCaptura === 'todo'
+                            ? 'Subiendo captura...'
+                            : capturaTodoLista
+                              ? 'Captura enviada al chat ✓ (Subir otra)'
+                              : 'Subir captura (Todo a la tienda)'}
+                          <input type="file" accept="image/*" onChange={(e) => subirCapturaComprobante(e, 'todo')} disabled={Boolean(subiendoCaptura)} style={{ display: 'none' }} />
+                        </label>
+                      </div>
+                    ) : (
+                      /* MODO PAGOS SEPARADOS: HASTA 2 CAPTURAS */
+                      <>
+                        {esDigitalActivo ? (
+                          <div style={{ padding: '12px', backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '12px', fontSize: '13px', color: '#9a3412', lineHeight: '1.45' }}>
+                            <div>
+                              <strong>1. Tienda ({pedidoActivo.metodo_pago === 'daviplata' ? billetera2 : billetera1}):</strong>{' '}
+                              <strong>{fmt(pedidoActivo.total_productos)}</strong> al{' '}
+                              <strong>
+                                {pedidoActivo.metodo_pago === 'daviplata'
+                                  ? (pedidoActivo.tienda?.daviplata || 'Solicítalo en el chat')
+                                  : (pedidoActivo.tienda?.nequi || 'Solicítalo en el chat')}
+                              </strong>
+                            </div>
+                            <label className="domi-btn-press" style={capturaTiendaLista ? st.btnCapturaOk : st.btnCapturaPrimary}>
+                              <Upload size={16} />{' '}
+                              {subiendoCaptura === 'tienda'
+                                ? 'Subiendo...'
+                                : capturaTiendaLista
+                                  ? 'Captura Tienda enviada ✓'
+                                  : 'Subir Captura Tienda'}
+                              <input type="file" accept="image/*" onChange={(e) => subirCapturaComprobante(e, 'tienda')} disabled={Boolean(subiendoCaptura)} style={{ display: 'none' }} />
+                            </label>
+                          </div>
+                        ) : (
+                          <div style={{ padding: '11px', backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '11px', fontSize: '13px', color: '#166534' }}>
+                            💵 <strong>1. Tienda (Efectivo):</strong>{' '}
+                            {infoEfectivoActivo && infoEfectivoActivo !== 'exacto' && Number(infoEfectivoActivo) > 0
+                              ? `Pagas con ${fmt(infoEfectivoActivo)} (Productos: ${fmt(pedidoActivo.total_productos)}).`
+                              : `Pagas ${fmt(pedidoActivo.total_productos)} exactos.`}
                           </div>
                         )}
-                      </div>
-                    )}
 
-                    {pedidoActivo.metodo_pago?.startsWith('efectivo_total') && !pedidoActivo.domicilio_pagado_a_tienda && (
-                      <div style={{ padding: '11px', backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '11px', fontSize: '13px', color: '#166534' }}>
-                        💵 <strong>Tienda (Efectivo):</strong>{' '}
-                        {infoEfectivoActivo && infoEfectivoActivo !== 'exacto' && Number(infoEfectivoActivo) > 0
-                          ? `Pagas con ${fmt(infoEfectivoActivo)} (Productos: ${fmt(pedidoActivo.total_productos)}).`
-                          : `Pagas ${fmt(pedidoActivo.total_productos)} exactos de productos.`}
-                      </div>
-                    )}
-
-                    {(pedidoActivo.metodo_pago === 'nequi' || (pedidoActivo.domicilio_pagado_a_tienda && pedidoActivo.metodo_pago !== 'daviplata')) && (
-                      <div style={{ padding: '11px', backgroundColor: '#fff7ed', border: '1px solid #fdba74', borderRadius: '11px', fontSize: '13px', color: '#9a3412', lineHeight: '1.45' }}>
-                        <div>
-                          <strong>Tienda ({billetera1}):</strong> Transfiere <strong>{fmt(montoTransferirTienda)}</strong>{' '}
-                          {pedidoActivo.domicilio_pagado_a_tienda ? '(Productos + Domicilio)' : '(Productos)'} al{' '}
-                          <strong>{pedidoActivo.tienda?.nequi || 'Solicítalo en el chat'}</strong>
-                        </div>
-                        {pedidoActivo.tienda?.titular_nequi && (
-                          <div>👤 Titular: <strong>{pedidoActivo.tienda.titular_nequi}</strong></div>
-                        )}
-                        <div style={{ fontSize: '12px', marginTop: '3px', fontWeight: '800' }}>
-                          📸 Sube el comprobante de pago en el chat de abajo.
-                        </div>
-                      </div>
-                    )}
-
-                    {pedidoActivo.metodo_pago === 'daviplata' && (
-                      <div style={{ padding: '11px', backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '11px', fontSize: '13px', color: '#991b1b', lineHeight: '1.45' }}>
-                        <div>
-                          <strong>Tienda ({billetera2}):</strong> Transfiere <strong>{fmt(montoTransferirTienda)}</strong>{' '}
-                          {pedidoActivo.domicilio_pagado_a_tienda ? '(Productos + Domicilio)' : '(Productos)'} al{' '}
-                          <strong>{pedidoActivo.tienda?.daviplata || 'Solicítalo en el chat'}</strong>
-                        </div>
-                        {pedidoActivo.tienda?.titular_daviplata && (
-                          <div>👤 Titular: <strong>{pedidoActivo.tienda.titular_daviplata}</strong></div>
-                        )}
-                        <div style={{ fontSize: '12px', marginTop: '3px', fontWeight: '800' }}>
-                          📸 Sube el comprobante de pago en el chat de abajo.
-                        </div>
-                      </div>
-                    )}
-
-                    {!pedidoActivo.domicilio_pagado_a_tienda && (() => {
-                      const cuentaB1Rep = pedidoActivo.repartidor?.nequi_domi || pedidoActivo.repartidor?.nequi
-                      const cuentaB2Rep = pedidoActivo.repartidor?.daviplata_domi || pedidoActivo.repartidor?.daviplata
-
-                      return (
-                        <div style={{ padding: '11px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '11px', fontSize: '13px', color: '#1e3a8a', lineHeight: '1.45' }}>
-                          <div>
-                            🛵 <strong>Domiciliario ({pedidoActivo.repartidor?.nombres}):</strong>{' '}
-                            <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> vía{' '}
-                            <strong>{formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)}</strong>
+                        {domiEsDigitalActivo ? (
+                          <div style={{ padding: '12px', backgroundColor: '#eff6ff', border: '1.5px solid #bfdbfe', borderRadius: '12px', fontSize: '13px', color: '#1e3a8a', lineHeight: '1.45' }}>
+                            <div>
+                              <strong>2. Domiciliario ({pedidoActivo.repartidor?.nombres}):</strong>{' '}
+                              <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> ({formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)})
+                            </div>
+                            {(pedidoActivo.repartidor?.nequi_domi || pedidoActivo.repartidor?.nequi) && (
+                              <div>{billetera1}: <strong>{pedidoActivo.repartidor.nequi_domi || pedidoActivo.repartidor.nequi}</strong></div>
+                            )}
+                            {(pedidoActivo.repartidor?.daviplata_domi || pedidoActivo.repartidor?.daviplata) && (
+                              <div>{billetera2}: <strong>{pedidoActivo.repartidor.daviplata_domi || pedidoActivo.repartidor.daviplata}</strong></div>
+                            )}
+                            <label className="domi-btn-press" style={capturaDomiLista ? st.btnCapturaOk : st.btnCapturaBlue}>
+                              <Upload size={16} />{' '}
+                              {subiendoCaptura === 'domicilio'
+                                ? 'Subiendo...'
+                                : capturaDomiLista
+                                  ? 'Captura Domicilio enviada ✓'
+                                  : 'Subir Captura Domicilio'}
+                              <input type="file" accept="image/*" onChange={(e) => subirCapturaComprobante(e, 'domicilio')} disabled={Boolean(subiendoCaptura)} style={{ display: 'none' }} />
+                            </label>
                           </div>
-                          {pedidoActivo.metodo_pago_domicilio === 'efectivo' ? (
-                            <div style={{ fontSize: '12px', marginTop: '2px' }}>
-                              💵 Págale el envío en efectivo al recibir tu pedido.
-                            </div>
-                          ) : (
-                            <div style={{ fontSize: '12.5px', marginTop: '3px' }}>
-                              {cuentaB1Rep && (
-                                <div>{billetera1} Domiciliario: <strong>{cuentaB1Rep}</strong></div>
-                              )}
-                              {cuentaB2Rep && (
-                                <div>{billetera2} Domiciliario: <strong>{cuentaB2Rep}</strong></div>
-                              )}
-                              {!cuentaB1Rep && !cuentaB2Rep && (
-                                <div>💬 Pídele su cuenta en el chat de abajo y sube el comprobante de envío.</div>
-                              )}
-                              <div style={{ fontSize: '12px', marginTop: '2px', fontWeight: '800' }}>
-                                📸 Sube el comprobante del domicilio en el chat de abajo.
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })()}
+                        ) : (
+                          <div style={{ padding: '11px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '11px', fontSize: '13px', color: '#1e3a8a' }}>
+                            💵 <strong>2. Domiciliario (Efectivo):</strong> Pagas <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> al recibir tu pedido.
+                          </div>
+                        )}
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -2727,25 +2283,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               )}
             </div>
           ) : !pedidoPorCalificar && !tiendaSel ? (
-            /* LISTA DE TIENDAS CERCANAS EN 2 KM */
+            /* LISTA DE TIENDAS CERCANAS */
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '4px 0 13px', gap: '8px', flexWrap: 'wrap' }}>
                 <h4 style={{ margin: 0, fontSize: '16.5px', color: '#0f172a', fontWeight: '900' }}>
                   {estaEnOtroBarrio ? 'Tiendas en esta zona (Solo vista)' : 'Tiendas abiertas (2 km)'}
                 </h4>
                 <div style={{ display: 'flex', gap: '6px' }}>
-                  <button
-                    type="button"
-                    onClick={() => { reproducirEfectoUI('tap', silenciado); setSoloTiendasFav(false) }}
-                    style={!soloTiendasFav ? st.favFilterOn : st.favFilterOff}
-                  >
+                  <button type="button" onClick={() => { reproducirEfectoUI('tap', silenciado); setSoloTiendasFav(false) }} style={!soloTiendasFav ? st.favFilterOn : st.favFilterOff}>
                     Todas ({tiendas.length})
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => { reproducirEfectoUI('tap', silenciado); setSoloTiendasFav(true) }}
-                    style={soloTiendasFav ? st.favFilterHeartOn : st.favFilterOff}
-                  >
+                  <button type="button" onClick={() => { reproducirEfectoUI('tap', silenciado); setSoloTiendasFav(true) }} style={soloTiendasFav ? st.favFilterHeartOn : st.favFilterOff}>
                     <Heart size={13} fill={soloTiendasFav ? '#ffffff' : '#ea580c'} color={soloTiendasFav ? '#ffffff' : '#ea580c'} /> Favoritas ({tiendas.filter((t) => tiendasFavIds.has(t.id)).length})
                   </button>
                 </div>
@@ -2759,12 +2307,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 </p>
               )}
 
-              {!soloTiendasFav && (
-                <TarjetaImpulsoBarrio
-                  rol="cliente"
-                  cantidadActual={tiendas.length}
-                />
-              )}
+              {!soloTiendasFav && <TarjetaImpulsoBarrio rol="cliente" cantidadActual={tiendas.length} />}
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {tiendasVisibles.map((t) => {
@@ -2772,12 +2315,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   const promedio = rat ? (rat.suma / rat.total).toFixed(1) : 'Nuevo'
                   const esFav = tiendasFavIds.has(t.id)
                   return (
-                    <div
-                      key={t.id}
-                      onClick={() => seleccionarTienda(t)}
-                      className="domi-store-card"
-                      style={t.esNueva ? st.tiendaCardNueva : st.tiendaCard}
-                    >
+                    <div key={t.id} onClick={() => seleccionarTienda(t)} className="domi-store-card" style={t.esNueva ? st.tiendaCardNueva : st.tiendaCard}>
                       {t.foto_fachada_url ? (
                         <img src={t.foto_fachada_url} alt={t.nombre_tienda} style={st.tiendaImg} />
                       ) : (
@@ -2788,12 +2326,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                           <strong style={{ fontSize: '16px', color: '#0f172a', fontWeight: '800' }}>{t.nombre_tienda}</strong>
-                          {t.esNueva && (
-                            <span style={st.newBadge}><Sparkles size={10} /> NUEVA</span>
-                          )}
-                          {!t.habilitadaParaPedir && (
-                            <span style={st.soloVistaBadge}>Solo vista</span>
-                          )}
+                          {t.esNueva && <span style={st.newBadge}><Sparkles size={10} /> NUEVA</span>}
+                          {!t.habilitadaParaPedir && <span style={st.soloVistaBadge}>Solo vista</span>}
                         </div>
                         <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>{t.direccion_texto}</div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginTop: '7px', fontSize: '12.5px', flexWrap: 'wrap' }}>
@@ -2803,29 +2337,16 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontWeight: '800', color: '#d97706' }}>
                             <Star size={13} fill="#f59e0b" color="#f59e0b" /> {promedio}
                           </span>
-                          <button
-                            type="button"
-                            onClick={(e) => abrirResenasTienda(e, t)}
-                            style={st.btnLeerResenas}
-                          >
+                          <button type="button" onClick={(e) => abrirResenasTienda(e, t)} style={st.btnLeerResenas}>
                             <MessageSquareText size={12} /> ({rat?.total || 0})
                           </button>
                         </div>
                       </div>
-
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <button
-                          type="button"
-                          onClick={(e) => toggleTiendaFavorita(e, t.id)}
-                          className="domi-btn-press"
-                          style={esFav ? st.heartBtnOn : st.heartBtnOff}
-                          title={esFav ? 'Quitar tienda de favoritos' : 'Agregar tienda a favoritos'}
-                        >
+                        <button type="button" onClick={(e) => toggleTiendaFavorita(e, t.id)} className="domi-btn-press" style={esFav ? st.heartBtnOn : st.heartBtnOff}>
                           <Heart size={17} fill={esFav ? '#ef4444' : 'none'} color={esFav ? '#ef4444' : '#94a3b8'} />
                         </button>
-                        <div style={st.chevronCircle}>
-                          <ChevronRight size={18} color="#ea580c" />
-                        </div>
+                        <div style={st.chevronCircle}><ChevronRight size={18} color="#ea580c" /></div>
                       </div>
                     </div>
                   )
@@ -2833,12 +2354,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </div>
             </div>
           ) : !pedidoPorCalificar && tiendaSel && (
-            /* CATÁLOGO DE LA TIENDA */
+            /* CATÁLOGO + CHECKOUT SIMPLIFICADO */
             <div className="domi-card-anim">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                <button onClick={regresarConFlecha} className="domi-btn-press" style={st.btnVolver}>
-                  <ArrowLeft size={15} /> Tiendas
-                </button>
+                <button onClick={regresarConFlecha} className="domi-btn-press" style={st.btnVolver}><ArrowLeft size={15} /> Tiendas</button>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                   <button
                     type="button"
@@ -2852,22 +2371,10 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     style={st.btnPreguntarTienda}
                   >
                     <MessageCircle size={14} /> Preguntar
-                    {mensajesPrecompra.length > 0 && (
-                      <span style={st.badgeMiniChatCount}>{mensajesPrecompra.length}</span>
-                    )}
+                    {mensajesPrecompra.length > 0 && <span style={st.badgeMiniChatCount}>{mensajesPrecompra.length}</span>}
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={(e) => toggleTiendaFavorita(e, tiendaSel.id)}
-                    className="domi-btn-press"
-                    style={tiendasFavIds.has(tiendaSel.id) ? st.heartPillOn : st.heartPillOff}
-                  >
-                    <Heart
-                      size={14}
-                      fill={tiendasFavIds.has(tiendaSel.id) ? '#ef4444' : 'none'}
-                      color={tiendasFavIds.has(tiendaSel.id) ? '#ef4444' : '#64748b'}
-                    />
+                  <button type="button" onClick={(e) => toggleTiendaFavorita(e, tiendaSel.id)} className="domi-btn-press" style={tiendasFavIds.has(tiendaSel.id) ? st.heartPillOn : st.heartPillOff}>
+                    <Heart size={14} fill={tiendasFavIds.has(tiendaSel.id) ? '#ef4444' : 'none'} color={tiendasFavIds.has(tiendaSel.id) ? '#ef4444' : '#64748b'} />
                     {tiendasFavIds.has(tiendaSel.id) ? 'Favorita' : 'Guardar'}
                   </button>
                   <button onClick={(e) => abrirResenasTienda(e, tiendaSel)} style={st.btnLeerResenas}>
@@ -2879,9 +2386,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '14px 0 11px' }}>
                 <h3 style={{ margin: 0, fontSize: '21px', fontWeight: '900', color: '#0f172a' }}>{tiendaSel.nombre_tienda}</h3>
                 {totalUnidadesCarrito > 0 && (
-                  <span style={st.cartCounterPill}>
-                    <ShoppingBag size={13} /> {totalUnidadesCarrito} {totalUnidadesCarrito === 1 ? 'ítem' : 'ítems'}
-                  </span>
+                  <span style={st.cartCounterPill}><ShoppingBag size={13} /> {totalUnidadesCarrito} {totalUnidadesCarrito === 1 ? 'ítem' : 'ítems'}</span>
                 )}
               </div>
 
@@ -2895,31 +2400,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               <div style={{ display: 'flex', gap: '7px', alignItems: 'center' }}>
                 <div style={st.searchWrapper}>
                   <Search size={16} color="#ea580c" />
-                  <input
-                    type="text"
-                    placeholder="Buscar producto..."
-                    value={busquedaProd}
-                    onChange={(e) => setBusquedaProd(e.target.value)}
-                    style={st.searchInput}
-                  />
+                  <input type="text" placeholder="Buscar producto..." value={busquedaProd} onChange={(e) => setBusquedaProd(e.target.value)} style={st.searchInput} />
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => { reproducirEfectoUI('tap', silenciado); setSoloProductosFav((v) => !v) }}
-                  style={soloProductosFav ? st.favProdFilterOn : st.favProdFilterOff}
-                  title="Mostrar solo mis productos favoritos de esta tienda"
-                >
+                <button type="button" onClick={() => { reproducirEfectoUI('tap', silenciado); setSoloProductosFav((v) => !v) }} style={soloProductosFav ? st.favProdFilterOn : st.favProdFilterOff}>
                   <Heart size={16} fill={soloProductosFav ? '#ffffff' : '#ef4444'} color={soloProductosFav ? '#ffffff' : '#ef4444'} />
                 </button>
-
                 <div style={st.viewToggle}>
-                  <button type="button" onClick={() => setVistaCuadricula(true)} style={vistaCuadricula ? st.viewBtnActive : st.viewBtn}>
-                    <LayoutGrid size={16} />
-                  </button>
-                  <button type="button" onClick={() => setVistaCuadricula(false)} style={!vistaCuadricula ? st.viewBtnActive : st.viewBtn}>
-                    <List size={16} />
-                  </button>
+                  <button type="button" onClick={() => setVistaCuadricula(true)} style={vistaCuadricula ? st.viewBtnActive : st.viewBtn}><LayoutGrid size={16} /></button>
+                  <button type="button" onClick={() => setVistaCuadricula(false)} style={!vistaCuadricula ? st.viewBtnActive : st.viewBtn}><List size={16} /></button>
                 </div>
               </div>
 
@@ -2927,16 +2415,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 <div style={st.catScroll}>
                   {categoriasDisponibles.map((cat) => {
                     const activo = categoriaFiltro === cat
-                    const conteo = cat === 'Todas'
-                      ? productos.length
-                      : productos.filter((p) => (p.categoria || 'General') === cat).length
+                    const conteo = cat === 'Todas' ? productos.length : productos.filter((p) => (p.categoria || 'General') === cat).length
                     return (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => { reproducirEfectoUI('tap', silenciado); setCategoriaFiltro(cat) }}
-                        style={activo ? st.catChipActive : st.catChip}
-                      >
+                      <button key={cat} type="button" onClick={() => { reproducirEfectoUI('tap', silenciado); setCategoriaFiltro(cat) }} style={activo ? st.catChipActive : st.catChip}>
                         {cat} ({conteo})
                       </button>
                     )
@@ -2947,25 +2428,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               <div style={{ marginTop: '13px', marginBottom: '16px' }}>
                 {productos.length === 0 ? (
                   <div style={{ textAlign: 'center', padding: '22px 14px', backgroundColor: '#fff7ed', borderRadius: '14px', border: '1.5px dashed #fdba74' }}>
-                    <p style={{ color: '#7c2d12', margin: '0 0 11px', fontSize: '14px' }}>
-                      Esta tienda aún no tiene productos publicados en catálogo.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        empujarHistorialVista('chat_precompra')
-                        setModalChatPrecompra(true)
-                      }}
-                      style={st.btnPreguntarTienda}
-                    >
+                    <p style={{ color: '#7c2d12', margin: '0 0 11px', fontSize: '14px' }}>Esta tienda aún no tiene productos publicados en catálogo.</p>
+                    <button type="button" onClick={() => { empujarHistorialVista('chat_precompra'); setModalChatPrecompra(true) }} style={st.btnPreguntarTienda}>
                       <MessageCircle size={15} /> Preguntarle a la tienda qué necesitas
                     </button>
                   </div>
                 ) : productosFiltrados.length === 0 ? (
                   <p style={{ color: '#64748b', textAlign: 'center', padding: '22px 14px', fontSize: '14px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
-                    {soloProductosFav
-                      ? 'Aún no tienes productos favoritos en esta tienda. Toca el ❤️ en cualquier producto para guardarlo.'
-                      : 'No encontramos productos con ese filtro. Puedes preguntarle directo a la tienda en el botón de arriba.'}
+                    {soloProductosFav ? 'Aún no tienes productos favoritos en esta tienda.' : 'No encontramos productos con ese filtro.'}
                   </p>
                 ) : vistaCuadricula ? (
                   <div style={st.gridContainer}>
@@ -2976,32 +2446,18 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       return (
                         <div key={p.id} className="domi-store-card" style={cant > 0 ? st.gridCardSelected : st.gridCard}>
                           <div style={st.gridImgWrapper}>
-                            {imgProd ? (
-                              <img src={imgProd} alt={p.nombre} style={st.gridImg} />
-                            ) : (
-                              <div style={st.gridPlaceholder}><Package size={28} color="#fb923c" /></div>
-                            )}
+                            {imgProd ? <img src={imgProd} alt={p.nombre} style={st.gridImg} /> : <div style={st.gridPlaceholder}><Package size={28} color="#fb923c" /></div>}
                             <span style={st.gridCatBadge}>{p.categoria || 'General'}</span>
-
-                            <button
-                              type="button"
-                              onClick={(e) => toggleProductoFavorito(e, p)}
-                              className="domi-btn-press"
-                              style={st.gridFavBtn}
-                              title={esProdFav ? 'Quitar de favoritos' : 'Agregar a favoritos'}
-                            >
+                            <button type="button" onClick={(e) => toggleProductoFavorito(e, p)} className="domi-btn-press" style={st.gridFavBtn}>
                               <Heart size={15} fill={esProdFav ? '#ef4444' : 'none'} color={esProdFav ? '#ef4444' : '#475569'} />
                             </button>
-
                             {cant > 0 && <span style={st.gridQtyBadge}>{cant}</span>}
                           </div>
-
-                          <div style={{ padding: '10px 10px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                          <div style={{ padding: '10px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                             <div>
                               <div style={st.gridTitle}>{p.nombre}</div>
                               <div style={st.gridPrice}>{fmt(p.precio)}</div>
                             </div>
-
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginTop: '9px' }}>
                               {cant > 0 ? (
                                 <>
@@ -3010,9 +2466,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                                   <button onClick={() => modificarCantidad(p, 1)} className="domi-btn-press" style={st.btnCantAddGrid}><Plus size={15} /></button>
                                 </>
                               ) : (
-                                <button onClick={() => modificarCantidad(p, 1)} className="domi-btn-press" style={st.btnAgregarFull}>
-                                  <Plus size={15} /> Agregar
-                                </button>
+                                <button onClick={() => modificarCantidad(p, 1)} className="domi-btn-press" style={st.btnAgregarFull}><Plus size={15} /> Agregar</button>
                               )}
                             </div>
                           </div>
@@ -3028,26 +2482,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       const imgProd = p.imagen_url || p.foto_url
                       return (
                         <div key={p.id} className="domi-store-card" style={st.prodRow}>
-                          {imgProd ? (
-                            <img src={imgProd} alt={p.nombre} style={st.prodImg} />
-                          ) : (
-                            <div style={{ ...st.prodImg, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff7ed', flexShrink: 0 }}>
-                              <Package size={22} color="#fb923c" />
-                            </div>
-                          )}
+                          {imgProd ? <img src={imgProd} alt={p.nombre} style={st.prodImg} /> : <div style={{ ...st.prodImg, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff7ed', flexShrink: 0 }}><Package size={22} color="#fb923c" /></div>}
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <span style={st.miniCatTag}>{p.categoria || 'General'}</span>
-                            <div style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {p.nombre}
-                            </div>
+                            <div style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.nombre}</div>
                             <div style={{ color: '#ea580c', fontWeight: '800', fontSize: '16px' }}>{fmt(p.precio)}</div>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <button
-                              type="button"
-                              onClick={(e) => toggleProductoFavorito(e, p)}
-                              style={esProdFav ? st.heartBtnOn : st.heartBtnOff}
-                            >
+                            <button type="button" onClick={(e) => toggleProductoFavorito(e, p)} style={esProdFav ? st.heartBtnOn : st.heartBtnOff}>
                               <Heart size={15} fill={esProdFav ? '#ef4444' : 'none'} color={esProdFav ? '#ef4444' : '#94a3b8'} />
                             </button>
                             {cant > 0 && (
@@ -3065,154 +2507,113 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 )}
               </div>
 
+              {/* CHECKOUT SIMPLIFICADO (SEGÚN HOJA DE RUTA) */}
               {itemsCarrito.length > 0 && (
                 <div className="domi-card-anim" style={st.checkoutBox}>
-                  <div>
-                    <label style={{ fontSize: '14px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '7px' }}>
-                      1. Método de pago de productos (para la tienda):
-                    </label>
-                    <div className="domi-cli-pay-row" style={{ display: 'flex', gap: '6px' }}>
-                      <button
-                        type="button"
-                        onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPago('efectivo_total') }}
-                        style={metodoPago === 'efectivo_total' ? st.pagoBtnOn : st.pagoBtnOff}
-                      >
-                        💵 Efectivo
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          reproducirEfectoUI('tap', silenciado)
-                          setMetodoPago('nequi')
-                          setPagoConEfectivo('')
-                        }}
-                        style={metodoPago === 'nequi' ? st.pagoBtnOn : st.pagoBtnOff}
-                      >
-                        {billetera1}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          reproducirEfectoUI('tap', silenciado)
-                          setMetodoPago('daviplata')
-                          setPagoConEfectivo('')
-                        }}
-                        style={metodoPago === 'daviplata' ? st.pagoBtnOn : st.pagoBtnOff}
-                      >
-                        {billetera2}
-                      </button>
-                    </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '14px', fontWeight: '900', color: '#0f172a' }}>Subtotal productos</span>
+                    <span style={{ fontSize: '17px', fontWeight: '900', color: '#ea580c' }}>{fmt(totalProductos)}</span>
                   </div>
 
-                  {(metodoPago === 'nequi' || metodoPago === 'daviplata') && (
-                    <div style={st.digitalPreviewBox}>
-                      <div style={{ fontSize: '13px', fontWeight: '800', color: '#9a3412', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <Lock size={15} color="#ea580c" /> {billetera1Nombre} y {billetera2Nombre} se desbloquean con domiciliario
+                  {/* Opción destacada si la tienda recibe TODO (Productos + Domicilio) */}
+                  {metodosTiendaSel.aceptaTodoJunto && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        reproducirEfectoUI('fav', silenciado)
+                        setPagarTodoATienda((prev) => !prev)
+                      }}
+                      className="domi-btn-press"
+                      style={pagarTodoATienda ? st.btnTodoTiendaOn : st.btnTodoTiendaOff}
+                    >
+                      <Store size={17} />
+                      <div style={{ textAlign: 'left', flex: 1 }}>
+                        <div style={{ fontWeight: '900', fontSize: '13.5px' }}>
+                          {pagarTodoATienda ? '✅ ' : ''}Recibir todo (Productos + Domicilio)
+                        </div>
+                        <div style={{ fontSize: '11.5px', opacity: 0.9 }}>
+                          Pagas en 1 sola transferencia a la tienda
+                        </div>
                       </div>
-                      <div style={{ fontSize: '12.5px', color: '#7c2d12', marginTop: '4px', lineHeight: '1.4' }}>
-                        Primero creas tu orden; cuando <strong>{tiendaSel.nombre_tienda}</strong> asigne al domiciliario según tu preferencia de pago, verás los datos de <strong>{metodoPago === 'nequi' ? billetera1Nombre : billetera2Nombre}</strong> para transferir y cargar los comprobantes.
-                      </div>
-                    </div>
+                    </button>
                   )}
 
-                  {metodoPago === 'efectivo_total' && (
-                    <div style={{ backgroundColor: '#ffffff', padding: '11px 12px', borderRadius: '12px', border: '1.5px solid #fed7aa' }}>
-                      <label style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a', display: 'block', marginBottom: '7px' }}>
-                        💵 ¿Con cuánto vas a pagar en efectivo?:
-                      </label>
-                      <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '8px' }}>
-                        <button
-                          type="button"
-                          onClick={() => setPagoConEfectivo('')}
-                          style={pagoConEfectivo === '' ? st.domiPillOn : st.domiPillOff}
-                        >
-                          Monto exacto
-                        </button>
-                        {billetes
-                          .filter((billete) => billete >= totalEstimado)
-                          .map((billete) => (
+                  {!pagarTodoATienda && (
+                    <>
+                      <div>
+                        <label style={{ fontSize: '13px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '6px' }}>
+                          Pago productos (tienda):
+                        </label>
+                        <div className="domi-cli-pay-row" style={{ display: 'flex', gap: '6px' }}>
+                          <button
+                            type="button"
+                            onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPago('efectivo_total') }}
+                            style={metodoPago === 'efectivo_total' ? st.pagoBtnOn : st.pagoBtnOff}
+                          >
+                            💵 Efectivo
+                          </button>
+                          {metodosTiendaSel.tieneB1 && (
                             <button
-                              key={billete}
                               type="button"
-                              onClick={() => setPagoConEfectivo(String(billete))}
-                              style={Number(pagoConEfectivo) === billete ? st.domiPillOn : st.domiPillOff}
+                              onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPago('nequi'); setPagoConEfectivo('') }}
+                              style={metodoPago === 'nequi' ? st.pagoBtnOn : st.pagoBtnOff}
                             >
-                              {fmt(billete)}
+                              {billetera1}
+                            </button>
+                          )}
+                          {metodosTiendaSel.tieneB2 && (
+                            <button
+                              type="button"
+                              onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPago('daviplata'); setPagoConEfectivo('') }}
+                              style={metodoPago === 'daviplata' ? st.pagoBtnOn : st.pagoBtnOff}
+                            >
+                              {billetera2}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {metodoPago === 'efectivo_total' && (
+                        <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                          <button type="button" onClick={() => setPagoConEfectivo('')} style={pagoConEfectivo === '' ? st.domiPillOn : st.domiPillOff}>Exacto</button>
+                          {billetes.filter((b) => b >= totalEstimadoConMinimo).map((b) => (
+                            <button key={b} type="button" onClick={() => setPagoConEfectivo(String(b))} style={Number(pagoConEfectivo) === b ? st.domiPillOn : st.domiPillOff}>{fmt(b)}</button>
+                          ))}
+                        </div>
+                      )}
+
+                      <div>
+                        <label style={{ fontSize: '13px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '6px' }}>
+                          Pago domicilio (aparte al repartidor):
+                        </label>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
+                          {METODOS_DOMICILIO.map((md) => (
+                            <button
+                              key={md.id} type="button"
+                              onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPagoDomi(md.id) }}
+                              style={metodoPagoDomi === md.id ? st.pagoBtnOn : st.pagoBtnOff}
+                            >
+                              {md.label}
                             </button>
                           ))}
+                        </div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '10px', padding: '0 10px' }}>
-                        <DollarSign size={15} color="#ea580c" />
-                        <input
-                          type="number"
-                          min={totalEstimado}
-                          step={step}
-                          placeholder={`Ej: ${billetes[1] || billetes[0]} (vacío = exacto)`}
-                          value={pagoConEfectivo}
-                          onChange={(e) => setPagoConEfectivo(e.target.value)}
-                          style={{ border: 'none', background: 'transparent', width: '100%', padding: '10px 0', fontSize: '15px', fontWeight: '800', outline: 'none', color: '#0f172a' }}
-                        />
-                      </div>
-                    </div>
+                    </>
                   )}
 
-                  <div style={{ backgroundColor: '#ffffff', padding: '12px', borderRadius: '12px', border: '1.5px solid #f97316' }}>
-                    <label style={{ fontSize: '13.5px', fontWeight: '800', color: '#0f172a', display: 'block', marginBottom: '7px' }}>
-                      2. 🛵 Preferencia para pagar el domicilio (la tienda asignará según esto):
-                    </label>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px', marginBottom: '10px' }}>
-                      {METODOS_DOMICILIO.map((md) => (
-                        <button
-                          key={md.id}
-                          type="button"
-                          onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPagoDomi(md.id) }}
-                          style={metodoPagoDomi === md.id ? st.pagoBtnOn : st.pagoBtnOff}
-                        >
-                          {md.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <label style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a', display: 'block', marginBottom: '6px' }}>
-                      💸 Tu oferta inicial por el envío (Base {fmt(domiBase)}):
-                    </label>
-                    <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '7px' }}>
-                      {ofertasRapidas.map((val) => (
-                        <button
-                          key={val}
-                          type="button"
-                          onClick={() => { reproducirEfectoUI('tap', silenciado); setOfertaInicialDomi(val) }}
-                          style={ofertaDomiActual === val ? st.domiPillOn : st.domiPillOff}
-                        >
-                          {fmt(val)}
-                        </button>
-                      ))}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '10px', padding: '0 10px' }}>
-                      <DollarSign size={15} color="#ea580c" />
-                      <input
-                        type="number"
-                        min={domiBase}
-                        max={domiMax}
-                        step={step}
-                        value={ofertaInicialDomi}
-                        onChange={(e) => setOfertaInicialDomi(e.target.value)}
-                        style={{ border: 'none', background: 'transparent', width: '100%', padding: '10px 0', fontSize: '15px', fontWeight: '800', outline: 'none', color: '#0f172a' }}
-                      />
-                    </div>
-                  </div>
-
-                  <div style={{ fontSize: '12.5px', color: '#7c2d12', backgroundColor: '#ffedd5', padding: '10px 12px', borderRadius: '10px', fontWeight: '600', border: '1px solid #fed7aa', lineHeight: '1.4' }}>
-                    🏪 Primero se crea la orden en <strong>{tiendaSel.nombre_tienda}</strong>; cuando la tienda asigne domiciliario verás {billetera1Nombre}/{billetera2Nombre} y podrás cargar los comprobantes.
+                  {/* Aviso limpio sin botones de oferta inicial */}
+                  <div style={st.avisoEnvioLimpio}>
+                    <Bike size={16} color="#ea580c" style={{ flexShrink: 0 }} />
+                    <span>
+                      Envío mínimo: <strong>{fmt(domiBase)}</strong>, negociable con tu repartidor vecino.
+                    </span>
                   </div>
 
                   {motivoBloqueoPedido ? (
-                    <div style={st.btnPedirBloqueado}>
-                      <Lock size={16} /> No disponible fuera de tu casa / barrio
-                    </div>
+                    <div style={st.btnPedirBloqueado}><Lock size={16} /> No disponible fuera de tu casa / barrio</div>
                   ) : (
                     <button onClick={confirmarPedido} disabled={enviando} className="domi-btn-press domi-pulse-cta" style={st.btnPedir}>
-                      <Bike size={19} /> {enviando ? 'Creando orden...' : `Crear orden en la tienda (${fmt(totalEstimado)})`}
+                      <ShoppingBag size={18} /> {enviando ? 'Enviando orden...' : `Crear orden (${fmt(totalProductos)} + envío)`}
                     </button>
                   )}
                 </div>
@@ -3228,83 +2629,28 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 const st = {
   container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', padding: '14px', backgroundColor: '#fff7ed' },
   card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '500px', borderRadius: '26px', boxShadow: '0 18px 42px rgba(234, 88, 12, 0.14)', border: '1.5px solid #fed7aa', height: 'fit-content', overflow: 'hidden' },
-
-  heroHeader: {
-    background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
-    padding: '16px 18px 15px',
-    color: '#ffffff'
-  },
-  heroEyebrow: {
-    fontSize: '11px',
-    fontWeight: '800',
-    color: '#ffedd5',
-    textTransform: 'uppercase',
-    letterSpacing: '0.5px'
-  },
-  heroStarBtn: {
-    backgroundColor: 'rgba(15, 23, 42, 0.28)',
-    color: '#ffffff',
-    padding: '6px 9px',
-    borderRadius: '10px',
-    fontSize: '12px',
-    fontWeight: '800',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '4px',
-    border: '1px solid rgba(255, 255, 255, 0.25)',
-    cursor: 'pointer'
-  },
-  addressRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '5px',
-    marginTop: '3px'
-  },
-  addressText: {
-    fontSize: '15.5px',
-    fontWeight: '900',
-    color: '#ffffff',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap'
-  },
-  heroIconBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    border: '1px solid rgba(255, 255, 255, 0.28)',
-    width: '34px',
-    height: '34px',
-    borderRadius: '10px',
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  heroSalirBtn: {
-    backgroundColor: '#ffffff',
-    color: '#ea580c',
-    border: 'none',
-    padding: '7px 12px',
-    borderRadius: '10px',
-    fontWeight: '900',
-    cursor: 'pointer',
-    fontSize: '12px',
-    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.12)'
-  },
-  heroDirEdit: {
-    color: '#ffffff',
-    fontSize: '11.5px',
-    fontWeight: '800',
-    textDecoration: 'underline',
-    opacity: 0.95
-  },
-  heroDirLocked: {
-    color: '#fed7aa',
-    fontSize: '11px',
-    fontWeight: '700'
-  },
-
+  heroHeader: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', padding: '16px 18px 15px', color: '#ffffff' },
+  heroEyebrow: { fontSize: '11px', fontWeight: '800', color: '#ffedd5', textTransform: 'uppercase', letterSpacing: '0.5px' },
+  heroStarBtn: { backgroundColor: 'rgba(15, 23, 42, 0.28)', color: '#ffffff', padding: '6px 9px', borderRadius: '10px', fontSize: '12px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '4px', border: '1px solid rgba(255, 255, 255, 0.25)', cursor: 'pointer' },
+  addressRow: { display: 'flex', alignItems: 'center', gap: '5px', marginTop: '3px' },
+  addressText: { fontSize: '15.5px', fontWeight: '900', color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  heroIconBtn: { backgroundColor: 'rgba(255, 255, 255, 0.18)', border: '1px solid rgba(255, 255, 255, 0.28)', width: '34px', height: '34px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  heroSalirBtn: { backgroundColor: '#ffffff', color: '#ea580c', border: 'none', padding: '7px 12px', borderRadius: '10px', fontWeight: '900', cursor: 'pointer', fontSize: '12px', boxShadow: '0 2px 6px rgba(0, 0, 0, 0.12)' },
+  heroDirEdit: { color: '#ffffff', fontSize: '11.5px', fontWeight: '800', textDecoration: 'underline', opacity: 0.95 },
+  heroDirLocked: { color: '#fed7aa', fontSize: '11px', fontWeight: '700' },
   badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 12px', borderRadius: '20px', fontSize: '11.5px', fontWeight: '800', border: '1px solid #fdba74' },
   toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#0f172a', color: '#ffffff', padding: '11px 18px', borderRadius: '999px', fontSize: '13.5px', fontWeight: '800', boxShadow: '0 12px 28px rgba(15, 23, 42, 0.35)', border: '1.5px solid #f97316', display: 'flex', alignItems: 'center', gap: '7px', maxWidth: '92vw', textAlign: 'center' },
+
+  // Nuevos estilos de checkout simplificado, negociación y capturas
+  btnTodoTiendaOn: { width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 13px', borderRadius: '13px', border: '2px solid #16a34a', backgroundColor: '#dcfce7', color: '#14532d', cursor: 'pointer' },
+  btnTodoTiendaOff: { width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 13px', borderRadius: '13px', border: '1.5px solid #86efac', backgroundColor: '#ffffff', color: '#166534', cursor: 'pointer' },
+  avisoEnvioLimpio: { display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#ffffff', border: '1.5px dashed #fdba74', borderRadius: '11px', padding: '10px 12px', fontSize: '13px', color: '#7c2d12', fontWeight: '700' },
+  negociacionHeroCard: { backgroundColor: '#ffffff', borderRadius: '16px', padding: '15px', border: '2.5px solid #f97316', boxShadow: '0 10px 24px rgba(249, 115, 22, 0.18)' },
+  btnAceptarBig: { flex: 1.4, minHeight: '48px', padding: '12px', background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '900', fontSize: '14.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  btnContraofertarBig: { flex: 1, minHeight: '48px', padding: '12px', backgroundColor: '#fff7ed', color: '#c2410c', border: '1.5px solid #f97316', borderRadius: '12px', fontWeight: '800', fontSize: '14px', cursor: 'pointer' },
+  btnCapturaPrimary: { marginTop: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px', padding: '11px', borderRadius: '10px', backgroundColor: '#ea580c', color: '#ffffff', fontWeight: '800', fontSize: '13px', cursor: 'pointer' },
+  btnCapturaBlue: { marginTop: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px', padding: '11px', borderRadius: '10px', backgroundColor: '#2563eb', color: '#ffffff', fontWeight: '800', fontSize: '13px', cursor: 'pointer' },
+  btnCapturaOk: { marginTop: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px', padding: '11px', borderRadius: '10px', backgroundColor: '#16a34a', color: '#ffffff', fontWeight: '800', fontSize: '13px', cursor: 'pointer' },
 
   btnPreguntarTienda: { backgroundColor: '#f97316', color: '#ffffff', border: 'none', padding: '7px 12px', borderRadius: '10px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', boxShadow: '0 3px 10px rgba(249, 115, 22, 0.25)' },
   badgeMiniChatCount: { backgroundColor: '#0f172a', color: '#fbbf24', fontSize: '10.5px', fontWeight: '900', padding: '1px 6px', borderRadius: '999px' },
@@ -3317,24 +2663,16 @@ const st = {
   precompraForm: { display: 'flex', alignItems: 'center', gap: '7px', borderTop: '1px solid #fed7aa', paddingTop: '10px', marginTop: '8px' },
   btnPreAttach: { width: '42px', height: '42px', borderRadius: '11px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
   btnPreSend: { width: '42px', height: '42px', borderRadius: '11px', border: 'none', backgroundColor: '#ea580c', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
-  digitalPreviewBox: { backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '12px', padding: '11px 12px' },
-
-  modalidadDomiOn: { flex: 1, padding: '9px 7px', borderRadius: '10px', border: '2px solid #16a34a', backgroundColor: '#dcfce7', color: '#14532d', fontWeight: '800', fontSize: '12px', cursor: 'pointer', lineHeight: '1.3' },
-  modalidadDomiOff: { flex: 1, padding: '9px 7px', borderRadius: '10px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontWeight: '700', fontSize: '12px', cursor: 'pointer', lineHeight: '1.3' },
-
   bannerOtroBarrio: { backgroundColor: '#fff7ed', border: '1.5px solid #fb923c', color: '#7c2d12', padding: '11px 13px', borderRadius: '14px', fontSize: '13px', lineHeight: '1.42', display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '12px' },
   alertaRestriccionPedido: { backgroundColor: '#fef2f2', border: '1.5px solid #fecaca', color: '#991b1b', padding: '10px 12px', borderRadius: '12px', fontSize: '13px', fontWeight: '700', lineHeight: '1.4', display: 'flex', alignItems: 'flex-start', gap: '7px', marginBottom: '11px' },
   soloVistaBadge: { backgroundColor: '#ffedd5', color: '#9a3412', fontSize: '10.5px', fontWeight: '800', padding: '2px 8px', borderRadius: '999px' },
   btnPedirBloqueado: { padding: '14px', backgroundColor: '#e2e8f0', color: '#64748b', borderRadius: '14px', fontWeight: '800', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', textAlign: 'center' },
-
   histChipOn: { padding: '8px 12px', borderRadius: '11px', border: '1.5px solid #f97316', backgroundColor: '#f97316', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
   histChipOff: { padding: '8px 12px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
-
   btnCancelarPedidoFull: { width: '100%', minHeight: '46px', padding: '12px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', borderRadius: '12px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: '4px' },
   motivoBtnOn: { width: '100%', textAlign: 'left', padding: '11px 13px', borderRadius: '11px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer' },
   motivoBtnOff: { width: '100%', textAlign: 'left', padding: '11px 13px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '13.5px', fontWeight: '600', cursor: 'pointer' },
   btnConfirmCancel: { flex: 1, minHeight: '46px', padding: '12px', backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
-
   favFilterOn: { padding: '7px 12px', borderRadius: '10px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
   favFilterHeartOn: { padding: '7px 12px', borderRadius: '10px', border: '1.5px solid #f97316', backgroundColor: '#f97316', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
   favFilterOff: { padding: '7px 12px', borderRadius: '10px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#9a3412', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
@@ -3346,7 +2684,6 @@ const st = {
   favProdFilterOn: { border: '1.5px solid #f97316', backgroundColor: '#f97316', padding: '10px 11px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   favProdFilterOff: { border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', padding: '10px 11px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   gridFavBtn: { position: 'absolute', bottom: '6px', right: '6px', width: '32px', height: '32px', borderRadius: '50%', border: '1px solid #fed7aa', backgroundColor: 'rgba(255,255,255,0.95)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.12)' },
-
   tiendaCard: { display: 'flex', alignItems: 'center', gap: '12px', padding: '13px', border: '1.5px solid #fed7aa', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#ffffff', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.05)' },
   tiendaCardNueva: { display: 'flex', alignItems: 'center', gap: '12px', padding: '13px', border: '2px solid #f97316', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#fffaf5', boxShadow: '0 6px 18px rgba(249, 115, 22, 0.12)' },
   newBadge: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '10px', fontWeight: '900', padding: '2px 8px', borderRadius: '20px', display: 'inline-flex', alignItems: 'center', gap: '3px' },
@@ -3355,7 +2692,6 @@ const st = {
   btnVerResenasMini: { backgroundColor: '#ffffff', color: '#c2410c', border: '1px solid #fdba74', padding: '4px 9px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
   btnVolver: { background: '#fff7ed', border: '1.5px solid #fdba74', color: '#9a3412', fontWeight: '800', cursor: 'pointer', padding: '7px 13px', borderRadius: '10px', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
   cartCounterPill: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12.5px', fontWeight: '800', padding: '4px 11px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
-
   modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1100, backdropFilter: 'blur(4px)' },
   modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '440px', padding: '20px', borderRadius: '22px', border: '1.5px solid #fed7aa', boxShadow: '0 24px 48px rgba(0,0,0,0.28)' },
   resenaModalBox: { backgroundColor: '#fff7ed', width: '100%', maxWidth: '420px', padding: '22px', borderRadius: '22px', border: '2.5px solid #f97316', boxShadow: '0 24px 50px rgba(0,0,0,0.35)' },
@@ -3363,7 +2699,6 @@ const st = {
   errorResenaBox: { marginTop: '8px', padding: '8px 11px', borderRadius: '10px', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '12.5px', fontWeight: '800' },
   btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '32px', height: '32px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   reviewItem: { padding: '11px 13px', backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '12px' },
-
   searchWrapper: { flex: 1, display: 'flex', alignItems: 'center', gap: '7px', backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '12px', padding: '0 11px' },
   searchInput: { width: '100%', border: 'none', background: 'transparent', padding: '11px 0', fontSize: '15.5px', outline: 'none', color: '#0f172a' },
   viewToggle: { display: 'flex', backgroundColor: '#fff7ed', padding: '3px', borderRadius: '10px', border: '1px solid #fdba74' },
@@ -3372,7 +2707,6 @@ const st = {
   catScroll: { display: 'flex', gap: '6px', overflowX: 'auto', padding: '11px 0 2px', scrollbarWidth: 'none' },
   catChip: { whiteSpace: 'nowrap', padding: '7px 13px', borderRadius: '20px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '13px', fontWeight: '700', cursor: 'pointer' },
   catChipActive: { whiteSpace: 'nowrap', padding: '7px 13px', borderRadius: '20px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '13px', fontWeight: '800', cursor: 'pointer' },
-
   gridContainer: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' },
   gridCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column' },
   gridCardSelected: { border: '2px solid #ea580c', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#fff7ed', display: 'flex', flexDirection: 'column', boxShadow: '0 6px 16px rgba(234, 88, 12, 0.16)' },
@@ -3386,27 +2720,21 @@ const st = {
   btnAgregarFull: { width: '100%', minHeight: '38px', padding: '8px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
   btnCantGrid: { flex: 1, height: '36px', borderRadius: '9px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', color: '#9a3412', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   btnCantAddGrid: { flex: 1, height: '36px', borderRadius: '9px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-
   prodRow: { display: 'flex', alignItems: 'center', gap: '12px', padding: '11px', border: '1.5px solid #fed7aa', borderRadius: '16px', backgroundColor: '#ffffff' },
   prodImg: { width: '56px', height: '56px', objectFit: 'cover', borderRadius: '12px', border: '1px solid #fed7aa', flexShrink: 0 },
   miniCatTag: { display: 'inline-block', fontSize: '10.5px', fontWeight: '700', color: '#9a3412', backgroundColor: '#ffedd5', padding: '2px 7px', borderRadius: '6px', marginBottom: '2px' },
   btnCant: { width: '36px', height: '36px', borderRadius: '10px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', color: '#9a3412', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   btnCantAdd: { width: '36px', height: '36px', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-
-  checkoutBox: { backgroundColor: '#fff7ed', padding: '15px', borderRadius: '18px', border: '1.5px solid #fdba74', display: 'flex', flexDirection: 'column', gap: '13px' },
-  domiPillOn: { padding: '8px 11px', borderRadius: '9px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontWeight: '800', fontSize: '12.5px', cursor: 'pointer' },
-  domiPillOff: { padding: '8px 11px', borderRadius: '9px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '12.5px', cursor: 'pointer' },
-  pagoBtnOn: { flex: 1, minHeight: '44px', padding: '10px 8px', borderRadius: '11px', border: '2px solid #ea580c', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '13px', cursor: 'pointer' },
-  pagoBtnOff: { flex: 1, minHeight: '44px', padding: '10px 8px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '13px', cursor: 'pointer' },
+  checkoutBox: { backgroundColor: '#fff7ed', padding: '15px', borderRadius: '18px', border: '1.5px solid #fdba74', display: 'flex', flexDirection: 'column', gap: '11px' },
+  domiPillOn: { padding: '7px 11px', borderRadius: '9px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
+  domiPillOff: { padding: '7px 11px', borderRadius: '9px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '12px', cursor: 'pointer' },
+  pagoBtnOn: { flex: 1, minHeight: '42px', padding: '9px 8px', borderRadius: '11px', border: '2px solid #ea580c', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '12.5px', cursor: 'pointer' },
+  pagoBtnOff: { flex: 1, minHeight: '42px', padding: '9px 8px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '12.5px', cursor: 'pointer' },
   btnContraoferta: { backgroundColor: '#ea580c', color: '#ffffff', border: 'none', padding: '11px 14px', borderRadius: '11px', fontWeight: '800', fontSize: '13.5px', cursor: 'pointer' },
-  btnRechazarDomi: { backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', padding: '11px 12px', borderRadius: '11px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   btnCancelarBusquedaMini: { backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', padding: '5px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
-  acuerdoPendBox: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', color: '#7c2d12', padding: '13px', borderRadius: '14px' },
-  acuerdoOkBox: { backgroundColor: '#f0fdf4', border: '1.5px solid #10b981', color: '#14532d', padding: '13px', borderRadius: '14px' },
-  chipOk: { backgroundColor: '#dcfce7', color: '#15803d', padding: '4px 9px', borderRadius: '8px', border: '1px solid #86efac' },
-  chipWait: { backgroundColor: '#ffffff', color: '#c2410c', padding: '4px 9px', borderRadius: '8px', border: '1px solid #fdba74' },
+  acuerdoPendBox: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', color: '#7c2d12', padding: '12px', borderRadius: '13px' },
   btnPedir: { flex: 1, minHeight: '50px', padding: '14px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '900', fontSize: '15.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 8px 20px rgba(234, 88, 12, 0.35)' },
-  btnOmitir: { minHeight: '46px', padding: '12px 16px', backgroundColor: '#f1f5f9', color: '#64748b', border: 'none', borderRadius: '12px', fontWeight: '700', fontSize: '14px', cursor: 'pointer' },
+  btnOmitir: { minHeight: '44px', padding: '11px 14px', backgroundColor: '#f1f5f9', color: '#64748b', border: 'none', borderRadius: '12px', fontWeight: '700', fontSize: '14px', cursor: 'pointer' },
   starBtnOn: { flex: 1, padding: '10px 4px', borderRadius: '10px', border: '1.5px solid #f97316', backgroundColor: '#ffedd5', color: '#9a3412', fontWeight: '800', cursor: 'pointer', fontSize: '13.5px' },
   starBtnSelected: { flex: 1, padding: '10px 4px', borderRadius: '10px', border: '2px solid #ea580c', backgroundColor: '#fdba74', color: '#7c2d12', fontWeight: '900', cursor: 'pointer', fontSize: '13.5px' },
   starBtnOff: { flex: 1, padding: '10px 4px', borderRadius: '10px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '13.5px' },
