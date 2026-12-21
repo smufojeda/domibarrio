@@ -45,9 +45,9 @@ const CSS_RESPONSIVE_FUNDADOR = `
   .pf-btn-hover:active:not(:disabled) {
     transform: translateY(0px);
   }
-  @media (max-width: 520px) {
+@media (max-width: 520px) {
     .pf-shell {
-      max-height: 96vh !important;
+      max-height: 94vh !important;
       border-radius: 22px !important;
     }
     .pf-header {
@@ -56,6 +56,10 @@ const CSS_RESPONSIVE_FUNDADOR = `
     .pf-country-bar {
       padding: 8px 14px !important;
       flex-wrap: wrap !important;
+      gap: 6px !important;
+    }
+    .pf-country-bar select {
+      width: 100% !important;
     }
     .pf-body {
       padding: 12px !important;
@@ -64,8 +68,10 @@ const CSS_RESPONSIVE_FUNDADOR = `
     .pf-gift-banner {
       flex-direction: column !important;
       align-items: stretch !important;
-      gap: 10px !important;
-      padding: 14px !important;
+      gap: 12px !important;
+      padding: 16px 14px !important;
+      height: auto !important;
+      min-height: fit-content !important;
     }
     .pf-gift-btn {
       width: 100% !important;
@@ -3236,11 +3242,13 @@ const st = {
     justifyContent: 'center',
     gap: '7px'
   },
-  tabsBar: {
+ tabsBar: {
     display: 'flex',
     gap: '6px',
     padding: '10px 16px 14px',
-    overflowX: 'auto'
+    overflowX: 'auto',
+    WebkitOverflowScrolling: 'touch',
+    flexShrink: 0
   },
   tab: {
     flex: 1,
@@ -3317,7 +3325,7 @@ const st = {
     color: '#64748b',
     lineHeight: '1.45'
   },
-  giftBanner: {
+ giftBanner: {
     background: 'linear-gradient(110deg, #facc15 0%, #78350f 24%, #0f172a 58%, #020617 100%)',
     borderRadius: '20px',
     padding: '18px 18px',
@@ -3327,7 +3335,8 @@ const st = {
     gap: '14px',
     boxShadow: '0 10px 24px rgba(15, 23, 42, 0.22)',
     position: 'relative',
-    overflow: 'hidden'
+    flexShrink: 0,
+    width: '100%'
   },
   giftBannerContent: {
     flex: 1,
@@ -3349,12 +3358,13 @@ const st = {
     boxShadow: '0 6px 16px rgba(250, 204, 21, 0.35)',
     zIndex: 1
   },
-  card: {
+ card: {
     backgroundColor: '#ffffff',
     borderRadius: '20px',
     padding: '16px',
     border: '1px solid #e2e8f0',
-    boxShadow: '0 6px 18px rgba(15, 23, 42, 0.04)'
+    boxShadow: '0 6px 18px rgba(15, 23, 42, 0.04)',
+    flexShrink: 0
   },
   cardHeaderRow: {
     display: 'flex',
