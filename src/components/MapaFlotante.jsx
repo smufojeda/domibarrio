@@ -2,21 +2,33 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MapPin, X } from 'lucide-react'
 
+const ESTILOS_MAPA = `
+  .domi-btn-ruta-hd {
+    position: fixed;
+    bottom: 84px;
+    right: 16px;
+    z-index: 9990;
+    transition: bottom 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  body.domi-chat-abierto .domi-btn-ruta-hd {
+    bottom: calc(min(72vh, 560px) + 22px);
+  }
+`
+
 export default function MapaFlotante({ titulo = 'Ruta HD en Vivo', children }) {
   const [abierto, setAbierto] = useState(false)
 
   const contenido = (
     <>
+      <style>{ESTILOS_MAPA}</style>
+
       {/* Burbuja flotante SIEMPRE visible en pantalla */}
       {!abierto && (
         <button
           type="button"
+          className="domi-btn-ruta-hd"
           onClick={() => setAbierto(true)}
           style={{
-            position: 'fixed',
-            bottom: '84px',
-            right: '16px',
-            zIndex: 9990,
             backgroundColor: '#ea580c',
             color: '#ffffff',
             border: '2px solid #ffffff',
