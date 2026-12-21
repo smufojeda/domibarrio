@@ -1,12 +1,13 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { MapPin, X } from 'lucide-react'
 
 export default function MapaFlotante({ titulo = 'Ruta HD en Vivo', children }) {
   const [abierto, setAbierto] = useState(false)
 
-  return (
+  const contenido = (
     <>
-      {/* Burbuja flotante en la esquina inferior derecha */}
+      {/* Burbuja flotante SIEMPRE visible en pantalla */}
       {!abierto && (
         <button
           type="button"
@@ -15,45 +16,51 @@ export default function MapaFlotante({ titulo = 'Ruta HD en Vivo', children }) {
             position: 'fixed',
             bottom: '84px',
             right: '16px',
-            zIndex: 990,
+            zIndex: 9990,
             backgroundColor: '#ea580c',
             color: '#ffffff',
             border: '2px solid #ffffff',
             borderRadius: '999px',
-            padding: '12px 16px',
+            padding: '11px 15px',
             display: 'flex',
             alignItems: 'center',
-            gap: '7px',
+            gap: '6px',
             fontWeight: '800',
-            fontSize: '13.5px',
+            fontSize: '13px',
             boxShadow: '0 8px 22px rgba(234, 88, 12, 0.45)',
             cursor: 'pointer'
           }}
         >
-          <MapPin size={18} /> {titulo}
+          <MapPin size={17} /> {titulo}
         </button>
       )}
 
-      {/* Modal con el mapa cuando se abre */}
+      {/* Tarjeta compacta centrada (sin espacio blanco abajo) */}
       {abierto && (
         <div
+          onClick={() => setAbierto(false)}
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 1050,
+            zIndex: 10050,
             backgroundColor: 'rgba(15, 23, 42, 0.72)',
             display: 'flex',
-            flexDirection: 'column',
-            padding: '12px',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '14px',
             backdropFilter: 'blur(3px)'
           }}
         >
           <div
+            onClick={(e) => e.stopPropagation()}
             style={{
               backgroundColor: '#ffffff',
               borderRadius: '20px',
               overflow: 'hidden',
-              flex: 1,
+              width: '100%',
+              maxWidth: '460px',
+              height: 'fit-content',
+              maxHeight: '88vh',
               display: 'flex',
               flexDirection: 'column',
               border: '2px solid #f97316',
@@ -65,23 +72,23 @@ export default function MapaFlotante({ titulo = 'Ruta HD en Vivo', children }) {
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                padding: '12px 16px',
+                padding: '11px 15px',
                 backgroundColor: '#ea580c',
                 color: '#ffffff'
               }}
             >
-              <strong style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '15px' }}>
-                <MapPin size={18} /> {titulo}
+              <strong style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14.5px' }}>
+                <MapPin size={17} /> {titulo}
               </strong>
               <button
                 type="button"
                 onClick={() => setAbierto(false)}
                 style={{
-                  backgroundColor: 'rgba(255,255,255,0.2)',
+                  backgroundColor: 'rgba(255,255,255,0.22)',
                   border: 'none',
                   color: '#ffffff',
-                  width: '32px',
-                  height: '32px',
+                  width: '30px',
+                  height: '30px',
                   borderRadius: '9px',
                   cursor: 'pointer',
                   display: 'flex',
@@ -89,10 +96,11 @@ export default function MapaFlotante({ titulo = 'Ruta HD en Vivo', children }) {
                   justifyContent: 'center'
                 }}
               >
-                <X size={18} />
+                <X size={17} />
               </button>
             </div>
-            <div style={{ flex: 1, overflowY: 'auto', padding: '10px' }}>
+
+            <div style={{ padding: '10px', overflowY: 'auto' }}>
               {children}
             </div>
           </div>
@@ -100,4 +108,7 @@ export default function MapaFlotante({ titulo = 'Ruta HD en Vivo', children }) {
       )}
     </>
   )
+
+  // createPortal saca el botón y el modal al <body> para que SIEMPRE floten bien
+  return typeof document !== 'undefined' ? createPortal(contenido, document.body) : contenido
 }
