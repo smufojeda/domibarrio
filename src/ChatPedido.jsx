@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { supabase } from './supabaseClient'
 import {
   Send, Camera, X, Smile, CheckCheck, Sparkles, Lock, AlertTriangle, Image as ImageIcon, Zap, MessageCircle
@@ -753,33 +754,37 @@ export default function ChatPedido({
       {!modoFlotante ? (
         contenidoChat
       ) : (
-        <>
-          {/* BURBUJA FLOTANTE DEL CHAT */}
-          {!abiertoFlotante && (
-            <button
-              type="button"
-              onClick={() => setAbiertoFlotante(true)}
-              style={st.fabChat}
-              aria-label="Abrir chat del pedido"
-            >
-              <MessageCircle size={26} color="#ffffff" strokeWidth={2.3} />
-              {noLeidos > 0 && (
-                <span className="domi-badge-pulse" style={st.fabBadge}>
-                  {noLeidos > 99 ? '99+' : noLeidos}
-                </span>
-              )}
-            </button>
-          )}
+        typeof document !== 'undefined' &&
+        createPortal(
+          <>
+            {/* BURBUJA FLOTANTE DEL CHAT */}
+            {!abiertoFlotante && (
+              <button
+                type="button"
+                onClick={() => setAbiertoFlotante(true)}
+                style={st.fabChat}
+                aria-label="Abrir chat del pedido"
+              >
+                <MessageCircle size={26} color="#ffffff" strokeWidth={2.3} />
+                {noLeidos > 0 && (
+                  <span className="domi-badge-pulse" style={st.fabBadge}>
+                    {noLeidos > 99 ? '99+' : noLeidos}
+                  </span>
+                )}
+              </button>
+            )}
 
-          {/* CAJÓN FLOTANTE CUANDO SE ABRE */}
-          {abiertoFlotante && (
-            <div style={st.floatOverlay} onClick={() => setAbiertoFlotante(false)}>
-              <div style={st.floatDrawer} onClick={(e) => e.stopPropagation()}>
-                {contenidoChat}
+            {/* CAJÓN FLOTANTE CUANDO SE ABRE */}
+            {abiertoFlotante && (
+              <div style={st.floatOverlay} onClick={() => setAbiertoFlotante(false)}>
+                <div style={st.floatDrawer} onClick={(e) => e.stopPropagation()}>
+                  {contenidoChat}
+                </div>
               </div>
-            </div>
-          )}
-        </>
+            )}
+          </>,
+          document.body
+        )
       )}
     </>
   )
