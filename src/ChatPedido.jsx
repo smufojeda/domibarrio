@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { supabase } from './supabaseClient'
 import {
-  Send, Camera, X, Smile, CheckCheck, Sparkles, Lock, AlertTriangle, Image as ImageIcon, Zap
+  Send, Camera, X, Smile, CheckCheck, Sparkles, Lock, AlertTriangle, Image as ImageIcon, Zap, MessageCircle
 } from 'lucide-react'
 
 const EMOJIS_CHATS = [
@@ -11,54 +11,12 @@ const EMOJIS_CHATS = [
 ]
 
 const EFECTOS_MSN = [
-  {
-    id: 'zumbido',
-    emoji: '📳',
-    titulo: 'Zumbido',
-    textoChat: '📳 ¡ZUMBIDO! Llamando tu atención...',
-    color: '#ea580c',
-    bg: '#ffedd5'
-  },
-  {
-    id: 'globo_agua',
-    emoji: '💦',
-    titulo: 'Globo de agua',
-    textoChat: '💦 ¡SPLASH! Te lanzó un globo de agua',
-    color: '#0284c7',
-    bg: '#e0f2fe'
-  },
-  {
-    id: 'timbre',
-    emoji: '🔔',
-    titulo: 'Timbre',
-    textoChat: '🔔 ¡DING-DONG! Tocando el timbre',
-    color: '#d97706',
-    bg: '#fef3c7'
-  },
-  {
-    id: 'aplausos',
-    emoji: '👏',
-    titulo: 'Aplausos',
-    textoChat: '👏 ¡Excelente servicio! Envió aplausos',
-    color: '#16a34a',
-    bg: '#dcfce7'
-  },
-  {
-    id: 'corazon',
-    emoji: '❤️',
-    titulo: 'Corazón',
-    textoChat: '❤️ Envió un corazón gigante',
-    color: '#e11d48',
-    bg: '#ffe4e6'
-  },
-  {
-    id: 'cohete',
-    emoji: '🚀',
-    titulo: 'Cohete',
-    textoChat: '🚀 ¡A toda velocidad!',
-    color: '#7c3aed',
-    bg: '#ede9fe'
-  }
+  { id: 'zumbido', emoji: '📳', titulo: 'Zumbido', textoChat: '📳 ¡ZUMBIDO! Llamando tu atención...', color: '#ea580c', bg: '#ffedd5' },
+  { id: 'globo_agua', emoji: '💦', titulo: 'Globo de agua', textoChat: '💦 ¡SPLASH! Te lanzó un globo de agua', color: '#0284c7', bg: '#e0f2fe' },
+  { id: 'timbre', emoji: '🔔', titulo: 'Timbre', textoChat: '🔔 ¡DING-DONG! Tocando el timbre', color: '#d97706', bg: '#fef3c7' },
+  { id: 'aplausos', emoji: '👏', titulo: 'Aplausos', textoChat: '👏 ¡Excelente servicio! Envió aplausos', color: '#16a34a', bg: '#dcfce7' },
+  { id: 'corazon', emoji: '❤️', titulo: 'Corazón', textoChat: '❤️ Envió un corazón gigante', color: '#e11d48', bg: '#ffe4e6' },
+  { id: 'cohete', emoji: '🚀', titulo: 'Cohete', textoChat: '🚀 ¡A toda velocidad!', color: '#7c3aed', bg: '#ede9fe' }
 ]
 
 const ESTILOS_MSN_CHAT = `
@@ -66,7 +24,10 @@ const ESTILOS_MSN_CHAT = `
   0% { opacity: 0; transform: translateY(8px) scale(0.97); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
-
+@keyframes domiPulseBadge {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
 @keyframes msnZumbido {
   0%, 100% { transform: translate(0, 0) rotate(0deg); }
   10% { transform: translate(-10px, -5px) rotate(-2deg); }
@@ -79,7 +40,6 @@ const ESTILOS_MSN_CHAT = `
   80% { transform: translate(5px, -3px) rotate(0.8deg); }
   90% { transform: translate(-2px, 1px) rotate(0deg); }
 }
-
 @keyframes msnSplashPop {
   0% { transform: scale(0.2) translateY(-80px); opacity: 0; }
   30% { transform: scale(1.35) translateY(0); opacity: 1; }
@@ -87,7 +47,6 @@ const ESTILOS_MSN_CHAT = `
   78% { transform: scale(1.12); opacity: 1; }
   100% { transform: scale(1.4); opacity: 0; }
 }
-
 @keyframes msnLatido {
   0% { transform: scale(0.3); opacity: 0; }
   25% { transform: scale(1.35); opacity: 1; }
@@ -95,14 +54,12 @@ const ESTILOS_MSN_CHAT = `
   65% { transform: scale(1.3); opacity: 1; }
   100% { transform: scale(0.8); opacity: 0; }
 }
-
 @keyframes msnCohete {
   0% { transform: translate(-50px, 80px) scale(0.5); opacity: 0; }
   30% { transform: translate(0, 0) scale(1.25); opacity: 1; }
   70% { transform: translate(20px, -20px) scale(1.2); opacity: 1; }
   100% { transform: translate(85px, -110px) scale(0.8); opacity: 0; }
 }
-
 @keyframes msnCampana {
   0%, 100% { transform: rotate(0deg) scale(1); opacity: 1; }
   15% { transform: rotate(26deg) scale(1.25); }
@@ -112,66 +69,29 @@ const ESTILOS_MSN_CHAT = `
   75% { transform: rotate(10deg) scale(1.05); }
   95% { opacity: 0; }
 }
-
-.domi-chat-anim {
-  animation: chatMsgPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.domi-chat-scroll::-webkit-scrollbar {
-  width: 5px;
-}
-.domi-chat-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-.domi-chat-scroll::-webkit-scrollbar-thumb {
-  background: rgba(251, 146, 60, 0.45);
-  border-radius: 999px;
-}
-
-.domi-burbuja-mio {
-  position: relative;
-}
+.domi-chat-anim { animation: chatMsgPop 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+.domi-badge-pulse { animation: domiPulseBadge 1.4s infinite ease-in-out; }
+.domi-chat-scroll::-webkit-scrollbar { width: 5px; }
+.domi-chat-scroll::-webkit-scrollbar-track { background: transparent; }
+.domi-chat-scroll::-webkit-scrollbar-thumb { background: rgba(251, 146, 60, 0.45); border-radius: 999px; }
+.domi-burbuja-mio { position: relative; }
 .domi-burbuja-mio::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  right: -7px;
-  width: 12px;
-  height: 14px;
-  background: #ea580c;
-  clip-path: polygon(0 0, 0 100%, 100% 100%);
-  border-bottom-right-radius: 3px;
+  content: ''; position: absolute; bottom: 0; right: -7px; width: 12px; height: 14px;
+  background: #ea580c; clip-path: polygon(0 0, 0 100%, 100% 100%); border-bottom-right-radius: 3px;
 }
-
-.domi-burbuja-otro {
-  position: relative;
-}
+.domi-burbuja-otro { position: relative; }
 .domi-burbuja-otro::before {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: -8px;
-  width: 12px;
-  height: 14px;
-  background: #fed7aa;
-  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  content: ''; position: absolute; bottom: -1px; left: -8px; width: 12px; height: 14px;
+  background: #fed7aa; clip-path: polygon(100% 0, 100% 100%, 0 100%);
 }
 .domi-burbuja-otro::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: -6px;
-  width: 11px;
-  height: 12px;
-  background: #ffffff;
-  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  content: ''; position: absolute; bottom: 0; left: -6px; width: 11px; height: 12px;
+  background: #ffffff; clip-path: polygon(100% 0, 100% 100%, 0 100%);
 }
 `
 
 async function comprimirImagenChat(archivo, maxLado = 1080, calidad = 0.78) {
-  if (!archivo.type.startsWith('image/') || archivo.size < 280 * 1024) {
-    return archivo
-  }
+  if (!archivo.type.startsWith('image/') || archivo.size < 280 * 1024) return archivo
   return new Promise((resolve) => {
     const img = new Image()
     const url = URL.createObjectURL(archivo)
@@ -179,17 +99,11 @@ async function comprimirImagenChat(archivo, maxLado = 1080, calidad = 0.78) {
       URL.revokeObjectURL(url)
       let { width, height } = img
       if (width > maxLado || height > maxLado) {
-        if (width > height) {
-          height = Math.round((height * maxLado) / width)
-          width = maxLado
-        } else {
-          width = Math.round((width * maxLado) / height)
-          height = maxLado
-        }
+        if (width > height) { height = Math.round((height * maxLado) / width); width = maxLado }
+        else { width = Math.round((width * maxLado) / height); height = maxLado }
       }
       const canvas = document.createElement('canvas')
-      canvas.width = width
-      canvas.height = height
+      canvas.width = width; canvas.height = height
       const ctx = canvas.getContext('2d')
       if (!ctx) return resolve(archivo)
       ctx.drawImage(img, 0, 0, width, height)
@@ -199,14 +113,10 @@ async function comprimirImagenChat(archivo, maxLado = 1080, calidad = 0.78) {
           const nombreBase = (archivo.name || 'evidencia').replace(/\.[^.]+$/, '')
           resolve(new File([blob], `${nombreBase}.jpg`, { type: 'image/jpeg' }))
         },
-        'image/jpeg',
-        calidad
+        'image/jpeg', calidad
       )
     }
-    img.onerror = () => {
-      URL.revokeObjectURL(url)
-      resolve(archivo)
-    }
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(archivo) }
     img.src = url
   })
 }
@@ -217,10 +127,8 @@ function reproducirSonidoMsn(tipo = 'mensaje') {
     if (!AudioCtx) return
     const ctx = new AudioCtx()
     const ahora = ctx.currentTime
-
     if (tipo === 'zumbido') {
-      const osc = ctx.createOscillator()
-      const gain = ctx.createGain()
+      const osc = ctx.createOscillator(), gain = ctx.createGain()
       osc.type = 'sawtooth'
       osc.frequency.setValueAtTime(140, ahora)
       osc.frequency.linearRampToValueAtTime(290, ahora + 0.12)
@@ -228,99 +136,71 @@ function reproducirSonidoMsn(tipo = 'mensaje') {
       osc.frequency.linearRampToValueAtTime(320, ahora + 0.42)
       gain.gain.setValueAtTime(0.14, ahora)
       gain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.48)
-      osc.connect(gain)
-      gain.connect(ctx.destination)
-      osc.start(ahora)
-      osc.stop(ahora + 0.48)
+      osc.connect(gain); gain.connect(ctx.destination)
+      osc.start(ahora); osc.stop(ahora + 0.48)
       if (navigator.vibrate) navigator.vibrate([120, 60, 120, 60, 200])
       return
     }
-
     if (tipo === 'globo_agua') {
-      const osc = ctx.createOscillator()
-      const gain = ctx.createGain()
+      const osc = ctx.createOscillator(), gain = ctx.createGain()
       osc.type = 'sine'
       osc.frequency.setValueAtTime(520, ahora)
       osc.frequency.exponentialRampToValueAtTime(160, ahora + 0.14)
       osc.frequency.exponentialRampToValueAtTime(740, ahora + 0.26)
       gain.gain.setValueAtTime(0.14, ahora)
       gain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.3)
-      osc.connect(gain)
-      gain.connect(ctx.destination)
-      osc.start(ahora)
-      osc.stop(ahora + 0.3)
+      osc.connect(gain); gain.connect(ctx.destination)
+      osc.start(ahora); osc.stop(ahora + 0.3)
       if (navigator.vibrate) navigator.vibrate([80, 40, 140])
       return
     }
-
     if (tipo === 'timbre') {
       [784, 659].forEach((freq, i) => {
-        const osc = ctx.createOscillator()
-        const gain = ctx.createGain()
+        const osc = ctx.createOscillator(), gain = ctx.createGain()
         osc.type = 'triangle'
         osc.frequency.setValueAtTime(freq, ahora + i * 0.22)
         gain.gain.setValueAtTime(0.14, ahora + i * 0.22)
         gain.gain.exponentialRampToValueAtTime(0.001, ahora + i * 0.22 + 0.35)
-        osc.connect(gain)
-        gain.connect(ctx.destination)
-        osc.start(ahora + i * 0.22)
-        osc.stop(ahora + i * 0.22 + 0.35)
+        osc.connect(gain); gain.connect(ctx.destination)
+        osc.start(ahora + i * 0.22); osc.stop(ahora + i * 0.22 + 0.35)
       })
       if (navigator.vibrate) navigator.vibrate([100, 80, 150])
       return
     }
-
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
+    const osc = ctx.createOscillator(), gain = ctx.createGain()
     osc.type = 'sine'
     osc.frequency.setValueAtTime(660, ahora)
     osc.frequency.exponentialRampToValueAtTime(920, ahora + 0.1)
     gain.gain.setValueAtTime(0.09, ahora)
     gain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.18)
-    osc.connect(gain)
-    gain.connect(ctx.destination)
-    osc.start(ahora)
-    osc.stop(ahora + 0.18)
+    osc.connect(gain); gain.connect(ctx.destination)
+    osc.start(ahora); osc.stop(ahora + 0.18)
     if (navigator.vibrate) navigator.vibrate(100)
-  } catch {
-    // Ignorar bloqueo de audio sin interacción previa
-  }
+  } catch { /* ignorar */ }
 }
 
 export async function subirFotoEvidenciaChat(archivo, pedidoId, usuarioId) {
   const archivoOptimizado = await comprimirImagenChat(archivo)
   const ext = (archivoOptimizado.name?.split('.').pop() || 'jpg').toLowerCase()
   const ruta = `evidencias/${pedidoId}_${usuarioId}_${Date.now()}.${ext}`
-
-  const { error: upErr } = await supabase.storage
-    .from('productos')
-    .upload(ruta, archivoOptimizado, { cacheControl: '3600', upsert: false })
-
+  const { error: upErr } = await supabase.storage.from('productos').upload(ruta, archivoOptimizado, { cacheControl: '3600', upsert: false })
   if (upErr) throw upErr
-
   const { data } = supabase.storage.from('productos').getPublicUrl(ruta)
   return data.publicUrl
 }
 
 export async function registrarEventoChat({ pedidoId, perfil, texto, imagenUrl = null }) {
   if (!pedidoId || (!texto && !imagenUrl)) return
-
   const payloadBase = {
-    pedido_id: pedidoId,
-    remitente_id: perfil?.id || null,
-    remitente_nombre: perfil?.nombres || 'Sistema',
-    remitente_rol: 'negociacion',
-    texto: texto || '📷 Foto enviada',
-    imagen_url: imagenUrl || null
+    pedido_id: pedidoId, remitente_id: perfil?.id || null,
+    remitente_nombre: perfil?.nombres || 'Sistema', remitente_rol: 'negociacion',
+    texto: texto || '📷 Foto enviada', imagen_url: imagenUrl || null
   }
-
   const { error } = await supabase.from('mensajes').insert([payloadBase])
   if (error) {
     await supabase.from('mensajes').insert([{
-      pedido_id: pedidoId,
-      remitente_id: perfil?.id || null,
-      remitente_nombre: perfil?.nombres || 'Sistema',
-      remitente_rol: 'negociacion',
+      pedido_id: pedidoId, remitente_id: perfil?.id || null,
+      remitente_nombre: perfil?.nombres || 'Sistema', remitente_rol: 'negociacion',
       texto: texto || '📷 Foto enviada'
     }])
   }
@@ -329,22 +209,11 @@ export async function registrarEventoChat({ pedidoId, perfil, texto, imagenUrl =
 export async function registrarAlertaSeguridadChat({ pedidoId, clienteId, metrosAlejados }) {
   if (!pedidoId) return
   const textoAlerta = `🚨 ALERTA DE SEGURIDAD: El cliente se ha alejado a ${Math.round(metrosAlejados)} m de su dirección de entrega registrada.`
-
-  const { data: existentes } = await supabase
-    .from('mensajes')
-    .select('id, texto')
-    .eq('pedido_id', pedidoId)
-    .ilike('texto', '🚨 ALERTA DE SEGURIDAD:%')
-    .limit(1)
-
+  const { data: existentes } = await supabase.from('mensajes').select('id, texto').eq('pedido_id', pedidoId).ilike('texto', '🚨 ALERTA DE SEGURIDAD:%').limit(1)
   if (existentes && existentes.length > 0) return
-
   await supabase.from('mensajes').insert([{
-    pedido_id: pedidoId,
-    remitente_id: clienteId || null,
-    remitente_nombre: 'Sistema Anti-Fraude',
-    remitente_rol: 'alerta_seguridad',
-    texto: textoAlerta
+    pedido_id: pedidoId, remitente_id: clienteId || null,
+    remitente_nombre: 'Sistema Anti-Fraude', remitente_rol: 'alerta_seguridad', texto: textoAlerta
   }])
 }
 
@@ -360,8 +229,7 @@ function esMensajeReciente(fechaIso, ventanaSegundos = 14) {
 }
 
 function esMensajeAlertaSeguridad(m) {
-  if (m.remitente_rol === 'alerta_seguridad') return true
-  return (m.texto || '').trim().startsWith('🚨')
+  return m.remitente_rol === 'alerta_seguridad' || (m.texto || '').trim().startsWith('🚨')
 }
 
 function esMensajeNegociacion(m) {
@@ -374,27 +242,24 @@ function esMensajeNegociacion(m) {
 function formatearHora(fechaIso) {
   if (!fechaIso) return ''
   try {
-    return new Date(fechaIso).toLocaleTimeString('es-CO', {
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-  } catch {
-    return ''
-  }
+    return new Date(fechaIso).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })
+  } catch { return '' }
 }
 
 function obtenerInfoRol(rol) {
   const r = (rol || '').toLowerCase()
-  if (r === 'repartidor') {
-    return { icono: '🛵', etiqueta: 'Domiciliario', color: '#15803d', bg: '#dcfce7' }
-  }
-  if (r === 'tienda') {
-    return { icono: '🏪', etiqueta: 'Tienda', color: '#6d28d9', bg: '#ede9fe' }
-  }
+  if (r === 'repartidor') return { icono: '🛵', etiqueta: 'Domiciliario', color: '#15803d', bg: '#dcfce7' }
+  if (r === 'tienda') return { icono: '🏪', etiqueta: 'Tienda', color: '#6d28d9', bg: '#ede9fe' }
   return { icono: '🏠', etiqueta: 'Cliente', color: '#0369a1', bg: '#e0f2fe' }
 }
 
-export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
+export default function ChatPedido({
+  pedidoId,
+  perfil,
+  soloLectura = false,
+  modoFlotante = false,
+  abiertoInicial = false
+}) {
   const [mensajes, setMensajes] = useState([])
   const [texto, setTexto] = useState('')
   const [fotoAdjunta, setFotoAdjunta] = useState(null)
@@ -405,8 +270,15 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
   const [mostrarEfectosMsn, setMostrarEfectosMsn] = useState(false)
   const [mostrarMenuFoto, setMostrarMenuFoto] = useState(false)
 
+  // Estado para burbuja flotante y contador de no leídos
+  const [abiertoFlotante, setAbiertoFlotante] = useState(abiertoInicial)
+  const [noLeidos, setNoLeidos] = useState(0)
+
   const [zumbando, setZumbando] = useState(false)
   const [guinoActivo, setGuinoActivo] = useState(null)
+
+  const abiertoRef = useRef(abiertoFlotante)
+  abiertoRef.current = abiertoFlotante
 
   const listaRef = useRef(null)
   const prevCountRef = useRef(0)
@@ -419,22 +291,15 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
   const activarAnimacionMsn = useCallback((efecto, autorNombre = '') => {
     if (!efecto) return
     if (timerEfectoRef.current) clearTimeout(timerEfectoRef.current)
-
     reproducirSonidoMsn(efecto.id)
-
     if (efecto.id === 'zumbido') {
       setZumbando(false)
       requestAnimationFrame(() => setZumbando(true))
       setGuinoActivo({ ...efecto, autor: autorNombre })
-      timerEfectoRef.current = setTimeout(() => {
-        setZumbando(false)
-        setGuinoActivo(null)
-      }, 1700)
+      timerEfectoRef.current = setTimeout(() => { setZumbando(false); setGuinoActivo(null) }, 1700)
     } else {
       setGuinoActivo({ ...efecto, autor: autorNombre })
-      timerEfectoRef.current = setTimeout(() => {
-        setGuinoActivo(null)
-      }, 2300)
+      timerEfectoRef.current = setTimeout(() => { setGuinoActivo(null) }, 2300)
     }
   }, [])
 
@@ -442,6 +307,11 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
     if (!msg || !msg.id || String(msg.id).startsWith('temp_')) return
     if (idsProcesadosRef.current.has(msg.id)) return
     idsProcesadosRef.current.add(msg.id)
+
+    // Si está en modo burbuja flotante y está cerrada, sumamos al contador (1, 2, 3, 4...)
+    if (modoFlotante && !abiertoRef.current && msg.remitente_id !== perfil?.id) {
+      setNoLeidos((prev) => prev + 1)
+    }
 
     if (!esMensajeReciente(msg.creado_en, 14)) return
 
@@ -451,11 +321,12 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
     } else if (msg.remitente_id !== perfil?.id) {
       reproducirSonidoMsn('mensaje')
     }
-  }, [activarAnimacionMsn, perfil?.id])
+  }, [activarAnimacionMsn, modoFlotante, perfil?.id])
 
   useEffect(() => {
     prevCountRef.current = 0
     idsProcesadosRef.current = new Set()
+    setNoLeidos(0)
     if (!pedidoId) return
     cargarMensajes(true)
 
@@ -468,9 +339,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
         { event: 'INSERT', schema: 'public', table: 'mensajes', filter: `pedido_id=eq.${pedidoId}` },
         (payload) => {
           const nuevo = payload.new
-          if (nuevo) {
-            procesarNotificacionMensaje(nuevo)
-          }
+          if (nuevo) procesarNotificacionMensaje(nuevo)
           setMensajes((prev) => {
             if (prev.some((item) => item.id === nuevo.id)) return prev
             const sinTemp = prev.filter(
@@ -492,11 +361,18 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
   }, [pedidoId, soloLectura, procesarNotificacionMensaje])
 
   useEffect(() => {
+    if (abiertoFlotante) {
+      setNoLeidos(0)
+      requestAnimationFrame(() => {
+        if (listaRef.current) listaRef.current.scrollTop = listaRef.current.scrollHeight
+      })
+    }
+  }, [abiertoFlotante])
+
+  useEffect(() => {
     if (mensajes.length > prevCountRef.current && listaRef.current) {
       requestAnimationFrame(() => {
-        if (listaRef.current) {
-          listaRef.current.scrollTop = listaRef.current.scrollHeight
-        }
+        if (listaRef.current) listaRef.current.scrollTop = listaRef.current.scrollHeight
       })
     }
     prevCountRef.current = mensajes.length
@@ -504,9 +380,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
 
   useEffect(() => {
     return () => {
-      if (previewFoto && previewFoto.startsWith('blob:')) {
-        URL.revokeObjectURL(previewFoto)
-      }
+      if (previewFoto && previewFoto.startsWith('blob:')) URL.revokeObjectURL(previewFoto)
     }
   }, [previewFoto])
 
@@ -532,20 +406,9 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
     e.target.value = ''
     setMostrarMenuFoto(false)
     if (!file) return
-
-    if (!file.type.startsWith('image/')) {
-      alert('Por favor selecciona una imagen válida.')
-      return
-    }
-    if (file.size > 12 * 1024 * 1024) {
-      alert('La foto supera los 12 MB. Intenta con una imagen más ligera.')
-      return
-    }
-
-    if (previewFoto && previewFoto.startsWith('blob:')) {
-      URL.revokeObjectURL(previewFoto)
-    }
-
+    if (!file.type.startsWith('image/')) return alert('Por favor selecciona una imagen válida.')
+    if (file.size > 12 * 1024 * 1024) return alert('La foto supera los 12 MB.')
+    if (previewFoto && previewFoto.startsWith('blob:')) URL.revokeObjectURL(previewFoto)
     setFotoAdjunta(file)
     setPreviewFoto(URL.createObjectURL(file))
     setMostrarEmojis(false)
@@ -553,9 +416,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
   }
 
   const limpiarFoto = () => {
-    if (previewFoto && previewFoto.startsWith('blob:')) {
-      URL.revokeObjectURL(previewFoto)
-    }
+    if (previewFoto && previewFoto.startsWith('blob:')) URL.revokeObjectURL(previewFoto)
     setFotoAdjunta(null)
     setPreviewFoto(null)
     if (camaraInputRef.current) camaraInputRef.current.value = ''
@@ -569,9 +430,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
 
   const enviarEfectoMsn = async (efecto) => {
     if (soloLectura || subiendoFoto || !perfil) return
-    setMostrarEfectosMsn(false)
-    setMostrarEmojis(false)
-    setMostrarMenuFoto(false)
+    setMostrarEfectosMsn(false); setMostrarEmojis(false); setMostrarMenuFoto(false)
     activarAnimacionMsn(efecto, perfil.nombres)
     await dispararEnvio(efecto.textoChat)
   }
@@ -585,14 +444,9 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
     const archivo = fotoAdjunta
     const previewActual = previewFoto
 
-    if (typeof textoDirecto !== 'string') {
-      setTexto('')
-    }
-    setMostrarEmojis(false)
-    setMostrarEfectosMsn(false)
-    setMostrarMenuFoto(false)
-    setFotoAdjunta(null)
-    setPreviewFoto(null)
+    if (typeof textoDirecto !== 'string') setTexto('')
+    setMostrarEmojis(false); setMostrarEfectosMsn(false); setMostrarMenuFoto(false)
+    setFotoAdjunta(null); setPreviewFoto(null)
     if (camaraInputRef.current) camaraInputRef.current.value = ''
     if (galeriaInputRef.current) galeriaInputRef.current.value = ''
 
@@ -600,14 +454,9 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
     setMensajes((prev) => [
       ...prev,
       {
-        id: tempId,
-        pedido_id: pedidoId,
-        remitente_id: perfil.id,
-        remitente_nombre: perfil.nombres,
-        remitente_rol: perfil.rol,
-        texto: msg,
-        imagen_url: previewActual || null,
-        creado_en: new Date().toISOString()
+        id: tempId, pedido_id: pedidoId, remitente_id: perfil.id,
+        remitente_nombre: perfil.nombres, remitente_rol: perfil.rol,
+        texto: msg, imagen_url: previewActual || null, creado_en: new Date().toISOString()
       }
     ])
 
@@ -617,38 +466,18 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
         setSubiendoFoto(true)
         imagenUrl = await subirFotoEvidenciaChat(archivo, pedidoId, perfil.id)
       }
-
       const payload = {
-        pedido_id: pedidoId,
-        remitente_id: perfil.id,
-        remitente_nombre: perfil.nombres,
-        remitente_rol: perfil.rol,
-        texto: msg,
-        imagen_url: imagenUrl
+        pedido_id: pedidoId, remitente_id: perfil.id, remitente_nombre: perfil.nombres,
+        remitente_rol: perfil.rol, texto: msg, imagen_url: imagenUrl
       }
-
-      let { data, error } = await supabase
-        .from('mensajes')
-        .insert([payload])
-        .select()
-        .single()
-
+      let { data, error } = await supabase.from('mensajes').insert([payload]).select().single()
       if (error) {
-        const fallback = await supabase
-          .from('mensajes')
-          .insert([{
-            pedido_id: pedidoId,
-            remitente_id: perfil.id,
-            remitente_nombre: perfil.nombres,
-            remitente_rol: perfil.rol,
-            texto: msg
-          }])
-          .select()
-          .single()
-        data = fallback.data
-        error = fallback.error
+        const fallback = await supabase.from('mensajes').insert([{
+          pedido_id: pedidoId, remitente_id: perfil.id, remitente_nombre: perfil.nombres,
+          remitente_rol: perfil.rol, texto: msg
+        }]).select().single()
+        data = fallback.data; error = fallback.error
       }
-
       if (error) {
         setMensajes((prev) => prev.filter((item) => item.id !== tempId))
         if (typeof textoDirecto !== 'string') setTexto(msg)
@@ -656,9 +485,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
       } else if (data) {
         idsProcesadosRef.current.add(data.id)
         setMensajes((prev) => prev.map((item) => (item.id === tempId ? data : item)))
-        if (previewActual && previewActual.startsWith('blob:')) {
-          URL.revokeObjectURL(previewActual)
-        }
+        if (previewActual && previewActual.startsWith('blob:')) URL.revokeObjectURL(previewActual)
       }
     } catch (err) {
       setMensajes((prev) => prev.filter((item) => item.id !== tempId))
@@ -682,53 +509,14 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
     return 'msnSplashPop 2.2s ease-out forwards'
   }
 
-  return (
+  const contenidoChat = (
     <div
       style={{
-        ...st.box,
+        ...(modoFlotante ? st.boxFlotante : st.box),
         animation: zumbando ? 'msnZumbido 0.5s ease-in-out 3' : 'none'
       }}
     >
-      <style>{ESTILOS_MSN_CHAT}</style>
-
-      {/* OVERLAY GLOBAL DE GUIÑOS Y ZUMBIDOS */}
-      {guinoActivo && (
-        <div style={st.globalWinkOverlay}>
-          <div
-            style={{
-              fontSize: '88px',
-              lineHeight: 1,
-              animation: obtenerAnimacionCssGuino(guinoActivo.id),
-              filter: 'drop-shadow(0 12px 24px rgba(0,0,0,0.32))'
-            }}
-          >
-            {guinoActivo.emoji}
-          </div>
-          {guinoActivo.id === 'globo_agua' && (
-            <div style={{ fontSize: '28px', marginTop: '6px', letterSpacing: '10px' }}>
-              💧💦💧
-            </div>
-          )}
-          <div style={st.winkLabel}>
-            {guinoActivo.autor ? `${guinoActivo.autor}: ` : ''}
-            {guinoActivo.titulo}
-          </div>
-        </div>
-      )}
-
-      {/* LIGHTBOX DE FOTOS */}
-      {fotoAmpliada && (
-        <div onClick={() => setFotoAmpliada(null)} style={st.lightboxOverlay}>
-          <div style={st.lightboxCard} onClick={(e) => e.stopPropagation()}>
-            <button type="button" onClick={() => setFotoAmpliada(null)} style={st.lightboxClose}>
-              <X size={18} />
-            </button>
-            <img src={fotoAmpliada} alt="Evidencia" style={st.lightboxImg} />
-          </div>
-        </div>
-      )}
-
-      {/* ENCABEZADO DEL CHAT */}
+      {/* ENCABEZADO */}
       <div style={st.header}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
           <div style={st.headerAvatar}>💬</div>
@@ -738,25 +526,33 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
             </div>
             <div style={{ fontSize: '10.5px', color: '#fed7aa', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '5px', marginTop: '2px' }}>
               {soloLectura ? (
-                <>
-                  <Lock size={10} /> Registro guardado • Toca cualquier foto para ampliar
-                </>
+                <><Lock size={10} /> Registro guardado • Toca cualquier foto</>
               ) : (
-                <>
-                  <span style={st.onlineDot} /> En vivo • 🏠 Cliente · 🏪 Tienda · 🛵 Domiciliario
-                </>
+                <><span style={st.onlineDot} /> En vivo • 🏠 Cliente · 🏪 Tienda · 🛵 Domi</>
               )}
             </div>
           </div>
         </div>
-        <span style={st.countPill}>{mensajes.length}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span style={st.countPill}>{mensajes.length}</span>
+          {modoFlotante && (
+            <button
+              type="button"
+              onClick={() => setAbiertoFlotante(false)}
+              style={st.closeFloatBtn}
+              title="Minimizar chat"
+            >
+              <X size={16} strokeWidth={2.6} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* ZONA DE MENSAJES */}
       <div
         ref={listaRef}
         className="domi-chat-scroll"
-        style={soloLectura ? { ...st.lista, height: '295px' } : st.lista}
+        style={modoFlotante ? { ...st.lista, height: 'auto', flex: 1, minHeight: '220px' } : (soloLectura ? { ...st.lista, height: '295px' } : st.lista)}
       >
         {mensajes.length === 0 && (
           <div style={st.emptyState}>
@@ -805,21 +601,13 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
                 key={m.id}
                 className="domi-chat-anim"
                 onClick={() => activarAnimacionMsn(efectoMsn, m.remitente_nombre)}
-                title="Toca para repetir efecto"
-                style={{
-                  ...st.msgEfectoMsn,
-                  backgroundColor: efectoMsn.bg,
-                  borderColor: efectoMsn.color,
-                  color: efectoMsn.color
-                }}
+                style={{ ...st.msgEfectoMsn, backgroundColor: efectoMsn.bg, borderColor: efectoMsn.color, color: efectoMsn.color }}
               >
                 <div style={st.systemTopRow}>
                   <span>{m.remitente_nombre || 'Usuario'}</span>
                   {hora && <span>{hora}</span>}
                 </div>
-                <div style={{ fontWeight: '900', fontSize: '12.5px' }}>
-                  {m.texto}
-                </div>
+                <div style={{ fontWeight: '900', fontSize: '12.5px' }}>{m.texto}</div>
               </div>
             )
           }
@@ -834,17 +622,8 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
                   </span>
                   {hora && <span>{hora}</span>}
                 </div>
-                {m.imagen_url && (
-                  <img
-                    src={m.imagen_url}
-                    alt="Evidencia del envío"
-                    onClick={() => setFotoAmpliada(m.imagen_url)}
-                    style={st.chatImg}
-                  />
-                )}
-                <div style={{ fontWeight: '700', fontSize: '12px', lineHeight: '1.42', textAlign: 'left', width: '100%' }}>
-                  {m.texto}
-                </div>
+                {m.imagen_url && <img src={m.imagen_url} alt="Evidencia" onClick={() => setFotoAmpliada(m.imagen_url)} style={st.chatImg} />}
+                <div style={{ fontWeight: '700', fontSize: '12px', lineHeight: '1.42', textAlign: 'left', width: '100%' }}>{m.texto}</div>
               </div>
             )
           }
@@ -855,18 +634,8 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
           if (esMio) {
             return (
               <div key={m.id} className="domi-chat-anim" style={st.rowMio}>
-                <div
-                  className={mismoRemitenteQueAnterior ? '' : 'domi-burbuja-mio'}
-                  style={st.msgMio}
-                >
-                  {m.imagen_url && (
-                    <img
-                      src={m.imagen_url}
-                      alt="Foto enviada"
-                      onClick={() => setFotoAmpliada(m.imagen_url)}
-                      style={st.chatImg}
-                    />
-                  )}
+                <div className={mismoRemitenteQueAnterior ? '' : 'domi-burbuja-mio'} style={st.msgMio}>
+                  {m.imagen_url && <img src={m.imagen_url} alt="Foto" onClick={() => setFotoAmpliada(m.imagen_url)} style={st.chatImg} />}
                   <div style={{ lineHeight: '1.42', wordBreak: 'break-word' }}>{m.texto}</div>
                   <div style={st.metaMio}>
                     <span>{infoRol.icono} {hora}</span>
@@ -882,30 +651,16 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
               {mismoRemitenteQueAnterior ? (
                 <div style={{ width: '30px', flexShrink: 0 }} />
               ) : (
-                <div style={{ ...st.avatarRol, backgroundColor: infoRol.bg, color: infoRol.color }}>
-                  {infoRol.icono}
-                </div>
+                <div style={{ ...st.avatarRol, backgroundColor: infoRol.bg, color: infoRol.color }}>{infoRol.icono}</div>
               )}
-              <div
-                className={mismoRemitenteQueAnterior ? '' : 'domi-burbuja-otro'}
-                style={st.msgOtro}
-              >
+              <div className={mismoRemitenteQueAnterior ? '' : 'domi-burbuja-otro'} style={st.msgOtro}>
                 {!mismoRemitenteQueAnterior && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '2px' }}>
                     <strong style={{ fontSize: '11.5px', color: '#0f172a' }}>{m.remitente_nombre}</strong>
-                    <span style={{ ...st.rolTag, backgroundColor: infoRol.bg, color: infoRol.color }}>
-                      {infoRol.icono} {infoRol.etiqueta}
-                    </span>
+                    <span style={{ ...st.rolTag, backgroundColor: infoRol.bg, color: infoRol.color }}>{infoRol.icono} {infoRol.etiqueta}</span>
                   </div>
                 )}
-                {m.imagen_url && (
-                  <img
-                    src={m.imagen_url}
-                    alt="Foto recibida"
-                    onClick={() => setFotoAmpliada(m.imagen_url)}
-                    style={st.chatImgOtro}
-                  />
-                )}
+                {m.imagen_url && <img src={m.imagen_url} alt="Foto" onClick={() => setFotoAmpliada(m.imagen_url)} style={st.chatImgOtro} />}
                 <div style={{ lineHeight: '1.42', color: '#1e293b', wordBreak: 'break-word' }}>{m.texto}</div>
                 {hora && <div style={st.metaOtro}>{hora}</div>}
               </div>
@@ -914,21 +669,11 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
         })}
       </div>
 
-      {/* BANDEJA DE GUIÑOS Y ZUMBIDOS */}
+      {/* BANDEJA DE GUIÑOS */}
       {!soloLectura && mostrarEfectosMsn && (
         <div style={st.msnTray}>
           {EFECTOS_MSN.map((ef) => (
-            <button
-              key={ef.id}
-              type="button"
-              onClick={() => enviarEfectoMsn(ef)}
-              style={{
-                ...st.msnEffectBtn,
-                backgroundColor: ef.bg,
-                borderColor: ef.color,
-                color: ef.color
-              }}
-            >
+            <button key={ef.id} type="button" onClick={() => enviarEfectoMsn(ef)} style={{ ...st.msnEffectBtn, backgroundColor: ef.bg, borderColor: ef.color, color: ef.color }}>
               <span style={{ fontSize: '20px', lineHeight: 1 }}>{ef.emoji}</span>
               <span style={{ fontSize: '10.5px', fontWeight: '900' }}>{ef.titulo}</span>
             </button>
@@ -936,596 +681,257 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
         </div>
       )}
 
-      {/* PANEL DE EMOJIS */}
+      {/* EMOJIS */}
       {!soloLectura && mostrarEmojis && (
         <div style={st.emojiTray}>
           {EMOJIS_CHATS.map((em) => (
-            <button
-              key={em}
-              type="button"
-              onClick={() => agregarEmoji(em)}
-              style={st.emojiItemBtn}
-            >
-              {em}
-            </button>
+            <button key={em} type="button" onClick={() => agregarEmoji(em)} style={st.emojiItemBtn}>{em}</button>
           ))}
         </div>
       )}
 
-      {/* MENÚ DE FOTO O GALERÍA */}
+      {/* MENÚ FOTO */}
       {!soloLectura && mostrarMenuFoto && (
         <div style={st.photoMenuBar}>
-          <button
-            type="button"
-            onClick={() => camaraInputRef.current?.click()}
-            style={st.photoOptionCam}
-          >
-            <Camera size={15} /> Tomar foto
-          </button>
-          <button
-            type="button"
-            onClick={() => galeriaInputRef.current?.click()}
-            style={st.photoOptionGal}
-          >
-            <ImageIcon size={15} /> Galería
-          </button>
-          <button
-            type="button"
-            onClick={() => setMostrarMenuFoto(false)}
-            style={st.removeThumbBtn}
-            title="Cerrar"
-          >
-            <X size={14} />
-          </button>
+          <button type="button" onClick={() => camaraInputRef.current?.click()} style={st.photoOptionCam}><Camera size={15} /> Tomar foto</button>
+          <button type="button" onClick={() => galeriaInputRef.current?.click()} style={st.photoOptionGal}><ImageIcon size={15} /> Galería</button>
+          <button type="button" onClick={() => setMostrarMenuFoto(false)} style={st.removeThumbBtn}><X size={14} /></button>
         </div>
       )}
 
-      {/* VISTA PREVIA DE FOTO ADJUNTA */}
+      {/* PREVIEW FOTO */}
       {!soloLectura && previewFoto && (
         <div style={st.previewBar}>
           <img src={previewFoto} alt="Vista previa" style={st.previewThumb} />
           <span style={{ flex: 1, fontSize: '12px', fontWeight: '800', color: '#9a3412' }}>
             {subiendoFoto ? '⏳ Comprimiendo y enviando...' : '📸 Foto lista para enviar'}
           </span>
-          <button type="button" onClick={limpiarFoto} style={st.removeThumbBtn}>
-            <X size={14} />
-          </button>
+          <button type="button" onClick={limpiarFoto} style={st.removeThumbBtn}><X size={14} /></button>
         </div>
       )}
 
-      {/* BARRA DE ESCRITURA */}
+      {/* INPUT */}
       {!soloLectura && (
         <form onSubmit={enviarMensaje} style={st.form}>
-          <input
-            ref={camaraInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={manejarFoto}
-            style={{ display: 'none' }}
-          />
-          <input
-            ref={galeriaInputRef}
-            type="file"
-            accept="image/*"
-            onChange={manejarFoto}
-            style={{ display: 'none' }}
-          />
-
-          <button
-            type="button"
-            onClick={() => {
-              setMostrarMenuFoto(false)
-              setMostrarEmojis(false)
-              setMostrarEfectosMsn((prev) => !prev)
-            }}
-            style={mostrarEfectosMsn ? st.iconBtnActive : st.iconBtn}
-            title="Zumbidos y guiños estilo Messenger"
-          >
-            <Zap size={17} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMostrarMenuFoto(false)
-              setMostrarEfectosMsn(false)
-              setMostrarEmojis((prev) => !prev)
-            }}
-            style={mostrarEmojis ? st.iconBtnActive : st.iconBtn}
-            title="Elegir emoji"
-          >
-            <Smile size={18} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMostrarEmojis(false)
-              setMostrarEfectosMsn(false)
-              setMostrarMenuFoto((prev) => !prev)
-            }}
-            style={mostrarMenuFoto ? st.iconBtnActive : st.iconBtn}
-            title="Tomar foto o elegir de galería"
-          >
-            <Camera size={17} />
-          </button>
-
-          <input
-            ref={inputTextoRef}
-            type="text"
-            placeholder="Escribe un mensaje... 😊"
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            style={st.input}
-          />
-
-          <button
-            type="submit"
-            disabled={subiendoFoto || (!texto.trim() && !fotoAdjunta)}
-            style={
-              subiendoFoto || (!texto.trim() && !fotoAdjunta)
-                ? { ...st.btnSend, opacity: 0.55 }
-                : st.btnSend
-            }
-            title="Enviar mensaje"
-          >
-            <Send size={15} />
-          </button>
+          <input ref={camaraInputRef} type="file" accept="image/*" capture="environment" onChange={manejarFoto} style={{ display: 'none' }} />
+          <input ref={galeriaInputRef} type="file" accept="image/*" onChange={manejarFoto} style={{ display: 'none' }} />
+          <button type="button" onClick={() => { setMostrarMenuFoto(false); setMostrarEmojis(false); setMostrarEfectosMsn((p) => !p) }} style={mostrarEfectosMsn ? st.iconBtnActive : st.iconBtn}><Zap size={17} /></button>
+          <button type="button" onClick={() => { setMostrarMenuFoto(false); setMostrarEfectosMsn(false); setMostrarEmojis((p) => !p) }} style={mostrarEmojis ? st.iconBtnActive : st.iconBtn}><Smile size={18} /></button>
+          <button type="button" onClick={() => { setMostrarEmojis(false); setMostrarEfectosMsn(false); setMostrarMenuFoto((p) => !p) }} style={mostrarMenuFoto ? st.iconBtnActive : st.iconBtn}><Camera size={17} /></button>
+          <input ref={inputTextoRef} type="text" placeholder="Escribe un mensaje... 😊" value={texto} onChange={(e) => setTexto(e.target.value)} style={st.input} />
+          <button type="submit" disabled={subiendoFoto || (!texto.trim() && !fotoAdjunta)} style={subiendoFoto || (!texto.trim() && !fotoAdjunta) ? { ...st.btnSend, opacity: 0.55 } : st.btnSend}><Send size={15} /></button>
         </form>
       )}
     </div>
+  )
+
+  return (
+    <>
+      <style>{ESTILOS_MSN_CHAT}</style>
+
+      {/* OVERLAY GLOBAL DE GUIÑOS */}
+      {guinoActivo && (
+        <div style={st.globalWinkOverlay}>
+          <div style={{ fontSize: '88px', lineHeight: 1, animation: obtenerAnimacionCssGuino(guinoActivo.id), filter: 'drop-shadow(0 12px 24px rgba(0,0,0,0.32))' }}>
+            {guinoActivo.emoji}
+          </div>
+          {guinoActivo.id === 'globo_agua' && <div style={{ fontSize: '28px', marginTop: '6px', letterSpacing: '10px' }}>💧💦💧</div>}
+          <div style={st.winkLabel}>{guinoActivo.autor ? `${guinoActivo.autor}: ` : ''}{guinoActivo.titulo}</div>
+        </div>
+      )}
+
+      {/* LIGHTBOX */}
+      {fotoAmpliada && (
+        <div onClick={() => setFotoAmpliada(null)} style={st.lightboxOverlay}>
+          <div style={st.lightboxCard} onClick={(e) => e.stopPropagation()}>
+            <button type="button" onClick={() => setFotoAmpliada(null)} style={st.lightboxClose}><X size={18} /></button>
+            <img src={fotoAmpliada} alt="Evidencia" style={st.lightboxImg} />
+          </div>
+        </div>
+      )}
+
+      {!modoFlotante ? (
+        contenidoChat
+      ) : (
+        <>
+          {/* BURBUJA FLOTANTE DEL CHAT */}
+          {!abiertoFlotante && (
+            <button
+              type="button"
+              onClick={() => setAbiertoFlotante(true)}
+              style={st.fabChat}
+              aria-label="Abrir chat del pedido"
+            >
+              <MessageCircle size={26} color="#ffffff" strokeWidth={2.3} />
+              {noLeidos > 0 && (
+                <span className="domi-badge-pulse" style={st.fabBadge}>
+                  {noLeidos > 99 ? '99+' : noLeidos}
+                </span>
+              )}
+            </button>
+          )}
+
+          {/* CAJÓN FLOTANTE CUANDO SE ABRE */}
+          {abiertoFlotante && (
+            <div style={st.floatOverlay} onClick={() => setAbiertoFlotante(false)}>
+              <div style={st.floatDrawer} onClick={(e) => e.stopPropagation()}>
+                {contenidoChat}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </>
   )
 }
 
 const st = {
   box: {
-    border: '1.5px solid #fdba74',
-    borderRadius: '20px',
-    overflow: 'hidden',
-    marginTop: '12px',
-    backgroundColor: '#ffffff',
-    boxShadow: '0 10px 26px rgba(234, 88, 12, 0.1)'
+    border: '1.5px solid #fdba74', borderRadius: '20px', overflow: 'hidden',
+    marginTop: '12px', backgroundColor: '#ffffff', boxShadow: '0 10px 26px rgba(234, 88, 12, 0.1)'
+  },
+  boxFlotante: {
+    border: '1.5px solid #fdba74', borderRadius: '22px', overflow: 'hidden',
+    backgroundColor: '#ffffff', boxShadow: '0 22px 55px rgba(15, 23, 42, 0.35)',
+    display: 'flex', flexDirection: 'column', width: '100%', height: '72vh', maxHeight: '560px'
+  },
+  fabChat: {
+    position: 'fixed', bottom: '20px', right: '16px', zIndex: 1200,
+    width: '58px', height: '58px', borderRadius: '999px', border: '2px solid #ffffff',
+    background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+    boxShadow: '0 10px 24px rgba(234, 88, 12, 0.42)',
+    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+  },
+  fabBadge: {
+    position: 'absolute', top: '-4px', right: '-4px', minWidth: '23px', height: '23px',
+    padding: '0 6px', borderRadius: '999px', backgroundColor: '#dc2626', color: '#ffffff',
+    border: '2px solid #ffffff', fontSize: '11.5px', fontWeight: '900',
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+    boxShadow: '0 3px 8px rgba(220, 38, 38, 0.45)'
+  },
+  floatOverlay: {
+    position: 'fixed', inset: 0, zIndex: 1300, backgroundColor: 'rgba(15, 23, 42, 0.48)',
+    backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+    padding: '12px'
+  },
+  floatDrawer: { width: '100%', maxWidth: '460px' },
+  closeFloatBtn: {
+    width: '28px', height: '28px', borderRadius: '999px', border: 'none',
+    backgroundColor: '#ef4444', color: '#ffffff', display: 'flex',
+    alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
   },
   header: {
-    background: 'linear-gradient(135deg, #18181b 0%, #27272a 100%)',
-    padding: '11px 14px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottom: '2px solid #ea580c'
+    background: 'linear-gradient(135deg, #18181b 0%, #27272a 100%)', padding: '11px 14px',
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '2px solid #ea580c'
   },
   headerAvatar: {
-    width: '32px',
-    height: '32px',
-    borderRadius: '11px',
+    width: '32px', height: '32px', borderRadius: '11px',
     background: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: '16px',
+    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px',
     boxShadow: '0 3px 10px rgba(234, 88, 12, 0.35)'
   },
   onlineDot: {
-    width: '7px',
-    height: '7px',
-    borderRadius: '50%',
-    backgroundColor: '#22c55e',
-    display: 'inline-block',
-    boxShadow: '0 0 0 2px rgba(34, 197, 94, 0.25)'
+    width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#22c55e',
+    display: 'inline-block', boxShadow: '0 0 0 2px rgba(34, 197, 94, 0.25)'
   },
   countPill: {
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    border: '1px solid rgba(251, 191, 36, 0.35)',
-    color: '#fbbf24',
-    fontSize: '11px',
-    fontWeight: '900',
-    padding: '2px 9px',
-    borderRadius: '999px'
+    backgroundColor: 'rgba(255,255,255,0.12)', border: '1px solid rgba(251, 191, 36, 0.35)',
+    color: '#fbbf24', fontSize: '11px', fontWeight: '900', padding: '2px 9px', borderRadius: '999px'
   },
   globalWinkOverlay: {
-    position: 'fixed',
-    inset: 0,
-    zIndex: 9999,
-    pointerEvents: 'none',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(15, 23, 42, 0.14)',
-    backdropFilter: 'blur(1px)'
+    position: 'fixed', inset: 0, zIndex: 9999, pointerEvents: 'none',
+    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(15, 23, 42, 0.14)', backdropFilter: 'blur(1px)'
   },
   winkLabel: {
-    marginTop: '12px',
-    backgroundColor: '#18181b',
-    color: '#ffffff',
-    fontSize: '13px',
-    fontWeight: '900',
-    padding: '6px 16px',
-    borderRadius: '999px',
-    boxShadow: '0 6px 18px rgba(0,0,0,0.3)'
+    marginTop: '12px', backgroundColor: '#18181b', color: '#ffffff', fontSize: '13px',
+    fontWeight: '900', padding: '6px 16px', borderRadius: '999px', boxShadow: '0 6px 18px rgba(0,0,0,0.3)'
   },
   lista: {
-    height: '240px',
-    overflowY: 'auto',
-    padding: '14px 14px 12px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '9px',
-    backgroundColor: '#fffaf5',
+    height: '240px', overflowY: 'auto', padding: '14px 14px 12px',
+    display: 'flex', flexDirection: 'column', gap: '9px', backgroundColor: '#fffaf5',
     backgroundImage: 'radial-gradient(rgba(253, 186, 116, 0.55) 0.9px, transparent 0.9px)',
     backgroundSize: '16px 16px'
   },
   emptyState: {
-    margin: 'auto',
-    textAlign: 'center',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    padding: '18px 20px',
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    borderRadius: '16px',
-    border: '1.5px dashed #fdba74',
-    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.04)'
+    margin: 'auto', textAlign: 'center', display: 'flex', flexDirection: 'column',
+    alignItems: 'center', padding: '18px 20px', backgroundColor: 'rgba(255,255,255,0.9)',
+    borderRadius: '16px', border: '1.5px dashed #fdba74', boxShadow: '0 4px 12px rgba(15, 23, 42, 0.04)'
   },
-  rowMio: {
-    display: 'flex',
-    justifyContent: 'flex-end',
-    paddingRight: '7px'
-  },
+  rowMio: { display: 'flex', justifyContent: 'flex-end', paddingRight: '7px' },
   msgMio: {
-    background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
-    color: '#ffffff',
-    padding: '10px 13px 7px',
-    borderRadius: '16px 16px 2px 16px',
-    maxWidth: '82%',
-    fontSize: '13.5px',
-    border: '1px solid #c2410c',
-    boxShadow: '0 4px 12px rgba(234, 88, 12, 0.24)',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px'
+    background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff',
+    padding: '10px 13px 7px', borderRadius: '16px 16px 2px 16px', maxWidth: '82%',
+    fontSize: '13.5px', border: '1px solid #c2410c', boxShadow: '0 4px 12px rgba(234, 88, 12, 0.24)',
+    display: 'flex', flexDirection: 'column', gap: '4px'
   },
-  metaMio: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: '4px',
-    fontSize: '10px',
-    color: '#ffedd5',
-    fontWeight: '700'
-  },
-  rowOtro: {
-    display: 'flex',
-    alignItems: 'flex-end',
-    gap: '9px',
-    maxWidth: '88%'
-  },
+  metaMio: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px', fontSize: '10px', color: '#ffedd5', fontWeight: '700' },
+  rowOtro: { display: 'flex', alignItems: 'flex-end', gap: '9px', maxWidth: '88%' },
   avatarRol: {
-    width: '30px',
-    height: '30px',
-    borderRadius: '50%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: '15px',
-    flexShrink: 0,
-    border: '1.5px solid #ffffff',
+    width: '30px', height: '30px', borderRadius: '50%', display: 'flex', alignItems: 'center',
+    justifyContent: 'center', fontSize: '15px', flexShrink: 0, border: '1.5px solid #ffffff',
     boxShadow: '0 2px 8px rgba(15, 23, 42, 0.12)'
   },
   msgOtro: {
-    backgroundColor: '#ffffff',
-    color: '#0f172a',
-    padding: '10px 13px 7px',
-    borderRadius: '16px 16px 16px 2px',
-    fontSize: '13.5px',
-    border: '1.5px solid #fed7aa',
-    boxShadow: '0 3px 10px rgba(15, 23, 42, 0.06)',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '3px'
+    backgroundColor: '#ffffff', color: '#0f172a', padding: '10px 13px 7px',
+    borderRadius: '16px 16px 16px 2px', fontSize: '13.5px', border: '1.5px solid #fed7aa',
+    boxShadow: '0 3px 10px rgba(15, 23, 42, 0.06)', display: 'flex', flexDirection: 'column', gap: '3px'
   },
-  rolTag: {
-    fontSize: '9.5px',
-    fontWeight: '800',
-    padding: '1px 7px',
-    borderRadius: '999px'
-  },
-  metaOtro: {
-    fontSize: '10px',
-    color: '#94a3b8',
-    fontWeight: '700',
-    textAlign: 'right',
-    marginTop: '1px'
-  },
+  rolTag: { fontSize: '9.5px', fontWeight: '800', padding: '1px 7px', borderRadius: '999px' },
+  metaOtro: { fontSize: '10px', color: '#94a3b8', fontWeight: '700', textAlign: 'right', marginTop: '1px' },
   systemTopRow: {
-    width: '100%',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    fontSize: '10px',
-    fontWeight: '800',
-    opacity: 0.82,
-    textTransform: 'uppercase',
-    letterSpacing: '0.2px'
+    width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+    fontSize: '10px', fontWeight: '800', opacity: 0.82, textTransform: 'uppercase', letterSpacing: '0.2px'
   },
   msgAlertaSeguridad: {
-    alignSelf: 'center',
-    backgroundColor: '#fef2f2',
-    color: '#7f1d1d',
-    padding: '10px 12px',
-    borderRadius: '14px',
-    width: '96%',
-    fontSize: '12px',
-    border: '1.5px solid #fca5a5',
-    borderLeft: '4px solid #dc2626',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
+    alignSelf: 'center', backgroundColor: '#fef2f2', color: '#7f1d1d', padding: '10px 12px',
+    borderRadius: '14px', width: '96%', fontSize: '12px', border: '1.5px solid #fca5a5',
+    borderLeft: '4px solid #dc2626', display: 'flex', flexDirection: 'column', gap: '4px',
     boxShadow: '0 3px 10px rgba(220, 38, 38, 0.12)'
   },
   msgEfectoMsn: {
-    alignSelf: 'center',
-    padding: '8px 13px',
-    borderRadius: '14px',
-    width: '92%',
-    fontSize: '12px',
-    border: '1.5px dashed',
-    textAlign: 'center',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '3px',
-    cursor: 'pointer',
+    alignSelf: 'center', padding: '8px 13px', borderRadius: '14px', width: '92%',
+    fontSize: '12px', border: '1.5px dashed', textAlign: 'center', display: 'flex',
+    flexDirection: 'column', alignItems: 'center', gap: '3px', cursor: 'pointer',
     boxShadow: '0 2px 6px rgba(15, 23, 42, 0.05)'
   },
   msgNegocio: {
-    alignSelf: 'center',
-    backgroundColor: '#fffbeb',
-    color: '#78350f',
-    padding: '10px 13px',
-    borderRadius: '14px',
-    width: '95%',
-    fontSize: '12px',
-    border: '1px solid #fde68a',
-    borderLeft: '4px solid #f59e0b',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '5px',
+    alignSelf: 'center', backgroundColor: '#fffbeb', color: '#78350f', padding: '10px 13px',
+    borderRadius: '14px', width: '95%', fontSize: '12px', border: '1px solid #fde68a',
+    borderLeft: '4px solid #f59e0b', display: 'flex', flexDirection: 'column', gap: '5px',
     boxShadow: '0 3px 10px rgba(245, 158, 11, 0.1)'
   },
   msgAcuerdo: {
-    alignSelf: 'center',
-    backgroundColor: '#f0fdf4',
-    color: '#14532d',
-    padding: '10px 13px',
-    borderRadius: '14px',
-    width: '95%',
-    fontSize: '12px',
-    border: '1px solid #86efac',
-    borderLeft: '4px solid #16a34a',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '5px',
+    alignSelf: 'center', backgroundColor: '#f0fdf4', color: '#14532d', padding: '10px 13px',
+    borderRadius: '14px', width: '95%', fontSize: '12px', border: '1px solid #86efac',
+    borderLeft: '4px solid #16a34a', display: 'flex', flexDirection: 'column', gap: '5px',
     boxShadow: '0 3px 10px rgba(22, 163, 74, 0.1)'
   },
   chatImg: {
-    width: '185px',
-    maxWidth: '100%',
-    height: '132px',
-    objectFit: 'cover',
-    borderRadius: '12px',
-    cursor: 'pointer',
-    border: '2px solid rgba(255,255,255,0.7)',
-    boxShadow: '0 3px 8px rgba(0,0,0,0.12)'
+    width: '185px', maxWidth: '100%', height: '132px', objectFit: 'cover', borderRadius: '12px',
+    cursor: 'pointer', border: '2px solid rgba(255,255,255,0.7)', boxShadow: '0 3px 8px rgba(0,0,0,0.12)'
   },
   chatImgOtro: {
-    width: '185px',
-    maxWidth: '100%',
-    height: '132px',
-    objectFit: 'cover',
-    borderRadius: '12px',
-    cursor: 'pointer',
-    border: '1.5px solid #fed7aa'
+    width: '185px', maxWidth: '100%', height: '132px', objectFit: 'cover', borderRadius: '12px',
+    cursor: 'pointer', border: '1.5px solid #fed7aa'
   },
-  msnTray: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(3, 1fr)',
-    gap: '6px',
-    padding: '8px',
-    backgroundColor: '#fff7ed',
-    borderTop: '1px solid #fed7aa'
-  },
-  msnEffectBtn: {
-    border: '1.5px solid',
-    borderRadius: '12px',
-    padding: '7px 4px',
-    cursor: 'pointer',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '3px',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
-  },
-  emojiTray: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(8, 1fr)',
-    gap: '4px',
-    padding: '8px',
-    backgroundColor: '#fff7ed',
-    borderTop: '1px solid #fed7aa'
-  },
-  emojiItemBtn: {
-    border: '1px solid #fed7aa',
-    backgroundColor: '#ffffff',
-    borderRadius: '9px',
-    padding: '6px 0',
-    fontSize: '17px',
-    cursor: 'pointer',
-    boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-  },
-  photoMenuBar: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '7px',
-    padding: '7px 10px',
-    backgroundColor: '#fff7ed',
-    borderTop: '1px solid #fed7aa'
-  },
-  photoOptionCam: {
-    flex: 1,
-    padding: '8px 10px',
-    borderRadius: '10px',
-    border: 'none',
-    background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
-    color: '#ffffff',
-    fontSize: '12px',
-    fontWeight: '800',
-    cursor: 'pointer',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '6px'
-  },
-  photoOptionGal: {
-    flex: 1,
-    padding: '8px 10px',
-    borderRadius: '10px',
-    border: '1.5px solid #fdba74',
-    backgroundColor: '#ffffff',
-    color: '#c2410c',
-    fontSize: '12px',
-    fontWeight: '800',
-    cursor: 'pointer',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '6px'
-  },
-  previewBar: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    padding: '7px 10px',
-    backgroundColor: '#fff7ed',
-    borderTop: '1px solid #fed7aa'
-  },
-  previewThumb: {
-    width: '40px',
-    height: '40px',
-    objectFit: 'cover',
-    borderRadius: '9px',
-    border: '1.5px solid #fb923c'
-  },
-  removeThumbBtn: {
-    border: 'none',
-    backgroundColor: '#fee2e2',
-    color: '#dc2626',
-    width: '26px',
-    height: '26px',
-    borderRadius: '8px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: 'pointer'
-  },
-  form: {
-    display: 'flex',
-    borderTop: '1.5px solid #fed7aa',
-    backgroundColor: '#ffffff',
-    padding: '7px',
-    alignItems: 'center',
-    gap: '6px'
-  },
-  iconBtn: {
-    border: '1px solid #fed7aa',
-    backgroundColor: '#fff7ed',
-    color: '#ea580c',
-    width: '34px',
-    height: '36px',
-    borderRadius: '11px',
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0
-  },
-  iconBtnActive: {
-    border: '1.5px solid #ea580c',
-    backgroundColor: '#ffedd5',
-    color: '#c2410c',
-    width: '34px',
-    height: '36px',
-    borderRadius: '11px',
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0
-  },
-  input: {
-    flex: 1,
-    border: '1.5px solid #e2e8f0',
-    backgroundColor: '#f8fafc',
-    borderRadius: '12px',
-    padding: '9px 11px',
-    fontSize: '13.5px',
-    outline: 'none',
-    minWidth: 0
-  },
-  btnSend: {
-    background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
-    color: '#ffffff',
-    border: '1px solid #c2410c',
-    width: '38px',
-    height: '36px',
-    borderRadius: '12px',
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    boxShadow: '0 3px 10px rgba(234, 88, 12, 0.28)'
-  },
-  lightboxOverlay: {
-    position: 'fixed',
-    inset: 0,
-    backgroundColor: 'rgba(15,23,42,0.86)',
-    zIndex: 2500,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '16px'
-  },
-  lightboxCard: {
-    position: 'relative',
-    maxWidth: '94vw',
-    maxHeight: '88vh',
-    backgroundColor: '#18181b',
-    padding: '10px',
-    borderRadius: '16px',
-    border: '1.5px solid #3f3f46'
-  },
-  lightboxImg: {
-    maxWidth: '100%',
-    maxHeight: '80vh',
-    borderRadius: '12px',
-    display: 'block'
-  },
-  lightboxClose: {
-    position: 'absolute',
-    top: '14px',
-    right: '14px',
-    width: '32px',
-    height: '32px',
-    borderRadius: '50%',
-    border: 'none',
-    backgroundColor: 'rgba(15,23,42,0.75)',
-    color: '#ffffff',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: 'pointer'
-  }
+  msnTray: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', padding: '8px', backgroundColor: '#fff7ed', borderTop: '1px solid #fed7aa' },
+  msnEffectBtn: { border: '1.5px solid', borderRadius: '12px', padding: '7px 4px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '3px' },
+  emojiTray: { display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: '4px', padding: '8px', backgroundColor: '#fff7ed', borderTop: '1px solid #fed7aa' },
+  emojiItemBtn: { border: '1px solid #fed7aa', backgroundColor: '#ffffff', borderRadius: '9px', padding: '6px 0', fontSize: '17px', cursor: 'pointer' },
+  photoMenuBar: { display: 'flex', alignItems: 'center', gap: '7px', padding: '7px 10px', backgroundColor: '#fff7ed', borderTop: '1px solid #fed7aa' },
+  photoOptionCam: { flex: 1, padding: '8px 10px', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  photoOptionGal: { flex: 1, padding: '8px 10px', borderRadius: '10px', border: '1.5px solid #fdba74', backgroundColor: '#ffffff', color: '#c2410c', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  previewBar: { display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px', backgroundColor: '#fff7ed', borderTop: '1px solid #fed7aa' },
+  previewThumb: { width: '40px', height: '40px', objectFit: 'cover', borderRadius: '9px', border: '1.5px solid #fb923c' },
+  removeThumbBtn: { border: 'none', backgroundColor: '#fee2e2', color: '#dc2626', width: '26px', height: '26px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  form: { display: 'flex', borderTop: '1.5px solid #fed7aa', backgroundColor: '#ffffff', padding: '7px', alignItems: 'center', gap: '6px' },
+  iconBtn: { border: '1px solid #fed7aa', backgroundColor: '#fff7ed', color: '#ea580c', width: '34px', height: '36px', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  iconBtnActive: { border: '1.5px solid #ea580c', backgroundColor: '#ffedd5', color: '#c2410c', width: '34px', height: '36px', borderRadius: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  input: { flex: 1, border: '1.5px solid #e2e8f0', backgroundColor: '#f8fafc', borderRadius: '12px', padding: '9px 11px', fontSize: '13.5px', outline: 'none', minWidth: 0 },
+  btnSend: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: '1px solid #c2410c', width: '38px', height: '36px', borderRadius: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  lightboxOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.86)', zIndex: 2500, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' },
+  lightboxCard: { position: 'relative', maxWidth: '94vw', maxHeight: '88vh', backgroundColor: '#18181b', padding: '10px', borderRadius: '16px', border: '1.5px solid #3f3f46' },
+  lightboxImg: { maxWidth: '100%', maxHeight: '80vh', borderRadius: '12px', display: 'block' },
+  lightboxClose: { position: 'absolute', top: '14px', right: '14px', width: '32px', height: '32px', borderRadius: '50%', border: 'none', backgroundColor: 'rgba(15,23,42,0.75)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }
 }

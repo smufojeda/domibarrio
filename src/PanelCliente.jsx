@@ -11,6 +11,7 @@ import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
 import TarjetaImpulsoBarrio from './components/TarjetaImpulsoBarrio'
+import MapaFlotante from './components/MapaFlotante'
 import * as MonedasLatam from './utils/monedasLatam'
 
 const MOTIVOS_CANCELACION_CLIENTE = [
@@ -2109,17 +2110,19 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 </div>
               )}
 
-              <MapaPedido
-                pedidoId={pedidoActivo.id}
-                usuarioActualId={perfil.id}
-                tienda={pedidoActivo.tienda}
-                cliente={perfil}
-                clienteId={perfil.id}
-                repartidorId={pedidoActivo.repartidor_id}
-                latCliente={pedidoActivo.latitud_entrega ?? latCasa}
-                lngCliente={pedidoActivo.longitud_entrega ?? lngCasa}
-                estadoPedido={pedidoActivo.estado}
-              />
+           <MapaFlotante titulo="Ruta HD en Vivo">
+                <MapaPedido
+                  pedidoId={pedidoActivo.id}
+                  usuarioActualId={perfil.id}
+                  tienda={pedidoActivo.tienda}
+                  cliente={perfil}
+                  clienteId={perfil.id}
+                  repartidorId={pedidoActivo.repartidor_id}
+                  latCliente={pedidoActivo.latitud_entrega ?? latCasa}
+                  lngCliente={pedidoActivo.longitud_entrega ?? lngCasa}
+                  estadoPedido={pedidoActivo.estado}
+                />
+              </MapaFlotante>
 
               {pedidoActivo.repartidor ? (
                 <div style={st.repInfo}>
@@ -2266,7 +2269,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 )}
               </div>
 
-              <ChatPedido pedidoId={pedidoActivo.id} perfil={perfil} />
+              <ChatPedido pedidoId={pedidoActivo.id} perfil={perfil} modoFlotante={true} />
 
               {puedeCancelarCliente && (
                 <button
