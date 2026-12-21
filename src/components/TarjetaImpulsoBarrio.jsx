@@ -10,7 +10,8 @@ import {
   Check,
   Eye,
   EyeOff,
-  MessageCircle
+  MessageCircle,
+  X
 } from 'lucide-react'
 
 // =========================================================================
@@ -36,6 +37,7 @@ const CONFIG_POR_ROL = {
     tituloPocas: '¡Hagamos que lleguen más tiendas!',
     mensaje: 'Invita a una tienda o a un vecino para activar DomiBarrio en tu sector.',
     textoBoton: 'Enviar con video',
+    textoCompacto: 'Invitar tienda o vecino',
     colorAcento: '#ea580c',
     colorSoft: '#fff7ed',
     bordeColor: '#fed7aa',
@@ -77,6 +79,7 @@ const CONFIG_POR_ROL = {
     tituloPocas: 'Suma más repartidores de confianza',
     mensaje: 'Invita a un repartidor a tu equipo o avísale a un cliente frecuente.',
     textoBoton: 'Invitar con video',
+    textoCompacto: 'Invitar repartidor o cliente',
     colorAcento: '#d97706',
     colorSoft: '#fffbeb',
     bordeColor: '#fde68a',
@@ -120,6 +123,7 @@ const CONFIG_POR_ROL = {
     tituloPocas: 'Consigue más tiendas para repartir',
     mensaje: 'Elige a quién invitar y el mensaje se adapta automáticamente.',
     textoBoton: 'Enviar con video',
+    textoCompacto: 'Invitar tienda o cliente',
     colorAcento: '#16a34a',
     colorSoft: '#f0fdf4',
     bordeColor: '#bbf7d0',
@@ -168,10 +172,81 @@ export default function TarjetaImpulsoBarrio({
   const [verPreview, setVerPreview] = useState(false)
   const [cargandoVideo, setCargandoVideo] = useState(false)
   const [avisoPegar, setAvisoPegar] = useState(false)
+  const [expandidoManual, setExpandidoManual] = useState(false)
 
   const actual = Number(cantidadActual) || 0
-  if (actual >= limiteOcultar) return null
+  const metaCumplida = actual >= limiteOcultar
 
+  // Si ya cumplió la meta de 3 y el usuario no lo abrió manualmente,
+  // mostramos solo un botón pequeñito y elegante para seguir invitando.
+if (metaCumplida && !expandidoManual) {
+    return (
+      <button
+        type="button"
+        onClick={() => setExpandidoManual(true)}
+        style={{
+          width: '100%',
+          margin: '10px 0 4px',
+          padding: '10px 14px',
+          background: `linear-gradient(90deg, ${cfg.colorSoft} 0%, #ffffff 100%)`,
+          border: `1.5px solid ${cfg.bordeColor}`,
+          borderRadius: '14px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '10px',
+          cursor: 'pointer',
+          boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)',
+          boxSizing: 'border-box'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+          <div
+            style={{
+              width: '30px',
+              height: '30px',
+              borderRadius: '9px',
+              background: cfg.iconoBg,
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0
+            }}
+          >
+            <Share2 size={14} strokeWidth={2.5} />
+          </div>
+          <span
+            style={{
+              fontSize: '13px',
+              fontWeight: '800',
+              color: '#0f172a',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis'
+            }}
+          >
+            {cfg.textoCompacto}
+          </span>
+        </div>
+
+        <span
+          style={{
+            fontSize: '11.5px',
+            fontWeight: '800',
+            color: cfg.colorAcento,
+            backgroundColor: '#ffffff',
+            border: `1px solid ${cfg.bordeColor}`,
+            padding: '4px 10px',
+            borderRadius: '999px',
+            flexShrink: 0
+          }}
+        >
+          Invitar
+        </span>
+      </button>
+    )
+  }
   const Icono = cfg.Icono
   const esVacio = actual === 0
   const porcentaje = Math.min(100, Math.round((actual / limiteOcultar) * 100))
@@ -299,21 +374,46 @@ export default function TarjetaImpulsoBarrio({
               <Sparkles size={11} /> {cfg.badge}
             </span>
 
-            {MODO_TESTER && (
-              <span
-                style={{
-                  fontSize: '9px',
-                  fontWeight: '800',
-                  backgroundColor: '#18181b',
-                  color: '#fbbf24',
-                  padding: '2px 8px',
-                  borderRadius: '999px',
-                  letterSpacing: '0.4px'
-                }}
-              >
-                BETA
-              </span>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              {MODO_TESTER && (
+                <span
+                  style={{
+                    fontSize: '9px',
+                    fontWeight: '800',
+                    backgroundColor: '#18181b',
+                    color: '#fbbf24',
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    letterSpacing: '0.4px'
+                  }}
+                >
+                  BETA
+                </span>
+              )}
+
+              {metaCumplida && (
+                <button
+                  type="button"
+                  onClick={() => setExpandidoManual(false)}
+                  title="Minimizar"
+                  style={{
+                    width: '24px',
+                    height: '24px',
+                    borderRadius: '999px',
+                    border: `1px solid ${cfg.bordeColor}`,
+                    backgroundColor: '#ffffff',
+                    color: '#64748b',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    padding: 0
+                  }}
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
           </div>
 
           <h4
@@ -325,13 +425,17 @@ export default function TarjetaImpulsoBarrio({
               lineHeight: '1.2'
             }}
           >
-            {esVacio ? cfg.tituloVacio : cfg.tituloPocas}
+            {metaCumplida
+              ? '¡Sigue haciendo crecer tu zona!'
+              : esVacio
+                ? cfg.tituloVacio
+                : cfg.tituloPocas}
           </h4>
         </div>
       </div>
 
-      {/* Barra de progreso compacta */}
-      {!esVacio && (
+      {/* Barra de progreso compacta (solo antes de llegar al límite) */}
+      {!esVacio && !metaCumplida && (
         <div
           style={{
             backgroundColor: '#ffffff',
