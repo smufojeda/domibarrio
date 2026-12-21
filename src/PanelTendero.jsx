@@ -368,12 +368,14 @@ function verificarBloqueoDireccion(fechaUltimoCambio, locale = 'es-CO') {
 const CSS_RESPONSIVE_TENDERO = `
   @media (max-width: 440px) {
     .pt-header {
-      flex-wrap: wrap !important;
-      gap: 10px !important;
+      flex-wrap: nowrap !important;
+      gap: 8px !important;
+      align-items: center !important;
     }
     .pt-header-actions {
-      width: 100% !important;
-      justify-content: flex-end !important;
+      width: auto !important;
+      flex-shrink: 0 !important;
+      gap: 5px !important;
     }
     .pt-tabs {
       gap: 4px !important;
@@ -4449,8 +4451,8 @@ const st = {
   storeLogoBadge: { width: '40px', height: '40px', borderRadius: '12px', backgroundColor: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '5px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '800', border: '1px solid #fed7aa' },
   starPillBtn: { backgroundColor: '#ffffff', color: '#c2410c', padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '4px', border: 'none', cursor: 'pointer', flexShrink: 0, boxShadow: '0 2px 6px rgba(0,0,0,0.12)' },
-  btnAbierta: { backgroundColor: '#ffffff', color: '#15803d', border: 'none', padding: '10px 14px', minHeight: '42px', borderRadius: '12px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px', boxShadow: '0 2px 8px rgba(0,0,0,0.12)' },
-  btnCerrada: { backgroundColor: '#18181b', color: '#fca5a5', border: '1px solid rgba(255,255,255,0.25)', padding: '10px 14px', minHeight: '42px', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px' },
+  btnAbierta: { backgroundColor: '#ffffff', color: '#15803d', border: 'none', padding: '8px 10px', minHeight: '38px', borderRadius: '11px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', whiteSpace: 'nowrap', boxShadow: '0 2px 8px rgba(0,0,0,0.12)' },
+  btnCerrada: { backgroundColor: '#18181b', color: '#fca5a5', border: '1px solid rgba(255,255,255,0.25)', padding: '8px 10px', minHeight: '38px', borderRadius: '11px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', whiteSpace: 'nowrap' },
 
   pagosConfigBox: { backgroundColor: '#ffffff', border: '1.5px solid #fdba74', borderRadius: '13px', padding: '12px' },
   alertaPagoBox: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', borderRadius: '12px', padding: '12px', marginTop: '8px' },
@@ -4517,8 +4519,8 @@ const st = {
   dangerZoneBox: { marginTop: '14px', padding: '14px', borderRadius: '16px', backgroundColor: '#fef2f2', border: '1.5px solid #fecaca' },
   btnEliminarTienda: { width: '100%', padding: '13px', minHeight: '46px', backgroundColor: '#ffffff', color: '#dc2626', border: '1.5px solid #f87171', borderRadius: '12px', fontWeight: '800', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
 
-  btnMenu: { position: 'relative', width: '42px', height: '42px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.18)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnMenuActive: { position: 'relative', width: '42px', height: '42px', borderRadius: '12px', border: 'none', backgroundColor: '#ffffff', color: '#ea580c', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110, boxShadow: '0 4px 12px rgba(0,0,0,0.18)' },
+  btnMenu: { position: 'relative', width: '38px', height: '38px', borderRadius: '11px', border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.18)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  btnMenuActive: { position: 'relative', width: '38px', height: '38px', borderRadius: '11px', border: 'none', backgroundColor: '#ffffff', color: '#ea580c', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110, boxShadow: '0 4px 12px rgba(0,0,0,0.18)', flexShrink: 0 },
   badgeNotifMenu: { position: 'absolute', top: '-6px', right: '-6px', minWidth: '19px', height: '19px', padding: '0 4px', borderRadius: '999px', backgroundColor: '#ef4444', color: '#ffffff', fontSize: '11px', fontWeight: '900', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #ea580c' },
   badgeNotifItem: { backgroundColor: '#ef4444', color: '#ffffff', fontSize: '11px', fontWeight: '900', padding: '2px 8px', borderRadius: '999px', lineHeight: '1.2' },
   badgeNotifInline: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11.5px', fontWeight: '800', padding: '4px 9px', borderRadius: '8px', whiteSpace: 'nowrap' },
