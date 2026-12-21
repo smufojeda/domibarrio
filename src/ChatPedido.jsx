@@ -388,13 +388,19 @@ export default function ChatPedido({
   }, [pedidoId, soloLectura, procesarNotificacionMensaje, marcarComoLeido, contarNoLeidos])
 
   useEffect(() => {
+    if (modoFlotante) {
+      document.body.classList.toggle('domi-chat-abierto', abiertoFlotante)
+    }
     if (abiertoFlotante) {
       marcarComoLeido(mensajes)
       requestAnimationFrame(() => {
         if (listaRef.current) listaRef.current.scrollTop = listaRef.current.scrollHeight
       })
     }
-  }, [abiertoFlotante, mensajes, marcarComoLeido])
+    return () => {
+      if (modoFlotante) document.body.classList.remove('domi-chat-abierto')
+    }
+  }, [abiertoFlotante, modoFlotante, mensajes, marcarComoLeido])
 
   useEffect(() => {
     if (mensajes.length > prevCountRef.current && listaRef.current) {
