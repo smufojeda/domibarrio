@@ -12,6 +12,7 @@ import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
 import ModalTuPlan, { BannerTuPlan } from './components/ModalTuPlan'
 import TarjetaImpulsoBarrio from './components/TarjetaImpulsoBarrio'
+import MapaFlotante from './components/MapaFlotante'
 import * as MonedasLatam from './utils/monedasLatam'
 
 const MOTIVOS_CANCELACION_REPARTIDOR = [
@@ -2322,18 +2323,20 @@ if (nuevoEstado === 'en_camino') {
               )}
             </div>
 
-            {/* 2. MAPA EN VIVO */}
-            <MapaPedido
-              pedidoId={pedidoActivo.id}
-              usuarioActualId={perfil.id}
-              tienda={pedidoActivo.tienda}
-              cliente={clienteMapaActivo}
-              clienteId={pedidoActivo.cliente_id}
-              repartidorId={pedidoActivo.repartidor_id}
-              latCliente={pedidoActivo.latitud_entrega ?? pedidoActivo.cliente?.latitud}
-              lngCliente={pedidoActivo.longitud_entrega ?? pedidoActivo.cliente?.longitud}
-              estadoPedido={pedidoActivo.estado}
-            />
+         {/* 2. MAPA EN VIVO FLOTANTE */}
+<MapaFlotante titulo="Ruta HD en Vivo">
+  <MapaPedido
+    pedidoId={pedidoActivo.id}
+    usuarioActualId={perfil.id}
+    tienda={pedidoActivo.tienda}
+    cliente={clienteMapaActivo}
+    clienteId={pedidoActivo.cliente_id}
+    repartidorId={pedidoActivo.repartidor_id}
+    latCliente={pedidoActivo.latitud_entrega ?? pedidoActivo.cliente?.latitud}
+    lngCliente={pedidoActivo.longitud_entrega ?? pedidoActivo.cliente?.longitud}
+    estadoPedido={pedidoActivo.estado}
+  />
+</MapaFlotante>
 
             <div className="pr-maps-row" style={{ display: 'flex', gap: '7px', marginTop: '8px', flexWrap: 'wrap' }}>
               <button type="button" onClick={() => abrirGoogleMaps(pedidoActivo.tienda?.latitud, pedidoActivo.tienda?.longitud, pedidoActivo.tienda?.nombre_tienda)} style={st.btnMapsMini}>
@@ -2441,7 +2444,7 @@ if (nuevoEstado === 'en_camino') {
             </div>
 
             {/* 3. CHAT DE 3 PARTES */}
-            <ChatPedido pedidoId={pedidoActivo.id} perfil={perfil} />
+           <ChatPedido pedidoId={pedidoActivo.id} perfil={perfil} modoFlotante={true} />
 
             <button type="button" onClick={() => { empujarHistorialRep('cancelar_domi'); setModalCancelarDomi(true) }} style={st.btnLiberarDomicilio}>
               <XCircle size={14} /> Cancelar / Soltar domicilio
