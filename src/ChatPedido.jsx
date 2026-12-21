@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { supabase } from './supabaseClient'
-import { Send, Camera, X, Smile, CheckCheck, Sparkles, Lock, AlertTriangle, Image as ImageIcon, Zap } from 'lucide-react'
+import {
+  Send, Camera, X, Smile, CheckCheck, Sparkles, Lock, AlertTriangle, Image as ImageIcon, Zap
+} from 'lucide-react'
 
 const EMOJIS_CHATS = [
-  '👋', '😊', '🙏', '👍', '👌', '🚶', '🏪', '📦',
-  '🚪', '💵', '💸', '✅', '⏳', '❤️', '😂', '🔥',
-  '📍', '🏃', '🎉', '⚠️', '🤝', '🙌', '💯', '🕒'
+  '👋', '😊', '🙏', '👍', '👌', '🛵', '🏪', '🏠',
+  '📦', '🚪', '💵', '💸', '✅', '⏳', '❤️', '😂',
+  '🔥', '📍', '🎉', '⚠️', '🤝', '🙌', '💯', '🕒'
 ]
 
 const EFECTOS_MSN = [
@@ -60,6 +62,11 @@ const EFECTOS_MSN = [
 ]
 
 const ESTILOS_MSN_CHAT = `
+@keyframes chatMsgPop {
+  0% { opacity: 0; transform: translateY(8px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 @keyframes msnZumbido {
   0%, 100% { transform: translate(0, 0) rotate(0deg); }
   10% { transform: translate(-10px, -5px) rotate(-2deg); }
@@ -104,6 +111,60 @@ const ESTILOS_MSN_CHAT = `
   60% { transform: rotate(-16deg) scale(1.15); }
   75% { transform: rotate(10deg) scale(1.05); }
   95% { opacity: 0; }
+}
+
+.domi-chat-anim {
+  animation: chatMsgPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.domi-chat-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.domi-chat-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.domi-chat-scroll::-webkit-scrollbar-thumb {
+  background: rgba(251, 146, 60, 0.45);
+  border-radius: 999px;
+}
+
+.domi-burbuja-mio {
+  position: relative;
+}
+.domi-burbuja-mio::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: -7px;
+  width: 12px;
+  height: 14px;
+  background: #ea580c;
+  clip-path: polygon(0 0, 0 100%, 100% 100%);
+  border-bottom-right-radius: 3px;
+}
+
+.domi-burbuja-otro {
+  position: relative;
+}
+.domi-burbuja-otro::before {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: -8px;
+  width: 12px;
+  height: 14px;
+  background: #fed7aa;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+.domi-burbuja-otro::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: -6px;
+  width: 11px;
+  height: 12px;
+  background: #ffffff;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
 }
 `
 
@@ -289,7 +350,7 @@ export async function registrarAlertaSeguridadChat({ pedidoId, clienteId, metros
 
 function detectarEfectoMsn(m) {
   const txt = (m.texto || '').trim()
-  return EFECTOS_MSN.find((ef) => txt.startsWith(ef.emoji) || txt === ef.textoChat) || null
+  return EFECTOS_MSN.find((ef) => txt === ef.textoChat || (txt.startsWith(ef.emoji) && txt.length > 8)) || null
 }
 
 function esMensajeReciente(fechaIso, ventanaSegundos = 14) {
@@ -306,7 +367,8 @@ function esMensajeAlertaSeguridad(m) {
 function esMensajeNegociacion(m) {
   if (m.remitente_rol === 'negociacion') return true
   const t = (m.texto || '').trim()
-  return ['💸', '💬', '🤝', '🏪', '📦', '✅', '⚠️', '❌', '📸'].some((emoji) => t.startsWith(emoji))
+  if (t.length < 18) return false
+  return ['💸', '🤝', '🛒'].some((emoji) => t.startsWith(emoji))
 }
 
 function formatearHora(fechaIso) {
@@ -324,12 +386,12 @@ function formatearHora(fechaIso) {
 function obtenerInfoRol(rol) {
   const r = (rol || '').toLowerCase()
   if (r === 'repartidor') {
-    return { icono: '🚶', etiqueta: 'Domiciliario', color: '#16a34a', bg: '#dcfce7' }
+    return { icono: '🛵', etiqueta: 'Domiciliario', color: '#15803d', bg: '#dcfce7' }
   }
   if (r === 'tienda') {
-    return { icono: '🏪', etiqueta: 'Tienda', color: '#7c3aed', bg: '#ede9fe' }
+    return { icono: '🏪', etiqueta: 'Tienda', color: '#6d28d9', bg: '#ede9fe' }
   }
-  return { icono: '🏠', etiqueta: 'Cliente', color: '#0284c7', bg: '#e0f2fe' }
+  return { icono: '🏠', etiqueta: 'Cliente', color: '#0369a1', bg: '#e0f2fe' }
 }
 
 export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
@@ -420,7 +482,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
       )
       .subscribe()
 
-    const polling = setInterval(() => cargarMensajes(false), 2000)
+    const polling = setInterval(() => cargarMensajes(false), 4000)
 
     return () => {
       supabase.removeChannel(canal)
@@ -594,15 +656,15 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
       } else if (data) {
         idsProcesadosRef.current.add(data.id)
         setMensajes((prev) => prev.map((item) => (item.id === tempId ? data : item)))
+        if (previewActual && previewActual.startsWith('blob:')) {
+          URL.revokeObjectURL(previewActual)
+        }
       }
     } catch (err) {
       setMensajes((prev) => prev.filter((item) => item.id !== tempId))
       if (typeof textoDirecto !== 'string') setTexto(msg)
       alert('Error al subir la foto: ' + err.message)
     } finally {
-      if (previewActual && previewActual.startsWith('blob:')) {
-        URL.revokeObjectURL(previewActual)
-      }
       setSubiendoFoto(false)
     }
   }
@@ -629,7 +691,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
     >
       <style>{ESTILOS_MSN_CHAT}</style>
 
-      {/* OVERLAY GLOBAL DE GUIÑOS Y ZUMBIDOS EN TODA LA PANTALLA */}
+      {/* OVERLAY GLOBAL DE GUIÑOS Y ZUMBIDOS */}
       {guinoActivo && (
         <div style={st.globalWinkOverlay}>
           <div
@@ -654,6 +716,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
         </div>
       )}
 
+      {/* LIGHTBOX DE FOTOS */}
       {fotoAmpliada && (
         <div onClick={() => setFotoAmpliada(null)} style={st.lightboxOverlay}>
           <div style={st.lightboxCard} onClick={(e) => e.stopPropagation()}>
@@ -667,20 +730,20 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
 
       {/* ENCABEZADO DEL CHAT */}
       <div style={st.header}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
           <div style={st.headerAvatar}>💬</div>
           <div>
-            <div style={{ fontSize: '13px', fontWeight: '900', color: '#ffffff', lineHeight: '1.1' }}>
+            <div style={{ fontSize: '13.5px', fontWeight: '900', color: '#ffffff', lineHeight: '1.15' }}>
               {soloLectura ? 'Historial del Chat y Evidencias' : 'Chat del Pedido'}
             </div>
-            <div style={{ fontSize: '10.5px', color: '#fed7aa', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
+            <div style={{ fontSize: '10.5px', color: '#fed7aa', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '5px', marginTop: '2px' }}>
               {soloLectura ? (
                 <>
                   <Lock size={10} /> Registro guardado • Toca cualquier foto para ampliar
                 </>
               ) : (
                 <>
-                  <span style={st.onlineDot} /> En vivo • Cliente, Tienda y Domiciliario
+                  <span style={st.onlineDot} /> En vivo • 🏠 Cliente · 🏪 Tienda · 🛵 Domiciliario
                 </>
               )}
             </div>
@@ -690,16 +753,20 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
       </div>
 
       {/* ZONA DE MENSAJES */}
-      <div ref={listaRef} style={soloLectura ? { ...st.lista, height: '290px' } : st.lista}>
+      <div
+        ref={listaRef}
+        className="domi-chat-scroll"
+        style={soloLectura ? { ...st.lista, height: '295px' } : st.lista}
+      >
         {mensajes.length === 0 && (
           <div style={st.emptyState}>
-            <div style={{ fontSize: '28px', marginBottom: '4px' }}>👋🚶</div>
-            <strong style={{ fontSize: '12.5px', color: '#475569' }}>
+            <div style={{ fontSize: '30px', marginBottom: '4px' }}>🏠🏪🛵</div>
+            <strong style={{ fontSize: '12.5px', color: '#334155' }}>
               {soloLectura ? 'Sin mensajes guardados en este pedido' : '¡Inicia la conversación!'}
             </strong>
             {!soloLectura && (
-              <span style={{ fontSize: '11.5px', color: '#94a3b8' }}>
-                Coordina el pedido o manda un zumbido ⚡ estilo Messenger.
+              <span style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                Coordina tu entrega o envía un zumbido ⚡ estilo Messenger.
               </span>
             )}
           </div>
@@ -717,14 +784,14 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
 
           if (esMensajeAlertaSeguridad(m)) {
             return (
-              <div key={m.id} style={st.msgAlertaSeguridad}>
+              <div key={m.id} className="domi-chat-anim" style={st.msgAlertaSeguridad}>
                 <div style={st.systemTopRow}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#991b1b' }}>
                     <AlertTriangle size={12} /> {m.remitente_nombre || 'Alerta de Ubicación'}
                   </span>
                   {hora && <span>{hora}</span>}
                 </div>
-                <div style={{ fontWeight: '900', fontSize: '12.5px', lineHeight: '1.35' }}>
+                <div style={{ fontWeight: '800', fontSize: '12px', lineHeight: '1.4', textAlign: 'left', width: '100%' }}>
                   {m.texto}
                 </div>
               </div>
@@ -736,6 +803,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
             return (
               <div
                 key={m.id}
+                className="domi-chat-anim"
                 onClick={() => activarAnimacionMsn(efectoMsn, m.remitente_nombre)}
                 title="Toca para repetir efecto"
                 style={{
@@ -759,7 +827,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
           if (esMensajeNegociacion(m)) {
             const esCierre = (m.texto || '').includes('Trato cerrado') || (m.texto || '').includes('aceptó')
             return (
-              <div key={m.id} style={esCierre ? st.msgAcuerdo : st.msgNegocio}>
+              <div key={m.id} className="domi-chat-anim" style={esCierre ? st.msgAcuerdo : st.msgNegocio}>
                 <div style={st.systemTopRow}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     <Sparkles size={11} /> {m.remitente_nombre || 'Sistema'}
@@ -774,7 +842,9 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
                     style={st.chatImg}
                   />
                 )}
-                <div style={{ fontWeight: '800', fontSize: '12.5px', lineHeight: '1.35' }}>{m.texto}</div>
+                <div style={{ fontWeight: '700', fontSize: '12px', lineHeight: '1.42', textAlign: 'left', width: '100%' }}>
+                  {m.texto}
+                </div>
               </div>
             )
           }
@@ -784,8 +854,11 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
 
           if (esMio) {
             return (
-              <div key={m.id} style={st.rowMio}>
-                <div style={st.msgMio}>
+              <div key={m.id} className="domi-chat-anim" style={st.rowMio}>
+                <div
+                  className={mismoRemitenteQueAnterior ? '' : 'domi-burbuja-mio'}
+                  style={st.msgMio}
+                >
                   {m.imagen_url && (
                     <img
                       src={m.imagen_url}
@@ -794,9 +867,9 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
                       style={st.chatImg}
                     />
                   )}
-                  <div style={{ lineHeight: '1.4', wordBreak: 'break-word' }}>{m.texto}</div>
+                  <div style={{ lineHeight: '1.42', wordBreak: 'break-word' }}>{m.texto}</div>
                   <div style={st.metaMio}>
-                    <span>{hora}</span>
+                    <span>{infoRol.icono} {hora}</span>
                     <CheckCheck size={13} color={String(m.id).startsWith('temp_') ? '#fed7aa' : '#fef08a'} />
                   </div>
                 </div>
@@ -805,20 +878,23 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
           }
 
           return (
-            <div key={m.id} style={st.rowOtro}>
+            <div key={m.id} className="domi-chat-anim" style={st.rowOtro}>
               {mismoRemitenteQueAnterior ? (
-                <div style={{ width: '28px', flexShrink: 0 }} />
+                <div style={{ width: '30px', flexShrink: 0 }} />
               ) : (
                 <div style={{ ...st.avatarRol, backgroundColor: infoRol.bg, color: infoRol.color }}>
                   {infoRol.icono}
                 </div>
               )}
-              <div style={st.msgOtro}>
+              <div
+                className={mismoRemitenteQueAnterior ? '' : 'domi-burbuja-otro'}
+                style={st.msgOtro}
+              >
                 {!mismoRemitenteQueAnterior && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '2px' }}>
                     <strong style={{ fontSize: '11.5px', color: '#0f172a' }}>{m.remitente_nombre}</strong>
                     <span style={{ ...st.rolTag, backgroundColor: infoRol.bg, color: infoRol.color }}>
-                      {infoRol.etiqueta}
+                      {infoRol.icono} {infoRol.etiqueta}
                     </span>
                   </div>
                 )}
@@ -827,10 +903,10 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
                     src={m.imagen_url}
                     alt="Foto recibida"
                     onClick={() => setFotoAmpliada(m.imagen_url)}
-                    style={st.chatImg}
+                    style={st.chatImgOtro}
                   />
                 )}
-                <div style={{ lineHeight: '1.4', color: '#1e293b', wordBreak: 'break-word' }}>{m.texto}</div>
+                <div style={{ lineHeight: '1.42', color: '#1e293b', wordBreak: 'break-word' }}>{m.texto}</div>
                 {hora && <div style={st.metaOtro}>{hora}</div>}
               </div>
             </div>
@@ -838,7 +914,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
         })}
       </div>
 
-      {/* BANDEJA DE GUIÑOS Y ZUMBIDOS ESTILO MSN MESSENGER */}
+      {/* BANDEJA DE GUIÑOS Y ZUMBIDOS */}
       {!soloLectura && mostrarEfectosMsn && (
         <div style={st.msnTray}>
           {EFECTOS_MSN.map((ef) => (
@@ -860,7 +936,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
         </div>
       )}
 
-      {/* PANEL DE EMOJIS DESPLEGABLE */}
+      {/* PANEL DE EMOJIS */}
       {!soloLectura && mostrarEmojis && (
         <div style={st.emojiTray}>
           {EMOJIS_CHATS.map((em) => (
@@ -876,7 +952,7 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
         </div>
       )}
 
-      {/* MENÚ PARA ESCOGER ENTRE TOMAR FOTO O GALERÍA */}
+      {/* MENÚ DE FOTO O GALERÍA */}
       {!soloLectura && mostrarMenuFoto && (
         <div style={st.photoMenuBar}>
           <button
@@ -1005,42 +1081,46 @@ export default function ChatPedido({ pedidoId, perfil, soloLectura = false }) {
 const st = {
   box: {
     border: '1.5px solid #fdba74',
-    borderRadius: '18px',
+    borderRadius: '20px',
     overflow: 'hidden',
     marginTop: '12px',
     backgroundColor: '#ffffff',
-    boxShadow: '0 6px 18px rgba(234, 88, 12, 0.08)'
+    boxShadow: '0 10px 26px rgba(234, 88, 12, 0.1)'
   },
   header: {
     background: 'linear-gradient(135deg, #18181b 0%, #27272a 100%)',
-    padding: '10px 14px',
+    padding: '11px 14px',
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    borderBottom: '2px solid #ea580c'
   },
   headerAvatar: {
-    width: '30px',
-    height: '30px',
-    borderRadius: '10px',
-    backgroundColor: '#f97316',
+    width: '32px',
+    height: '32px',
+    borderRadius: '11px',
+    background: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '15px'
+    fontSize: '16px',
+    boxShadow: '0 3px 10px rgba(234, 88, 12, 0.35)'
   },
   onlineDot: {
     width: '7px',
     height: '7px',
     borderRadius: '50%',
     backgroundColor: '#22c55e',
-    display: 'inline-block'
+    display: 'inline-block',
+    boxShadow: '0 0 0 2px rgba(34, 197, 94, 0.25)'
   },
   countPill: {
     backgroundColor: 'rgba(255,255,255,0.12)',
+    border: '1px solid rgba(251, 191, 36, 0.35)',
     color: '#fbbf24',
     fontSize: '11px',
-    fontWeight: '800',
-    padding: '2px 8px',
+    fontWeight: '900',
+    padding: '2px 9px',
     borderRadius: '999px'
   },
   globalWinkOverlay: {
@@ -1066,15 +1146,15 @@ const st = {
     boxShadow: '0 6px 18px rgba(0,0,0,0.3)'
   },
   lista: {
-    height: '220px',
+    height: '240px',
     overflowY: 'auto',
-    padding: '12px',
+    padding: '14px 14px 12px',
     display: 'flex',
     flexDirection: 'column',
-    gap: '7px',
+    gap: '9px',
     backgroundColor: '#fffaf5',
-    backgroundImage: 'radial-gradient(#fed7aa 0.75px, transparent 0.75px)',
-    backgroundSize: '14px 14px'
+    backgroundImage: 'radial-gradient(rgba(253, 186, 116, 0.55) 0.9px, transparent 0.9px)',
+    backgroundSize: '16px 16px'
   },
   emptyState: {
     margin: 'auto',
@@ -1082,23 +1162,26 @@ const st = {
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
-    padding: '16px',
-    backgroundColor: 'rgba(255,255,255,0.85)',
-    borderRadius: '14px',
-    border: '1px dashed #fdba74'
+    padding: '18px 20px',
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    borderRadius: '16px',
+    border: '1.5px dashed #fdba74',
+    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.04)'
   },
   rowMio: {
     display: 'flex',
-    justifyContent: 'flex-end'
+    justifyContent: 'flex-end',
+    paddingRight: '7px'
   },
   msgMio: {
     background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
     color: '#ffffff',
-    padding: '9px 13px 7px',
-    borderRadius: '16px 16px 4px 16px',
-    maxWidth: '80%',
+    padding: '10px 13px 7px',
+    borderRadius: '16px 16px 2px 16px',
+    maxWidth: '82%',
     fontSize: '13.5px',
-    boxShadow: '0 4px 10px rgba(234, 88, 12, 0.22)',
+    border: '1px solid #c2410c',
+    boxShadow: '0 4px 12px rgba(234, 88, 12, 0.24)',
     display: 'flex',
     flexDirection: 'column',
     gap: '4px'
@@ -1115,28 +1198,29 @@ const st = {
   rowOtro: {
     display: 'flex',
     alignItems: 'flex-end',
-    gap: '7px',
-    maxWidth: '86%'
+    gap: '9px',
+    maxWidth: '88%'
   },
   avatarRol: {
-    width: '28px',
-    height: '28px',
+    width: '30px',
+    height: '30px',
     borderRadius: '50%',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '14px',
+    fontSize: '15px',
     flexShrink: 0,
-    border: '1px solid rgba(0,0,0,0.06)'
+    border: '1.5px solid #ffffff',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.12)'
   },
   msgOtro: {
     backgroundColor: '#ffffff',
     color: '#0f172a',
-    padding: '9px 12px 7px',
-    borderRadius: '16px 16px 16px 4px',
+    padding: '10px 13px 7px',
+    borderRadius: '16px 16px 16px 2px',
     fontSize: '13.5px',
-    border: '1px solid #fed7aa',
-    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.05)',
+    border: '1.5px solid #fed7aa',
+    boxShadow: '0 3px 10px rgba(15, 23, 42, 0.06)',
     display: 'flex',
     flexDirection: 'column',
     gap: '3px'
@@ -1144,7 +1228,7 @@ const st = {
   rolTag: {
     fontSize: '9.5px',
     fontWeight: '800',
-    padding: '1px 6px',
+    padding: '1px 7px',
     borderRadius: '999px'
   },
   metaOtro: {
@@ -1161,30 +1245,30 @@ const st = {
     alignItems: 'center',
     fontSize: '10px',
     fontWeight: '800',
-    opacity: 0.78,
-    textTransform: 'uppercase'
+    opacity: 0.82,
+    textTransform: 'uppercase',
+    letterSpacing: '0.2px'
   },
   msgAlertaSeguridad: {
     alignSelf: 'center',
-    backgroundColor: '#fee2e2',
+    backgroundColor: '#fef2f2',
     color: '#7f1d1d',
-    padding: '9px 12px',
+    padding: '10px 12px',
     borderRadius: '14px',
-    width: '94%',
+    width: '96%',
     fontSize: '12px',
-    border: '1.5px solid #f87171',
-    textAlign: 'center',
+    border: '1.5px solid #fca5a5',
+    borderLeft: '4px solid #dc2626',
     display: 'flex',
     flexDirection: 'column',
-    alignItems: 'center',
     gap: '4px',
-    boxShadow: '0 3px 10px rgba(220, 38, 38, 0.16)'
+    boxShadow: '0 3px 10px rgba(220, 38, 38, 0.12)'
   },
   msgEfectoMsn: {
     alignSelf: 'center',
-    padding: '7px 12px',
+    padding: '8px 13px',
     borderRadius: '14px',
-    width: '90%',
+    width: '92%',
     fontSize: '12px',
     border: '1.5px dashed',
     textAlign: 'center',
@@ -1192,48 +1276,57 @@ const st = {
     flexDirection: 'column',
     alignItems: 'center',
     gap: '3px',
-    cursor: 'pointer'
+    cursor: 'pointer',
+    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.05)'
   },
   msgNegocio: {
     alignSelf: 'center',
-    backgroundColor: '#fef3c7',
+    backgroundColor: '#fffbeb',
     color: '#78350f',
-    padding: '8px 12px',
+    padding: '10px 13px',
     borderRadius: '14px',
-    width: '92%',
+    width: '95%',
     fontSize: '12px',
     border: '1px solid #fde68a',
-    textAlign: 'center',
+    borderLeft: '4px solid #f59e0b',
     display: 'flex',
     flexDirection: 'column',
-    alignItems: 'center',
     gap: '5px',
-    boxShadow: '0 2px 6px rgba(245, 158, 11, 0.1)'
+    boxShadow: '0 3px 10px rgba(245, 158, 11, 0.1)'
   },
   msgAcuerdo: {
     alignSelf: 'center',
-    backgroundColor: '#dcfce7',
+    backgroundColor: '#f0fdf4',
     color: '#14532d',
-    padding: '8px 12px',
+    padding: '10px 13px',
     borderRadius: '14px',
-    width: '92%',
+    width: '95%',
     fontSize: '12px',
     border: '1px solid #86efac',
-    textAlign: 'center',
+    borderLeft: '4px solid #16a34a',
     display: 'flex',
     flexDirection: 'column',
-    alignItems: 'center',
     gap: '5px',
-    boxShadow: '0 2px 6px rgba(22, 163, 74, 0.12)'
+    boxShadow: '0 3px 10px rgba(22, 163, 74, 0.1)'
   },
   chatImg: {
-    width: '175px',
+    width: '185px',
     maxWidth: '100%',
-    height: '130px',
+    height: '132px',
     objectFit: 'cover',
-    borderRadius: '11px',
+    borderRadius: '12px',
     cursor: 'pointer',
-    border: '1.5px solid rgba(255,255,255,0.6)'
+    border: '2px solid rgba(255,255,255,0.7)',
+    boxShadow: '0 3px 8px rgba(0,0,0,0.12)'
+  },
+  chatImgOtro: {
+    width: '185px',
+    maxWidth: '100%',
+    height: '132px',
+    objectFit: 'cover',
+    borderRadius: '12px',
+    cursor: 'pointer',
+    border: '1.5px solid #fed7aa'
   },
   msnTray: {
     display: 'grid',
@@ -1264,7 +1357,7 @@ const st = {
     borderTop: '1px solid #fed7aa'
   },
   emojiItemBtn: {
-    border: 'none',
+    border: '1px solid #fed7aa',
     backgroundColor: '#ffffff',
     borderRadius: '9px',
     padding: '6px 0',
@@ -1339,11 +1432,11 @@ const st = {
   },
   form: {
     display: 'flex',
-    borderTop: '1px solid #fed7aa',
+    borderTop: '1.5px solid #fed7aa',
     backgroundColor: '#ffffff',
-    padding: '6px',
+    padding: '7px',
     alignItems: 'center',
-    gap: '5px'
+    gap: '6px'
   },
   iconBtn: {
     border: '1px solid #fed7aa',
@@ -1373,10 +1466,10 @@ const st = {
   },
   input: {
     flex: 1,
-    border: '1px solid #f1f5f9',
+    border: '1.5px solid #e2e8f0',
     backgroundColor: '#f8fafc',
-    borderRadius: '11px',
-    padding: '9px 10px',
+    borderRadius: '12px',
+    padding: '9px 11px',
     fontSize: '13.5px',
     outline: 'none',
     minWidth: 0
@@ -1384,21 +1477,21 @@ const st = {
   btnSend: {
     background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
     color: '#ffffff',
-    border: 'none',
-    width: '36px',
+    border: '1px solid #c2410c',
+    width: '38px',
     height: '36px',
-    borderRadius: '11px',
+    borderRadius: '12px',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-    boxShadow: '0 3px 8px rgba(234, 88, 12, 0.25)'
+    boxShadow: '0 3px 10px rgba(234, 88, 12, 0.28)'
   },
   lightboxOverlay: {
     position: 'fixed',
     inset: 0,
-    backgroundColor: 'rgba(15,23,42,0.85)',
+    backgroundColor: 'rgba(15,23,42,0.86)',
     zIndex: 2500,
     display: 'flex',
     alignItems: 'center',
@@ -1411,7 +1504,8 @@ const st = {
     maxHeight: '88vh',
     backgroundColor: '#18181b',
     padding: '10px',
-    borderRadius: '16px'
+    borderRadius: '16px',
+    border: '1.5px solid #3f3f46'
   },
   lightboxImg: {
     maxWidth: '100%',

@@ -8,17 +8,49 @@ import {
 
 const ESTILOS_MAPA_DOMIBARRIO = `
 @keyframes pulsoRadarRepartidor {
-  0% { transform: scale(0.85); opacity: 0.85; }
-  70% { transform: scale(1.85); opacity: 0; }
-  100% { transform: scale(1.85); opacity: 0; }
+  0% { transform: scale(0.8); opacity: 0.9; }
+  70% { transform: scale(2.1); opacity: 0; }
+  100% { transform: scale(2.1); opacity: 0; }
 }
-.leaflet-popup-content-wrapper {
-  border-radius: 12px !important;
-  font-family: inherit !important;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18) !important;
+@keyframes rutaDashAnimada {
+  to { stroke-dashoffset: -30; }
 }
 .leaflet-tile-pane {
-  filter: saturate(0.85) contrast(1.03) brightness(1.02);
+  filter: saturate(0.88) contrast(1.04) brightness(1.02);
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 14px !important;
+  font-family: inherit !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22) !important;
+  border: 1px solid #fed7aa !important;
+}
+.leaflet-popup-tip {
+  box-shadow: 0 8px 16px rgba(15, 23, 42, 0.14) !important;
+}
+.leaflet-control-zoom {
+  border: none !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  margin-top: 10px !important;
+  margin-left: 10px !important;
+}
+.leaflet-control-zoom a {
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: blur(8px);
+  color: #0f172a !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  width: 30px !important;
+  height: 30px !important;
+  line-height: 30px !important;
+  font-weight: 800 !important;
+}
+.leaflet-control-zoom a:hover {
+  background: #fff7ed !important;
+  color: #ea580c !important;
+}
+.domi-ruta-animada {
+  animation: rutaDashAnimada 1.2s linear infinite;
 }
 `
 
@@ -26,34 +58,34 @@ function crearIconoPin(emoji, bgColor, conPulso = false) {
   return L.divIcon({
     className: 'domibarrio-pin',
     html: `
-      <div style="position: relative; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;">
+      <div style="position: relative; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center;">
         ${conPulso ? `
           <div style="
             position: absolute;
             inset: 0;
             border-radius: 50%;
-            background: rgba(22, 163, 74, 0.45);
+            background: rgba(22, 163, 74, 0.42);
             animation: pulsoRadarRepartidor 1.8s ease-out infinite;
           "></div>
         ` : ''}
         <div style="
           position: relative;
-          width: 34px;
-          height: 34px;
+          width: 36px;
+          height: 36px;
           border-radius: 50%;
           background: ${bgColor};
-          border: 2.5px solid #ffffff;
-          box-shadow: 0 4px 12px rgba(15,23,42,0.34);
+          border: 3px solid #ffffff;
+          box-shadow: 0 6px 16px rgba(15, 23, 42, 0.34);
           display: flex;
           align-items: center;
           justify-content: center;
-          font-size: 16px;
+          font-size: 17px;
           line-height: 1;
         ">${emoji}</div>
       </div>
     `,
-    iconSize: [38, 38],
-    iconAnchor: [19, 19]
+    iconSize: [42, 42],
+    iconAnchor: [21, 21]
   })
 }
 
@@ -123,7 +155,7 @@ export default function MapaPedido({
     (posRepartidor.lat !== 0 || posRepartidor.lng !== 0)
   )
 
-  // 1. Escuchar ubicación en tiempo real del repartidor
+  // 1. Escuchar ubicación EN VIVO del repartidor (priorizando lat_actual / lng_actual)
   useEffect(() => {
     if (!repartidorId) {
       setPosRepartidor(null)
@@ -132,27 +164,40 @@ export default function MapaPedido({
 
     let activo = true
 
-    async function cargarUbicacionRep() {
-      const { data } = await supabase
-        .from('perfiles')
-        .select('id, nombres, latitud, longitud')
-        .eq('id', repartidorId)
-        .maybeSingle()
+    const actualizarDesdePerfil = (data) => {
+      if (!data) return
+      const latRaw = data.lat_actual ?? data.latitud
+      const lngRaw = data.lng_actual ?? data.longitud
+      const nuevaLat = Number(latRaw)
+      const nuevaLng = Number(lngRaw)
 
-      if (activo && data && Number.isFinite(Number(data.latitud)) && Number.isFinite(Number(data.longitud))) {
-        const nuevaLat = Number(data.latitud)
-        const nuevaLng = Number(data.longitud)
+      if (
+        Number.isFinite(nuevaLat) &&
+        Number.isFinite(nuevaLng) &&
+        (nuevaLat !== 0 || nuevaLng !== 0)
+      ) {
+        const nombreRep = data.nombres || 'Repartidor'
         setPosRepartidor((prev) => {
-          if (prev && prev.lat === nuevaLat && prev.lng === nuevaLng && prev.nombre === (data.nombres || 'Repartidor')) {
+          if (prev && prev.lat === nuevaLat && prev.lng === nuevaLng && prev.nombre === nombreRep) {
             return prev
           }
           return {
             lat: nuevaLat,
             lng: nuevaLng,
-            nombre: data.nombres || 'Repartidor'
+            nombre: nombreRep
           }
         })
       }
+    }
+
+    async function cargarUbicacionRep() {
+      const { data } = await supabase
+        .from('perfiles')
+        .select('id, nombres, lat_actual, lng_actual, latitud, longitud')
+        .eq('id', repartidorId)
+        .maybeSingle()
+
+      if (activo && data) actualizarDesdePerfil(data)
     }
 
     cargarUbicacionRep()
@@ -164,19 +209,7 @@ export default function MapaPedido({
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'perfiles', filter: `id=eq.${repartidorId}` },
         (payload) => {
-          const n = payload.new
-          if (n && Number.isFinite(Number(n.latitud)) && Number.isFinite(Number(n.longitud))) {
-            const nuevaLat = Number(n.latitud)
-            const nuevaLng = Number(n.longitud)
-            setPosRepartidor((prev) => {
-              if (prev && prev.lat === nuevaLat && prev.lng === nuevaLng) return prev
-              return {
-                lat: nuevaLat,
-                lng: nuevaLng,
-                nombre: n.nombres || 'Repartidor'
-              }
-            })
-          }
+          if (activo && payload.new) actualizarDesdePerfil(payload.new)
         }
       )
       .subscribe()
@@ -249,7 +282,6 @@ export default function MapaPedido({
     for (let i = 0; i < pts.length - 1; i++) {
       distDirecta += calcularDistanciaKm(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]) || 0
     }
-    // Velocidad promedio caminando rápido en barrio (~5.5 km/h)
     const minsDirecto = Math.max(1, Math.round((distDirecta / 5.5) * 60))
 
     const firma = `${pts.map(([la, lo]) => `${la.toFixed(4)},${lo.toFixed(4)}`).join(';')}|${tramoActivo.incluyeRecogida}`
@@ -346,12 +378,12 @@ export default function MapaPedido({
         mapa.setView(puntos[0], 16, { animate: animar })
       } else if (puntos.length > 1) {
         const bounds = L.latLngBounds(puntos)
-        mapa.fitBounds(bounds, { padding: [36, 36], maxZoom: 16, animate: animar })
+        mapa.fitBounds(bounds, { padding: [44, 44], maxZoom: 16.5, animate: animar })
       }
     } catch (e) {}
   }, [tieneTienda, tieneCliente, latT, lngT, latC, lngC])
 
-  // 5. Inicializar mapa Leaflet con OpenStreetMap oficial (sin API Key)
+  // 5. Inicializar mapa Leaflet con OpenStreetMap oficial (sin API Key, Retina HD)
   useEffect(() => {
     desmontadoRef.current = false
     if (!mapContainerRef.current) return
@@ -370,7 +402,8 @@ export default function MapaPedido({
       }).setView(centroInicial, 15)
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19
+        maxZoom: 19,
+        detectRetina: true
       }).addTo(mapa)
 
       mapa.on('zoomstart dragstart', () => {
@@ -397,15 +430,19 @@ export default function MapaPedido({
 
     if (tieneTienda) {
       const posTienda = superpuestos ? [latT, lngT - 0.00018] : [latT, lngT]
-      L.marker(posTienda, { icon: crearIconoPin('🏪', '#ea580c') })
-        .bindPopup(`<b>${tienda?.nombre_tienda || 'Tienda'}</b><br/>${tienda?.direccion_texto || ''}`)
+      L.marker(posTienda, {
+        icon: crearIconoPin('🏪', 'linear-gradient(135deg, #f97316 0%, #c2410c 100%)')
+      })
+        .bindPopup(`<b>🏪 ${tienda?.nombre_tienda || 'Tienda'}</b><br/><span style="color:#475569;font-size:12px;">${tienda?.direccion_texto || ''}</span>`)
         .addTo(layer)
     }
 
     if (tieneCliente) {
       const posCliente = superpuestos ? [latC, lngC + 0.00018] : [latC, lngC]
-      L.marker(posCliente, { icon: crearIconoPin('🏠', '#2563eb') })
-        .bindPopup(`<b>Entrega: ${cliente?.nombres || 'Vecino'}</b><br/>${cliente?.direccion_texto || ''}`)
+      L.marker(posCliente, {
+        icon: crearIconoPin('🏠', 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)')
+      })
+        .bindPopup(`<b>🏠 Entrega: ${cliente?.nombres || 'Vecino'}</b><br/><span style="color:#475569;font-size:12px;">${cliente?.direccion_texto || ''}</span>`)
         .addTo(layer)
     }
   }, [
@@ -431,10 +468,10 @@ export default function MapaPedido({
 
     if (!repMarkerRef.current) {
       repMarkerRef.current = L.marker(destino, {
-        icon: crearIconoPin('🚶', '#16a34a', true),
+        icon: crearIconoPin('🚶', 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)', true),
         zIndexOffset: 500
       })
-        .bindPopup(`<b>Domiciliario: ${posRepartidor.nombre}</b><br/>Transmitiendo GPS en vivo`)
+        .bindPopup(`<b>🛵 Domiciliario: ${posRepartidor.nombre}</b><br/><span style="color:#16a34a;font-size:12px;font-weight:700;">● Transmitiendo GPS en vivo</span>`)
         .addTo(mapa)
       return
     }
@@ -471,41 +508,64 @@ export default function MapaPedido({
     }
   }, [tieneRep, posRepartidor, siguiendoRepartidor])
 
-  // 8. Dibujar polilíneas diferenciadas (recogida vs entrega)
+  // 8. Dibujar polilíneas HD con borde blanco y sombra de profundidad
   useEffect(() => {
     const layer = routeLayerRef.current
     if (!layer) return
     layer.clearLayers()
 
-    // Tramo 1: Repartidor hacia tienda (azul punteado)
+    // Tramo 1: Repartidor hacia tienda (azul punteado animado)
     if (rutaVial.tramoRecogida.length >= 2) {
       L.polyline(rutaVial.tramoRecogida, {
+        color: 'rgba(15, 23, 42, 0.18)',
+        weight: 10,
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(layer)
+
+      L.polyline(rutaVial.tramoRecogida, {
         color: '#ffffff',
-        weight: 6,
-        opacity: 0.85
+        weight: 7,
+        opacity: 0.95,
+        lineCap: 'round',
+        lineJoin: 'round'
       }).addTo(layer)
 
       L.polyline(rutaVial.tramoRecogida, {
         color: '#2563eb',
-        weight: 4,
-        opacity: 0.9,
-        dashArray: '7, 8'
+        weight: 4.5,
+        opacity: 0.95,
+        dashArray: '8, 9',
+        className: 'domi-ruta-animada',
+        lineCap: 'round',
+        lineJoin: 'round'
       }).addTo(layer)
     }
 
-    // Tramo 2: Entrega hacia cliente (naranja sólido)
+    // Tramo 2: Entrega hacia cliente (naranja sólido con relieve)
     if (rutaVial.tramoEntrega.length >= 2) {
       L.polyline(rutaVial.tramoEntrega, {
+        color: 'rgba(15, 23, 42, 0.18)',
+        weight: 11,
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(layer)
+
+      L.polyline(rutaVial.tramoEntrega, {
         color: '#ffffff',
-        weight: 7,
-        opacity: 0.9
+        weight: 8,
+        opacity: 0.98,
+        lineCap: 'round',
+        lineJoin: 'round'
       }).addTo(layer)
 
       L.polyline(rutaVial.tramoEntrega, {
         color: '#ea580c',
-        weight: 4.5,
-        opacity: 0.95,
-        dashArray: rutaVial.esReal ? null : '6, 8'
+        weight: 5,
+        opacity: 1,
+        dashArray: rutaVial.esReal ? null : '7, 9',
+        lineCap: 'round',
+        lineJoin: 'round'
       }).addTo(layer)
     }
   }, [rutaVial])
@@ -583,7 +643,7 @@ export default function MapaPedido({
 
       <div style={st.topBar}>
         <span style={st.title}>
-          <Navigation size={13} color="#ea580c" /> Ruta en Vivo
+          <Navigation size={13} color="#ea580c" /> Ruta HD en Vivo
           {distanciaTexto && rutaVial.mins && (
             <span style={st.etaBadge}>
               {distanciaTexto} {tramoActivo.etiquetaDestino} • ~{rutaVial.mins} min
@@ -620,10 +680,10 @@ export default function MapaPedido({
       <div style={{ position: 'relative' }}>
         <div
           ref={mapContainerRef}
-          style={{ ...st.mapBox, height: expandido ? '350px' : '200px' }}
+          style={{ ...st.mapBox, height: expandido ? '370px' : '220px' }}
         />
 
-        {/* Botones flotantes sobre el mapa */}
+        {/* Botones flotantes estilo cristal sobre el mapa */}
         <div style={st.floatingControls}>
           {tieneRep && (
             <button
@@ -684,14 +744,14 @@ export default function MapaPedido({
 const st = {
   wrapper: {
     border: '1.5px solid #fed7aa',
-    borderRadius: '14px',
+    borderRadius: '18px',
     overflow: 'hidden',
     backgroundColor: '#fffaf5',
-    boxShadow: '0 4px 12px rgba(15,23,42,0.05)'
+    boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)'
   },
   topBar: {
-    padding: '8px 11px',
-    backgroundColor: '#fff7ed',
+    padding: '9px 13px',
+    background: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)',
     borderBottom: '1px solid #fed7aa',
     display: 'flex',
     justifyContent: 'space-between',
@@ -700,8 +760,8 @@ const st = {
     flexWrap: 'wrap'
   },
   title: {
-    fontSize: '11.5px',
-    fontWeight: '800',
+    fontSize: '12px',
+    fontWeight: '900',
     color: '#7c2d12',
     display: 'inline-flex',
     alignItems: 'center',
@@ -712,17 +772,17 @@ const st = {
     backgroundColor: '#dcfce7',
     color: '#15803d',
     border: '1px solid #86efac',
-    padding: '1.5px 7px',
+    padding: '2px 8px',
     borderRadius: '999px',
-    fontSize: '10px',
+    fontSize: '10.5px',
     fontWeight: '800'
   },
   nearBanner: {
     backgroundColor: '#dcfce7',
     color: '#14532d',
     borderBottom: '1px solid #86efac',
-    padding: '6px 11px',
-    fontSize: '11px',
+    padding: '7px 12px',
+    fontSize: '11.5px',
     fontWeight: '800',
     display: 'flex',
     alignItems: 'center',
@@ -743,25 +803,26 @@ const st = {
   },
   mapBox: {
     width: '100%',
-    transition: 'height 0.22s ease',
+    transition: 'height 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
     zIndex: 1
   },
   floatingControls: {
     position: 'absolute',
-    bottom: '10px',
-    right: '10px',
+    bottom: '12px',
+    right: '12px',
     zIndex: 500,
     display: 'flex',
     alignItems: 'center',
-    gap: '6px'
+    gap: '7px'
   },
   floatBtn: {
-    width: '32px',
-    height: '32px',
-    borderRadius: '10px',
-    backgroundColor: '#ffffff',
-    border: '1.5px solid #e2e8f0',
-    boxShadow: '0 3px 10px rgba(15,23,42,0.18)',
+    width: '34px',
+    height: '34px',
+    borderRadius: '11px',
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    backdropFilter: 'blur(8px)',
+    border: '1px solid rgba(226, 232, 240, 0.9)',
+    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.16)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -769,12 +830,12 @@ const st = {
     padding: 0
   },
   floatBtnActive: {
-    width: '32px',
-    height: '32px',
-    borderRadius: '10px',
+    width: '34px',
+    height: '34px',
+    borderRadius: '11px',
     backgroundColor: '#16a34a',
     border: '1.5px solid #15803d',
-    boxShadow: '0 3px 10px rgba(22,163,74,0.35)',
+    boxShadow: '0 4px 14px rgba(22, 163, 74, 0.38)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -782,17 +843,17 @@ const st = {
     padding: 0
   },
   navExternalBtn: {
-    height: '32px',
-    padding: '0 10px',
-    borderRadius: '10px',
+    height: '34px',
+    padding: '0 12px',
+    borderRadius: '11px',
     background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
     color: '#ffffff',
-    fontSize: '11px',
+    fontSize: '11.5px',
     fontWeight: '800',
     textDecoration: 'none',
     display: 'inline-flex',
     alignItems: 'center',
     gap: '5px',
-    boxShadow: '0 3px 10px rgba(37,99,235,0.35)'
+    boxShadow: '0 4px 14px rgba(37, 99, 235, 0.38)'
   }
 }
