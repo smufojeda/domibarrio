@@ -25,7 +25,7 @@ export function useGpsObligatorio({
   distanciaMinimaSyncMetros = 6,
   precisionMaximaMetros = 150
 }) {
-  const [estadoGps, setEstadoGps] = useState('buscando') // 'buscando' | 'activo' | 'denegado' | 'error'
+  const [estadoGps, setEstadoGps] = useState('buscando') // 'buscando' | 'activo' | 'requiere_permiso' | 'denegado' | 'error'
   const [coords, setCoords] = useState(null)
   const [precision, setPrecision] = useState(null)
   const [errorDetalle, setErrorDetalle] = useState('')
@@ -131,7 +131,7 @@ export function useGpsObligatorio({
       }
       watchId = navigator.geolocation.watchPosition(manejarPosicion, manejarError, {
         enableHighAccuracy: altaPrecision,
-        maximumAge: altaPrecision ? 3000 : 30000,
+        maximumAge: altaPrecision ? 5000 : 30000,
         timeout: 12000
       })
     }
@@ -149,20 +149,6 @@ export function useGpsObligatorio({
       // Fallback automático a red/Wi-Fi si falla el GPS satelital (ideal dentro de casas)
       if (!tieneLecturaInicialRef.current && !usandoFallbackRef.current) {
         usandoFallbackRef.current = true
-        navigator.geolocation.getCurrentPosition(
-          manejarPosicion,
-          (err2) => {
-            if (cancelado) return
-            if (err2.code === 1) {
-              setEstadoGps('denegado')
-              setErrorDetalle('Permiso de ubicación denegado. Activa el GPS y permite el acceso a DomiBarrio.')
-            } else {
-              setEstadoGps('error')
-              setErrorDetalle('No pudimos detectar tu ubicación. Enciende el GPS del celular y reintenta.')
-            }
-          },
-          { enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 }
-        )
         iniciarWatch(false)
         return
       }
@@ -178,17 +164,33 @@ export function useGpsObligatorio({
       }
     }
 
-    // Primer intento: alta precisión
-    navigator.geolocation.getCurrentPosition(manejarPosicion, manejarError, {
-      enableHighAccuracy: true,
-      maximumAge: 5000,
-      timeout: 10000
-    })
+    // Evita disparar 2 llamadas simultáneas: revisa permisos antes de arrancar
+    // y usa solo watchPosition para no provocar falsos denegados en Android/Chrome
+    const arrancar = async () => {
+      try {
+        if (navigator.permissions?.query) {
+          const status = await navigator.permissions.query({ name: 'geolocation' })
+          if (cancelado) return
+          if (status.state === 'denied') {
+            setEstadoGps('denegado')
+            setErrorDetalle('Permiso de ubicación bloqueado en tu navegador o app.')
+            return
+          }
+          if (status.state === 'prompt' && intentoTrigger === 0) {
+            setEstadoGps('requiere_permiso')
+            return
+          }
+        }
+      } catch (e) {
+        // Si no soporta Permissions API, seguimos normal
+      }
+      iniciarWatch(true)
+    }
 
-    iniciarWatch(true)
+    arrancar()
 
     const manejarVisibilidad = () => {
-      if (document.visibilityState === 'visible' && !cancelado) {
+      if (document.visibilityState === 'visible' && !cancelado && tieneLecturaInicialRef.current) {
         navigator.geolocation.getCurrentPosition(
           manejarPosicion,
           () => {},
@@ -230,7 +232,8 @@ export function AvisoGpsObligatorio({
   precision,
   errorDetalle,
   onReintentar,
-  rolTexto = 'usuario'
+  rolTexto = 'usuario',
+  obligatorio = false
 }) {
   if (estadoGps === 'activo') {
     const senalDebil = typeof precision === 'number' && precision > 100
@@ -276,6 +279,22 @@ export function AvisoGpsObligatorio({
         </span>
         <button type="button" onClick={onReintentar} style={stGps.btnRetryInline}>
           Reintentar
+        </button>
+      </div>
+    )
+  }
+
+  if (estadoGps === 'requiere_permiso' || !obligatorio) {
+    return (
+      <div style={stGps.bannerBuscando}>
+        <MapPin size={16} color="#ea580c" style={{ flexShrink: 0 }} />
+        <span style={{ flex: 1 }}>
+          {estadoGps === 'requiere_permiso'
+            ? `Activa tu GPS para usar todas las funciones como ${rolTexto}.`
+            : `GPS sin permiso (usando ubicación guardada).`}
+        </span>
+        <button type="button" onClick={onReintentar} style={stGps.btnRetryInline}>
+          Activar GPS
         </button>
       </div>
     )
@@ -357,7 +376,8 @@ const stGps = {
     padding: '5px 10px',
     fontSize: '11px',
     fontWeight: '800',
-    cursor: 'pointer'
+    cursor: 'pointer',
+    whiteSpace: 'nowrap'
   },
   overlay: {
     position: 'fixed',

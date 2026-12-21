@@ -1496,12 +1496,16 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         const fotoOptimizada = await comprimirImagenEvidencia(fotoEvidencia, 850, 0.78)
         imagenUrl = await subirFotoEvidenciaChat(fotoOptimizada, copiaPedido.id, perfil.id)
       }
-
-      if (fotoEvidencia || notaEvidencia.trim()) {
-        await registrarEventoChat({ pedidoId: copiaPedido.id, perfil, texto: textoMensaje, imagenUrl })
-      }
+// Siempre registrar la alerta en el chat (con o sin foto/nota)
+      await registrarEventoChat({
+        pedidoId: copiaPedido.id,
+        perfil,
+        texto: textoMensaje,
+        imagenUrl
+      })
 
       await supabase.from('pedidos').update({ estado: nuevoEstado }).eq('id', copiaPedido.id)
+   
 
       if (previewEvidencia && previewEvidencia.startsWith('blob:')) URL.revokeObjectURL(previewEvidencia)
       setModalEvidencia(null)
@@ -1534,14 +1538,27 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     }
   }
 
-  const cambiarEstadoPedido = async (nuevoEstado) => {
+const cambiarEstadoPedido = async (nuevoEstado) => {
     if (!pedidoActivo) return
     if (nuevoEstado === 'comprando' || nuevoEstado === 'entregado') {
       abrirModalEvidencia(nuevoEstado)
       return
     }
     setPedidoActivo((prev) => ({ ...prev, estado: nuevoEstado }))
-    await supabase.from('pedidos').update({ estado: nuevoEstado }).eq('id', pedidoActivo.id)
+    const { error } = await supabase.from('pedidos').update({ estado: nuevoEstado }).eq('id', pedidoActivo.id)
+if (error) {
+  console.error('Error cambiando estado:', error)
+  return
+}
+
+if (nuevoEstado === 'en_camino') {
+  await registrarEventoChat({
+    pedidoId: pedidoActivo.id,
+    perfil,
+    texto: `🛵 ${perfil.nombres} ya salió de la tienda y va en camino hacia ${pedidoActivo.cliente?.nombres || 'el vecino'}.`
+  })
+}
+
     cargarPedidos()
   }
 
