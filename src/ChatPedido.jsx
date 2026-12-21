@@ -289,6 +289,31 @@ export default function ChatPedido({
   const inputTextoRef = useRef(null)
   const timerEfectoRef = useRef(null)
 
+  const claveVisto = pedidoId ? `domi_chat_visto_${pedidoId}` : null
+
+  const marcarComoLeido = useCallback((listaMensajes = []) => {
+    if (!claveVisto) return
+    const ultimo = listaMensajes[listaMensajes.length - 1]
+    const timestamp = ultimo?.creado_en ? new Date(ultimo.creado_en).getTime() : Date.now()
+    try {
+      localStorage.setItem(claveVisto, String(timestamp))
+    } catch { /* ignorar */ }
+    setNoLeidos(0)
+  }, [claveVisto])
+
+  const contarNoLeidos = useCallback((listaMensajes) => {
+    if (!modoFlotante || abiertoRef.current || !claveVisto) return 0
+    let ultimoVisto = 0
+    try {
+      ultimoVisto = Number(localStorage.getItem(claveVisto) || 0)
+    } catch { ultimoVisto = 0 }
+    return listaMensajes.filter((m) => {
+      if (!m || m.remitente_id === perfil?.id) return false
+      const t = m.creado_en ? new Date(m.creado_en).getTime() : 0
+      return t > ultimoVisto
+    }).length
+  }, [modoFlotante, claveVisto, perfil?.id])
+
   const activarAnimacionMsn = useCallback((efecto, autorNombre = '') => {
     if (!efecto) return
     if (timerEfectoRef.current) clearTimeout(timerEfectoRef.current)
@@ -309,11 +334,6 @@ export default function ChatPedido({
     if (idsProcesadosRef.current.has(msg.id)) return
     idsProcesadosRef.current.add(msg.id)
 
-    // Si está en modo burbuja flotante y está cerrada, sumamos al contador (1, 2, 3, 4...)
-    if (modoFlotante && !abiertoRef.current && msg.remitente_id !== perfil?.id) {
-      setNoLeidos((prev) => prev + 1)
-    }
-
     if (!esMensajeReciente(msg.creado_en, 14)) return
 
     const efectoMsn = detectarEfectoMsn(msg)
@@ -322,7 +342,7 @@ export default function ChatPedido({
     } else if (msg.remitente_id !== perfil?.id) {
       reproducirSonidoMsn('mensaje')
     }
-  }, [activarAnimacionMsn, modoFlotante, perfil?.id])
+  }, [activarAnimacionMsn, perfil?.id])
 
   useEffect(() => {
     prevCountRef.current = 0
@@ -346,7 +366,13 @@ export default function ChatPedido({
             const sinTemp = prev.filter(
               (item) => !(String(item.id).startsWith('temp_') && item.texto === nuevo.texto && item.remitente_id === nuevo.remitente_id)
             )
-            return [...sinTemp, nuevo]
+            const actualizados = [...sinTemp, nuevo]
+            if (abiertoRef.current) {
+              marcarComoLeido(actualizados)
+            } else {
+              setNoLeidos(contarNoLeidos(actualizados))
+            }
+            return actualizados
           })
         }
       )
@@ -359,16 +385,16 @@ export default function ChatPedido({
       clearInterval(polling)
       if (timerEfectoRef.current) clearTimeout(timerEfectoRef.current)
     }
-  }, [pedidoId, soloLectura, procesarNotificacionMensaje])
+  }, [pedidoId, soloLectura, procesarNotificacionMensaje, marcarComoLeido, contarNoLeidos])
 
   useEffect(() => {
     if (abiertoFlotante) {
-      setNoLeidos(0)
+      marcarComoLeido(mensajes)
       requestAnimationFrame(() => {
         if (listaRef.current) listaRef.current.scrollTop = listaRef.current.scrollHeight
       })
     }
-  }, [abiertoFlotante])
+  }, [abiertoFlotante, mensajes, marcarComoLeido])
 
   useEffect(() => {
     if (mensajes.length > prevCountRef.current && listaRef.current) {
@@ -399,6 +425,11 @@ export default function ChatPedido({
         data.forEach((m) => procesarNotificacionMensaje(m))
       }
       setMensajes(data)
+      if (abiertoRef.current) {
+        marcarComoLeido(data)
+      } else {
+        setNoLeidos(contarNoLeidos(data))
+      }
     }
   }
 
