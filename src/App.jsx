@@ -36,6 +36,33 @@ function esCuentaDemo(email) {
   return String(email || '').trim().toLowerCase() === DEMO_EMAIL
 }
 
+// ============================================================================
+// OBTENER GPS CON DOBLE INTENTO (ALTA PRECISIÓN -> FALLBACK RED/INTERIORES)
+// ============================================================================
+function obtenerPosicionConFallback() {
+  return new Promise((resolve, reject) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      return reject(new Error('Tu navegador no soporta GPS.'))
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve(pos),
+      (err) => {
+        // Si el usuario denegó el permiso (código 1), no insistir en el segundo intento
+        if (err && err.code === 1) {
+          return reject(err)
+        }
+        // Reintento automático con precisión de red/Wi-Fi (ideal dentro de casas)
+        navigator.geolocation.getCurrentPosition(
+          (pos2) => resolve(pos2),
+          (err2) => reject(err2),
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+        )
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
+    )
+  })
+}
+
 function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
   if (![lat1, lon1, lat2, lon2].every((v) => typeof v === 'number' && Number.isFinite(v))) {
     return null
@@ -848,22 +875,22 @@ const BANCO_CONSEJOS_AUTH = {
   ],
   paso1_cliente: [
     '🛒 Como Vecino exploras tiendas a menos de 2 km, armas tu carrito y recibes en minutos.',
-    '💬 Negocia el valor del domicilio directamente con repartidores verificados de tu sector.',
+    '🏠 Crea tu perfil estando en tu casa para que tu dirección y GPS queden exactos.',
     '⚡ Registro súper rápido: solo tu nombre, correo, clave y dirección.'
   ],
   paso1_repartidor: [
     '🛵 Como Repartidor recibes alertas sonoras en vivo de pedidos listos para recoger cerca de ti.',
-    '💳 Configura efectivo o tu billetera digital local para que los vecinos te paguen el domicilio fácil.',
+    '🏠 Crea tu perfil estando en tu casa para ubicarte en tu sector.',
     '📍 Tu GPS en tiempo real te da prioridad en las tiendas más cercanas a tu ubicación.'
   ],
   paso1_tendero: [
-    '🏪 Como Tendero tu negocio sale destacado de primero como "Nueva Tienda" por 24 horas.',
+    '🏪 Crea el perfil estando en tu tienda para que tus vecinos encuentren tu local en el mapa.',
     '📦 Publica tu catálogo con fotos y precios en segundos; los vecinos de 2 km te verán al instante.',
     '🤝 Coordina entregas con repartidores aliados de confianza en el chat de cada pedido.'
   ],
   paso2_cliente: [
-    '⚡ ¡Ya casi! Completa tus datos y mira cómo reacciono en cada casilla.',
-    '📍 Tu GPS exacto detecta tu país, moneda local y fija tu punto de entrega.'
+    '🏠 Recuerda crear tu perfil estando en tu casa para que el GPS marque tu puerta exacta.',
+    '📍 Tu GPS detecta tu país, moneda local y fija tu punto de entrega.'
   ],
   paso2: [
     '📍 Capturamos tu ubicación GPS exacta para detectar tu país, moneda local y fijar tu punto en el mapa.',
@@ -2059,6 +2086,10 @@ export default function App() {
   const [verClaveReg, setVerClaveReg] = useState(false)
   const [enfocadoEnClave, setEnfocadoEnClave] = useState(false)
 
+  // NUEVO: Separación de dirección de casa y tienda al registrarse como Tendero
+  const [mismaDireccionCasa, setMismaDireccionCasa] = useState(true)
+  const [direccionCasaTexto, setDireccionCasaTexto] = useState('')
+
   const [reaccionCapi, setReaccionCapi] = useState(null)
   const timerReaccionCapiRef = useRef(null)
   const authSheetRef = useRef(null)
@@ -2146,7 +2177,7 @@ export default function App() {
     }
   })
 
-  const [gps, setGps] = useState({ lat: null, lon: null, estado: 'Detectando ubicación GPS...' })
+  const [gps, setGps] = useState({ lat: null, lon: null, estado: 'Detectando ubicación GPS...', errorPermiso: false })
   const [paisDetectado, setPaisDetectado] = useState(() => detectarPaisPorDispositivo())
   const [fotoArchivo, setFotoArchivo] = useState(null)
 
@@ -2447,113 +2478,112 @@ export default function App() {
     } catch (e) {}
   }
 
-  const sincronizarGpsAlEntrar = useCallback((userId, userEmail = '') => {
-    if (!userId || typeof navigator === 'undefined' || !navigator.geolocation) return
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = pos.coords.latitude
-        const lon = pos.coords.longitude
-        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return
+  const sincronizarGpsAlEntrar = useCallback(async (userId, userEmail = '') => {
+    if (!userId) return
+    try {
+      const pos = await obtenerPosicionConFallback()
+      const lat = pos.coords.latitude
+      const lon = pos.coords.longitude
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return
 
-        const isoPais = await detectarPaisPorGps(lat, lon)
-        const cfg = obtenerConfigMoneda(isoPais)
-        setPaisDetectado(cfg.paisCodigo)
+      const isoPais = await detectarPaisPorGps(lat, lon)
+      const cfg = obtenerConfigMoneda(isoPais)
+      setPaisDetectado(cfg.paisCodigo)
 
-        setGps((prev) => ({
-          ...prev,
-          lat,
-          lon,
-          estado: `${cfg.bandera} ${cfg.pais} (${cfg.moneda}) • (${lat.toFixed(4)}, ${lon.toFixed(4)})`
-        }))
+      setGps({
+        lat,
+        lon,
+        estado: `${cfg.bandera} ${cfg.pais} (${cfg.moneda}) • (${lat.toFixed(4)}, ${lon.toFixed(4)})`,
+        errorPermiso: false
+      })
 
-        const ahoraIso = new Date().toISOString()
+      const ahoraIso = new Date().toISOString()
 
-        if (esCuentaDemo(userEmail)) {
-          setPerfil((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  lat_actual: lat,
-                  lng_actual: lon,
-                  gps_actualizado_en: ahoraIso,
-                  pais_codigo: cfg.paisCodigo,
-                  moneda_codigo: cfg.moneda
-                }
-              : prev
-          )
-          return
-        }
+      if (esCuentaDemo(userEmail)) {
+        setPerfil((prev) =>
+          prev
+            ? {
+                ...prev,
+                lat_actual: lat,
+                lng_actual: lon,
+                gps_actualizado_en: ahoraIso,
+                pais_codigo: cfg.paisCodigo,
+                moneda_codigo: cfg.moneda
+              }
+            : prev
+        )
+        return
+      }
 
-        const { error } = await supabase
-          .from('perfiles')
-          .update({
-            lat_actual: lat,
-            lng_actual: lon,
-            gps_actualizado_en: ahoraIso,
-            pais_codigo: cfg.paisCodigo,
-            moneda_codigo: cfg.moneda
-          })
-          .eq('id', userId)
+      const { error } = await supabase
+        .from('perfiles')
+        .update({
+          lat_actual: lat,
+          lng_actual: lon,
+          gps_actualizado_en: ahoraIso,
+          pais_codigo: cfg.paisCodigo,
+          moneda_codigo: cfg.moneda
+        })
+        .eq('id', userId)
 
-        if (!error) {
-          setPerfil((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  lat_actual: lat,
-                  lng_actual: lon,
-                  gps_actualizado_en: ahoraIso,
-                  pais_codigo: cfg.paisCodigo,
-                  moneda_codigo: cfg.moneda
-                }
-              : prev
-          )
-        }
-      },
-      () => {},
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }
-    )
+      if (!error) {
+        setPerfil((prev) =>
+          prev
+            ? {
+                ...prev,
+                lat_actual: lat,
+                lng_actual: lon,
+                gps_actualizado_en: ahoraIso,
+                pais_codigo: cfg.paisCodigo,
+                moneda_codigo: cfg.moneda
+              }
+            : prev
+        )
+      }
+    } catch (e) {}
   }, [])
 
-  const capturarGpsRegistroAuto = useCallback((reproducirSonido = false) => {
+  const capturarGpsRegistroAuto = useCallback(async (reproducirSonido = false) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGps({ lat: null, lon: null, estado: 'Tu navegador no soporta GPS.' })
+      setGps({ lat: null, lon: null, estado: 'Tu navegador no soporta GPS.', errorPermiso: true })
       return
     }
-    setGps((prev) => ({ ...prev, estado: 'Capturando tu ubicación GPS y detectando país...' }))
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = pos.coords.latitude
-        const lon = pos.coords.longitude
-        if (reproducirSonido) {
-          reproducirEfectoUI('gps', !sonidoActivo)
-        }
-        const isoPais = await detectarPaisPorGps(lat, lon)
-        const cfg = obtenerConfigMoneda(isoPais)
-        setPaisDetectado(cfg.paisCodigo)
-        setGps({
-          lat,
-          lon,
-          estado: `${cfg.bandera} ${cfg.pais} (${cfg.moneda}) • GPS (${lat.toFixed(4)}, ${lon.toFixed(4)})`
-        })
-        activarReaccionCapi(
-          'direccion',
-          '¡GPS listo!',
-          `📍 ¡Ubicado en ${cfg.pais}! Ya veo tus tiendas a 2 km.`,
-          'salto',
-          null,
-          3500
-        )
-      },
-      () => {
-        setGps({
-          lat: null,
-          lon: null,
-          estado: 'Permiso pendiente: toca el botón de arriba para activar el GPS'
-        })
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }
-    )
+    setGps((prev) => ({ ...prev, estado: 'Capturando tu ubicación GPS y detectando país...', errorPermiso: false }))
+    try {
+      const pos = await obtenerPosicionConFallback()
+      const lat = pos.coords.latitude
+      const lon = pos.coords.longitude
+      if (reproducirSonido) {
+        reproducirEfectoUI('gps', !sonidoActivo)
+      }
+      const isoPais = await detectarPaisPorGps(lat, lon)
+      const cfg = obtenerConfigMoneda(isoPais)
+      setPaisDetectado(cfg.paisCodigo)
+      setGps({
+        lat,
+        lon,
+        estado: `${cfg.bandera} ${cfg.pais} (${cfg.moneda}) • GPS (${lat.toFixed(4)}, ${lon.toFixed(4)})`,
+        errorPermiso: false
+      })
+      activarReaccionCapi(
+        'direccion',
+        '¡GPS listo!',
+        `📍 ¡Ubicado en ${cfg.pais}! Ya veo tus tiendas a 2 km.`,
+        'salto',
+        null,
+        3500
+      )
+    } catch (err) {
+      const denegado = err && err.code === 1
+      setGps({
+        lat: null,
+        lon: null,
+        estado: denegado
+          ? 'Permiso bloqueado: sigue los pasos abajo y toca Permitir / Reintentar GPS'
+          : 'No pudimos detectar tu GPS. Activa la ubicación del celular y reintenta.',
+        errorPermiso: true
+      })
+    }
   }, [sonidoActivo, activarReaccionCapi])
 
   useEffect(() => {
@@ -3006,7 +3036,7 @@ export default function App() {
     ? verificarBloqueoDireccionApp(perfil.ultima_actualizacion_dir, perfil.creado_en)
     : { bloqueado: false, diasRestantes: 0, fechaDisponible: null, enPeriodoGracia: false }
 
-  const abrirModalCasa = () => {
+  const abrirModalCasa = async () => {
     if (!perfil) return
     if (bloqueoCasa.bloqueado) {
       reproducirEfectoUI('error', !sonidoActivo)
@@ -3024,30 +3054,21 @@ export default function App() {
     setEditFotoCasa(null)
     setModalCasa(true)
 
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setEditGpsCasa({ lat: pos.coords.latitude, lon: pos.coords.longitude })
-        },
-        () => {},
-        { enableHighAccuracy: true, timeout: 10000 }
-      )
-    }
+    try {
+      const pos = await obtenerPosicionConFallback()
+      setEditGpsCasa({ lat: pos.coords.latitude, lon: pos.coords.longitude })
+    } catch (e) {}
   }
 
-  const capturarGpsModalCasa = () => {
-    if (!navigator.geolocation) return alert('Tu navegador no soporta GPS')
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        reproducirEfectoUI('gps', !sonidoActivo)
-        setEditGpsCasa({ lat: pos.coords.latitude, lon: pos.coords.longitude })
-      },
-      () => {
-        reproducirEfectoUI('error', !sonidoActivo)
-        alert('Activa el GPS para actualizar ubicación')
-      },
-      { enableHighAccuracy: true }
-    )
+  const capturarGpsModalCasa = async () => {
+    try {
+      const pos = await obtenerPosicionConFallback()
+      reproducirEfectoUI('gps', !sonidoActivo)
+      setEditGpsCasa({ lat: pos.coords.latitude, lon: pos.coords.longitude })
+    } catch (e) {
+      reproducirEfectoUI('error', !sonidoActivo)
+      alert('No pudimos obtener tu GPS. Activa la Ubicación en tu celular, dale "Permitir" en los permisos de la app y vuelve a intentar.')
+    }
   }
 
   const guardarDatosCasa = async (e) => {
@@ -3056,18 +3077,13 @@ export default function App() {
       return alert(`Tu dirección está bloqueada hasta el ${bloqueoCasa.fechaDisponible}.`)
     }
     if (!editGpsCasa.lat || !editGpsCasa.lon) {
-      return alert('Primero captura tu GPS actual en la puerta de tu casa.')
+      return alert('Primero captura tu GPS actual estando en tu casa.')
     }
 
     setGuardandoCasa(true)
     try {
-      if (navigator.geolocation) {
-        const posActual = await new Promise((resolve) => {
-          navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), {
-            enableHighAccuracy: true,
-            timeout: 7000
-          })
-        })
+      try {
+        const posActual = await obtenerPosicionConFallback()
         if (posActual?.coords) {
           const distMetros = calcularDistanciaMetros(
             posActual.coords.latitude,
@@ -3083,7 +3099,7 @@ export default function App() {
             )
           }
         }
-      }
+      } catch (e) {}
 
       const isoCasa = await detectarPaisPorGps(editGpsCasa.lat, editGpsCasa.lon)
       const cfgCasa = obtenerConfigMoneda(isoCasa)
@@ -3233,18 +3249,22 @@ export default function App() {
     let lonFinal = gps.lon
     if (!latFinal || !lonFinal) {
       try {
-        const pos = await new Promise((resolve, reject) => {
-          if (!navigator.geolocation) return reject(new Error('Sin soporte GPS'))
-          navigator.geolocation.getCurrentPosition(resolve, reject, {
-            enableHighAccuracy: true,
-            timeout: 8000
-          })
-        })
+        const pos = await obtenerPosicionConFallback()
         latFinal = pos.coords.latitude
         lonFinal = pos.coords.longitude
-      } catch {
+      } catch (err) {
         reproducirEfectoUI('error', !sonidoActivo)
-        return setMensaje({ tipo: 'error', texto: 'Activa el GPS de tu dispositivo y toca "Capturar Ubicación GPS" para continuar.' })
+        setGps((prev) => ({
+          ...prev,
+          errorPermiso: true,
+          estado: err?.code === 1
+            ? 'Permiso de GPS bloqueado: actívalo en Ajustes y vuelve a intentar.'
+            : 'Activa la Ubicación (GPS) de tu celular y toca "Permitir / Reintentar GPS".'
+        }))
+        return setMensaje({
+          tipo: 'error',
+          texto: 'Necesitamos tu ubicación GPS para continuar. Activa la Ubicación en tu celular, toca "Permitir" si aparece el aviso y presiona "Permitir / Reintentar GPS".'
+        })
       }
     }
 
@@ -3254,7 +3274,8 @@ export default function App() {
     setGps({
       lat: latFinal,
       lon: lonFinal,
-      estado: `${cfgFinal.bandera} ${cfgFinal.pais} (${cfgFinal.moneda}) • GPS (${latFinal.toFixed(4)}, ${lonFinal.toFixed(4)})`
+      estado: `${cfgFinal.bandera} ${cfgFinal.pais} (${cfgFinal.moneda}) • GPS (${latFinal.toFixed(4)}, ${lonFinal.toFixed(4)})`,
+      errorPermiso: false
     })
 
     let payloadCobroDomi = {
@@ -3295,6 +3316,12 @@ export default function App() {
       usuarioFinal = `${baseAlias}${Math.floor(100 + Math.random() * 900)}`
       cedulaFinal = ''
     }
+
+    // Separar dirección de casa (perfiles) y tienda (tiendas) si el tendero desmarca la casilla
+    const direccionParaPerfil =
+      rolRegistro === 'tendero' && !mismaDireccionCasa && direccionCasaTexto.trim()
+        ? direccionCasaTexto.trim()
+        : form.direccionTexto.trim()
 
     setCargando(true)
     dispararCinematicaRef.current = { esNuevo: true }
@@ -3370,7 +3397,7 @@ export default function App() {
         correo: correoLimpio,
         clave_texto: form.clave,
         nombre_tienda: rolRegistro === 'tendero' ? form.nombreTienda.trim() : null,
-        direccion_texto: form.direccionTexto.trim(),
+        direccion_texto: direccionParaPerfil,
         latitud: latFinal,
         longitud: lonFinal,
         lat_actual: latFinal,
@@ -3793,8 +3820,8 @@ export default function App() {
 
               <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', padding: '10px 12px', borderRadius: '14px', fontSize: '13px', fontWeight: '700', marginBottom: '12px', lineHeight: '1.4' }}>
                 {bloqueoCasa.enPeriodoGracia
-                  ? '⏳ Estás en tu período de gracia de 24h tras el registro. Después de guardar, la dirección quedará fija por 30 días.'
-                  : '🔒 Por seguridad, solo puedes cambiar la dirección de tu casa 1 vez cada 30 días y debes estar físicamente en ella.'}
+                  ? '🏠 Pon la dirección de tu casa estando en tu casa. Estás en tu período de gracia de 24h; luego quedará fija por 30 días.'
+                  : '🏠 Pon la dirección de tu casa estando físicamente en tu hogar. Por seguridad, solo puedes cambiarla 1 vez cada 30 días.'}
               </div>
 
               <label style={styles.label}>Dirección de entrega (casa / barrio):</label>
@@ -3968,11 +3995,15 @@ export default function App() {
 
                     <button
                       type="button"
-                      onClick={() => {
-                        navigator.geolocation?.getCurrentPosition((pos) => {
+                      onClick={async () => {
+                        try {
+                          const pos = await obtenerPosicionConFallback()
                           reproducirEfectoUI('gps', !sonidoActivo)
                           setGpsTienda({ lat: pos.coords.latitude, lon: pos.coords.longitude })
-                        })
+                        } catch {
+                          reproducirEfectoUI('error', !sonidoActivo)
+                          alert('Activa el GPS en tu celular y dale Permitir para capturar la ubicación de tu tienda.')
+                        }
                       }}
                       style={gpsTienda.lat ? styles.btnGpsOk : styles.btnGps}
                     >
@@ -4377,6 +4408,24 @@ export default function App() {
               </span>
             </div>
 
+            {/* Aviso claro de ubicación según el rol */}
+            <div style={{
+              backgroundColor: rolRegistro === 'tendero' ? '#fff7ed' : '#eff6ff',
+              border: `1.5px solid ${rolRegistro === 'tendero' ? '#fdba74' : '#93c5fd'}`,
+              color: rolRegistro === 'tendero' ? '#9a3412' : '#1e40af',
+              padding: '10px 12px',
+              borderRadius: '14px',
+              fontSize: '12.5px',
+              fontWeight: '800',
+              lineHeight: '1.38'
+            }}>
+              {rolRegistro === 'tendero'
+                ? '🏪 Crea el perfil estando en tu tienda para que tus vecinos encuentren tu local exacto en el mapa.'
+                : rolRegistro === 'repartidor'
+                  ? '🏠 Crea tu perfil estando en tu casa para mostrarte tiendas y domicilios cerca de tu sector.'
+                  : '🏠 Crea tu perfil estando en tu casa para que tu dirección y tiendas cercanas queden exactas.'}
+            </div>
+
             {rolRegistro === 'cliente' ? (
               <>
                 <input
@@ -4675,14 +4724,72 @@ export default function App() {
                   onChange={handleChange}
                   style={styles.input}
                 />
+
+                {rolRegistro === 'tendero' && (
+                  <div style={{
+                    padding: '11px 12px',
+                    borderRadius: '16px',
+                    backgroundColor: '#f8fafc',
+                    border: '1.5px solid #e2e8f0',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px'
+                  }}>
+                    <label style={{ display: 'flex', alignItems: 'flex-start', gap: '9px', cursor: 'pointer', fontSize: '13px', color: '#1e293b', lineHeight: '1.35' }}>
+                      <input
+                        type="checkbox"
+                        checked={mismaDireccionCasa}
+                        onChange={(e) => setMismaDireccionCasa(e.target.checked)}
+                        style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#ff441f', flexShrink: 0 }}
+                      />
+                      <span>
+                        <strong>¿Tu tienda queda en la misma dirección de tu casa?</strong>
+                        <span style={{ display: 'block', fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                          Si la desmarcas, podrás poner la dirección de tu hogar aparte. (Después podrás ajustarla con GPS en <strong>Mi Casa</strong> estando en tu hogar).
+                        </span>
+                      </span>
+                    </label>
+
+                    {!mismaDireccionCasa && (
+                      <input
+                        type="text"
+                        placeholder="Dirección de tu casa y barrio/colonia"
+                        value={direccionCasaTexto}
+                        onChange={(e) => setDireccionCasaTexto(e.target.value)}
+                        style={styles.input}
+                      />
+                    )}
+                  </div>
+                )}
               </>
             )}
 
             <button type="button" onClick={obtenerUbicacionGPS} style={gps.lat ? styles.btnGpsOk : styles.btnGps}>
               {gps.lat ? <CheckCircle size={19} /> : <RefreshCw size={19} />}
-              {gps.lat ? 'GPS Capturado con éxito (Actualizar)' : 'Capturar Ubicación GPS'}
+              {gps.lat ? 'GPS Capturado con éxito (Actualizar)' : 'Permitir / Reintentar GPS'}
             </button>
-            <small style={{ color: '#64748b', textAlign: 'center', fontSize: '12.5px' }}>{gps.estado}</small>
+            <small style={{ color: gps.errorPermiso ? '#b91c1c' : '#64748b', textAlign: 'center', fontSize: '12.5px', fontWeight: gps.errorPermiso ? '700' : '500' }}>
+              {gps.estado}
+            </small>
+
+            {gps.errorPermiso && !gps.lat && (
+              <div style={{
+                backgroundColor: '#fef2f2',
+                border: '1.5px solid #fecaca',
+                color: '#991b1b',
+                padding: '10px 12px',
+                borderRadius: '14px',
+                fontSize: '12px',
+                lineHeight: '1.42'
+              }}>
+                <strong>¿No te deja activar el GPS?</strong>
+                <div style={{ marginTop: '4px' }}>
+                  1. Enciende la <strong>Ubicación</strong> en tu celular.<br />
+                  2. Si te sale el aviso, toca <strong>Permitir</strong>.<br />
+                  3. Si antes lo negaste: <strong>Ajustes → Apps → DomiBarrio → Permisos → Ubicación → Permitir</strong>.
+                </div>
+              </div>
+            )}
 
             <div style={styles.paisDetectadoBox}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -5298,6 +5405,6 @@ const styles = {
   btnFotoCamara: { flex: '1 1 130px', minHeight: '46px', padding: '12px 12px', backgroundColor: '#ff441f', color: '#ffffff', border: 'none', borderRadius: '999px', fontSize: '14.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(255,68,31,0.28)' },
   btnFotoGaleria: { flex: '1 1 130px', minHeight: '46px', padding: '12px 12px', backgroundColor: '#ffffff', color: '#ff441f', border: '2px solid #ffbdad', borderRadius: '999px', fontSize: '14.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
   btnQuitarFoto: { position: 'absolute', top: '6px', right: '6px', backgroundColor: 'rgba(15,23,42,0.78)', color: '#ffffff', border: 'none', borderRadius: '999px', padding: '5px 10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
-  alertError: { padding: '13px', backgroundColor: '#fee2e2', color: '#b91c1c', borderRadius: '16px', fontSize: '14px', fontWeight: '700', marginBottom: '10px', lineHeight: '1.4' },
-  alertExito: { padding: '13px', backgroundColor: '#dcfce7', color: '#15803d', borderRadius: '16px', fontSize: '14px', fontWeight: '700', marginBottom: '10px', lineHeight: '1.4' }
+  alertError: { padding: '12px 14px', backgroundColor: '#fef2f2', color: '#dc2626', borderRadius: '16px', marginBottom: '10px', fontSize: '14px', fontWeight: '700', border: '1.5px solid #fecaca' },
+  alertExito: { padding: '12px 14px', backgroundColor: '#f0fdf4', color: '#15803d', borderRadius: '16px', marginBottom: '10px', fontSize: '14px', fontWeight: '700', border: '1.5px solid #bbf7d0' }
 }

@@ -23,7 +23,7 @@ export function useGpsObligatorio({
   activo = true,
   intervaloSyncMs = 3500,
   distanciaMinimaSyncMetros = 6,
-  precisionMaximaMetros = 120
+  precisionMaximaMetros = 150
 }) {
   const [estadoGps, setEstadoGps] = useState('buscando') // 'buscando' | 'activo' | 'denegado' | 'error'
   const [coords, setCoords] = useState(null)
@@ -34,6 +34,7 @@ export function useGpsObligatorio({
   const ultimoSyncRef = useRef(0)
   const ultimaCoordSyncRef = useRef(null)
   const tieneLecturaInicialRef = useRef(false)
+  const usandoFallbackRef = useRef(false)
 
   const reintentarGps = useCallback(() => {
     setEstadoGps('buscando')
@@ -41,6 +42,7 @@ export function useGpsObligatorio({
     ultimoSyncRef.current = 0
     ultimaCoordSyncRef.current = null
     tieneLecturaInicialRef.current = false
+    usandoFallbackRef.current = false
     setIntentoTrigger((prev) => prev + 1)
   }, [])
 
@@ -57,6 +59,7 @@ export function useGpsObligatorio({
     }
 
     let cancelado = false
+    let watchId = null
 
     const manejarPosicion = async (pos) => {
       if (cancelado) return
@@ -112,7 +115,7 @@ export function useGpsObligatorio({
           .update({
             lat_actual: lat,
             lng_actual: lon,
-            ubicacion_actualizada_en: new Date().toISOString()
+            gps_actualizado_en: new Date().toISOString()
           })
           .eq('id', perfilId)
 
@@ -122,46 +125,86 @@ export function useGpsObligatorio({
       }
     }
 
+    const iniciarWatch = (altaPrecision) => {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId)
+      }
+      watchId = navigator.geolocation.watchPosition(manejarPosicion, manejarError, {
+        enableHighAccuracy: altaPrecision,
+        maximumAge: altaPrecision ? 3000 : 30000,
+        timeout: 12000
+      })
+    }
+
     const manejarError = (err) => {
       if (cancelado) return
+
+      // Si el usuario denegó el permiso explícitamente
       if (err.code === 1) {
         setEstadoGps('denegado')
-        setErrorDetalle('Permiso de ubicación denegado. Activa el GPS y permite el acceso en tu navegador.')
-      } else if (err.code === 2) {
-        setEstadoGps('error')
-        setErrorDetalle('No se pudo detectar tu ubicación. Verifica que el GPS del celular esté encendido.')
-      } else if (!tieneLecturaInicialRef.current) {
-        setEstadoGps('error')
-        setErrorDetalle('Señal GPS débil o tiempo de espera agotado. Intenta nuevamente.')
+        setErrorDetalle('Permiso de ubicación denegado. Activa el GPS y permite el acceso a DomiBarrio.')
+        return
+      }
+
+      // Fallback automático a red/Wi-Fi si falla el GPS satelital (ideal dentro de casas)
+      if (!tieneLecturaInicialRef.current && !usandoFallbackRef.current) {
+        usandoFallbackRef.current = true
+        navigator.geolocation.getCurrentPosition(
+          manejarPosicion,
+          (err2) => {
+            if (cancelado) return
+            if (err2.code === 1) {
+              setEstadoGps('denegado')
+              setErrorDetalle('Permiso de ubicación denegado. Activa el GPS y permite el acceso a DomiBarrio.')
+            } else {
+              setEstadoGps('error')
+              setErrorDetalle('No pudimos detectar tu ubicación. Enciende el GPS del celular y reintenta.')
+            }
+          },
+          { enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 }
+        )
+        iniciarWatch(false)
+        return
+      }
+
+      if (!tieneLecturaInicialRef.current) {
+        if (err.code === 2) {
+          setEstadoGps('error')
+          setErrorDetalle('No se pudo detectar tu ubicación. Verifica que el GPS del celular esté encendido.')
+        } else {
+          setEstadoGps('error')
+          setErrorDetalle('Señal GPS débil o tiempo de espera agotado. Intenta nuevamente.')
+        }
       }
     }
 
+    // Primer intento: alta precisión
     navigator.geolocation.getCurrentPosition(manejarPosicion, manejarError, {
       enableHighAccuracy: true,
-      maximumAge: 3000,
-      timeout: 12000
+      maximumAge: 5000,
+      timeout: 10000
     })
 
-    const watchId = navigator.geolocation.watchPosition(manejarPosicion, manejarError, {
-      enableHighAccuracy: true,
-      maximumAge: 2000,
-      timeout: 12000
-    })
+    iniciarWatch(true)
 
     const manejarVisibilidad = () => {
       if (document.visibilityState === 'visible' && !cancelado) {
-        navigator.geolocation.getCurrentPosition(manejarPosicion, () => {}, {
-          enableHighAccuracy: true,
-          maximumAge: 0,
-          timeout: 8000
-        })
+        navigator.geolocation.getCurrentPosition(
+          manejarPosicion,
+          () => {},
+          {
+            enableHighAccuracy: !usandoFallbackRef.current,
+            maximumAge: 5000,
+            timeout: 8000
+          }
+        )
       }
     }
     document.addEventListener('visibilitychange', manejarVisibilidad)
 
     return () => {
       cancelado = true
-      navigator.geolocation.clearWatch(watchId)
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId)
       document.removeEventListener('visibilitychange', manejarVisibilidad)
     }
   }, [
@@ -190,7 +233,7 @@ export function AvisoGpsObligatorio({
   rolTexto = 'usuario'
 }) {
   if (estadoGps === 'activo') {
-    const senalDebil = typeof precision === 'number' && precision > 80
+    const senalDebil = typeof precision === 'number' && precision > 100
     return (
       <div
         style={{
@@ -204,7 +247,7 @@ export function AvisoGpsObligatorio({
           <Navigation size={13} color={senalDebil ? '#d97706' : '#16a34a'} />
           <span>
             {senalDebil
-              ? `GPS activo • señal débil (±${precision} m)`
+              ? `GPS activo • señal aproximada (±${precision} m)`
               : `GPS activo en tiempo real ${precision ? `(±${precision} m)` : ''}`}
           </span>
         </div>
@@ -253,9 +296,9 @@ export function AvisoGpsObligatorio({
         </p>
 
         <div style={stGps.pasosBox}>
-          <div>1. Enciende la <strong>Ubicación / GPS</strong> en tu celular o PC.</div>
-          <div>2. Toca el candado o ícono de ajustes junto a la barra de dirección y selecciona <strong>Permitir ubicación</strong>.</div>
-          <div>3. Pulsa el botón de abajo para verificar tu señal.</div>
+          <div>1. Enciende la <strong>Ubicación / GPS</strong> en tu celular.</div>
+          <div>2. <strong>Si usas la App:</strong> Ajustes → Apps → DomiBarrio → Permisos → Ubicación → <strong>Permitir</strong>.</div>
+          <div>3. <strong>Si usas el navegador:</strong> toca el candado junto a la dirección web y dale <strong>Permitir ubicación</strong>.</div>
         </div>
 
         <button type="button" onClick={onReintentar} style={stGps.btnReintentarBig}>
