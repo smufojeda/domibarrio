@@ -1497,7 +1497,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         const fotoOptimizada = await comprimirImagenEvidencia(fotoEvidencia, 850, 0.78)
         imagenUrl = await subirFotoEvidenciaChat(fotoOptimizada, copiaPedido.id, perfil.id)
       }
-// Siempre registrar la alerta en el chat (con o sin foto/nota)
+      // Siempre registrar la alerta en el chat (con o sin foto/nota)
       await registrarEventoChat({
         pedidoId: copiaPedido.id,
         perfil,
@@ -1506,7 +1506,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       })
 
       await supabase.from('pedidos').update({ estado: nuevoEstado }).eq('id', copiaPedido.id)
-   
 
       if (previewEvidencia && previewEvidencia.startsWith('blob:')) URL.revokeObjectURL(previewEvidencia)
       setModalEvidencia(null)
@@ -1539,7 +1538,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     }
   }
 
-const cambiarEstadoPedido = async (nuevoEstado) => {
+  const cambiarEstadoPedido = async (nuevoEstado) => {
     if (!pedidoActivo) return
     if (nuevoEstado === 'comprando' || nuevoEstado === 'entregado') {
       abrirModalEvidencia(nuevoEstado)
@@ -1547,18 +1546,18 @@ const cambiarEstadoPedido = async (nuevoEstado) => {
     }
     setPedidoActivo((prev) => ({ ...prev, estado: nuevoEstado }))
     const { error } = await supabase.from('pedidos').update({ estado: nuevoEstado }).eq('id', pedidoActivo.id)
-if (error) {
-  console.error('Error cambiando estado:', error)
-  return
-}
+    if (error) {
+      console.error('Error cambiando estado:', error)
+      return
+    }
 
-if (nuevoEstado === 'en_camino') {
-  await registrarEventoChat({
-    pedidoId: pedidoActivo.id,
-    perfil,
-    texto: `🛵 ${perfil.nombres} ya salió de la tienda y va en camino hacia ${pedidoActivo.cliente?.nombres || 'el vecino'}.`
-  })
-}
+    if (nuevoEstado === 'en_camino') {
+      await registrarEventoChat({
+        pedidoId: pedidoActivo.id,
+        perfil,
+        texto: `🛵 ${perfil.nombres} ya salió de la tienda y va en camino hacia ${pedidoActivo.cliente?.nombres || 'el vecino'}.`
+      })
+    }
 
     cargarPedidos()
   }
@@ -2126,8 +2125,8 @@ if (nuevoEstado === 'en_camino') {
 
         <MascotaRepartidor contexto={contextoMascota} nombreRepartidor={perfil.nombres} libresCount={pedidosLibres.length} infoMoneda={moneda} />
 
-        {/* MINI-PANEL "ME DEBEN LAS TIENDAS" */}
-        {listaDeudasTiendas.length > 0 && (
+        {/* MINI-PANEL "ME DEBEN LAS TIENDAS" (OCULTO DURANTE UN DOMICILIO ACTIVO) */}
+        {!pedidoActivo && listaDeudasTiendas.length > 0 && (
           <div style={st.deudasBox}>
             <div style={{ fontSize: '13.5px', fontWeight: '900', color: '#7c2d12', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Store size={16} color="#ea580c" /> Me deben las tiendas ({listaDeudasTiendas.length})
@@ -2180,30 +2179,32 @@ if (nuevoEstado === 'en_camino') {
           </div>
         )}
 
-        {/* RESUMEN DE GANANCIAS */}
-        <div style={st.gananciasBox}>
-          <div className="pr-periodos-row" style={st.periodosRow}>
-            {PERIODOS_GANANCIAS.map((per) => (
-              <button key={per.id} type="button" onClick={() => setPeriodoGanancias(per.id)} style={periodoGanancias === per.id ? st.periodoBtnOn : st.periodoBtnOff}>
-                {per.label}
-              </button>
-            ))}
+        {/* RESUMEN DE GANANCIAS (OCULTO DURANTE UN DOMICILIO ACTIVO) */}
+        {!pedidoActivo && (
+          <div style={st.gananciasBox}>
+            <div className="pr-periodos-row" style={st.periodosRow}>
+              {PERIODOS_GANANCIAS.map((per) => (
+                <button key={per.id} type="button" onClick={() => setPeriodoGanancias(per.id)} style={periodoGanancias === per.id ? st.periodoBtnOn : st.periodoBtnOff}>
+                  {per.label}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '13px', fontWeight: '800', color: '#14532d', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                <Wallet size={15} color="#16a34a" /> Ganancias {etiquetaPeriodo} ({entregasFiltradas.length} {entregasFiltradas.length === 1 ? 'entrega' : 'entregas'})
+              </span>
+              <strong style={{ fontSize: '18px', fontWeight: '900', color: '#15803d' }}>{fmt(totalGanadoPeriodo)}</strong>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', fontSize: '12.5px', color: '#166534', fontWeight: '700', flexWrap: 'wrap', gap: '6px' }}>
+              <span>💵 Efectivo: {entregasEfectivoPeriodo} • 📱 Digital: {entregasDigitalPeriodo}</span>
+              {entregasFiltradas.length > 0 && (
+                <button type="button" onClick={() => abrirHistorialChatsRep(entregasFiltradas[0])} style={st.btnMiniChatHist}>
+                  <History size={12} /> Ver último chat
+                </button>
+              )}
+            </div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '13px', fontWeight: '800', color: '#14532d', display: 'flex', alignItems: 'center', gap: '5px' }}>
-              <Wallet size={15} color="#16a34a" /> Ganancias {etiquetaPeriodo} ({entregasFiltradas.length} {entregasFiltradas.length === 1 ? 'entrega' : 'entregas'})
-            </span>
-            <strong style={{ fontSize: '18px', fontWeight: '900', color: '#15803d' }}>{fmt(totalGanadoPeriodo)}</strong>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', fontSize: '12.5px', color: '#166534', fontWeight: '700', flexWrap: 'wrap', gap: '6px' }}>
-            <span>💵 Efectivo: {entregasEfectivoPeriodo} • 📱 Digital: {entregasDigitalPeriodo}</span>
-            {entregasFiltradas.length > 0 && (
-              <button type="button" onClick={() => abrirHistorialChatsRep(entregasFiltradas[0])} style={st.btnMiniChatHist}>
-                <History size={12} /> Ver último chat
-              </button>
-            )}
-          </div>
-        </div>
+        )}
 
         {/* DOMICILIOS DISPONIBLES */}
         {!pedidoActivo && pedidosLibres.length > 0 && (
@@ -2323,20 +2324,20 @@ if (nuevoEstado === 'en_camino') {
               )}
             </div>
 
-         {/* 2. MAPA EN VIVO FLOTANTE */}
-<MapaFlotante titulo="Ruta HD en Vivo">
-  <MapaPedido
-    pedidoId={pedidoActivo.id}
-    usuarioActualId={perfil.id}
-    tienda={pedidoActivo.tienda}
-    cliente={clienteMapaActivo}
-    clienteId={pedidoActivo.cliente_id}
-    repartidorId={pedidoActivo.repartidor_id}
-    latCliente={pedidoActivo.latitud_entrega ?? pedidoActivo.cliente?.latitud}
-    lngCliente={pedidoActivo.longitud_entrega ?? pedidoActivo.cliente?.longitud}
-    estadoPedido={pedidoActivo.estado}
-  />
-</MapaFlotante>
+            {/* 2. MAPA EN VIVO FLOTANTE */}
+            <MapaFlotante titulo="Ruta HD en Vivo">
+              <MapaPedido
+                pedidoId={pedidoActivo.id}
+                usuarioActualId={perfil.id}
+                tienda={pedidoActivo.tienda}
+                cliente={clienteMapaActivo}
+                clienteId={pedidoActivo.cliente_id}
+                repartidorId={pedidoActivo.repartidor_id}
+                latCliente={pedidoActivo.latitud_entrega ?? pedidoActivo.cliente?.latitud}
+                lngCliente={pedidoActivo.longitud_entrega ?? pedidoActivo.cliente?.longitud}
+                estadoPedido={pedidoActivo.estado}
+              />
+            </MapaFlotante>
 
             <div className="pr-maps-row" style={{ display: 'flex', gap: '7px', marginTop: '8px', flexWrap: 'wrap' }}>
               <button type="button" onClick={() => abrirGoogleMaps(pedidoActivo.tienda?.latitud, pedidoActivo.tienda?.longitud, pedidoActivo.tienda?.nombre_tienda)} style={st.btnMapsMini}>
@@ -2444,7 +2445,7 @@ if (nuevoEstado === 'en_camino') {
             </div>
 
             {/* 3. CHAT DE 3 PARTES */}
-           <ChatPedido pedidoId={pedidoActivo.id} perfil={perfil} modoFlotante={true} />
+            <ChatPedido pedidoId={pedidoActivo.id} perfil={perfil} modoFlotante={true} />
 
             <button type="button" onClick={() => { empujarHistorialRep('cancelar_domi'); setModalCancelarDomi(true) }} style={st.btnLiberarDomicilio}>
               <XCircle size={14} /> Cancelar / Soltar domicilio
@@ -2467,56 +2468,61 @@ if (nuevoEstado === 'en_camino') {
           <TarjetaImpulsoBarrio rol="repartidor" cantidadActual={tiendasCercanas.length} />
         )}
 
-        <h4 style={{ margin: '18px 0 10px', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
-          {esCuentaPruebas ? 'Todas las tiendas (Modo pruebas)' : 'Tiendas en tu sector (2 km)'}
-        </h4>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {tiendasCercanas.length === 0 && (
-            <p style={{ textAlign: 'center', color: '#78716c', padding: '16px', fontSize: '14px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
-              {esCuentaPruebas
-                ? 'No hay tiendas registradas en la plataforma aún.'
-                : 'No hay tiendas registradas a menos de 2 km de tu ubicación.'}
-            </p>
-          )}
-          {tiendasCercanas.map((t) => {
-            const estado = misSolicitudes[t.id]
-            const resTienda = todasResenas.filter((r) => r.tienda_id === t.id && r.estrellas_tienda)
-            const promTienda = resTienda.length > 0
-              ? (resTienda.reduce((a, b) => a + Number(b.estrellas_tienda), 0) / resTienda.length).toFixed(1)
-              : null
+        {/* TIENDAS EN TU SECTOR (OCULTO DURANTE UN DOMICILIO ACTIVO) */}
+        {!pedidoActivo && (
+          <>
+            <h4 style={{ margin: '18px 0 10px', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
+              {esCuentaPruebas ? 'Todas las tiendas (Modo pruebas)' : 'Tiendas en tu sector (2 km)'}
+            </h4>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {tiendasCercanas.length === 0 && (
+                <p style={{ textAlign: 'center', color: '#78716c', padding: '16px', fontSize: '14px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
+                  {esCuentaPruebas
+                    ? 'No hay tiendas registradas en la plataforma aún.'
+                    : 'No hay tiendas registradas a menos de 2 km de tu ubicación.'}
+                </p>
+              )}
+              {tiendasCercanas.map((t) => {
+                const estado = misSolicitudes[t.id]
+                const resTienda = todasResenas.filter((r) => r.tienda_id === t.id && r.estrellas_tienda)
+                const promTienda = resTienda.length > 0
+                  ? (resTienda.reduce((a, b) => a + Number(b.estrellas_tienda), 0) / resTienda.length).toFixed(1)
+                  : null
 
-            return (
-              <div key={t.id} className="pr-tienda-card" style={st.tiendaCard}>
-                {t.foto_fachada_url ? (
-                  <img src={t.foto_fachada_url} alt={t.nombre_tienda} style={st.tiendaImg} />
-                ) : (
-                  <div style={{ ...st.tiendaImg, backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', color: '#ea580c' }}>
-                    {t.nombre_tienda?.charAt(0)}
+                return (
+                  <div key={t.id} className="pr-tienda-card" style={st.tiendaCard}>
+                    {t.foto_fachada_url ? (
+                      <img src={t.foto_fachada_url} alt={t.nombre_tienda} style={st.tiendaImg} />
+                    ) : (
+                      <div style={{ ...st.tiendaImg, backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', color: '#ea580c' }}>
+                        {t.nombre_tienda?.charAt(0)}
+                      </div>
+                    )}
+                    <div style={{ flex: 1, minWidth: '160px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '15px', color: '#0f172a' }}>{t.nombre_tienda}</strong>
+                        <button type="button" onClick={() => abrirReputacion(t.id, t.nombre_tienda, 'tienda')} style={st.btnMiniReputacion}>
+                          ⭐ {promTienda || 'Nueva'} ({resTienda.length})
+                        </button>
+                      </div>
+                      <div style={{ fontSize: '13px', color: '#64748b' }}>{t.direccion_texto}</div>
+                      <div style={{ fontSize: '12.5px', color: '#ea580c', fontWeight: '800', marginTop: '2px' }}>
+                        {formatearDistancia(t.distancia) ? `A ${formatearDistancia(t.distancia)}` : 'Sin GPS registrado'}
+                      </div>
+                    </div>
+                    {!estado && (
+                      <button className="pr-tienda-action" onClick={() => solicitarAprobacion(t.id)} style={st.btnSolicitar}>
+                        <Send size={13} /> Solicitar
+                      </button>
+                    )}
+                    {estado === 'pendiente' && <span className="pr-tienda-action" style={st.tagPend}><Clock size={12} /> Pendiente</span>}
+                    {estado === 'aprobado' && <span className="pr-tienda-action" style={st.tagOk}><CheckCircle size={12} /> Verificado</span>}
                   </div>
-                )}
-                <div style={{ flex: 1, minWidth: '160px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>{t.nombre_tienda}</strong>
-                    <button type="button" onClick={() => abrirReputacion(t.id, t.nombre_tienda, 'tienda')} style={st.btnMiniReputacion}>
-                      ⭐ {promTienda || 'Nueva'} ({resTienda.length})
-                    </button>
-                  </div>
-                  <div style={{ fontSize: '13px', color: '#64748b' }}>{t.direccion_texto}</div>
-                  <div style={{ fontSize: '12.5px', color: '#ea580c', fontWeight: '800', marginTop: '2px' }}>
-                    {formatearDistancia(t.distancia) ? `A ${formatearDistancia(t.distancia)}` : 'Sin GPS registrado'}
-                  </div>
-                </div>
-                {!estado && (
-                  <button className="pr-tienda-action" onClick={() => solicitarAprobacion(t.id)} style={st.btnSolicitar}>
-                    <Send size={13} /> Solicitar
-                  </button>
-                )}
-                {estado === 'pendiente' && <span className="pr-tienda-action" style={st.tagPend}><Clock size={12} /> Pendiente</span>}
-                {estado === 'aprobado' && <span className="pr-tienda-action" style={st.tagOk}><CheckCircle size={12} /> Verificado</span>}
-              </div>
-            )
-          })}
-        </div>
+                )
+              })}
+            </div>
+          </>
+        )}
 
         <button onClick={onCerrarSesion} style={st.btnLogout}>Cerrar Sesión</button>
       </div>

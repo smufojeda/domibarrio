@@ -15,7 +15,9 @@ import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
 import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
 import ModalTuPlan, { BannerTuPlan } from './components/ModalTuPlan'
+
 import TarjetaImpulsoBarrio from './components/TarjetaImpulsoBarrio'
+import MapaFlotante from './components/MapaFlotante'
 import {
   obtenerConfigMoneda,
   formatearMoneda,
@@ -623,7 +625,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   // Pedidos, ventas, equipo y reseñas 360°
   const [solicitudes, setSolicitudes] = useState([])
   const [repartidoresOcupadosIds, setRepartidoresOcupadosIds] = useState([])
-  const [pedidosActivos, setPedidosActivos] = useState([])
+const [pedidosActivos, setPedidosActivos] = useState([])
+  const [pedidoFlotanteId, setPedidoFlotanteId] = useState(null)
   const [historialVentas, setHistorialVentas] = useState([])
   const [filtroPeriodoVentas, setFiltroPeriodoVentas] = useState('todo')
   const [busquedaVentas, setBusquedaVentas] = useState('')
@@ -3585,8 +3588,8 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                           </div>
                         )}
 
-                        {repartidoresAprobados.length > 0 && (
-                          <div className="pt-asignar-row" style={{ display: 'flex', gap: '6px' }}>
+                      {!ped.repartidor_id && repartidoresAprobados.length > 0 && (
+  <div className="pt-asignar-row" style={{ display: 'flex', gap: '6px' }}>
                             <select
                               value={seleccionRep[ped.id] || ''}
                               onChange={(e) => setSeleccionRep({ ...seleccionRep, [ped.id]: e.target.value })}
@@ -3691,13 +3694,25 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                     </div>
 
                     {/* MAPA EN TIEMPO REAL */}
-                    <MapaPedido
-                      tienda={tiendaActiva}
-                      cliente={clienteMapa}
-                      repartidorId={ped.repartidor_id}
-                      latCliente={ped.latitud_entrega}
-                      lngCliente={ped.longitud_entrega}
-                    />
+                    {pedidoFlotanteId === ped.id || (!pedidoFlotanteId && ped.id === pedidosActivos[0]?.id) ? (
+                      <MapaFlotante titulo={`Ruta: ${ped.cliente?.nombres || 'Vecino'}`}>
+                        <MapaPedido
+                          tienda={tiendaActiva}
+                          cliente={clienteMapa}
+                          repartidorId={ped.repartidor_id}
+                          latCliente={ped.latitud_entrega}
+                          lngCliente={ped.longitud_entrega}
+                        />
+                      </MapaFlotante>
+                    ) : (
+                      <MapaPedido
+                        tienda={tiendaActiva}
+                        cliente={clienteMapa}
+                        repartidorId={ped.repartidor_id}
+                        latCliente={ped.latitud_entrega}
+                        lngCliente={ped.longitud_entrega}
+                      />
+                    )}
 
                     <div style={{ backgroundColor: '#fffaf5', border: '1px solid #fed7aa', padding: '10px', borderRadius: '12px', marginTop: '8px', fontSize: '13px' }}>
                       {ped.items.map((it, i) => (
@@ -3716,9 +3731,9 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                         )
                       </div>
                     </div>
-                    <ChatPedido pedidoId={ped.id} perfil={perfil} />
+          
 
-                    <button
+                  <button
                       type="button"
                       onClick={() => {
                         empujarHistorial('cancelar_pedido')
@@ -3731,6 +3746,16 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                   </div>
                 )
               })}
+
+              {pedidosActivos.length > 0 && (
+                <ChatPedido
+                  pedidoId={pedidoFlotanteId || pedidosActivos[0].id}
+                  pedidos={pedidosActivos}
+                  onSeleccionarPedido={(id) => setPedidoFlotanteId(id)}
+                  perfil={perfil}
+                  modoFlotante={true}
+                />
+              )}
             </div>
           )}
 

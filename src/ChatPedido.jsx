@@ -75,6 +75,9 @@ const ESTILOS_MSN_CHAT = `
 .domi-chat-scroll::-webkit-scrollbar { width: 5px; }
 .domi-chat-scroll::-webkit-scrollbar-track { background: transparent; }
 .domi-chat-scroll::-webkit-scrollbar-thumb { background: rgba(251, 146, 60, 0.45); border-radius: 999px; }
+.domi-tabs-scroll::-webkit-scrollbar { height: 4px; }
+.domi-tabs-scroll::-webkit-scrollbar-track { background: transparent; }
+.domi-tabs-scroll::-webkit-scrollbar-thumb { background: rgba(251, 146, 60, 0.4); border-radius: 999px; }
 .domi-burbuja-mio { position: relative; }
 .domi-burbuja-mio::after {
   content: ''; position: absolute; bottom: 0; right: -7px; width: 12px; height: 14px;
@@ -254,13 +257,42 @@ function obtenerInfoRol(rol) {
   return { icono: '🏠', etiqueta: 'Cliente', color: '#0369a1', bg: '#e0f2fe' }
 }
 
+function obtenerEtiquetaPedido(p, idx) {
+  if (!p) return `Pedido #${idx + 1}`
+  return (
+    p.cliente_nombre ||
+    p.nombre_cliente ||
+    p.perfiles?.nombres ||
+    p.etiqueta ||
+    `Pedido #${String(p.id || idx + 1).slice(0, 4)}`
+  )
+}
+
 export default function ChatPedido({
   pedidoId,
+  pedidos = [],
+  onSeleccionarPedido = null,
   perfil,
   soloLectura = false,
   modoFlotante = false,
   abiertoInicial = false
 }) {
+  // Si nos pasan una lista de `pedidos`, permitimos navegar entre ellos por pestañas
+  const [pedidoActivoId, setPedidoActivoId] = useState(
+    pedidoId || (pedidos.length > 0 ? pedidos[0].id : null)
+  )
+
+  // Sincronizar si el padre cambia `pedidoId`
+  useEffect(() => {
+    if (pedidoId) {
+      setPedidoActivoId(pedidoId)
+    } else if (pedidos.length > 0 && !pedidos.some((p) => p.id === pedidoActivoId)) {
+      setPedidoActivoId(pedidos[0].id)
+    }
+  }, [pedidoId, pedidos, pedidoActivoId])
+
+  const idActual = pedidoActivoId || pedidoId
+
   const [mensajes, setMensajes] = useState([])
   const [texto, setTexto] = useState('')
   const [fotoAdjunta, setFotoAdjunta] = useState(null)
@@ -289,7 +321,7 @@ export default function ChatPedido({
   const inputTextoRef = useRef(null)
   const timerEfectoRef = useRef(null)
 
-  const claveVisto = pedidoId ? `domi_chat_visto_${pedidoId}` : null
+  const claveVisto = idActual ? `domi_chat_visto_${idActual}` : null
 
   const marcarComoLeido = useCallback((listaMensajes = []) => {
     if (!claveVisto) return
@@ -344,20 +376,31 @@ export default function ChatPedido({
     }
   }, [activarAnimacionMsn, perfil?.id])
 
+  const cambiarTabPedido = (nuevoId) => {
+    if (nuevoId === idActual) return
+    setPedidoActivoId(nuevoId)
+    setMensajes([])
+    setTexto('')
+    setMostrarEmojis(false)
+    setMostrarEfectosMsn(false)
+    setMostrarMenuFoto(false)
+    if (onSeleccionarPedido) onSeleccionarPedido(nuevoId)
+  }
+
   useEffect(() => {
     prevCountRef.current = 0
     idsProcesadosRef.current = new Set()
     setNoLeidos(0)
-    if (!pedidoId) return
+    if (!idActual) return
     cargarMensajes(true)
 
     if (soloLectura) return
 
     const canal = supabase
-      .channel(`chat_${pedidoId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`)
+      .channel(`chat_${idActual}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`)
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'mensajes', filter: `pedido_id=eq.${pedidoId}` },
+        { event: 'INSERT', schema: 'public', table: 'mensajes', filter: `pedido_id=eq.${idActual}` },
         (payload) => {
           const nuevo = payload.new
           if (nuevo) procesarNotificacionMensaje(nuevo)
@@ -385,7 +428,7 @@ export default function ChatPedido({
       clearInterval(polling)
       if (timerEfectoRef.current) clearTimeout(timerEfectoRef.current)
     }
-  }, [pedidoId, soloLectura, procesarNotificacionMensaje, marcarComoLeido, contarNoLeidos])
+  }, [idActual, soloLectura, procesarNotificacionMensaje, marcarComoLeido, contarNoLeidos])
 
   useEffect(() => {
     if (modoFlotante) {
@@ -418,10 +461,11 @@ export default function ChatPedido({
   }, [previewFoto])
 
   async function cargarMensajes(esCargaInicial = false) {
+    if (!idActual) return
     const { data } = await supabase
       .from('mensajes')
       .select('*')
-      .eq('pedido_id', pedidoId)
+      .eq('pedido_id', idActual)
       .order('creado_en', { ascending: true })
 
     if (data) {
@@ -467,14 +511,14 @@ export default function ChatPedido({
   }
 
   const enviarEfectoMsn = async (efecto) => {
-    if (soloLectura || subiendoFoto || !perfil) return
+    if (soloLectura || subiendoFoto || !perfil || !idActual) return
     setMostrarEfectosMsn(false); setMostrarEmojis(false); setMostrarMenuFoto(false)
     activarAnimacionMsn(efecto, perfil.nombres)
     await dispararEnvio(efecto.textoChat)
   }
 
   const dispararEnvio = async (textoDirecto = null) => {
-    if (soloLectura || subiendoFoto || !perfil) return
+    if (soloLectura || subiendoFoto || !perfil || !idActual) return
     const contenido = typeof textoDirecto === 'string' ? textoDirecto : texto
     if (!contenido.trim() && !fotoAdjunta) return
 
@@ -492,7 +536,7 @@ export default function ChatPedido({
     setMensajes((prev) => [
       ...prev,
       {
-        id: tempId, pedido_id: pedidoId, remitente_id: perfil.id,
+        id: tempId, pedido_id: idActual, remitente_id: perfil.id,
         remitente_nombre: perfil.nombres, remitente_rol: perfil.rol,
         texto: msg, imagen_url: previewActual || null, creado_en: new Date().toISOString()
       }
@@ -502,16 +546,16 @@ export default function ChatPedido({
       let imagenUrl = null
       if (archivo) {
         setSubiendoFoto(true)
-        imagenUrl = await subirFotoEvidenciaChat(archivo, pedidoId, perfil.id)
+        imagenUrl = await subirFotoEvidenciaChat(archivo, idActual, perfil.id)
       }
       const payload = {
-        pedido_id: pedidoId, remitente_id: perfil.id, remitente_nombre: perfil.nombres,
+        pedido_id: idActual, remitente_id: perfil.id, remitente_nombre: perfil.nombres,
         remitente_rol: perfil.rol, texto: msg, imagen_url: imagenUrl
       }
       let { data, error } = await supabase.from('mensajes').insert([payload]).select().single()
       if (error) {
         const fallback = await supabase.from('mensajes').insert([{
-          pedido_id: pedidoId, remitente_id: perfil.id, remitente_nombre: perfil.nombres,
+          pedido_id: idActual, remitente_id: perfil.id, remitente_nombre: perfil.nombres,
           remitente_rol: perfil.rol, texto: msg
         }]).select().single()
         data = fallback.data; error = fallback.error
@@ -546,6 +590,8 @@ export default function ChatPedido({
     if (id === 'zumbido') return 'msnZumbido 0.45s ease-in-out 3'
     return 'msnSplashPop 2.2s ease-out forwards'
   }
+
+  const mostrarTabs = Array.isArray(pedidos) && pedidos.length > 1
 
   const contenidoChat = (
     <div
@@ -585,6 +631,29 @@ export default function ChatPedido({
           )}
         </div>
       </div>
+
+      {/* BARRA DE PESTAÑAS HORIZONTAL (SOLO SI HAY 2 O MÁS PEDIDOS) */}
+      {mostrarTabs && (
+        <div className="domi-tabs-scroll" style={st.tabsBar}>
+          {pedidos.map((p, idx) => {
+            const activo = p.id === idActual
+            const etiqueta = obtenerEtiquetaPedido(p, idx)
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => cambiarTabPedido(p.id)}
+                style={activo ? st.tabBtnActivo : st.tabBtn}
+              >
+                <span>👤</span>
+                <span style={{ maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {etiqueta}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       {/* ZONA DE MENSAJES */}
       <div
@@ -836,6 +905,23 @@ const st = {
     border: '1.5px solid #fdba74', borderRadius: '22px', overflow: 'hidden',
     backgroundColor: '#ffffff', boxShadow: '0 22px 55px rgba(15, 23, 42, 0.35)',
     display: 'flex', flexDirection: 'column', width: '100%', height: '72vh', maxHeight: '560px'
+  },
+  tabsBar: {
+    display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 10px',
+    backgroundColor: '#fff7ed', borderBottom: '1.5px solid #fed7aa',
+    overflowX: 'auto', whiteSpace: 'nowrap', flexShrink: 0
+  },
+  tabBtn: {
+    display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '6px 11px',
+    borderRadius: '999px', border: '1px solid #fdba74', backgroundColor: '#ffffff',
+    color: '#9a3412', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', flexShrink: 0
+  },
+  tabBtnActivo: {
+    display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '6px 12px',
+    borderRadius: '999px', border: '1px solid #c2410c',
+    background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+    color: '#ffffff', fontSize: '11.5px', fontWeight: '900', cursor: 'pointer',
+    flexShrink: 0, boxShadow: '0 2px 8px rgba(234, 88, 12, 0.28)'
   },
   fabChat: {
     position: 'fixed', bottom: '20px', right: '16px', zIndex: 1200,

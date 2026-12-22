@@ -15,7 +15,13 @@ const ESTILOS_MAPA = `
   }
 `
 
-export default function MapaFlotante({ titulo = 'Ruta HD en Vivo', children }) {
+export default function MapaFlotante({
+  titulo = 'Ruta HD en Vivo',
+  pedidos = [],
+  pedidoId = null,
+  onSeleccionarPedido = null,
+  children
+}) {
   const [abierto, setAbierto] = useState(false)
 
   const contenido = (
@@ -47,7 +53,7 @@ export default function MapaFlotante({ titulo = 'Ruta HD en Vivo', children }) {
         </button>
       )}
 
-      {/* Tarjeta compacta centrada (sin espacio blanco abajo) */}
+      {/* Tarjeta compacta centrada */}
       {abierto && (
         <div
           onClick={() => setAbierto(false)}
@@ -112,6 +118,45 @@ export default function MapaFlotante({ titulo = 'Ruta HD en Vivo', children }) {
               </button>
             </div>
 
+            {/* Pestañas horizontales cuando hay más de 1 pedido */}
+            {pedidos.length > 1 && (
+              <div
+                style={{
+                  display: 'flex',
+                  gap: '6px',
+                  overflowX: 'auto',
+                  padding: '8px 10px',
+                  backgroundColor: '#fff7ed',
+                  borderBottom: '1px solid #fed7aa',
+                  scrollbarWidth: 'none'
+                }}
+              >
+                {pedidos.map((p) => {
+                  const activo = p.id === pedidoId
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => onSeleccionarPedido && onSeleccionarPedido(p.id)}
+                      style={{
+                        whiteSpace: 'nowrap',
+                        padding: '6px 11px',
+                        borderRadius: '999px',
+                        border: activo ? '1.5px solid #ea580c' : '1px solid #fdba74',
+                        backgroundColor: activo ? '#ea580c' : '#ffffff',
+                        color: activo ? '#ffffff' : '#7c2d12',
+                        fontSize: '12px',
+                        fontWeight: activo ? '800' : '700',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      📍 {p.cliente?.nombres || 'Vecino'}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
             <div style={{ padding: '10px', overflowY: 'auto' }}>
               {children}
             </div>
@@ -121,6 +166,5 @@ export default function MapaFlotante({ titulo = 'Ruta HD en Vivo', children }) {
     </>
   )
 
-  // createPortal saca el botón y el modal al <body> para que SIEMPRE floten bien
   return typeof document !== 'undefined' ? createPortal(contenido, document.body) : contenido
 }
