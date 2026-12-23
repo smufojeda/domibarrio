@@ -1053,8 +1053,9 @@ setModalAlertaCierre(true)
     cargarMensajesPrecompra(tId)
 
     const canal = supabase
-      .channel(`tienda_ctrl_${tId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, (payload) => {
+     .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, (payload) => {
+        const tid = payload.new?.tienda_id ?? payload.old?.tienda_id
+        if (tid && tid !== tId) return
         if (payload.new?.tienda_id === tId && payload.new?.estado === 'entregado') {
           const previo = pedidosActivosRef.current.find((p) => p.id === payload.new.id)
           if (previo) {
@@ -1062,13 +1063,13 @@ setModalAlertaCierre(true)
               pedidosContadosCupoRef.current.add(payload.new.id)
               registrarPedidoCompletadoEnCupo()
             }
-           notificar(
-  '✅ Pedido entregado',
-  `Un pedido de ${tiendaActiva.nombre_tienda} fue marcado como entregado`,
-  'entregado',
-  `domibarrio-${Date.now()}-ent-${payload.new.id}`
-)
-iniciarCalificacionObligatoria({ ...previo, ...payload.new })
+            notificar(
+              '✅ Pedido entregado',
+              `Un pedido de ${tiendaActiva.nombre_tienda} fue marcado como entregado`,
+              'entregado',
+              `domibarrio-${Date.now()}-ent-${payload.new.id}`
+            )
+            iniciarCalificacionObligatoria({ ...previo, ...payload.new })
           }
         }
         cargarPedidos(tId)
@@ -1111,7 +1112,7 @@ iniciarCalificacionObligatoria({ ...previo, ...payload.new })
       supabase.removeChannel(canal)
       clearInterval(intervalo)
     }
-  }, [tiendaActiva?.id, sistemaCobroActivo])
+ }, [tiendaActiva?.id])
 
   async function cargarClientesRestringidos(tId) {
     const { data } = await supabase
@@ -1123,7 +1124,7 @@ iniciarCalificacionObligatoria({ ...previo, ...payload.new })
       setClientesRestringidos(data)
     }
   }
-
+const ultimoIdRef = useRef(null)
   async function cargarMensajesPrecompra(tId) {
     const { data } = await supabase
       .from('mensajes_precompra')
