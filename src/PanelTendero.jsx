@@ -415,7 +415,7 @@ const CSS_RESPONSIVE_TENDERO = `
   }
 `
 
-export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesion }) {
+export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesion, onNotificar }) {
   const { estadoGps, coords: coordsGps, precision, errorDetalle, reintentarGps } = useGpsObligatorio({
     perfilId: perfil.id,
     activo: true
@@ -765,7 +765,15 @@ const [pedidosActivos, setPedidosActivos] = useState([])
     setToastAviso(texto)
     setTimeout(() => setToastAviso(null), 4200)
   }
-
+const notificar = (titulo, cuerpo, tipo = 'alerta', tag = null) => {
+  const tagFinal = tag || `domibarrio-ten-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+  if (typeof onNotificar === 'function') {
+    onNotificar({ titulo, cuerpo, tipo, tag: tagFinal })
+    return
+  }
+  if (tipo === 'entregado') sonarPedidoEntregado()
+  else sonarAlertaNueva()
+}
   // Sincronización inmediata en Supabase del interruptor Productos + Domicilio
   const toggleRecibeTodoBD = async () => {
     if (!tiendaActiva?.id || guardandoRecibeTodo) return
@@ -869,7 +877,12 @@ const [pedidosActivos, setPedidosActivos] = useState([])
 
       if (error) throw error
 
-      sonarAlertaNueva()
+    notificar(
+        '💸 Liquidación enviada',
+        `Solicitud de confirmación enviada a ${grupo.repartidor.nombres} por ${fmt(grupo.totalDeuda)}`,
+        'liquidacion',
+        `domibarrio-${Date.now()}-liq-${grupo.repartidor.id}`
+      )
       mostrarToast(`💸 Solicitud de confirmación enviada a ${grupo.repartidor.nombres}`)
       await cargarDeudasRepartidores(tiendaActiva.id)
     } catch (err) {
@@ -1012,9 +1025,14 @@ const [pedidosActivos, setPedidosActivos] = useState([])
     const claveHoy = `${tiendaActiva.id}_${ahora.toDateString()}_${tiendaActiva.hora_cierre}`
 
     if (diffMin > 0 && diffMin <= 10 && alertaCierreMostradaParaRef.current !== claveHoy) {
-      alertaCierreMostradaParaRef.current = claveHoy
-      sonarAlertaNueva()
-      setModalAlertaCierre(true)
+   alertaCierreMostradaParaRef.current = claveHoy
+notificar(
+  '🕒 Hora de cierre próxima',
+  `Tu hora de cierre en "${tiendaActiva.nombre_tienda}" es a las ${tiendaActiva.hora_cierre}`,
+  'cierre',
+  `domibarrio-${Date.now()}-cierre-${tiendaActiva.id}`
+)
+setModalAlertaCierre(true)
     } else if (diffMin <= 0 && diffMin >= -5 && alertaCierreMostradaParaRef.current === claveHoy) {
       cerrarTiendaPorHorario()
     }
@@ -1044,8 +1062,13 @@ const [pedidosActivos, setPedidosActivos] = useState([])
               pedidosContadosCupoRef.current.add(payload.new.id)
               registrarPedidoCompletadoEnCupo()
             }
-            sonarPedidoEntregado()
-            iniciarCalificacionObligatoria({ ...previo, ...payload.new })
+           notificar(
+  '✅ Pedido entregado',
+  `Un pedido de ${tiendaActiva.nombre_tienda} fue marcado como entregado`,
+  'entregado',
+  `domibarrio-${Date.now()}-ent-${payload.new.id}`
+)
+iniciarCalificacionObligatoria({ ...previo, ...payload.new })
           }
         }
         cargarPedidos(tId)
@@ -1114,10 +1137,16 @@ const [pedidosActivos, setPedidosActivos] = useState([])
         const ultimo = data[data.length - 1]
         if (ultimo && ultimo.emisor_id !== perfil.id) {
           const rest = clientesRestringidosRef.current.find((r) => r.cliente_id === ultimo.cliente_id)
-          if (!rest?.bloqueado && !rest?.silenciado) {
-            sonarAlertaNueva()
-            mostrarToast(`💬 Nueva consulta de ${ultimo.cliente?.nombres || 'un vecino'}`)
-          }
+         if (!rest?.bloqueado && !rest?.silenciado) {
+  const nomCli = ultimo.cliente?.nombres || 'un vecino'
+  notificar(
+    '💬 Nueva consulta',
+    `${nomCli} escribió a ${tiendaActiva.nombre_tienda}`,
+    'consulta',
+    `domibarrio-${Date.now()}-pre-${ultimo.cliente_id}`
+  )
+  mostrarToast(`💬 Nueva consulta de ${nomCli}`)
+}
         }
       }
       precompraCountRef.current = data.length
@@ -1179,9 +1208,14 @@ const [pedidosActivos, setPedidosActivos] = useState([])
         resenasCountRef.current = conEstrellas.length
         setResenasVistasCount(conEstrellas.length)
       } else if (conEstrellas.length > resenasCountRef.current) {
-        sonarAlertaNueva()
-        mostrarToast('⭐ ¡Un vecino dejó una nueva reseña en tu tienda!')
-        resenasCountRef.current = conEstrellas.length
+       notificar(
+  '⭐ Nueva reseña',
+  `Un vecino dejó una nueva calificación en ${tiendaActiva.nombre_tienda}`,
+  'resena',
+  `domibarrio-${Date.now()}-res-${conEstrellas.length}`
+)
+mostrarToast('⭐ ¡Un vecino dejó una nueva reseña en tu tienda!')
+resenasCountRef.current = conEstrellas.length
       }
     }
   }
@@ -1212,41 +1246,63 @@ const [pedidosActivos, setPedidosActivos] = useState([])
           (id) => prevMapa[id] && prevMapa[id] !== mapaActual[id]
         )
 
-        if (hayPedidoNuevo) {
-          sonarAlertaNueva()
-          mostrarToast('🛒 ¡Nuevo pedido recibido en tu tienda!')
-        } else if (huboCambioEnPedido) {
-          const postulado = data.find(
-            (p) =>
-              p.estado_repartidor_tienda === 'pendiente_tienda' &&
-              prevMapa[p.id] &&
-              !prevMapa[p.id].includes('pendiente_tienda')
-          )
-          sonarAlertaNueva()
-          if (postulado?.repartidor) {
-            mostrarToast(`🛵 ${postulado.repartidor.nombres} quiere llevar un pedido`)
-          } else {
-            mostrarToast('🔔 Actualización en un pedido activo')
-          }
-        } else if (salioPedido) {
-          const pedidoCerrado = pedidosActivosRef.current.find((p) => !idsNuevos.includes(p.id))
-          if (pedidoCerrado) {
-            const { data: infoCerrado } = await supabase
-              .from('pedidos')
-              .select('id, estado')
-              .eq('id', pedidoCerrado.id)
-              .maybeSingle()
-            if (infoCerrado?.estado === 'entregado') {
-              if (!pedidosContadosCupoRef.current.has(pedidoCerrado.id)) {
-                pedidosContadosCupoRef.current.add(pedidoCerrado.id)
-                registrarPedidoCompletadoEnCupo()
-              }
-              sonarPedidoEntregado()
-              iniciarCalificacionObligatoria(pedidoCerrado)
-            }
-          }
-          mostrarToast('✅ Pedido finalizado')
-        }
+      if (hayPedidoNuevo) {
+  const primero = data.find((p) => idsPrevios.indexOf(p.id) === -1) || data[0]
+  notificar(
+    '🛒 Nuevo pedido',
+    `Nuevo pedido de ${primero?.cliente?.nombres || 'un vecino'} en ${tiendaActiva.nombre_tienda}`,
+    'pedido_nuevo',
+    `domibarrio-${Date.now()}-ped-${primero?.id || 'nuevo'}`
+  )
+  mostrarToast('🛒 ¡Nuevo pedido recibido en tu tienda!')
+} else if (huboCambioEnPedido) {
+  const postulado = data.find(
+    (p) =>
+      p.estado_repartidor_tienda === 'pendiente_tienda' &&
+      prevMapa[p.id] &&
+      !prevMapa[p.id].includes('pendiente_tienda')
+  )
+  if (postulado?.repartidor) {
+    notificar(
+      '🛵 Repartidor postulado',
+      `${postulado.repartidor.nombres} quiere llevar un pedido`,
+      'postulacion',
+      `domibarrio-${Date.now()}-post-${postulado.id}`
+    )
+    mostrarToast(`🛵 ${postulado.repartidor.nombres} quiere llevar un pedido`)
+  } else {
+    notificar(
+      '🔔 Pedido actualizado',
+      `Hubo un cambio en un pedido activo de ${tiendaActiva.nombre_tienda}`,
+      'pedido_update',
+      `domibarrio-${Date.now()}-upd`
+    )
+    mostrarToast('🔔 Actualización en un pedido activo')
+  }
+} else if (salioPedido) {
+  const pedidoCerrado = pedidosActivosRef.current.find((p) => !idsNuevos.includes(p.id))
+  if (pedidoCerrado) {
+    const { data: infoCerrado } = await supabase
+      .from('pedidos')
+      .select('id, estado')
+      .eq('id', pedidoCerrado.id)
+      .maybeSingle()
+    if (infoCerrado?.estado === 'entregado') {
+      if (!pedidosContadosCupoRef.current.has(pedidoCerrado.id)) {
+        pedidosContadosCupoRef.current.add(pedidoCerrado.id)
+        registrarPedidoCompletadoEnCupo()
+      }
+      notificar(
+        '✅ Pedido entregado',
+        `Pedido finalizado en ${tiendaActiva.nombre_tienda}`,
+        'entregado',
+        `domibarrio-${Date.now()}-fin-${pedidoCerrado.id}`
+      )
+      iniciarCalificacionObligatoria(pedidoCerrado)
+    }
+  }
+  mostrarToast('✅ Pedido finalizado')
+}
       }
 
       firmaPedidosRef.current = mapaActual
@@ -1291,9 +1347,14 @@ const [pedidosActivos, setPedidosActivos] = useState([])
           (s) => !solicitudesPendientesIdsRef.current.includes(s.id)
         )
         if (nuevaSolicitud) {
-          sonarAlertaNueva()
           const nom = nuevaSolicitud.repartidor?.nombres || 'Un repartidor'
-          mostrarToast(`🛵 ¡${nom} solicita trabajar con tu tienda!`)
+notificar(
+  '🛵 Nueva solicitud de equipo',
+  `${nom} solicita trabajar con ${tiendaActiva.nombre_tienda}`,
+  'solicitud_rep',
+  `domibarrio-${Date.now()}-sol-${nuevaSolicitud.id}`
+)
+mostrarToast(`🛵 ¡${nom} solicita trabajar con tu tienda!`)
         }
       }
 
@@ -1349,8 +1410,13 @@ const [pedidosActivos, setPedidosActivos] = useState([])
         : `✅ La tienda confirmó la recepción del pago de productos por ${metodoLabel} (${fmt(montoTotal)}).`
     })
 
-    sonarAlertaNueva()
-    mostrarToast(`✅ Pago por ${metodoLabel} confirmado`)
+    notificar(
+  '✅ Pago confirmado',
+  `Pago por ${metodoLabel} (${fmt(montoTotal)}) registrado en ${tiendaActiva.nombre_tienda}`,
+  'pago',
+  `domibarrio-${Date.now()}-pago-${pedido.id}`
+)
+mostrarToast(`✅ Pago por ${metodoLabel} confirmado`)
     cargarPedidos(tiendaActiva.id)
     cargarDeudasRepartidores(tiendaActiva.id)
   }

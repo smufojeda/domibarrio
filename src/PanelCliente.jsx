@@ -9,6 +9,7 @@ import {
 import ChatPedido, { registrarEventoChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
+import { lanzarNotificacionNativa } from './notificaciones'
 import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
 import TarjetaImpulsoBarrio from './components/TarjetaImpulsoBarrio'
 import MapaFlotante from './components/MapaFlotante'
@@ -472,7 +473,7 @@ function verificarBloqueoDireccion(fechaUltimoCambio, fechaCreacionCuenta) {
   return { bloqueado: true, diasRestantes, fechaDisponible, enPeriodoGracia: false }
 }
 
-export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion }) {
+export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion, onNotificar = null }) {
   const { estadoGps, coords: coordsGps, precision, errorDetalle, reintentarGps } = useGpsObligatorio({
     perfilId: perfil.id,
     activo: true
@@ -482,6 +483,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const esCuentaDemo = String(perfil?.correo || '').trim().toLowerCase() === 'pruebas@gmail.com'
   const silenciadoRef = useRef(silenciado)
   silenciadoRef.current = silenciado
+
+  const onNotificarRef = useRef(onNotificar)
+  onNotificarRef.current = onNotificar
 
   const [tiendaSel, setTiendaSel] = useState(null)
   const [pedidoActivo, setPedidoActivo] = useState(null)
@@ -657,6 +661,25 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
   }
 
+  function mostrarToast(texto) {
+    setToastAviso(texto)
+    setTimeout(() => setToastAviso(null), 4200)
+  }
+
+  function notificar(titulo, cuerpo, tipo = 'alerta_cliente', tag = null) {
+    mostrarToast(cuerpo)
+    const tagFinal = tag || `domibarrio-cli-${Date.now()}`
+    if (typeof onNotificarRef.current === 'function') {
+      onNotificarRef.current(titulo, cuerpo, tipo, tagFinal)
+    } else {
+      if (!silenciadoRef.current) {
+        if (tipo === 'pedido_entregado') sonarPedidoEntregado()
+        else sonarAlertaNueva()
+      }
+      lanzarNotificacionNativa(titulo, cuerpo, { tag: tagFinal }).catch(() => {})
+    }
+  }
+
   const iniciarCalificacionObligatoria = async (pedidoEntregado) => {
     setPedidoPorCalificar(pedidoEntregado)
     setEstrellasRep(0)
@@ -720,14 +743,24 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         if (tiendaSelRef.current?.id) recargarProductosTienda(tiendaSelRef.current.id)
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `cliente_id=eq.${perfil.id}` }, (payload) => {
-        if (payload.new?.estado === 'entregado' && pedidoActivoRef.current) {
+  if (payload.new?.estado === 'entregado' && pedidoActivoRef.current) {
           const pedidoCerrado = pedidoActivoRef.current
-          if (!silenciadoRef.current) sonarPedidoEntregado()
+          notificar(
+            '🎉 ¡Pedido entregado!',
+            `Tu pedido en ${pedidoCerrado.tienda?.nombre_tienda || 'la tienda'} ya llegó. ¡Califícalo!`,
+            'pedido_entregado',
+            `domi-cli-entregado-${pedidoCerrado.id}`
+          )
           iniciarCalificacionObligatoria(pedidoCerrado)
           setPedidoActivo(null)
         } else if (payload.new?.estado === 'cancelado' && pedidoActivoRef.current) {
-          if (!silenciadoRef.current) sonarAlertaNueva()
-          mostrarToast('❌ El pedido fue cancelado')
+          const pedidoCanceladoId = pedidoActivoRef.current.id
+          notificar(
+            '❌ Pedido cancelado',
+            'El pedido fue cancelado.',
+            'pedido_cancelado',
+            `domi-cli-cancel-${pedidoCanceladoId}`
+          )
           setPedidoActivo(null)
         } else {
           cargarPedidoActivo(true)
@@ -773,11 +806,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     if (data) {
       if (prevPrecompraLenRef.current !== null && data.length > prevPrecompraLenRef.current) {
         const ultimo = data[data.length - 1]
-        if (ultimo && ultimo.emisor_rol === 'tendero') {
-          if (!silenciadoRef.current) sonarAlertaNueva()
-          if (!modalChatPrecompraRef.current) {
-            mostrarToast(`💬 ${tiendaSelRef.current?.nombre_tienda || 'La tienda'} te respondió`)
-          }
+       if (ultimo && ultimo.emisor_rol === 'tendero' && !modalChatPrecompraRef.current) {
+          const nombreTienda = tiendaSelRef.current?.nombre_tienda || 'La tienda'
+          notificar(
+            `💬 ${nombreTienda}`,
+            ultimo.texto ? `${nombreTienda}: ${ultimo.texto}` : `${nombreTienda} te respondió`,
+            'chat_precompra',
+            `domi-cli-pre-${tId}-${ultimo.id || Date.now()}`
+          )
         }
       }
       prevPrecompraLenRef.current = data.length
@@ -795,28 +831,40 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     }
     const firma = `${pedidoActivo.repartidor_id}_${pedidoActivo.costo_domicilio}_${pedidoActivo.ok_tienda}_${pedidoActivo.ok_repartidor}_${pedidoActivo.ok_cliente}_${pedidoActivo.estado}_${pedidoActivo.pago_confirmado}_${pedidoActivo.domicilio_pagado_a_tienda}`
     if (prevFirmaPedidoRef.current && prevFirmaPedidoRef.current !== firma) {
-      if (pedidoActivo.repartidor_id && !prevFirmaPedidoRef.current.startsWith(pedidoActivo.repartidor_id)) {
-        if (!silenciadoRef.current) sonarAlertaNueva()
-        mostrarToast('🛵 ¡La tienda asignó domiciliario! Pronto te propondrá el valor del envío.')
+      const prevRepId = prevFirmaPedidoRef.current.split('_')[0]
+     if (pedidoActivo.repartidor_id && prevRepId !== String(pedidoActivo.repartidor_id)) {
+        notificar(
+          '🛵 Domiciliario asignado',
+          '¡La tienda asignó domiciliario! Pronto te propondrá el valor del envío.',
+          'repartidor_asignado',
+          `domi-cli-rep-${pedidoActivo.id}`
+        )
       } else if (pedidoActivo.ok_repartidor && !pedidoActivo.ok_cliente) {
-        if (!silenciadoRef.current) sonarAlertaNueva()
         setMostrarContraoferta(false)
-        mostrarToast(`🛵 El domiciliario propone ${fmt(pedidoActivo.costo_domicilio)} por el envío`)
+        notificar(
+          '🛵 Oferta de envío',
+          `El domiciliario propone ${fmt(pedidoActivo.costo_domicilio)} por el envío`,
+          'oferta_envio',
+          `domi-cli-oferta-${pedidoActivo.id}-${pedidoActivo.costo_domicilio}`
+        )
       } else if (pedidoActivo.ok_tienda && pedidoActivo.ok_repartidor && pedidoActivo.ok_cliente) {
-        if (!silenciadoRef.current) sonarAlertaNueva()
-        mostrarToast(`✅ ¡Tarifa acordada (${fmt(pedidoActivo.costo_domicilio)})! Ya puedes ver los datos de pago.`)
+        notificar(
+          '✅ ¡Tarifa acordada!',
+          `Acordaron ${fmt(pedidoActivo.costo_domicilio)}. Ya puedes ver los datos de pago.`,
+          'tarifa_acordada',
+          `domi-cli-acuerdo-${pedidoActivo.id}`
+        )
       } else if (pedidoActivo.pago_confirmado) {
-        if (!silenciadoRef.current) sonarAlertaNueva()
-        mostrarToast('✅ La tienda confirmó tu pago')
+        notificar(
+          '✅ Pago confirmado',
+          'La tienda confirmó tu pago',
+          'pago_confirmado',
+          `domi-cli-pago-${pedidoActivo.id}`
+        )
       }
     }
     prevFirmaPedidoRef.current = firma
   }, [pedidoActivo])
-
-  function mostrarToast(texto) {
-    setToastAviso(texto)
-    setTimeout(() => setToastAviso(null), 4200)
-  }
 
   const abrirHistorialChats = async () => {
     reproducirEfectoUI('tap', silenciado)
@@ -991,12 +1039,21 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         .select('id, estado')
         .eq('id', pedidoActivoRef.current.id)
         .maybeSingle()
-      if (recienCerrado?.estado === 'entregado') {
-        if (!silenciadoRef.current) sonarPedidoEntregado()
+     if (recienCerrado?.estado === 'entregado') {
+        notificar(
+          '🎉 ¡Pedido entregado!',
+          `Tu pedido en ${pedidoActivoRef.current.tienda?.nombre_tienda || 'la tienda'} ya llegó. ¡Califícalo!`,
+          'pedido_entregado',
+          `domi-cli-entregado-${pedidoActivoRef.current.id}`
+        )
         iniciarCalificacionObligatoria(pedidoActivoRef.current)
       } else if (recienCerrado?.estado === 'cancelado') {
-        if (!silenciadoRef.current) sonarAlertaNueva()
-        mostrarToast('❌ Tu pedido fue cancelado')
+        notificar(
+          '❌ Pedido cancelado',
+          'Tu pedido fue cancelado.',
+          'pedido_cancelado',
+          `domi-cli-cancel-${pedidoActivoRef.current.id}`
+        )
       }
     }
 
@@ -1180,7 +1237,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       }])
 
       if (msgErr) {
-        // Fallback por si el esquema de mensajes usa solo usuario_id o emisor_id
         await supabase.from('mensajes').insert([{
           pedido_id: pedidoActivo.id,
           emisor_id: perfil.id,
@@ -1194,7 +1250,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       if (tipo === 'domicilio') setCapturaDomiLista(true)
 
       reproducirEfectoUI('fav', silenciado)
-      mostrarToast('✅ Captura enviada al chat de 3 partes')
+      notificar('🧾 Comprobante enviado', 'Captura enviada al chat de 3 partes', 'comprobante_enviado')
     } catch (err) {
       alert('No se pudo subir la captura: ' + err.message)
     } finally {
@@ -1310,8 +1366,12 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       setCarrito({})
       setPagoConEfectivo('')
       setPagarTodoATienda(false)
-      if (!silenciado) sonarAlertaNueva()
-      mostrarToast('✅ Orden enviada. Te avisaremos apenas el domiciliario proponga el valor del envío.')
+     notificar(
+        '🛒 Orden enviada',
+        'Te avisaremos apenas el domiciliario proponga el valor del envío.',
+        'pedido_enviado',
+        `domi-cli-orden-${pedidoCreado?.id || Date.now()}`
+      )
       await cargarPedidoActivo()
     } catch (err) {
       alert('No se pudo enviar el pedido a la tienda: ' + err.message)
@@ -1366,7 +1426,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       reproducirEfectoUI('remove', silenciado)
       setModalCancelarPedido(false)
       setPedidoActivo(null)
-      mostrarToast('❌ Pedido cancelado')
+      notificar('❌ Pedido cancelado', 'Cancelaste el pedido.', 'pedido_cancelado')
     } catch (err) {
       alert('Error al cancelar pedido: ' + err.message)
     } finally {
@@ -1402,7 +1462,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       texto: `🤝 ¡Trato cerrado! El vecino ${perfil.nombres} aceptó ${fmt(valorAcordado)} por el domicilio. Datos de pago desbloqueados.`
     })
 
-    mostrarToast(`✅ ¡Aceptaste ${fmt(valorAcordado)}! Ya puedes ver los datos de pago y subir tu captura.`)
+    notificar(
+      '✅ Tarifa aceptada',
+      `Aceptaste ${fmt(valorAcordado)}. Ya puedes ver los datos de pago y subir tu captura.`,
+      'tarifa_acordada'
+    )
     setRespondiendoTarifa(false)
     cargarPedidoActivo(true)
   }
@@ -1438,7 +1502,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     })
 
     setMostrarContraoferta(false)
-    mostrarToast(`💸 Contraoferta de ${fmt(nuevoValor)} enviada`)
+    notificar('💸 Contraoferta enviada', `Enviaste una contraoferta de ${fmt(nuevoValor)}`, 'contraoferta')
     setRespondiendoTarifa(false)
     cargarPedidoActivo(true)
   }
@@ -1473,7 +1537,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       texto: `⚠️ El vecino ${perfil.nombres} no acordó el envío con ${nombreRep}. La tienda buscará otro domiciliario.`
     })
 
-    mostrarToast('🔄 Repartidor liberado, la tienda buscará otro disponible...')
+    notificar('🔄 Buscando repartidor', 'Repartidor liberado, la tienda buscará otro disponible...', 'buscando_repartidor')
     setRespondiendoTarifa(false)
     cargarPedidoActivo(true)
   }
@@ -1534,7 +1598,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       await guardarResenaCliente(pedidoPorCalificar, payloadPaso2)
       reproducirEfectoUI('fav', silenciado)
       setPedidoPorCalificar(null); setFotoEvidenciaCalificar(null); setComentarioResena('')
-      mostrarToast('⭐ ¡Gracias por calificar tu domicilio y la tienda!')
+      notificar('⭐ ¡Gracias!', 'Calificaste tu domicilio y la tienda', 'resena_guardada')
       cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
     } catch (err) {
       setErrorResena('Error al guardar reseña: ' + (err.message || 'Intenta de nuevo'))
@@ -2110,7 +2174,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 </div>
               )}
 
-           <MapaFlotante titulo="Ruta HD en Vivo">
+              <MapaFlotante titulo="Ruta HD en Vivo">
                 <MapaPedido
                   pedidoId={pedidoActivo.id}
                   usuarioActualId={perfil.id}
@@ -2182,7 +2246,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     </div>
 
                     {pedidoActivo.domicilio_pagado_a_tienda ? (
-                      /* MODO 1 CAPTURA: TODO A LA TIENDA */
                       <div style={{ padding: '12px', backgroundColor: '#f0fdf4', border: '1.5px solid #22c55e', borderRadius: '12px', fontSize: '13px', color: '#14532d', lineHeight: '1.45' }}>
                         <div style={{ fontWeight: '900', marginBottom: '4px' }}>
                           🏪 Pago completo a la tienda (Productos + Domicilio): {fmt(montoTransferirTienda)}
@@ -2204,7 +2267,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         </label>
                       </div>
                     ) : (
-                      /* MODO PAGOS SEPARADOS: HASTA 2 CAPTURAS */
                       <>
                         {esDigitalActivo ? (
                           <div style={{ padding: '12px', backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '12px', fontSize: '13px', color: '#9a3412', lineHeight: '1.45' }}>
@@ -2269,7 +2331,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 )}
               </div>
 
-              <ChatPedido pedidoId={pedidoActivo.id} perfil={perfil} modoFlotante={true} />
+             <ChatPedido
+  pedidoId={pedidoActivo.id}
+  perfil={perfil}
+  modoFlotante={true}
+  onNotificar={(titulo, cuerpo, tipo) =>
+    notificar(titulo, cuerpo, tipo, `domi-cli-chat-${pedidoActivo.id}-${Date.now()}`)
+  }
+/>
 
               {puedeCancelarCliente && (
                 <button
@@ -2510,7 +2579,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 )}
               </div>
 
-              {/* CHECKOUT SIMPLIFICADO (SEGÚN HOJA DE RUTA) */}
+              {/* CHECKOUT SIMPLIFICADO */}
               {itemsCarrito.length > 0 && (
                 <div className="domi-card-anim" style={st.checkoutBox}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -2518,7 +2587,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     <span style={{ fontSize: '17px', fontWeight: '900', color: '#ea580c' }}>{fmt(totalProductos)}</span>
                   </div>
 
-                  {/* Opción destacada si la tienda recibe TODO (Productos + Domicilio) */}
                   {metodosTiendaSel.aceptaTodoJunto && (
                     <button
                       type="button"
@@ -2604,7 +2672,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     </>
                   )}
 
-                  {/* Aviso limpio sin botones de oferta inicial */}
                   <div style={st.avisoEnvioLimpio}>
                     <Bike size={16} color="#ea580c" style={{ flexShrink: 0 }} />
                     <span>
@@ -2644,7 +2711,6 @@ const st = {
   badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 12px', borderRadius: '20px', fontSize: '11.5px', fontWeight: '800', border: '1px solid #fdba74' },
   toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#0f172a', color: '#ffffff', padding: '11px 18px', borderRadius: '999px', fontSize: '13.5px', fontWeight: '800', boxShadow: '0 12px 28px rgba(15, 23, 42, 0.35)', border: '1.5px solid #f97316', display: 'flex', alignItems: 'center', gap: '7px', maxWidth: '92vw', textAlign: 'center' },
 
-  // Nuevos estilos de checkout simplificado, negociación y capturas
   btnTodoTiendaOn: { width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 13px', borderRadius: '13px', border: '2px solid #16a34a', backgroundColor: '#dcfce7', color: '#14532d', cursor: 'pointer' },
   btnTodoTiendaOff: { width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 13px', borderRadius: '13px', border: '1.5px solid #86efac', backgroundColor: '#ffffff', color: '#166534', cursor: 'pointer' },
   avisoEnvioLimpio: { display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#ffffff', border: '1.5px dashed #fdba74', borderRadius: '11px', padding: '10px 12px', fontSize: '13px', color: '#7c2d12', fontWeight: '700' },

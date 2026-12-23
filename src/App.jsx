@@ -11,6 +11,7 @@ import PanelTendero from './PanelTendero'
 import PanelRepartidor from './PanelRepartidor'
 import SimuladorPruebas from './Simuladorpruebas'
 import PanelFundador, { BotonCentroFundador } from './components/PanelFundador'
+import { pedirPermisoNotificaciones, lanzarNotificacionNativa } from './notificaciones'
 import ModalPlanes from './components/ModalPlanes'
 import TutorialPrimeraVez from './components/TutorialPrimeraVez'
 import {
@@ -2068,11 +2069,51 @@ export default function App() {
   // Toast global para notificaciones en tiempo real (negociación, capturas, liquidación)
   const [toastGlobal, setToastGlobal] = useState(null)
   const timerToastRef = useRef(null)
-  const mostrarNotificacionGlobal = useCallback((titulo, texto, tipo = 'alerta_negociacion') => {
+
+  // Contador de notificaciones no leídas para el globito rojo (App Badge)
+  const contadorNotificacionesRef = useRef(0)
+
+  const limpiarGlobitoNotificaciones = useCallback(() => {
+    contadorNotificacionesRef.current = 0
+    if (typeof navigator !== 'undefined' && 'clearAppBadge' in navigator) {
+      navigator.clearAppBadge().catch(() => {})
+    }
+  }, [])
+
+  // Registrar sw.js y limpiar globito al abrir o volver a la app
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {})
+    }
+
+    limpiarGlobitoNotificaciones()
+
+    const alVolverVisible = () => {
+      if (document.visibilityState === 'visible') {
+        limpiarGlobitoNotificaciones()
+      }
+    }
+    document.addEventListener('visibilitychange', alVolverVisible)
+    return () => document.removeEventListener('visibilitychange', alVolverVisible)
+  }, [limpiarGlobitoNotificaciones])
+
+const mostrarNotificacionGlobal = useCallback((titulo, texto, tipo = 'alerta_negociacion') => {
+    // 1. Reproducir sonido en la app
     reproducirEfectoUI(tipo, !sonidoActivo)
+
+    // 2. Mostrar toast visual dentro de la app
     clearTimeout(timerToastRef.current)
     setToastGlobal({ titulo, texto })
     timerToastRef.current = setTimeout(() => setToastGlobal(null), 5000)
+
+    // 3. Si la app está en segundo plano: subir globito rojo y lanzar notificación nativa
+    if (document.visibilityState !== 'visible') {
+      contadorNotificacionesRef.current += 1
+      if (typeof navigator !== 'undefined' && 'setAppBadge' in navigator) {
+        navigator.setAppBadge(contadorNotificacionesRef.current).catch(() => {})
+      }
+      lanzarNotificacionNativa(titulo || 'DomiBarrio', texto || 'Tienes una nueva actualización.')
+    }
   }, [sonidoActivo])
 
   // Alerta 10 minutos antes de cerrar tienda
@@ -2749,6 +2790,12 @@ export default function App() {
 
     return () => subscription.unsubscribe()
   }, [sincronizarGpsAlEntrar])
+
+  // Solicitar permiso de notificaciones cuando el usuario inicia sesión
+ useEffect(() => {
+  if (!session?.user?.id) return
+  pedirPermisoNotificaciones().catch(() => {})
+}, [session?.user?.id])
 
   useEffect(() => {
     if (!session?.user?.id) return
@@ -4784,9 +4831,9 @@ export default function App() {
               }}>
                 <strong>¿No te deja activar el GPS?</strong>
                 <div style={{ marginTop: '4px' }}>
-                  1. Enciende la <strong>Ubicación</strong> en tu celular.<br />
-                  2. Si te sale el aviso, toca <strong>Permitir</strong>.<br />
-                  3. Si antes lo negaste: <strong>Ajustes → Apps → DomiBarrio → Permisos → Ubicación → Permitir</strong>.
+1. Enciende la <strong>Ubicación</strong> en tu celular.<br />
+2. Si te sale el aviso, toca <strong>Permitir</strong>.<br />
+3. Si antes lo negaste: <strong>Ajustes → Apps → DomiBarrio → Permisos → Ubicación → Permitir</strong>.
                 </div>
               </div>
             )}
@@ -5402,9 +5449,9 @@ const styles = {
   btnGps: { minHeight: '48px', padding: '13px', backgroundColor: '#fffbeb', border: '2px dashed #f59e0b', borderRadius: '18px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#b45309', fontSize: '15px' },
   btnGpsOk: { minHeight: '48px', padding: '13px', backgroundColor: '#dcfce7', border: '2px solid #16a34a', borderRadius: '18px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#15803d', fontSize: '15px' },
   fileBox: { border: '2px solid #ffd6cc', padding: '13px', borderRadius: '18px', display: 'flex', flexDirection: 'column', gap: '9px', backgroundColor: '#fff7f5' },
-  btnFotoCamara: { flex: '1 1 130px', minHeight: '46px', padding: '12px 12px', backgroundColor: '#ff441f', color: '#ffffff', border: 'none', borderRadius: '999px', fontSize: '14.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(255,68,31,0.28)' },
-  btnFotoGaleria: { flex: '1 1 130px', minHeight: '46px', padding: '12px 12px', backgroundColor: '#ffffff', color: '#ff441f', border: '2px solid #ffbdad', borderRadius: '999px', fontSize: '14.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
-  btnQuitarFoto: { position: 'absolute', top: '6px', right: '6px', backgroundColor: 'rgba(15,23,42,0.78)', color: '#ffffff', border: 'none', borderRadius: '999px', padding: '5px 10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' },
-  alertError: { padding: '12px 14px', backgroundColor: '#fef2f2', color: '#dc2626', borderRadius: '16px', marginBottom: '10px', fontSize: '14px', fontWeight: '700', border: '1.5px solid #fecaca' },
-  alertExito: { padding: '12px 14px', backgroundColor: '#f0fdf4', color: '#15803d', borderRadius: '16px', marginBottom: '10px', fontSize: '14px', fontWeight: '700', border: '1.5px solid #bbf7d0' }
+  btnFotoCamara: { flex: '1 1 130px', minHeight: '46px', padding: '12px 12px', backgroundColor: '#ff441f', color: '#ffffff', border: 'none', borderRadius: '14px', fontSize: '14.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  btnFotoGaleria: { flex: '1 1 130px', minHeight: '46px', padding: '12px 12px', backgroundColor: '#ffffff', color: '#ff441f', border: '2px solid #ffbdad', borderRadius: '14px', fontSize: '14.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  btnQuitarFoto: { position: 'absolute', top: '8px', right: '8px', backgroundColor: 'rgba(15,23,42,0.82)', color: '#ffffff', border: 'none', borderRadius: '999px', padding: '5px 10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px' },
+  alertError: { backgroundColor: '#fef2f2', color: '#b91c1c', padding: '12px 14px', borderRadius: '16px', marginBottom: '12px', fontSize: '14px', border: '1.5px solid #fecaca', fontWeight: '700' },
+  alertExito: { backgroundColor: '#f0fdf4', color: '#15803d', padding: '12px 14px', borderRadius: '16px', marginBottom: '12px', fontSize: '14px', border: '1.5px solid #bbf7d0', fontWeight: '700' }
 }
