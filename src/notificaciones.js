@@ -1,46 +1,50 @@
+// src/notificaciones.js
 export async function pedirPermisoNotificaciones() {
-  if (!('Notification' in window)) return false;
+  if (typeof window === 'undefined' || !('Notification' in window)) return false;
   if (Notification.permission === 'granted') return true;
-  if (Notification.permission !== 'denied') {
-    const permiso = await Notification.requestPermission();
-    return permiso === 'granted';
-  }
-  return false;
+  if (Notification.permission === 'denied') return false;
+
+  const permiso = await Notification.requestPermission();
+  return permiso === 'granted';
 }
 
 export async function lanzarNotificacionNativa(titulo, cuerpo, tagPersonalizado = null) {
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (typeof window === 'undefined' || !('Notification' in window)) return false;
+  if (Notification.permission !== 'granted') return false;
 
-  const tagUnico = tagPersonalizado || `domibarrio-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const tagUnico =
+    tagPersonalizado || `domibarrio-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
   try {
     if ('serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg && reg.showNotification) {
+      const reg =
+        (await navigator.serviceWorker.getRegistration()) ||
+        (await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise((resolve) => setTimeout(() => resolve(null), 2500))
+        ]));
+
+      if (reg && typeof reg.showNotification === 'function') {
         await reg.showNotification(titulo, {
           body: cuerpo,
           icon: '/icon-192.png',
           badge: '/icon-192.png',
           vibrate: [200, 100, 200],
           tag: tagUnico,
-          renotify: true
+          renotify: true,
+          data: { url: '/' }
         });
 
-        // Actualizar también el badge en notificaciones locales
         if ('setAppBadge' in navigator) {
           const activas = await reg.getNotifications();
           await navigator.setAppBadge(activas.length > 0 ? activas.length : 1).catch(() => {});
         }
-        return;
+        return true;
       }
     }
-  } catch (e) {
-    // Si falla el SW, cae al fallback
+  } catch (err) {
+    console.warn('No se pudo mostrar notificación vía Service Worker:', err);
   }
 
-  new Notification(titulo, {
-    body: cuerpo,
-    icon: '/icon-192.png',
-    tag: tagUnico
-  });
+  return false;
 }
