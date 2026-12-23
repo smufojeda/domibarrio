@@ -1052,8 +1052,9 @@ setModalAlertaCierre(true)
     cargarClientesRestringidos(tId)
     cargarMensajesPrecompra(tId)
 
-    const canal = supabase
-     .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, (payload) => {
+   const canal = supabase
+      .channel(`panel_tendero_${tId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, (payload) => {
         const tid = payload.new?.tienda_id ?? payload.old?.tienda_id
         if (tid && tid !== tId) return
         if (payload.new?.tienda_id === tId && payload.new?.estado === 'entregado') {
