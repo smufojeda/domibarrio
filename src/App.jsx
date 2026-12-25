@@ -2098,13 +2098,27 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', alVolverVisible)
   }, [limpiarGlobitoNotificaciones])
 
-  const mostrarNotificacionGlobal = useCallback((titulo, texto, tipo = 'alerta_negociacion') => {
+ const mostrarNotificacionGlobal = useCallback((tituloOObj, texto, tipo = 'alerta_negociacion') => {
+    // Soporta tanto (titulo, texto, tipo) como ({ titulo, cuerpo, tipo, tag })
+    let tituloFinal = 'DomiBarrio'
+    let textoFinal = ''
+    let tipoFinal = tipo
+
+    if (tituloOObj && typeof tituloOObj === 'object') {
+      tituloFinal = tituloOObj.titulo || 'DomiBarrio'
+      textoFinal = tituloOObj.cuerpo || tituloOObj.texto || ''
+      tipoFinal = tituloOObj.tipo || 'alerta_negociacion'
+    } else {
+      tituloFinal = tituloOObj || 'DomiBarrio'
+      textoFinal = texto || ''
+    }
+
     // 1. Reproducir sonido en la app
-    reproducirEfectoUI(tipo, !sonidoActivo)
+    reproducirEfectoUI(tipoFinal, !sonidoActivo)
 
     // 2. Mostrar toast visual dentro de la app
     clearTimeout(timerToastRef.current)
-    setToastGlobal({ titulo, texto })
+    setToastGlobal({ titulo: tituloFinal, texto: textoFinal })
     timerToastRef.current = setTimeout(() => setToastGlobal(null), 5000)
 
     // 3. Si la app está en segundo plano: subir globito rojo y lanzar notificación nativa
@@ -2113,7 +2127,7 @@ export default function App() {
       if (typeof navigator !== 'undefined' && 'setAppBadge' in navigator) {
         navigator.setAppBadge(contadorNotificacionesRef.current).catch(() => {})
       }
-      lanzarNotificacionNativa(titulo || 'DomiBarrio', texto || 'Tienes una nueva actualización.')
+      lanzarNotificacionNativa(tituloFinal, textoFinal || 'Tienes una nueva actualización.')
     }
   }, [sonidoActivo])
 
