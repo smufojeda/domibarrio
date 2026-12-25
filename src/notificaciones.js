@@ -1,5 +1,23 @@
 // src/notificaciones.js
+import { Capacitor } from '@capacitor/core';
+import { PushNotifications } from '@capacitor/push-notifications';
+
 export async function pedirPermisoNotificaciones() {
+  // Si estamos en la app nativa de Android (Capacitor)
+  if (Capacitor.isNativePlatform()) {
+    try {
+      let estado = await PushNotifications.checkPermissions();
+      if (estado.receive === 'prompt') {
+        estado = await PushNotifications.requestPermissions();
+      }
+      return estado.receive === 'granted';
+    } catch (err) {
+      console.warn('Error pidiendo permiso nativo:', err);
+      return false;
+    }
+  }
+
+  // Si estamos en la versión Web / PWA
   if (typeof window === 'undefined' || !('Notification' in window)) return false;
   if (Notification.permission === 'granted') return true;
   if (Notification.permission === 'denied') return false;
@@ -9,6 +27,12 @@ export async function pedirPermisoNotificaciones() {
 }
 
 export async function lanzarNotificacionNativa(titulo, cuerpo, tagPersonalizado = null) {
+  // En la app nativa Android las notificaciones reales llegan vía FCM (Firebase).
+  // Solo usamos Service Worker cuando estamos en el navegador web.
+  if (Capacitor.isNativePlatform()) {
+    return false;
+  }
+
   if (typeof window === 'undefined' || !('Notification' in window)) return false;
   if (Notification.permission !== 'granted') return false;
 

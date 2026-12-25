@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DomiBarrio</string>
+    <string name="title_activity_main">DomiBarrio</string>
+    <string name="package_name">app.vercel.domibarrio.twa</string>
+    <string name="custom_url_scheme">app.vercel.domibarrio.twa</string>
+</resources>

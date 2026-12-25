@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "742428401967",
+    "project_id": "domibarrio-97047",
+    "storage_bucket": "domibarrio-97047.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:742428401967:android:edd975a935f66335d141da",
+        "android_client_info": {
+          "package_name": "app.vercel.domibarrio.twa"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDBPF3UmPXWDiCTsGd9VAU9hPB7LA375O4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

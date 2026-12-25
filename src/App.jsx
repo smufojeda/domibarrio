@@ -12,6 +12,7 @@ import PanelRepartidor from './PanelRepartidor'
 import SimuladorPruebas from './Simuladorpruebas'
 import PanelFundador, { BotonCentroFundador } from './components/PanelFundador'
 import { pedirPermisoNotificaciones, lanzarNotificacionNativa } from './notificaciones'
+import { suscribirWebPush } from './pushClient'
 import ModalPlanes from './components/ModalPlanes'
 import TutorialPrimeraVez from './components/TutorialPrimeraVez'
 import {
@@ -2097,7 +2098,7 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', alVolverVisible)
   }, [limpiarGlobitoNotificaciones])
 
-const mostrarNotificacionGlobal = useCallback((titulo, texto, tipo = 'alerta_negociacion') => {
+  const mostrarNotificacionGlobal = useCallback((titulo, texto, tipo = 'alerta_negociacion') => {
     // 1. Reproducir sonido en la app
     reproducirEfectoUI(tipo, !sonidoActivo)
 
@@ -2791,11 +2792,20 @@ const mostrarNotificacionGlobal = useCallback((titulo, texto, tipo = 'alerta_neg
     return () => subscription.unsubscribe()
   }, [sincronizarGpsAlEntrar])
 
-  // Solicitar permiso de notificaciones cuando el usuario inicia sesión
- useEffect(() => {
-  if (!session?.user?.id) return
-  pedirPermisoNotificaciones().catch(() => {})
-}, [session?.user?.id])
+  // Solicitar permiso de notificaciones y registrar token FCM / Web Push en Supabase
+  useEffect(() => {
+    if (!perfil?.id) return
+    ;(async () => {
+      try {
+        const permitido = await pedirPermisoNotificaciones()
+        if (permitido) {
+          await suscribirWebPush(perfil, vistaActiva)
+        }
+      } catch (e) {
+        console.warn('Error suscribiendo push:', e)
+      }
+    })()
+  }, [perfil?.id, vistaActiva])
 
   useEffect(() => {
     if (!session?.user?.id) return
@@ -5448,10 +5458,10 @@ const styles = {
   label: { fontSize: '14.5px', fontWeight: '800', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' },
   btnGps: { minHeight: '48px', padding: '13px', backgroundColor: '#fffbeb', border: '2px dashed #f59e0b', borderRadius: '18px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#b45309', fontSize: '15px' },
   btnGpsOk: { minHeight: '48px', padding: '13px', backgroundColor: '#dcfce7', border: '2px solid #16a34a', borderRadius: '18px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '800', color: '#15803d', fontSize: '15px' },
-  fileBox: { border: '2px solid #ffd6cc', padding: '13px', borderRadius: '18px', display: 'flex', flexDirection: 'column', gap: '9px', backgroundColor: '#fff7f5' },
-  btnFotoCamara: { flex: '1 1 130px', minHeight: '46px', padding: '12px 12px', backgroundColor: '#ff441f', color: '#ffffff', border: 'none', borderRadius: '14px', fontSize: '14.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
-  btnFotoGaleria: { flex: '1 1 130px', minHeight: '46px', padding: '12px 12px', backgroundColor: '#ffffff', color: '#ff441f', border: '2px solid #ffbdad', borderRadius: '14px', fontSize: '14.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
-  btnQuitarFoto: { position: 'absolute', top: '8px', right: '8px', backgroundColor: 'rgba(15,23,42,0.82)', color: '#ffffff', border: 'none', borderRadius: '999px', padding: '5px 10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px' },
-  alertError: { backgroundColor: '#fef2f2', color: '#b91c1c', padding: '12px 14px', borderRadius: '16px', marginBottom: '12px', fontSize: '14px', border: '1.5px solid #fecaca', fontWeight: '700' },
-  alertExito: { backgroundColor: '#f0fdf4', color: '#15803d', padding: '12px 14px', borderRadius: '16px', marginBottom: '12px', fontSize: '14px', border: '1.5px solid #bbf7d0', fontWeight: '700' }
+  fileBox: { border: '2px solid #ffd6cc', padding: '13px', borderRadius: '20px', backgroundColor: '#fff7f5', display: 'flex', flexDirection: 'column', gap: '10px' },
+  btnFotoCamara: { flex: '1 1 130px', minHeight: '46px', padding: '11px', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', color: '#ffffff', border: 'none', borderRadius: '16px', fontSize: '14.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px' },
+  btnFotoGaleria: { flex: '1 1 130px', minHeight: '46px', padding: '11px', backgroundColor: '#ffffff', color: '#1e293b', border: '2px solid #e2e8f0', borderRadius: '16px', fontSize: '14.5px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px' },
+  btnQuitarFoto: { position: 'absolute', top: '8px', right: '8px', backgroundColor: 'rgba(15,23,42,0.78)', color: '#ffffff', border: 'none', borderRadius: '999px', padding: '5px 11px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  alertError: { backgroundColor: '#fef2f2', border: '1.5px solid #fecaca', color: '#b91c1c', padding: '12px 14px', borderRadius: '16px', marginBottom: '12px', fontSize: '14px', fontWeight: '700' },
+  alertExito: { backgroundColor: '#f0fdf4', border: '1.5px solid #bbf7d0', color: '#15803d', padding: '12px 14px', borderRadius: '16px', marginBottom: '12px', fontSize: '14px', fontWeight: '700' }
 }
