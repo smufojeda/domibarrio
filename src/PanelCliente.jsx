@@ -1332,10 +1332,21 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
           longitud_entrega: lngCasa,
           estado: 'buscando_repartidor'
         }])
-        .select('id')
+        .select('*')
         .single()
 
       if (error) throw error
+
+      // Disparar notificación push directamente (sin depender de pg_net)
+      if (pedidoCreado?.id) {
+        supabase.functions.invoke('enviar-push', {
+          body: {
+            type: 'INSERT',
+            table: 'pedidos',
+            record: pedidoCreado
+          }
+        }).catch((err) => console.warn('Error enviando push:', err))
+      }
 
       if (mensajePropuestaId) {
         await supabase.from('mensajes_precompra').insert([{
