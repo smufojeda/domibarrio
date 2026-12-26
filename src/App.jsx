@@ -3663,7 +3663,7 @@ export default function App() {
     const cfgPaisActual = obtenerConfigMoneda(paisActivoUsuario)
 
     return (
-      <div style={{ backgroundColor: '#f8fafc', minHeight: '100vh', position: 'relative', overflowX: 'hidden', width: '100%' }}>
+      <div style={{ backgroundColor: '#f8fafc', minHeight: '100vh', position: 'relative', overflowX: 'clip', width: '100%' }}>
         <FondoAnimadoBarrio intenso={false} />
 
         {cinematica && <CinematicaBienvenida info={cinematica} />}
@@ -3704,8 +3704,9 @@ export default function App() {
           </div>
         )}
 
-        <div style={styles.navWrapper}>
-          <div className="db-nav-container" style={styles.navContainer}>
+       {/* 1. LOGO: se va normal cuando haces scroll */}
+        <div style={styles.navBrandBar}>
+          <div style={{ ...styles.navContainer, justifyContent: 'flex-start' }}>
             <div style={styles.brandMini}>
               <div style={styles.brandLogoBox}>
                 <Bike size={19} color="#ffffff" />
@@ -3720,8 +3721,13 @@ export default function App() {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
 
-            <div className="db-nav-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative', flex: 1, justifyContent: 'flex-end' }}>
+        {/* 2. BARRA DE BOTONES: SOLO esto se queda fijo arriba */}
+        <div style={styles.navStickyBar}>
+          <div style={styles.navContainer}>
+            <div className="db-nav-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative', width: '100%', justifyContent: 'center' }}>
               <div className="db-switcher-pill" style={styles.switcherPill}>
                 <button
                   type="button"
@@ -5449,7 +5455,8 @@ const styles = {
   cinematicaMotoPill: { background: 'linear-gradient(135deg, #18181b 0%, #ff441f 100%)', padding: '5px 9px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '3px', boxShadow: '0 6px 14px rgba(255,68,31,0.4)' },
   cinematicaBarraFondo: { width: '100%', height: '8px', backgroundColor: '#ffe4de', borderRadius: '999px', overflow: 'hidden' },
   cinematicaBarraRelleno: { height: '100%', background: 'linear-gradient(90deg, #ff441f, #16a34a)', borderRadius: '999px', animation: 'cinematicaProgreso 2.25s linear forwards' },
-  navWrapper: { backgroundColor: '#111827', borderBottom: '3px solid #ff441f', padding: '11px 14px', position: 'fixed', top: 0, left: 0, right: 0, zIndex: 90, boxShadow: '0 8px 24px rgba(17,24,39,0.28)', width: '100%', boxSizing: 'border-box' },
+  navBrandBar: { backgroundColor: '#111827', padding: '10px 14px 4px', width: '100%', boxSizing: 'border-box' },
+  navStickyBar: { backgroundColor: '#111827', borderBottom: '3px solid #ff441f', padding: '8px 14px', position: 'sticky', top: 0, zIndex: 80, boxShadow: '0 8px 24px rgba(17,24,39,0.28)', width: '100%', boxSizing: 'border-box' },
   navContainer: { maxWidth: '760px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', boxSizing: 'border-box' },
   brandMini: { display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 },
   brandLogoBox: { width: '34px', height: '34px', borderRadius: '12px', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 10px rgba(255,68,31,0.45)', flexShrink: 0 },
