@@ -1202,7 +1202,7 @@ const stMascotaAuth = {
 
 const ESTILOS_ANIMACION_BARRIO = `
 html, body {
-  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100%;
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
@@ -1274,9 +1274,6 @@ input:focus, select:focus {
   }
   .db-sheet-card {
     padding: 16px 16px 28px !important;
-  }
-  .db-main-content {
-    padding-top: 112px !important;
   }
 }
 
@@ -3932,7 +3929,7 @@ export default function App() {
           </div>
         )}
 
-        <div key={vistaActiva} className="anim-card db-main-content" style={{ position: 'relative', zIndex: 1, paddingTop: '72px' }}>
+        <div key={vistaActiva} className="anim-card db-main-content" style={{ position: 'relative', zIndex: 1 }}>
           {vistaActiva === 'cliente' && (
             <PanelCliente
               perfil={{ ...perfil, rol: 'cliente' }}
