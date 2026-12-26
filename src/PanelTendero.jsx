@@ -3188,14 +3188,16 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
             </div>
           )}
 
-          <MascotaTendero
-            contexto={contextoMascota}
-            nombreTienda={tiendaActiva.nombre_tienda}
-            pedidosCount={pedidosActivos.length}
-            solicitudesCount={solicitudesPendientes.length}
-            nombreBilletera1={nombreBilletera1}
-            nombreBilletera2={nombreBilletera2}
-          />
+          {!pedidoAbiertoId && (
+            <MascotaTendero
+              contexto={contextoMascota}
+              nombreTienda={tiendaActiva.nombre_tienda}
+              pedidosCount={pedidosActivos.length}
+              solicitudesCount={solicitudesPendientes.length}
+              nombreBilletera1={nombreBilletera1}
+              nombreBilletera2={nombreBilletera2}
+            />
+          )}
 
           {deudasRepartidores.length > 0 && pestana === 'pedidos' && (
             <div

@@ -2461,7 +2461,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           <AvisoGpsObligatorio estadoGps={estadoGps} precision={precision} errorDetalle={errorDetalle} onReintentar={reintentarGps} rolTexto="repartidor" />
         )}
 
-        <MascotaRepartidor contexto={contextoMascota} nombreRepartidor={perfil.nombres} libresCount={pedidosLibres.length} infoMoneda={moneda} />
+        {!pedidoActivo && (
+  <MascotaRepartidor contexto={contextoMascota} nombreRepartidor={perfil.nombres} libresCount={pedidosLibres.length} infoMoneda={moneda} />
+)}
 
         {/* DOMICILIOS DISPONIBLES */}
         {!pedidoActivo && pedidosLibres.length > 0 && (
