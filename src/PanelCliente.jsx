@@ -1337,7 +1337,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
       if (error) throw error
 
-      // Disparar notificación push directamente (sin depender de pg_net)
+    // Disparar notificación push directamente (sin depender de pg_net)
       if (pedidoCreado?.id) {
         supabase.functions.invoke('enviar-push', {
           body: {
