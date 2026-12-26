@@ -383,6 +383,13 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     return 'Tienda sin nombre'
   }
 
+  const obtenerCategoriaTienda = (idRef) => {
+    const enTiendas = tiendasDb.find(
+      (t) => t.id === idRef || t.propietario_id === idRef || t.usuario_id === idRef || t.tendero_id === idRef
+    )
+    return enTiendas?.categoria_tienda || 'General'
+  }
+
   const cambiarModoGlobal = async (nuevoModo) => {
     setModoSistema(nuevoModo)
     const { error } = await supabase.from('configuracion_app').upsert([
@@ -1142,11 +1149,13 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
     .filter((p) => {
       const q = busquedaMetricas.trim().toLowerCase()
       if (!q) return true
+      const cat = p.es_tendero ? obtenerCategoriaTienda(p.id).toLowerCase() : ''
       return (
         (p.nombres || '').toLowerCase().includes(q) ||
         (p.apellidos || '').toLowerCase().includes(q) ||
         (p.nombre_tienda || '').toLowerCase().includes(q) ||
-        (p.correo || '').toLowerCase().includes(q)
+        (p.correo || '').toLowerCase().includes(q) ||
+        cat.includes(q)
       )
     })
 
@@ -1761,7 +1770,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                                 {t.nombre_tienda || `${t.nombres || ''} ${t.apellidos || ''}`.trim()}
                               </div>
                               <div style={{ fontSize: '12px', color: '#64748b' }}>
-                                Plan: <strong>{infoP.nombre}</strong> • Hist.: {t.pedidosHist}
+                                Plan: <strong>{infoP.nombre}</strong> • Cat.: <strong>{obtenerCategoriaTienda(t.id)}</strong> • Hist.: {t.pedidosHist}
                               </div>
                             </div>
                           </div>
@@ -1929,6 +1938,9 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                               {u.nombre_tienda || `${u.nombres || ''} ${u.apellidos || ''}`.trim() || 'Sin nombre'}
                             </strong>
                             {u.es_tendero && <span style={st.roleBadgeStore}>Tienda</span>}
+                            {u.es_tendero && (
+                              <span style={st.stateChipMini}>{obtenerCategoriaTienda(u.id)}</span>
+                            )}
                             {u.es_repartidor && <span style={st.roleBadgeRider}>Domi</span>}
                           </div>
                           <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
@@ -2159,7 +2171,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                       Cuentas ({usuariosMetricas.length})
                       {filtroPlanCodigo !== 'todos' && (
                         <span style={{ color: '#ff441f', fontSize: '12.5px', marginLeft: '6px' }}>
-                          - Filtro: {filtroPlanCodigo}
+- Filtro: {filtroPlanCodigo}
                         </span>
                       )}
                     </h3>
@@ -2191,7 +2203,7 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                   <Search size={16} color="#94a3b8" style={{ position: 'absolute', left: '14px' }} />
                   <input
                     type="text"
-                    placeholder="Filtrar por tienda, nombre o correo..."
+                    placeholder="Filtrar por tienda, nombre, correo o categoría..."
                     value={busquedaMetricas}
                     onChange={(e) => setBusquedaMetricas(e.target.value)}
                     style={st.searchInput}
@@ -2234,6 +2246,11 @@ export default function PanelFundador({ abierto, onCerrar, userEmail }) {
                                 <span style={st.roleBadgeStore}>
                                   <Store size={12} /> {infoPlan.nombre}
                                   {diasRestantes !== null ? ` (${diasRestantes}d)` : ''}
+                                </span>
+                              )}
+                              {u.es_tendero && (
+                                <span style={st.stateChipMini}>
+                                  {obtenerCategoriaTienda(u.id)}
                                 </span>
                               )}
                               {u.es_repartidor && (

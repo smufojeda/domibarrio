@@ -1275,6 +1275,9 @@ input:focus, select:focus {
   .db-sheet-card {
     padding: 16px 16px 28px !important;
   }
+  .db-main-content {
+    padding-top: 112px !important;
+  }
 }
 
 @keyframes subirBurbuja {
@@ -3923,7 +3926,7 @@ export default function App() {
           </div>
         )}
 
-        <div key={vistaActiva} className="anim-card" style={{ position: 'relative', zIndex: 1 }}>
+        <div key={vistaActiva} className="anim-card db-main-content" style={{ position: 'relative', zIndex: 1, paddingTop: '72px' }}>
           {vistaActiva === 'cliente' && (
             <PanelCliente
               perfil={{ ...perfil, rol: 'cliente' }}
@@ -5446,7 +5449,7 @@ const styles = {
   cinematicaMotoPill: { background: 'linear-gradient(135deg, #18181b 0%, #ff441f 100%)', padding: '5px 9px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '3px', boxShadow: '0 6px 14px rgba(255,68,31,0.4)' },
   cinematicaBarraFondo: { width: '100%', height: '8px', backgroundColor: '#ffe4de', borderRadius: '999px', overflow: 'hidden' },
   cinematicaBarraRelleno: { height: '100%', background: 'linear-gradient(90deg, #ff441f, #16a34a)', borderRadius: '999px', animation: 'cinematicaProgreso 2.25s linear forwards' },
-  navWrapper: { backgroundColor: '#111827', borderBottom: '3px solid #ff441f', padding: '11px 14px', position: 'sticky', top: 0, zIndex: 50, boxShadow: '0 8px 24px rgba(17,24,39,0.28)', width: '100%', boxSizing: 'border-box' },
+  navWrapper: { backgroundColor: '#111827', borderBottom: '3px solid #ff441f', padding: '11px 14px', position: 'fixed', top: 0, left: 0, right: 0, zIndex: 90, boxShadow: '0 8px 24px rgba(17,24,39,0.28)', width: '100%', boxSizing: 'border-box' },
   navContainer: { maxWidth: '760px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', boxSizing: 'border-box' },
   brandMini: { display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 },
   brandLogoBox: { width: '34px', height: '34px', borderRadius: '12px', background: 'linear-gradient(135deg, #ff441f 0%, #ff6b35 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 10px rgba(255,68,31,0.45)', flexShrink: 0 },

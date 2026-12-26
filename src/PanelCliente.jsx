@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase } from './supabaseClient'
 import {
-  ShoppingBag, Plus, Minus, CheckCircle, Clock, Sparkles, Star,
+  ShoppingBag, ShoppingCart, Plus, Minus, CheckCircle, Clock, Sparkles, Star,
   ChevronRight, ShieldCheck, Search, LayoutGrid, List,
   Package, MessageSquareText, X, XCircle, Zap, DollarSign, Heart, Lock, ArrowLeft, History, Camera, MapPin,
   MessageCircle, Send, Bike, Store, Volume2, VolumeX, Upload
@@ -2438,14 +2438,18 @@ const tiendasVisibles = baseTiendasFav.filter((t) => {
                 </div>
               </div>
 
-              {baseTiendasFav.length > 0 && (
+              {baseTiendasFav.length > 0 && categoriasTiendasDisponibles.length > 2 && (
                 <div style={{ ...st.catScroll, paddingTop: '0px', paddingBottom: '12px' }}>
                   {categoriasTiendasDisponibles.map((cat) => {
                     const activo = categoriaTiendaFiltro === cat
-                const conteo =
-  cat === 'Todas'
-    ? baseTiendasFav.length
-    : baseTiendasFav.filter((t) => (t.categoria_tienda || 'General') === cat).length
+                    const conteo =
+                      cat === 'Todas'
+                        ? baseTiendasFav.length
+                        : baseTiendasFav.filter((t) => (t.categoria_tienda || 'General') === cat).length
+                    const labelCat =
+                      cat === 'Todas'
+                        ? 'Todas las categorías'
+                        : cat.charAt(0).toUpperCase() + cat.slice(1)
                     return (
                       <button
                         key={cat}
@@ -2456,7 +2460,7 @@ const tiendasVisibles = baseTiendasFav.filter((t) => {
                         }}
                         style={activo ? st.catChipActive : st.catChip}
                       >
-                        {cat} ({conteo})
+                        {labelCat} ({conteo})
                       </button>
                     )
                   })}
@@ -2579,7 +2583,7 @@ const tiendasVisibles = baseTiendasFav.filter((t) => {
                     className="domi-btn-press"
                     style={st.cartCounterPill}
                   >
-                    <ShoppingBag size={13} /> {totalUnidadesCarrito} {totalUnidadesCarrito === 1 ? 'ítem' : 'ítems'}
+                    <ShoppingCart size={13} /> {totalUnidadesCarrito} {totalUnidadesCarrito === 1 ? 'ítem' : 'ítems'}
                   </button>
                 )}
               </div>
@@ -2898,8 +2902,8 @@ const tiendasVisibles = baseTiendasFav.filter((t) => {
             style={st.fabCarritoWrap}
             title="Ver carrito"
           >
-            <div style={totalUnidadesCarrito > 0 ? st.fabCarritoOn : st.fabCarritoOff}>
-              <ShoppingBag size={22} />
+           <div style={totalUnidadesCarrito > 0 ? st.fabCarritoOn : st.fabCarritoOff}>
+              <ShoppingCart size={24} />
               {totalUnidadesCarrito > 0 && (
                 <span style={st.fabBadgeCarrito}>{totalUnidadesCarrito}</span>
               )}

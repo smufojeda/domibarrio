@@ -42,7 +42,8 @@ const CATEGORIAS_NEGOCIO = [
   { id: 'Panadería', label: '🥖 Panadería' },
   { id: 'Paletería', label: '🍦 Paletería' },
   { id: 'Droguería', label: '💊 Droguería' },
-  { id: 'Manualidades', label: '🎨 Manualidades' }
+  { id: 'Manualidades', label: '🎨 Manualidades' },
+  { id: 'Otro', label: '✨ Otro (escribir)' }
 ]
 
 const MOTIVOS_CANCELACION_TENDERO = [
@@ -658,6 +659,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   const [modalNuevaTienda, setModalNuevaTienda] = useState(false)
   const [nuevaNombre, setNuevaNombre] = useState('')
   const [nuevaCategoriaTienda, setNuevaCategoriaTienda] = useState('Tienda')
+  const [nuevaCategoriaOtro, setNuevaCategoriaOtro] = useState('')
   const [nuevaDireccion, setNuevaDireccion] = useState('')
   const [nuevaNequi, setNuevaNequi] = useState('')
   const [nuevaTitularNequi, setNuevaTitularNequi] = useState('')
@@ -723,6 +725,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   // Edición de datos de la tienda activa
   const [editNombreTienda, setEditNombreTienda] = useState('')
   const [editCategoriaTienda, setEditCategoriaTienda] = useState('Tienda')
+  const [editCategoriaOtro, setEditCategoriaOtro] = useState('')
   const [editDirTienda, setEditDirTienda] = useState('')
   const [editGpsTienda, setEditGpsTienda] = useState({ lat: null, lon: null })
   const [editFotoTiendaFile, setEditFotoTiendaFile] = useState(null)
@@ -1196,7 +1199,15 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
   useEffect(() => {
     if (!tiendaActiva) return
     setEditNombreTienda(tiendaActiva.nombre_tienda || '')
-    setEditCategoriaTienda(tiendaActiva.categoria_tienda || 'Tienda')
+    const catGuardada = tiendaActiva.categoria_tienda || 'Tienda'
+    const existeEnLista = CATEGORIAS_NEGOCIO.some((c) => c.id !== 'Otro' && c.id === catGuardada)
+    if (existeEnLista) {
+      setEditCategoriaTienda(catGuardada)
+      setEditCategoriaOtro('')
+    } else {
+      setEditCategoriaTienda('Otro')
+      setEditCategoriaOtro(catGuardada)
+    }
     setEditDirTienda(tiendaActiva.direccion_texto || '')
     setEditGpsTienda({ lat: tiendaActiva.latitud, lon: tiendaActiva.longitud })
     setEditFotoTiendaFile(null)
@@ -1872,7 +1883,12 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
   const crearNuevaTienda = async (e) => {
     e.preventDefault()
-    if (!nuevaNombre.trim() || !nuevaDireccion.trim()) return
+   if (!nuevaNombre.trim() || !nuevaDireccion.trim()) return
+    const categoriaFinalNueva =
+      nuevaCategoriaTienda === 'Otro' ? nuevaCategoriaOtro.trim() : nuevaCategoriaTienda
+    if (nuevaCategoriaTienda === 'Otro' && !categoriaFinalNueva) {
+      return alert('Por favor escribe la categoría de tu negocio.')
+    }
     setCreandoTienda(true)
     try {
       let fotoUrl = perfil.foto_fachada_url || ''
@@ -1887,7 +1903,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
         .insert([{
           propietario_id: perfil.id,
           nombre_tienda: nuevaNombre.trim(),
-          categoria_tienda: nuevaCategoriaTienda || 'Tienda',
+          categoria_tienda: categoriaFinalNueva || 'Tienda',
           direccion_texto: nuevaDireccion.trim(),
           pais_codigo: paisNuevaTienda || cfgMoneda.paisCodigo,
           nequi: nuevaNequi.trim() || null,
@@ -1910,6 +1926,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
       setNuevaNombre('')
       setNuevaCategoriaTienda('Tienda')
+      setNuevaCategoriaOtro('')
       setNuevaDireccion('')
       setNuevaNequi('')
       setNuevaTitularNequi('')
@@ -1953,6 +1970,12 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
       )
     }
 
+   const categoriaFinalEdit =
+      editCategoriaTienda === 'Otro' ? editCategoriaOtro.trim() : editCategoriaTienda
+    if (editCategoriaTienda === 'Otro' && !categoriaFinalEdit) {
+      return alert('Por favor escribe la categoría de tu negocio.')
+    }
+
     setGuardandoTienda(true)
     try {
       let fotoUrl = tiendaActiva.foto_fachada_url || ''
@@ -1960,7 +1983,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
       const payloadUpdate = {
         nombre_tienda: editNombreTienda.trim(),
-        categoria_tienda: editCategoriaTienda || 'Tienda',
+        categoria_tienda: categoriaFinalEdit || 'Tienda',
         foto_fachada_url: fotoUrl,
         nequi: nequi.trim() || null,
         titular_nequi: titularNequi.trim() || null,
@@ -3458,7 +3481,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                         required
                         style={st.input}
                       />
-                      <select
+                     <select
                         value={nuevaCategoriaTienda}
                         onChange={(e) => setNuevaCategoriaTienda(e.target.value)}
                         style={{ ...st.input, fontWeight: '700' }}
@@ -3467,6 +3490,16 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                           <option key={cat.id} value={cat.id}>{cat.label}</option>
                         ))}
                       </select>
+                      {nuevaCategoriaTienda === 'Otro' && (
+                        <input
+                          type="text"
+                          placeholder="Escribe tu categoría (Ej: Papelería, Ferretería, Floristería...)"
+                          value={nuevaCategoriaOtro}
+                          onChange={(e) => setNuevaCategoriaOtro(e.target.value)}
+                          required
+                          style={st.input}
+                        />
+                      )}
                       <input
                         type="text"
                         placeholder="Dirección y barrio de esta tienda *"
@@ -5107,7 +5140,7 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
                     <div style={{ marginTop: '4px' }}>
                       <label style={st.fieldLabel}>Categoría de tu negocio:</label>
-                      <select
+                     <select
                         value={editCategoriaTienda}
                         onChange={(e) => setEditCategoriaTienda(e.target.value)}
                         style={{ ...st.input, fontWeight: '700' }}
@@ -5116,6 +5149,16 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
                           <option key={cat.id} value={cat.id}>{cat.label}</option>
                         ))}
                       </select>
+                      {editCategoriaTienda === 'Otro' && (
+                        <input
+                          type="text"
+                          placeholder="Escribe tu categoría (Ej: Papelería, Ferretería, Floristería...)"
+                          value={editCategoriaOtro}
+                          onChange={(e) => setEditCategoriaOtro(e.target.value)}
+                          required
+                          style={{ ...st.input, marginTop: '6px' }}
+                        />
+                      )}
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
