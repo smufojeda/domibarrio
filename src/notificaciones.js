@@ -10,6 +10,19 @@ export async function pedirPermisoNotificaciones() {
       if (estado.receive === 'prompt') {
         estado = await PushNotifications.requestPermissions();
       }
+
+      if (estado.receive === 'granted') {
+        await PushNotifications.createChannel({
+          id: 'domibarrio_bipbip_v1',
+          name: 'Pedidos DomiBarrio',
+          description: 'Alertas de pedidos con sonido correcaminos bipbip',
+          sound: 'correcaminos_bipbip', // SIN la extensión .mp3
+          importance: 5, // Máxima prioridad (heads-up + sonido)
+          visibility: 1, // Visible en pantalla bloqueada
+          vibration: true,
+        });
+      }
+
       return estado.receive === 'granted';
     } catch (err) {
       console.warn('Error pidiendo permiso nativo:', err);
