@@ -236,7 +236,7 @@ const ESTILOS_DINAMICOS_CLIENTE = `
 }
 @keyframes pulseRing {
   0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.45); }
-  70% { box-shadow: 0 0 0 9px rgba(249, 115, 22, 0); }
+  70% { box-shadow: 0 0 0 10px rgba(249, 115, 22, 0); }
   100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
 }
 @keyframes slideUpFade {
@@ -244,12 +244,12 @@ const ESTILOS_DINAMICOS_CLIENTE = `
   to { opacity: 1; transform: translateY(0); }
 }
 .domi-card-anim { animation: slideUpFade 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
-.domi-store-card { transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
-.domi-store-card:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(234, 88, 12, 0.12); border-color: #f97316 !important; }
+.domi-store-card { transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease; }
+.domi-store-card:hover { transform: translateY(-2px); box-shadow: 0 14px 28px rgba(234, 88, 12, 0.13); border-color: #fb923c !important; }
 .domi-store-card:active { transform: scale(0.985); }
 .domi-btn-press { transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease; }
 .domi-btn-press:hover { filter: brightness(1.04); }
-.domi-btn-press:active { transform: scale(0.96); }
+.domi-btn-press:active { transform: scale(0.95); }
 .michi-idle { animation: michiFloat 3.2s ease-in-out infinite; }
 .michi-jump { animation: michiJump 0.48s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .michi-ear-l { transform-origin: 24px 28px; animation: michiEarLeft 4.5s ease-in-out infinite; }
@@ -418,15 +418,15 @@ function MascotaVecina({ estadoContexto, nombreUsuario, silenciado }) {
 const stMascota = {
   wrap: {
     display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px',
-    background: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)',
-    padding: '10px 13px', borderRadius: '18px', border: '1.5px solid #fdba74',
-    cursor: 'pointer', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.08)'
+    background: 'linear-gradient(135deg, #fffaf5 0%, #ffedd5 100%)',
+    padding: '10px 14px', borderRadius: '20px', border: '1.5px solid #fed7aa',
+    cursor: 'pointer', boxShadow: '0 6px 16px rgba(249, 115, 22, 0.08)'
   },
   avatarBtn: {
-    position: 'relative', width: '48px', height: '48px', borderRadius: '15px',
-    border: '2px solid #f97316', backgroundColor: '#ffffff',
+    position: 'relative', width: '48px', height: '48px', borderRadius: '16px',
+    border: '2px solid #fb923c', backgroundColor: '#ffffff',
     display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-    boxShadow: '0 4px 10px rgba(249, 115, 22, 0.2)'
+    boxShadow: '0 4px 12px rgba(249, 115, 22, 0.18)'
   },
   miauBadge: {
     position: 'absolute', top: '-13px', left: '50%', transform: 'translateX(-50%)',
@@ -593,6 +593,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [motivoCancelacion, setMotivoCancelacion] = useState(MOTIVOS_CANCELACION_CLIENTE[0])
   const [cancelandoPedido, setCancelandoPedido] = useState(false)
   const [modalResenas, setModalResenas] = useState(null)
+  const [modalCarrito, setModalCarrito] = useState(false)
 
   const [categoriaFiltro, setCategoriaFiltro] = useState('Todas')
   const [busquedaProd, setBusquedaProd] = useState('')
@@ -613,6 +614,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const modalCancelarRef = useRef(false)
   const modalHistorialRef = useRef(false)
   const modalChatPrecompraRef = useRef(false)
+  const modalCarritoRef = useRef(false)
 
   pedidoActivoRef.current = pedidoActivo
   tiendaSelRef.current = tiendaSel
@@ -620,6 +622,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   modalCancelarRef.current = modalCancelarPedido
   modalHistorialRef.current = modalHistorial
   modalChatPrecompraRef.current = modalChatPrecompra
+  modalCarritoRef.current = modalCarrito
 
   useEffect(() => {
     setContraofertaInput(domiBase)
@@ -633,6 +636,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
   useEffect(() => {
     const manejarBotonAtrasCelular = () => {
+      if (modalCarritoRef.current) { setModalCarrito(false); return }
       if (modalChatPrecompraRef.current) { setModalChatPrecompra(false); return }
       if (modalCancelarRef.current) { setModalCancelarPedido(false); return }
       if (modalHistorialRef.current) { setModalHistorial(false); setPedidoHistorialSel(null); return }
@@ -652,6 +656,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     if (window.history.state?.panel === 'cliente') {
       window.history.back()
     } else {
+      setModalCarrito(false)
       setModalChatPrecompra(false)
       setModalCancelarPedido(false)
       setModalHistorial(false)
@@ -1017,6 +1022,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       if (tiendaSelRef.current && !cercanas.some((item) => item.id === tiendaSelRef.current.id)) {
         setTiendaSel(null)
         setModalChatPrecompra(false)
+        setModalCarrito(false)
         mostrarToast('⚠️ Esta tienda no tiene cupos/tokens disponibles en este momento')
       }
     }
@@ -1086,6 +1092,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     const { tieneB1, tieneB2 } = obtenerMetodosTienda(tienda)
     setTiendaSel(tienda)
     setCarrito({})
+    setModalCarrito(false)
     setPagoConEfectivo('')
     setMetodoPago('efectivo_total')
     setPagarTodoATienda(false)
@@ -1285,6 +1292,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       await cargarTiendasCercanas(ubicacionExploracionRef.current.lat, ubicacionExploracionRef.current.lng)
       setTiendaSel(null)
       setModalChatPrecompra(false)
+      setModalCarrito(false)
       return alert('Esta tienda no tiene tokens/cupos disponibles en este momento.')
     }
 
@@ -1375,6 +1383,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
       setTiendaSel(null)
       setCarrito({})
+      setModalCarrito(false)
       setPagoConEfectivo('')
       setPagarTodoATienda(false)
       notificar(
@@ -1713,11 +1722,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 Elige estrellas obligatorias para continuar (el comentario es opcional).
               </p>
               {fotoEvidenciaCalificar && (
-                <div style={{ marginBottom: '12px', backgroundColor: '#ffffff', padding: '8px', borderRadius: '12px', border: '1px solid #fed7aa', textAlign: 'center' }}>
+                <div style={{ marginBottom: '12px', backgroundColor: '#ffffff', padding: '8px', borderRadius: '14px', border: '1px solid #fed7aa', textAlign: 'center' }}>
                   <div style={{ fontSize: '12px', fontWeight: '800', color: '#c2410c', marginBottom: '5px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
                     <Camera size={13} /> Evidencia fotográfica de entrega:
                   </div>
-                  <img src={fotoEvidenciaCalificar} alt="Evidencia de entrega" style={{ width: '100%', maxHeight: '140px', objectFit: 'cover', borderRadius: '9px' }} />
+                  <img src={fotoEvidenciaCalificar} alt="Evidencia de entrega" style={{ width: '100%', maxHeight: '140px', objectFit: 'cover', borderRadius: '10px' }} />
                 </div>
               )}
               <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
@@ -1782,7 +1791,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </div>
               <button type="button" onClick={regresarConFlecha} style={st.btnCloseModal}><X size={17} /></button>
             </div>
-            <div style={{ fontSize: '12.5px', color: '#7c2d12', backgroundColor: '#fff7ed', padding: '8px 11px', borderRadius: '10px', border: '1px solid #fed7aa', marginBottom: '10px', lineHeight: '1.4' }}>
+            <div style={{ fontSize: '12.5px', color: '#7c2d12', backgroundColor: '#fff7ed', padding: '9px 12px', borderRadius: '12px', border: '1px solid #fed7aa', marginBottom: '10px', lineHeight: '1.4' }}>
               💬 Pregunta por productos que no veas en el catálogo. Los datos de pago se desbloquean cuando acuerdes el valor del envío.
             </div>
             <div style={st.precompraList}>
@@ -1875,7 +1884,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 <Camera size={18} color="#ea580c" />
                 <input type="file" accept="image/*" onChange={subirFotoPrecompra} disabled={subiendoFotoPrecompra} style={{ display: 'none' }} />
               </label>
-              <input type="text" placeholder="Escribe tu pregunta a la tienda..." value={textoPrecompra} onChange={(e) => setTextoPrecompra(e.target.value)} style={{ ...st.input, marginTop: 0, flex: 1, padding: '11px 12px' }} />
+              <input type="text" placeholder="Escribe tu pregunta a la tienda..." value={textoPrecompra} onChange={(e) => setTextoPrecompra(e.target.value)} style={{ ...st.input, marginTop: 0, flex: 1, padding: '11px 14px', borderRadius: '999px' }} />
               <button type="submit" disabled={enviandoPrecompra || !textoPrecompra.trim()} style={st.btnPreSend}><Send size={17} /></button>
             </form>
           </div>
@@ -1963,7 +1972,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     </div>
                     {pedidoHistorialSel && (
                       <div style={{ marginTop: '10px' }}>
-                        <div style={{ backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '12px', padding: '12px', fontSize: '13px' }}>
+                        <div style={{ backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '14px', padding: '12px', fontSize: '13px' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '800', color: '#0f172a' }}>
                             <span>🏪 {pedidoHistorialSel.tienda?.nombre_tienda}</span>
                             <span style={{ color: pedidoHistorialSel.estado === 'entregado' ? '#16a34a' : '#dc2626' }}>{pedidoHistorialSel.estado.toUpperCase()}</span>
@@ -2084,7 +2093,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 </div>
               </div>
 
-              {/* TARJETA DE NEGOCIACIÓN INTUITIVA (ARRIBA DEL TODO CUANDO EL REPARTIDOR PROPONE) */}
+              {/* TARJETA DE NEGOCIACIÓN INTUITIVA */}
               {repartidorPropusoTarifa && (
                 <div className="domi-card-anim" style={st.negociacionHeroCard}>
                   <div style={{ fontSize: '12px', fontWeight: '900', color: '#ea580c', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
@@ -2134,7 +2143,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         ))}
                       </div>
                       <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #f97316', borderRadius: '11px', padding: '0 10px', flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#fff7ed', border: '1.5px solid #f97316', borderRadius: '12px', padding: '0 10px', flex: 1 }}>
                           <DollarSign size={15} color="#ea580c" />
                           <input
                             type="number" min={domiBase} max={domiMax} step={step}
@@ -2217,14 +2226,13 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </div>
                 </div>
               ) : (
-                <p style={{ fontSize: '13.5px', color: '#9a3412', backgroundColor: '#ffedd5', border: '1px solid #fdba74', padding: '12px', borderRadius: '12px', margin: 0, fontWeight: '600', lineHeight: '1.45' }}>
+                <p style={{ fontSize: '13.5px', color: '#9a3412', backgroundColor: '#ffedd5', border: '1px solid #fdba74', padding: '12px', borderRadius: '14px', margin: 0, fontWeight: '600', lineHeight: '1.45' }}>
                   🏪 Tu orden llegó a <strong>{pedidoActivo.tienda?.nombre_tienda}</strong>. Está asignando un domiciliario vecino compatible con tu pago.
                 </p>
               )}
 
-              {/* RESUMEN FINAL ESTILO TICKET + DESBLOQUEO DE PAGOS Y CAPTURAS RECIÉN AL ACORDAR */}
+              {/* RESUMEN FINAL ESTILO TICKET + DESBLOQUEO DE PAGOS Y CAPTURAS */}
               <div style={st.ticketCard}>
-                {/* Cabecera tipo ticket */}
                 <div style={st.ticketHeader}>
                   <span style={st.ticketTitle}>🧾 RESUMEN DEL PEDIDO</span>
                   <span
@@ -2246,7 +2254,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </span>
                 </div>
 
-                {/* Lista de productos con badge naranja */}
                 <div style={st.ticketItemsList}>
                   {pedidoActivo.items.map((it, idx) => (
                     <div key={idx} style={st.ticketItemRow}>
@@ -2261,7 +2268,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
                 <div style={st.ticketDivider} />
 
-                {/* Totales claros */}
                 <div style={st.ticketSubtotalRow}>
                   <span>Subtotal productos</span>
                   <span style={{ fontWeight: '800', color: '#334155' }}>{fmt(pedidoActivo.total_productos)}</span>
@@ -2280,7 +2286,6 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   </span>
                 </div>
 
-                {/* Bloque de datos de pago (bloqueado o desbloqueado) */}
                 {!acuerdoListo ? (
                   <div style={st.ticketLockBox}>
                     <div style={{ fontWeight: '900', color: '#92400e', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
@@ -2297,7 +2302,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     </div>
 
                     {pedidoActivo.domicilio_pagado_a_tienda ? (
-                      <div style={{ padding: '12px', backgroundColor: '#f0fdf4', border: '1.5px solid #22c55e', borderRadius: '12px', fontSize: '13px', color: '#14532d', lineHeight: '1.45' }}>
+                      <div style={{ padding: '12px', backgroundColor: '#f0fdf4', border: '1.5px solid #22c55e', borderRadius: '14px', fontSize: '13px', color: '#14532d', lineHeight: '1.45' }}>
                         <div style={{ fontWeight: '900', marginBottom: '4px' }}>
                           🏪 Pago completo a la tienda (Productos + Domicilio): {fmt(montoTransferirTienda)}
                         </div>
@@ -2320,7 +2325,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     ) : (
                       <>
                         {esDigitalActivo ? (
-                          <div style={{ padding: '12px', backgroundColor: '#ffffff', border: '1.5px solid #fdba74', borderRadius: '12px', fontSize: '13px', color: '#9a3412', lineHeight: '1.45' }}>
+                          <div style={{ padding: '12px', backgroundColor: '#ffffff', border: '1.5px solid #fdba74', borderRadius: '14px', fontSize: '13px', color: '#9a3412', lineHeight: '1.45' }}>
                             <div>
                               <strong>1. Tienda ({pedidoActivo.metodo_pago === 'daviplata' ? billetera2 : billetera1}):</strong>{' '}
                               <strong>{fmt(pedidoActivo.total_productos)}</strong> al{' '}
@@ -2341,7 +2346,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             </label>
                           </div>
                         ) : (
-                          <div style={{ padding: '11px', backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '11px', fontSize: '13px', color: '#166534' }}>
+                          <div style={{ padding: '11px', backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '12px', fontSize: '13px', color: '#166534' }}>
                             💵 <strong>1. Tienda (Efectivo):</strong>{' '}
                             {infoEfectivoActivo && infoEfectivoActivo !== 'exacto' && Number(infoEfectivoActivo) > 0
                               ? `Pagas con ${fmt(infoEfectivoActivo)} (Productos: ${fmt(pedidoActivo.total_productos)}).`
@@ -2350,7 +2355,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         )}
 
                         {domiEsDigitalActivo ? (
-                          <div style={{ padding: '12px', backgroundColor: '#eff6ff', border: '1.5px solid #bfdbfe', borderRadius: '12px', fontSize: '13px', color: '#1e3a8a', lineHeight: '1.45' }}>
+                          <div style={{ padding: '12px', backgroundColor: '#eff6ff', border: '1.5px solid #bfdbfe', borderRadius: '14px', fontSize: '13px', color: '#1e3a8a', lineHeight: '1.45' }}>
                             <div>
                               <strong>2. Domiciliario ({pedidoActivo.repartidor?.nombres}):</strong>{' '}
                               <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> ({formatearMetodoDomi(pedidoActivo.metodo_pago_domicilio)})
@@ -2372,7 +2377,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                             </label>
                           </div>
                         ) : (
-                          <div style={{ padding: '11px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '11px', fontSize: '13px', color: '#1e3a8a' }}>
+                          <div style={{ padding: '11px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '12px', fontSize: '13px', color: '#1e3a8a' }}>
                             💵 <strong>2. Domiciliario (Efectivo):</strong> Pagas <strong>{fmt(pedidoActivo.costo_domicilio)}</strong> al recibir tu pedido.
                           </div>
                         )}
@@ -2423,7 +2428,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </div>
 
               {tiendasVisibles.length === 0 && (
-                <p style={{ textAlign: 'center', color: '#7c2d12', padding: '28px 16px', fontSize: '14.5px', backgroundColor: '#fff7ed', borderRadius: '16px', border: '1.5px dashed #fdba74', lineHeight: '1.45' }}>
+                <p style={{ textAlign: 'center', color: '#7c2d12', padding: '28px 16px', fontSize: '14.5px', backgroundColor: '#fff7ed', borderRadius: '18px', border: '1.5px dashed #fdba74', lineHeight: '1.45' }}>
                   {soloTiendasFav
                     ? 'Aún no has marcado tiendas favoritas. Toca el corazón ❤️ en cualquier tienda para guardarla aquí.'
                     : 'No hay tiendas disponibles con cupo en un radio de 2 km en este momento.'}
@@ -2442,7 +2447,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                       {t.foto_fachada_url ? (
                         <img src={t.foto_fachada_url} alt={t.nombre_tienda} style={st.tiendaImg} />
                       ) : (
-                        <div style={{ ...st.tiendaImg, background: 'linear-gradient(135deg, #f97316 0%, #c2410c 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: '22px', color: '#ffffff' }}>
+                        <div style={{ ...st.tiendaImg, background: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: '22px', color: '#ffffff' }}>
                           {t.nombre_tienda?.charAt(0)}
                         </div>
                       )}
@@ -2454,7 +2459,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                         </div>
                         <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>{t.direccion_texto}</div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginTop: '7px', fontSize: '12.5px', flexWrap: 'wrap' }}>
-                          <span style={{ color: '#c2410c', fontWeight: '800', backgroundColor: '#ffedd5', padding: '2px 8px', borderRadius: '6px' }}>
+                          <span style={{ color: '#c2410c', fontWeight: '800', backgroundColor: '#ffedd5', padding: '2px 9px', borderRadius: '999px' }}>
                             📍 {t.distancia < 1 ? `${(t.distancia * 1000).toFixed(0)} m` : `${t.distancia.toFixed(1)} km`}
                           </span>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontWeight: '800', color: '#d97706' }}>
@@ -2477,25 +2482,11 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </div>
             </div>
           ) : !pedidoPorCalificar && tiendaSel && (
-            /* CATÁLOGO + CHECKOUT SIMPLIFICADO */
+            /* CATÁLOGO + BOTONES FLOTANTES + MODAL CARRITO */
             <div className="domi-card-anim">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 <button onClick={regresarConFlecha} className="domi-btn-press" style={st.btnVolver}><ArrowLeft size={15} /> Tiendas</button>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      reproducirEfectoUI('tap', silenciado)
-                      empujarHistorialVista('chat_precompra')
-                      setModalChatPrecompra(true)
-                      setTimeout(() => finChatPrecompraRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
-                    }}
-                    className="domi-btn-press"
-                    style={st.btnPreguntarTienda}
-                  >
-                    <MessageCircle size={14} /> Preguntar
-                    {mensajesPrecompra.length > 0 && <span style={st.badgeMiniChatCount}>{mensajesPrecompra.length}</span>}
-                  </button>
                   <button type="button" onClick={(e) => toggleTiendaFavorita(e, tiendaSel.id)} className="domi-btn-press" style={tiendasFavIds.has(tiendaSel.id) ? st.heartPillOn : st.heartPillOff}>
                     <Heart size={14} fill={tiendasFavIds.has(tiendaSel.id) ? '#ef4444' : 'none'} color={tiendasFavIds.has(tiendaSel.id) ? '#ef4444' : '#64748b'} />
                     {tiendasFavIds.has(tiendaSel.id) ? 'Favorita' : 'Guardar'}
@@ -2509,7 +2500,18 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '14px 0 11px' }}>
                 <h3 style={{ margin: 0, fontSize: '21px', fontWeight: '900', color: '#0f172a' }}>{tiendaSel.nombre_tienda}</h3>
                 {totalUnidadesCarrito > 0 && (
-                  <span style={st.cartCounterPill}><ShoppingBag size={13} /> {totalUnidadesCarrito} {totalUnidadesCarrito === 1 ? 'ítem' : 'ítems'}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      reproducirEfectoUI('tap', silenciado)
+                      empujarHistorialVista('carrito')
+                      setModalCarrito(true)
+                    }}
+                    className="domi-btn-press"
+                    style={st.cartCounterPill}
+                  >
+                    <ShoppingBag size={13} /> {totalUnidadesCarrito} {totalUnidadesCarrito === 1 ? 'ítem' : 'ítems'}
+                  </button>
                 )}
               </div>
 
@@ -2550,14 +2552,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
               <div style={{ marginTop: '13px', marginBottom: '16px' }}>
                 {productos.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '22px 14px', backgroundColor: '#fff7ed', borderRadius: '14px', border: '1.5px dashed #fdba74' }}>
+                  <div style={{ textAlign: 'center', padding: '22px 14px', backgroundColor: '#fff7ed', borderRadius: '16px', border: '1.5px dashed #fdba74' }}>
                     <p style={{ color: '#7c2d12', margin: '0 0 11px', fontSize: '14px' }}>Esta tienda aún no tiene productos publicados en catálogo.</p>
                     <button type="button" onClick={() => { empujarHistorialVista('chat_precompra'); setModalChatPrecompra(true) }} style={st.btnPreguntarTienda}>
                       <MessageCircle size={15} /> Preguntarle a la tienda qué necesitas
                     </button>
                   </div>
                 ) : productosFiltrados.length === 0 ? (
-                  <p style={{ color: '#64748b', textAlign: 'center', padding: '22px 14px', fontSize: '14px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
+                  <p style={{ color: '#64748b', textAlign: 'center', padding: '22px 14px', fontSize: '14px', backgroundColor: '#fff7ed', borderRadius: '16px' }}>
                     {soloProductosFav ? 'Aún no tienes productos favoritos en esta tienda.' : 'No encontramos productos con ese filtro.'}
                   </p>
                 ) : vistaCuadricula ? (
@@ -2630,356 +2632,480 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 )}
               </div>
 
-              {/* CHECKOUT SIMPLIFICADO */}
-              {itemsCarrito.length > 0 && (
-                <div className="domi-card-anim" style={st.checkoutBox}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '14px', fontWeight: '900', color: '#0f172a' }}>Subtotal productos</span>
-                    <span style={{ fontSize: '17px', fontWeight: '900', color: '#ea580c' }}>{fmt(totalProductos)}</span>
-                  </div>
-
-                  {metodosTiendaSel.aceptaTodoJunto && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        reproducirEfectoUI('fav', silenciado)
-                        setPagarTodoATienda((prev) => !prev)
-                      }}
-                      className="domi-btn-press"
-                      style={pagarTodoATienda ? st.btnTodoTiendaOn : st.btnTodoTiendaOff}
-                    >
-                      <Store size={17} />
-                      <div style={{ textAlign: 'left', flex: 1 }}>
-                        <div style={{ fontWeight: '900', fontSize: '13.5px' }}>
-                          {pagarTodoATienda ? '✅ ' : ''}Recibir todo (Productos + Domicilio)
-                        </div>
-                        <div style={{ fontSize: '11.5px', opacity: 0.9 }}>
-                          Pagas en 1 sola transferencia a la tienda
-                        </div>
-                      </div>
-                    </button>
-                  )}
-
-                  {!pagarTodoATienda && (
-                    <>
+              {/* ESPACIO PARA QUE LOS BOTONES FLOTANTES NO TAPEN EL ÚLTIMO PRODUCTO */}
+            {/* ESPACIO PARA QUE LOS BOTONES FLOTANTES NO TAPEN EL ÚLTIMO PRODUCTO */}
+              <div style={{ height: '105px' }} />
+              {/* MODAL DEL CARRITO FLOTANTE */}
+              {modalCarrito && (
+                <div style={st.modalOverlay}>
+                  <div className="domi-card-anim" style={{ ...st.modalBox, maxWidth: '460px', maxHeight: '88vh', overflowY: 'auto' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                       <div>
-                        <label style={{ fontSize: '13px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '6px' }}>
-                          Pago productos (tienda):
-                        </label>
-                        <div className="domi-cli-pay-row" style={{ display: 'flex', gap: '6px' }}>
-                          <button
-                            type="button"
-                            onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPago('efectivo_total') }}
-                            style={metodoPago === 'efectivo_total' ? st.pagoBtnOn : st.pagoBtnOff}
-                          >
-                            💵 Efectivo
-                          </button>
-                          {metodosTiendaSel.tieneB1 && (
-                            <button
-                              type="button"
-                              onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPago('nequi'); setPagoConEfectivo('') }}
-                              style={metodoPago === 'nequi' ? st.pagoBtnOn : st.pagoBtnOff}
-                            >
-                              {billetera1}
-                            </button>
-                          )}
-                          {metodosTiendaSel.tieneB2 && (
-                            <button
-                              type="button"
-                              onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPago('daviplata'); setPagoConEfectivo('') }}
-                              style={metodoPago === 'daviplata' ? st.pagoBtnOn : st.pagoBtnOff}
-                            >
-                              {billetera2}
-                            </button>
-                          )}
-                        </div>
+                        <span style={st.badge}>TU PEDIDO • {tiendaSel.nombre_tienda}</span>
+                        <h3 style={{ margin: '6px 0 0', fontSize: '18.5px', fontWeight: '900', color: '#0f172a' }}>
+                          Carrito ({totalUnidadesCarrito} {totalUnidadesCarrito === 1 ? 'ítem' : 'ítems'})
+                        </h3>
                       </div>
+                      <button type="button" onClick={() => setModalCarrito(false)} style={st.btnCloseModal}>
+                        <X size={17} />
+                      </button>
+                    </div>
 
-                      {metodoPago === 'efectivo_total' && (
-                        <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
-                          <button type="button" onClick={() => setPagoConEfectivo('')} style={pagoConEfectivo === '' ? st.domiPillOn : st.domiPillOff}>Exacto</button>
-                          {billetes.filter((b) => b >= totalEstimadoConMinimo).map((b) => (
-                            <button key={b} type="button" onClick={() => setPagoConEfectivo(String(b))} style={Number(pagoConEfectivo) === b ? st.domiPillOn : st.domiPillOff}>{fmt(b)}</button>
+                    {itemsCarrito.length === 0 ? (
+                      <p style={{ textAlign: 'center', color: '#64748b', padding: '26px 12px', fontSize: '14px', backgroundColor: '#fff7ed', borderRadius: '16px', border: '1.5px dashed #fdba74' }}>
+                        Tu carrito está vacío. Agrega productos del catálogo para armar tu pedido.
+                      </p>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                        <div style={st.carritoItemsScroll}>
+                          {itemsCarrito.map((item) => (
+                            <div key={item.id} style={st.carritoItemRow}>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  {item.nombre}
+                                </div>
+                                <div style={{ fontSize: '13.5px', fontWeight: '900', color: '#ea580c' }}>
+                                  {fmt(item.precio * item.cantidad)}
+                                </div>
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <button onClick={() => modificarCantidad(item, -1)} className="domi-btn-press" style={st.btnCant}>
+                                  <Minus size={14} />
+                                </button>
+                                <strong style={{ minWidth: '22px', textAlign: 'center', fontSize: '14.5px', color: '#0f172a' }}>{item.cantidad}</strong>
+                                <button onClick={() => modificarCantidad(item, 1)} className="domi-btn-press" style={st.btnCantAdd}>
+                                  <Plus size={14} />
+                                </button>
+                              </div>
+                            </div>
                           ))}
                         </div>
-                      )}
 
-                      <div>
-                        <label style={{ fontSize: '13px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '6px' }}>
-                          Pago domicilio (aparte al repartidor):
-                        </label>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
-                          {METODOS_DOMICILIO.map((md) => (
+                        <div style={st.checkoutBox}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span style={{ fontSize: '14px', fontWeight: '900', color: '#0f172a' }}>Subtotal productos</span>
+                            <span style={{ fontSize: '18px', fontWeight: '900', color: '#ea580c' }}>{fmt(totalProductos)}</span>
+                          </div>
+
+                          {metodosTiendaSel.aceptaTodoJunto && (
                             <button
-                              key={md.id} type="button"
-                              onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPagoDomi(md.id) }}
-                              style={metodoPagoDomi === md.id ? st.pagoBtnOn : st.pagoBtnOff}
+                              type="button"
+                              onClick={() => {
+                                reproducirEfectoUI('fav', silenciado)
+                                setPagarTodoATienda((prev) => !prev)
+                              }}
+                              className="domi-btn-press"
+                              style={pagarTodoATienda ? st.btnTodoTiendaOn : st.btnTodoTiendaOff}
                             >
-                              {md.label}
+                              <Store size={17} />
+                              <div style={{ textAlign: 'left', flex: 1 }}>
+                                <div style={{ fontWeight: '900', fontSize: '13.5px' }}>
+                                  {pagarTodoATienda ? '✅ ' : ''}Recibir todo (Productos + Domicilio)
+                                </div>
+                                <div style={{ fontSize: '11.5px', opacity: 0.9 }}>
+                                  Pagas en 1 sola transferencia a la tienda
+                                </div>
+                              </div>
                             </button>
-                          ))}
+                          )}
+
+                          {!pagarTodoATienda && (
+                            <>
+                              <div>
+                                <label style={{ fontSize: '13px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '6px' }}>
+                                  Pago productos (tienda):
+                                </label>
+                                <div className="domi-cli-pay-row" style={{ display: 'flex', gap: '6px' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPago('efectivo_total') }}
+                                    style={metodoPago === 'efectivo_total' ? st.pagoBtnOn : st.pagoBtnOff}
+                                  >
+                                    💵 Efectivo
+                                  </button>
+                                  {metodosTiendaSel.tieneB1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPago('nequi'); setPagoConEfectivo('') }}
+                                      style={metodoPago === 'nequi' ? st.pagoBtnOn : st.pagoBtnOff}
+                                    >
+                                      {billetera1}
+                                    </button>
+                                  )}
+                                  {metodosTiendaSel.tieneB2 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPago('daviplata'); setPagoConEfectivo('') }}
+                                      style={metodoPago === 'daviplata' ? st.pagoBtnOn : st.pagoBtnOff}
+                                    >
+                                      {billetera2}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              {metodoPago === 'efectivo_total' && (
+                                <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                                  <button type="button" onClick={() => setPagoConEfectivo('')} style={pagoConEfectivo === '' ? st.domiPillOn : st.domiPillOff}>Exacto</button>
+                                  {billetes.filter((b) => b >= totalEstimadoConMinimo).map((b) => (
+                                    <button key={b} type="button" onClick={() => setPagoConEfectivo(String(b))} style={Number(pagoConEfectivo) === b ? st.domiPillOn : st.domiPillOff}>{fmt(b)}</button>
+                                  ))}
+                                </div>
+                              )}
+
+                              <div>
+                                <label style={{ fontSize: '13px', fontWeight: '800', color: '#7c2d12', display: 'block', marginBottom: '6px' }}>
+                                  Pago domicilio (aparte al repartidor):
+                                </label>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
+                                  {METODOS_DOMICILIO.map((md) => (
+                                    <button
+                                      key={md.id} type="button"
+                                      onClick={() => { reproducirEfectoUI('tap', silenciado); setMetodoPagoDomi(md.id) }}
+                                      style={metodoPagoDomi === md.id ? st.pagoBtnOn : st.pagoBtnOff}
+                                    >
+                                      {md.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            </>
+                          )}
+
+                          <div style={st.avisoEnvioLimpio}>
+                            <Bike size={16} color="#ea580c" style={{ flexShrink: 0 }} />
+                            <span>
+                              Envío mínimo: <strong>{fmt(domiBase)}</strong>, negociable con tu repartidor vecino.
+                            </span>
+                          </div>
+
+                          {motivoBloqueoPedido ? (
+                            <div style={st.btnPedirBloqueado}><Lock size={16} /> No disponible fuera de tu casa / barrio</div>
+                          ) : (
+                            <button onClick={confirmarPedido} disabled={enviando} className="domi-btn-press domi-pulse-cta" style={st.btnPedir}>
+                              <ShoppingBag size={18} /> {enviando ? 'Enviando orden...' : `Crear orden (${fmt(totalProductos)} + envío)`}
+                            </button>
+                          )}
                         </div>
                       </div>
-                    </>
-                  )}
-
-                  <div style={st.avisoEnvioLimpio}>
-                    <Bike size={16} color="#ea580c" style={{ flexShrink: 0 }} />
-                    <span>
-                      Envío mínimo: <strong>{fmt(domiBase)}</strong>, negociable con tu repartidor vecino.
-                    </span>
+                    )}
                   </div>
-
-                  {motivoBloqueoPedido ? (
-                    <div style={st.btnPedirBloqueado}><Lock size={16} /> No disponible fuera de tu casa / barrio</div>
-                  ) : (
-                    <button onClick={confirmarPedido} disabled={enviando} className="domi-btn-press domi-pulse-cta" style={st.btnPedir}>
-                      <ShoppingBag size={18} /> {enviando ? 'Enviando orden...' : `Crear orden (${fmt(totalProductos)} + envío)`}
-                    </button>
-                  )}
                 </div>
-              )}
+ )}
             </div>
           )}
         </div>
       </div>
+
+      {/* BOTONES FLOTANTES: PREGUNTAR + CARRITO CON TOTAL ABAJITO (AFUERA DE ST.CARD) */}
+      {!pedidoPorCalificar && !pedidoActivo && tiendaSel && (
+        <div style={st.floatingShopDock}>
+          <button
+            type="button"
+            onClick={() => {
+              reproducirEfectoUI('tap', silenciado)
+              empujarHistorialVista('chat_precompra')
+              setModalChatPrecompra(true)
+              setTimeout(() => finChatPrecompraRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
+            }}
+            className="domi-btn-press"
+            style={st.fabPreguntar}
+            title="Preguntar a la tienda"
+          >
+            <MessageCircle size={22} />
+            {mensajesPrecompra.length > 0 && (
+              <span style={st.fabBadgeCount}>{mensajesPrecompra.length}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              reproducirEfectoUI('tap', silenciado)
+              empujarHistorialVista('carrito')
+              setModalCarrito(true)
+            }}
+            className="domi-btn-press"
+            style={st.fabCarritoWrap}
+            title="Ver carrito"
+          >
+            <div style={totalUnidadesCarrito > 0 ? st.fabCarritoOn : st.fabCarritoOff}>
+              <ShoppingBag size={22} />
+              {totalUnidadesCarrito > 0 && (
+                <span style={st.fabBadgeCarrito}>{totalUnidadesCarrito}</span>
+              )}
+            </div>
+            <span style={st.fabTotalLabel}>{fmt(totalProductos)}</span>
+          </button>
+        </div>
+      )}
     </div>
   )
 }
 
 const st = {
-  container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', padding: '14px', backgroundColor: '#fff7ed' },
-  card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '500px', borderRadius: '26px', boxShadow: '0 18px 42px rgba(234, 88, 12, 0.14)', border: '1.5px solid #fed7aa', height: 'fit-content', overflow: 'hidden' },
-  heroHeader: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', padding: '16px 18px 15px', color: '#ffffff' },
-  heroEyebrow: { fontSize: '11px', fontWeight: '800', color: '#ffedd5', textTransform: 'uppercase', letterSpacing: '0.5px' },
-  heroStarBtn: { backgroundColor: 'rgba(15, 23, 42, 0.28)', color: '#ffffff', padding: '6px 9px', borderRadius: '10px', fontSize: '12px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '4px', border: '1px solid rgba(255, 255, 255, 0.25)', cursor: 'pointer' },
+  container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', padding: '14px', background: 'linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%)' },
+  card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '500px', borderRadius: '28px', boxShadow: '0 22px 48px rgba(194, 65, 12, 0.14)', border: '1.5px solid #fed7aa', height: 'fit-content', overflow: 'hidden' },
+  heroHeader: { background: 'linear-gradient(135deg, #fb923c 0%, #ea580c 58%, #c2410c 100%)', padding: '18px 18px 16px', color: '#ffffff', boxShadow: '0 6px 18px rgba(234, 88, 12, 0.2)' },
+  heroEyebrow: { fontSize: '11px', fontWeight: '800', color: '#ffedd5', textTransform: 'uppercase', letterSpacing: '0.6px' },
+  heroStarBtn: { backgroundColor: 'rgba(15, 23, 42, 0.28)', color: '#ffffff', padding: '6px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '4px', border: '1px solid rgba(255, 255, 255, 0.28)', cursor: 'pointer', backdropFilter: 'blur(4px)' },
   addressRow: { display: 'flex', alignItems: 'center', gap: '5px', marginTop: '3px' },
   addressText: { fontSize: '15.5px', fontWeight: '900', color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  heroIconBtn: { backgroundColor: 'rgba(255, 255, 255, 0.18)', border: '1px solid rgba(255, 255, 255, 0.28)', width: '34px', height: '34px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  heroSalirBtn: { backgroundColor: '#ffffff', color: '#ea580c', border: 'none', padding: '7px 12px', borderRadius: '10px', fontWeight: '900', cursor: 'pointer', fontSize: '12px', boxShadow: '0 2px 6px rgba(0, 0, 0, 0.12)' },
+  heroIconBtn: { backgroundColor: 'rgba(255, 255, 255, 0.2)', border: '1px solid rgba(255, 255, 255, 0.3)', width: '35px', height: '35px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(4px)' },
+  heroSalirBtn: { backgroundColor: '#ffffff', color: '#c2410c', border: 'none', padding: '7px 14px', borderRadius: '999px', fontWeight: '900', cursor: 'pointer', fontSize: '12px', boxShadow: '0 3px 10px rgba(0, 0, 0, 0.14)' },
   heroDirEdit: { color: '#ffffff', fontSize: '11.5px', fontWeight: '800', textDecoration: 'underline', opacity: 0.95 },
   heroDirLocked: { color: '#fed7aa', fontSize: '11px', fontWeight: '700' },
-  badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 12px', borderRadius: '20px', fontSize: '11.5px', fontWeight: '800', border: '1px solid #fdba74' },
-  toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#0f172a', color: '#ffffff', padding: '11px 18px', borderRadius: '999px', fontSize: '13.5px', fontWeight: '800', boxShadow: '0 12px 28px rgba(15, 23, 42, 0.35)', border: '1.5px solid #f97316', display: 'flex', alignItems: 'center', gap: '7px', maxWidth: '92vw', textAlign: 'center' },
+  badge: { backgroundColor: '#ffedd5', color: '#c2410c', padding: '4px 12px', borderRadius: '999px', fontSize: '11px', fontWeight: '900', border: '1px solid #fdba74', letterSpacing: '0.3px' },
+  toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#0f172a', color: '#ffffff', padding: '11px 20px', borderRadius: '999px', fontSize: '13.5px', fontWeight: '800', boxShadow: '0 14px 30px rgba(15, 23, 42, 0.38)', border: '1.5px solid #fb923c', display: 'flex', alignItems: 'center', gap: '7px', maxWidth: '92vw', textAlign: 'center' },
 
-  btnTodoTiendaOn: { width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 13px', borderRadius: '13px', border: '2px solid #16a34a', backgroundColor: '#dcfce7', color: '#14532d', cursor: 'pointer' },
-  btnTodoTiendaOff: { width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 13px', borderRadius: '13px', border: '1.5px solid #86efac', backgroundColor: '#ffffff', color: '#166534', cursor: 'pointer' },
-  avisoEnvioLimpio: { display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#ffffff', border: '1.5px dashed #fdba74', borderRadius: '11px', padding: '10px 12px', fontSize: '13px', color: '#7c2d12', fontWeight: '700' },
-  negociacionHeroCard: { backgroundColor: '#ffffff', borderRadius: '16px', padding: '15px', border: '2.5px solid #f97316', boxShadow: '0 10px 24px rgba(249, 115, 22, 0.18)' },
-  btnAceptarBig: { flex: 1.4, minHeight: '48px', padding: '12px', background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '900', fontSize: '14.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
-  btnContraofertarBig: { flex: 1, minHeight: '48px', padding: '12px', backgroundColor: '#fff7ed', color: '#c2410c', border: '1.5px solid #f97316', borderRadius: '12px', fontWeight: '800', fontSize: '14px', cursor: 'pointer' },
-  btnCapturaPrimary: { marginTop: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px', padding: '11px', borderRadius: '10px', backgroundColor: '#ea580c', color: '#ffffff', fontWeight: '800', fontSize: '13px', cursor: 'pointer' },
-  btnCapturaBlue: { marginTop: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px', padding: '11px', borderRadius: '10px', backgroundColor: '#2563eb', color: '#ffffff', fontWeight: '800', fontSize: '13px', cursor: 'pointer' },
-  btnCapturaOk: { marginTop: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px', padding: '11px', borderRadius: '10px', backgroundColor: '#16a34a', color: '#ffffff', fontWeight: '800', fontSize: '13px', cursor: 'pointer' },
+  btnTodoTiendaOn: { width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', borderRadius: '14px', border: '2px solid #16a34a', backgroundColor: '#dcfce7', color: '#14532d', cursor: 'pointer' },
+  btnTodoTiendaOff: { width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', borderRadius: '14px', border: '1.5px solid #86efac', backgroundColor: '#ffffff', color: '#166534', cursor: 'pointer' },
+  avisoEnvioLimpio: { display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#ffffff', border: '1.5px dashed #fdba74', borderRadius: '12px', padding: '10px 12px', fontSize: '13px', color: '#7c2d12', fontWeight: '700' },
+  negociacionHeroCard: { backgroundColor: '#ffffff', borderRadius: '18px', padding: '16px', border: '2px solid #fb923c', boxShadow: '0 12px 26px rgba(249, 115, 22, 0.16)' },
+  btnAceptarBig: { flex: 1.4, minHeight: '48px', padding: '12px', background: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)', color: '#ffffff', border: 'none', borderRadius: '999px', fontWeight: '900', fontSize: '14.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 6px 16px rgba(22, 163, 74, 0.28)' },
+  btnContraofertarBig: { flex: 1, minHeight: '48px', padding: '12px', backgroundColor: '#fff7ed', color: '#c2410c', border: '1.5px solid #fb923c', borderRadius: '999px', fontWeight: '800', fontSize: '14px', cursor: 'pointer' },
+  btnCapturaPrimary: { marginTop: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px', padding: '11px', borderRadius: '999px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontWeight: '800', fontSize: '13px', cursor: 'pointer', boxShadow: '0 4px 12px rgba(234, 88, 12, 0.28)' },
+  btnCapturaBlue: { marginTop: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px', padding: '11px', borderRadius: '999px', background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)', color: '#ffffff', fontWeight: '800', fontSize: '13px', cursor: 'pointer', boxShadow: '0 4px 12px rgba(37, 99, 235, 0.28)' },
+  btnCapturaOk: { marginTop: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px', padding: '11px', borderRadius: '999px', background: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)', color: '#ffffff', fontWeight: '800', fontSize: '13px', cursor: 'pointer' },
 
-  btnPreguntarTienda: { backgroundColor: '#f97316', color: '#ffffff', border: 'none', padding: '7px 12px', borderRadius: '10px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', boxShadow: '0 3px 10px rgba(249, 115, 22, 0.25)' },
-  badgeMiniChatCount: { backgroundColor: '#0f172a', color: '#fbbf24', fontSize: '10.5px', fontWeight: '900', padding: '1px 6px', borderRadius: '999px' },
+  btnPreguntarTienda: { background: 'linear-gradient(135deg, #0f172a 0%, #334155 100%)', color: '#ffffff', border: 'none', padding: '9px 15px', borderRadius: '999px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(15, 23, 42, 0.25)' },
   precompraList: { flex: 1, minHeight: '220px', maxHeight: '350px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '9px', padding: '6px 2px' },
-  preBubbleMine: { alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: '#f97316', color: '#ffffff', padding: '9px 12px', borderRadius: '14px 14px 3px 14px' },
-  preBubbleStore: { alignSelf: 'flex-start', maxWidth: '92%', backgroundColor: '#fff7ed', color: '#0f172a', padding: '10px 12px', borderRadius: '14px 14px 14px 3px', border: '1.5px solid #fdba74' },
-  propuestaClienteCard: { marginTop: '8px', backgroundColor: '#ffffff', border: '1.5px solid #f97316', borderRadius: '12px', padding: '11px' },
-  miniPayOn: { flex: 1, padding: '8px 6px', borderRadius: '9px', border: '1.5px solid #f97316', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
-  miniPayOff: { flex: 1, padding: '8px 6px', borderRadius: '9px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontWeight: '700', fontSize: '12px', cursor: 'pointer' },
+  preBubbleMine: { alignSelf: 'flex-end', maxWidth: '85%', background: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)', color: '#ffffff', padding: '10px 13px', borderRadius: '16px 16px 4px 16px', boxShadow: '0 3px 10px rgba(234, 88, 12, 0.2)' },
+  preBubbleStore: { alignSelf: 'flex-start', maxWidth: '92%', backgroundColor: '#fffaf5', color: '#0f172a', padding: '10px 13px', borderRadius: '16px 16px 16px 4px', border: '1.5px solid #fed7aa' },
+  propuestaClienteCard: { marginTop: '8px', backgroundColor: '#ffffff', border: '1.5px solid #fb923c', borderRadius: '14px', padding: '11px' },
+  miniPayOn: { flex: 1, padding: '8px 6px', borderRadius: '999px', border: '1.5px solid #ea580c', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
+  miniPayOff: { flex: 1, padding: '8px 6px', borderRadius: '999px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontWeight: '700', fontSize: '12px', cursor: 'pointer' },
   precompraForm: { display: 'flex', alignItems: 'center', gap: '7px', borderTop: '1px solid #fed7aa', paddingTop: '10px', marginTop: '8px' },
-  btnPreAttach: { width: '42px', height: '42px', borderRadius: '11px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
-  btnPreSend: { width: '42px', height: '42px', borderRadius: '11px', border: 'none', backgroundColor: '#ea580c', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
-  bannerOtroBarrio: { backgroundColor: '#fff7ed', border: '1.5px solid #fb923c', color: '#7c2d12', padding: '11px 13px', borderRadius: '14px', fontSize: '13px', lineHeight: '1.42', display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '12px' },
-  alertaRestriccionPedido: { backgroundColor: '#fef2f2', border: '1.5px solid #fecaca', color: '#991b1b', padding: '10px 12px', borderRadius: '12px', fontSize: '13px', fontWeight: '700', lineHeight: '1.4', display: 'flex', alignItems: 'flex-start', gap: '7px', marginBottom: '11px' },
-  soloVistaBadge: { backgroundColor: '#ffedd5', color: '#9a3412', fontSize: '10.5px', fontWeight: '800', padding: '2px 8px', borderRadius: '999px' },
-  btnPedirBloqueado: { padding: '14px', backgroundColor: '#e2e8f0', color: '#64748b', borderRadius: '14px', fontWeight: '800', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', textAlign: 'center' },
-  histChipOn: { padding: '8px 12px', borderRadius: '11px', border: '1.5px solid #f97316', backgroundColor: '#f97316', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
-  histChipOff: { padding: '8px 12px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
-  btnCancelarPedidoFull: { width: '100%', minHeight: '46px', padding: '12px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', borderRadius: '12px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: '4px' },
-  motivoBtnOn: { width: '100%', textAlign: 'left', padding: '11px 13px', borderRadius: '11px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer' },
-  motivoBtnOff: { width: '100%', textAlign: 'left', padding: '11px 13px', borderRadius: '11px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '13.5px', fontWeight: '600', cursor: 'pointer' },
-  btnConfirmCancel: { flex: 1, minHeight: '46px', padding: '12px', backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
-  favFilterOn: { padding: '7px 12px', borderRadius: '10px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
-  favFilterHeartOn: { padding: '7px 12px', borderRadius: '10px', border: '1.5px solid #f97316', backgroundColor: '#f97316', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
-  favFilterOff: { padding: '7px 12px', borderRadius: '10px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#9a3412', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
-  heartBtnOn: { width: '36px', height: '36px', borderRadius: '10px', border: '1.5px solid #fecaca', backgroundColor: '#fef2f2', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  heartBtnOff: { width: '36px', height: '36px', borderRadius: '10px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  btnPreAttach: { width: '42px', height: '42px', borderRadius: '50%', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
+  btnPreSend: { width: '42px', height: '42px', borderRadius: '50%', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, boxShadow: '0 4px 10px rgba(234, 88, 12, 0.3)' },
+  bannerOtroBarrio: { backgroundColor: '#fff7ed', border: '1.5px solid #fb923c', color: '#7c2d12', padding: '11px 13px', borderRadius: '16px', fontSize: '13px', lineHeight: '1.42', display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '12px' },
+  alertaRestriccionPedido: { backgroundColor: '#fef2f2', border: '1.5px solid #fecaca', color: '#991b1b', padding: '10px 12px', borderRadius: '14px', fontSize: '13px', fontWeight: '700', lineHeight: '1.4', display: 'flex', alignItems: 'flex-start', gap: '7px', marginBottom: '11px' },
+  soloVistaBadge: { backgroundColor: '#ffedd5', color: '#9a3412', fontSize: '10.5px', fontWeight: '800', padding: '2px 9px', borderRadius: '999px' },
+  btnPedirBloqueado: { padding: '14px', backgroundColor: '#e2e8f0', color: '#64748b', borderRadius: '999px', fontWeight: '800', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', textAlign: 'center' },
+  histChipOn: { padding: '8px 14px', borderRadius: '999px', border: '1.5px solid #ea580c', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
+  histChipOff: { padding: '8px 14px', borderRadius: '999px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap' },
+  btnCancelarPedidoFull: { width: '100%', minHeight: '46px', padding: '12px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', borderRadius: '999px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: '4px' },
+  motivoBtnOn: { width: '100%', textAlign: 'left', padding: '11px 14px', borderRadius: '14px', border: '1.5px solid #dc2626', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer' },
+  motivoBtnOff: { width: '100%', textAlign: 'left', padding: '11px 14px', borderRadius: '14px', border: '1.5px solid #e2e8f0', backgroundColor: '#ffffff', color: '#475569', fontSize: '13.5px', fontWeight: '600', cursor: 'pointer' },
+  btnConfirmCancel: { flex: 1, minHeight: '46px', padding: '12px', background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)', color: '#ffffff', border: 'none', borderRadius: '999px', fontWeight: '800', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
+  favFilterOn: { padding: '7px 14px', borderRadius: '999px', border: '1.5px solid #ea580c', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 3px 8px rgba(234, 88, 12, 0.22)' },
+  favFilterHeartOn: { padding: '7px 14px', borderRadius: '999px', border: '1.5px solid #ea580c', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', boxShadow: '0 3px 8px rgba(234, 88, 12, 0.22)' },
+  favFilterOff: { padding: '7px 14px', borderRadius: '999px', border: '1.5px solid #fed7aa', backgroundColor: '#fffaf5', color: '#9a3412', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  heartBtnOn: { width: '36px', height: '36px', borderRadius: '50%', border: '1.5px solid #fecaca', backgroundColor: '#fef2f2', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  heartBtnOff: { width: '36px', height: '36px', borderRadius: '50%', border: '1.5px solid #fed7aa', backgroundColor: '#fffaf5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   chevronCircle: { width: '30px', height: '30px', borderRadius: '50%', backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  heartPillOn: { backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', padding: '7px 10px', borderRadius: '10px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
-  heartPillOff: { backgroundColor: '#fff7ed', color: '#9a3412', border: '1.5px solid #fed7aa', padding: '7px 10px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
-  favProdFilterOn: { border: '1.5px solid #f97316', backgroundColor: '#f97316', padding: '10px 11px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  favProdFilterOff: { border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', padding: '10px 11px', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  gridFavBtn: { position: 'absolute', bottom: '6px', right: '6px', width: '32px', height: '32px', borderRadius: '50%', border: '1px solid #fed7aa', backgroundColor: 'rgba(255,255,255,0.95)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.12)' },
-  tiendaCard: { display: 'flex', alignItems: 'center', gap: '12px', padding: '13px', border: '1.5px solid #fed7aa', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#ffffff', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.05)' },
-  tiendaCardNueva: { display: 'flex', alignItems: 'center', gap: '12px', padding: '13px', border: '2px solid #f97316', borderRadius: '18px', cursor: 'pointer', backgroundColor: '#fffaf5', boxShadow: '0 6px 18px rgba(249, 115, 22, 0.12)' },
-  newBadge: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '10px', fontWeight: '900', padding: '2px 8px', borderRadius: '20px', display: 'inline-flex', alignItems: 'center', gap: '3px' },
-  tiendaImg: { width: '66px', height: '66px', objectFit: 'cover', borderRadius: '14px', border: '1.5px solid #fed7aa', flexShrink: 0 },
-  btnLeerResenas: { backgroundColor: '#fff7ed', color: '#c2410c', border: '1px solid #fdba74', padding: '3px 8px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
-  btnVerResenasMini: { backgroundColor: '#ffffff', color: '#c2410c', border: '1px solid #fdba74', padding: '4px 9px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
-  btnVolver: { background: '#fff7ed', border: '1.5px solid #fdba74', color: '#9a3412', fontWeight: '800', cursor: 'pointer', padding: '7px 13px', borderRadius: '10px', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
-  cartCounterPill: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12.5px', fontWeight: '800', padding: '4px 11px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
-  modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1100, backdropFilter: 'blur(4px)' },
-  modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '440px', padding: '20px', borderRadius: '22px', border: '1.5px solid #fed7aa', boxShadow: '0 24px 48px rgba(0,0,0,0.28)' },
-  resenaModalBox: { backgroundColor: '#fff7ed', width: '100%', maxWidth: '420px', padding: '22px', borderRadius: '22px', border: '2.5px solid #f97316', boxShadow: '0 24px 50px rgba(0,0,0,0.35)' },
-  obligatorioTag: { display: 'inline-block', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11.5px', fontWeight: '900', padding: '5px 12px', borderRadius: '999px' },
+  heartPillOn: { backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fecaca', padding: '7px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  heartPillOff: { backgroundColor: '#fffaf5', color: '#9a3412', border: '1.5px solid #fed7aa', padding: '7px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
+  favProdFilterOn: { border: '1.5px solid #ea580c', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', width: '42px', height: '42px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  favProdFilterOff: { border: '1.5px solid #fed7aa', backgroundColor: '#fffaf5', width: '42px', height: '42px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  gridFavBtn: { position: 'absolute', bottom: '7px', right: '7px', width: '32px', height: '32px', borderRadius: '50%', border: '1px solid #fed7aa', backgroundColor: 'rgba(255,255,255,0.96)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 8px rgba(0,0,0,0.14)' },
+  tiendaCard: { display: 'flex', alignItems: 'center', gap: '12px', padding: '13px', border: '1.5px solid #fed7aa', borderRadius: '20px', cursor: 'pointer', backgroundColor: '#ffffff', boxShadow: '0 5px 14px rgba(249, 115, 22, 0.06)' },
+  tiendaCardNueva: { display: 'flex', alignItems: 'center', gap: '12px', padding: '13px', border: '2px solid #fb923c', borderRadius: '20px', cursor: 'pointer', backgroundColor: '#fffaf5', boxShadow: '0 8px 20px rgba(249, 115, 22, 0.14)' },
+  newBadge: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '10px', fontWeight: '900', padding: '2px 9px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  tiendaImg: { width: '68px', height: '68px', objectFit: 'cover', borderRadius: '16px', border: '1.5px solid #fed7aa', flexShrink: 0 },
+  btnLeerResenas: { backgroundColor: '#fffaf5', color: '#c2410c', border: '1px solid #fdba74', padding: '4px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  btnVerResenasMini: { backgroundColor: '#ffffff', color: '#c2410c', border: '1px solid #fdba74', padding: '4px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
+  btnVolver: { background: '#fffaf5', border: '1.5px solid #fdba74', color: '#9a3412', fontWeight: '800', cursor: 'pointer', padding: '7px 14px', borderRadius: '999px', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '5px' },
+  cartCounterPill: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', fontSize: '12.5px', fontWeight: '800', padding: '6px 13px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer', boxShadow: '0 4px 12px rgba(234, 88, 12, 0.25)' },
+  modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.68)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1100, backdropFilter: 'blur(5px)' },
+  modalBox: { backgroundColor: '#ffffff', width: '100%', maxWidth: '440px', padding: '20px', borderRadius: '26px', border: '1.5px solid #fed7aa', boxShadow: '0 26px 52px rgba(0,0,0,0.28)' },
+  resenaModalBox: { backgroundColor: '#fffaf5', width: '100%', maxWidth: '420px', padding: '22px', borderRadius: '26px', border: '2px solid #fb923c', boxShadow: '0 26px 52px rgba(0,0,0,0.34)' },
+  obligatorioTag: { display: 'inline-block', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '11px', fontWeight: '900', padding: '5px 12px', borderRadius: '999px' },
   errorResenaBox: { marginTop: '8px', padding: '8px 11px', borderRadius: '10px', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '12.5px', fontWeight: '800' },
-  btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '32px', height: '32px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  reviewItem: { padding: '11px 13px', backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '12px' },
-  searchWrapper: { flex: 1, display: 'flex', alignItems: 'center', gap: '7px', backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '12px', padding: '0 11px' },
-  searchInput: { width: '100%', border: 'none', background: 'transparent', padding: '11px 0', fontSize: '15.5px', outline: 'none', color: '#0f172a' },
-  viewToggle: { display: 'flex', backgroundColor: '#fff7ed', padding: '3px', borderRadius: '10px', border: '1px solid #fdba74' },
-  viewBtn: { border: 'none', background: 'transparent', color: '#9a3412', padding: '8px 9px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
-  viewBtnActive: { border: 'none', backgroundColor: '#ea580c', color: '#ffffff', padding: '8px 9px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
+  btnCloseModal: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '34px', height: '34px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  reviewItem: { padding: '11px 13px', backgroundColor: '#fffaf5', border: '1px solid #fed7aa', borderRadius: '14px' },
+  searchWrapper: { flex: 1, display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#fffaf5', border: '1.5px solid #fdba74', borderRadius: '999px', padding: '0 14px' },
+  searchInput: { width: '100%', border: 'none', background: 'transparent', padding: '11px 0', fontSize: '15px', outline: 'none', color: '#0f172a' },
+  viewToggle: { display: 'flex', backgroundColor: '#fffaf5', padding: '3px', borderRadius: '999px', border: '1px solid #fdba74' },
+  viewBtn: { border: 'none', background: 'transparent', color: '#9a3412', padding: '8px 10px', borderRadius: '999px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
+  viewBtnActive: { border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', padding: '8px 10px', borderRadius: '999px', cursor: 'pointer', display: 'flex', alignItems: 'center' },
   catScroll: { display: 'flex', gap: '6px', overflowX: 'auto', padding: '11px 0 2px', scrollbarWidth: 'none' },
-  catChip: { whiteSpace: 'nowrap', padding: '7px 13px', borderRadius: '20px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '13px', fontWeight: '700', cursor: 'pointer' },
-  catChipActive: { whiteSpace: 'nowrap', padding: '7px 13px', borderRadius: '20px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '13px', fontWeight: '800', cursor: 'pointer' },
-  gridContainer: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' },
-  gridCard: { border: '1.5px solid #fed7aa', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column' },
-  gridCardSelected: { border: '2px solid #ea580c', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#fff7ed', display: 'flex', flexDirection: 'column', boxShadow: '0 6px 16px rgba(234, 88, 12, 0.16)' },
-  gridImgWrapper: { position: 'relative', width: '100%', height: '112px', backgroundColor: '#fff7ed' },
+  catChip: { whiteSpace: 'nowrap', padding: '7px 14px', borderRadius: '999px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontSize: '13px', fontWeight: '700', cursor: 'pointer' },
+  catChipActive: { whiteSpace: 'nowrap', padding: '7px 14px', borderRadius: '999px', border: '1.5px solid #ea580c', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '13px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 3px 10px rgba(234, 88, 12, 0.25)' },
+  gridContainer: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '11px' },
+  gridCard: { border: '1.5px solid #fed7aa', borderRadius: '18px', overflow: 'hidden', backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.05)' },
+  gridCardSelected: { border: '2px solid #ea580c', borderRadius: '18px', overflow: 'hidden', backgroundColor: '#fffaf5', display: 'flex', flexDirection: 'column', boxShadow: '0 8px 20px rgba(234, 88, 12, 0.16)' },
+  gridImgWrapper: { position: 'relative', width: '100%', height: '116px', backgroundColor: '#fff7ed' },
   gridImg: { width: '100%', height: '100%', objectFit: 'cover' },
   gridPlaceholder: { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  gridCatBadge: { position: 'absolute', top: '6px', left: '6px', backgroundColor: 'rgba(154, 52, 18, 0.88)', color: '#ffffff', fontSize: '10.5px', fontWeight: '700', padding: '2px 7px', borderRadius: '8px' },
-  gridQtyBadge: { position: 'absolute', top: '6px', right: '6px', backgroundColor: '#ea580c', color: '#ffffff', fontSize: '12px', fontWeight: '900', minWidth: '24px', height: '24px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.2)' },
+  gridCatBadge: { position: 'absolute', top: '7px', left: '7px', backgroundColor: 'rgba(15, 23, 42, 0.72)', color: '#ffffff', fontSize: '10px', fontWeight: '700', padding: '3px 8px', borderRadius: '999px', backdropFilter: 'blur(4px)' },
+  gridQtyBadge: { position: 'absolute', top: '7px', right: '7px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontSize: '12px', fontWeight: '900', minWidth: '24px', height: '24px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.22)', border: '1.5px solid #ffffff' },
   gridTitle: { fontSize: '14px', fontWeight: '800', color: '#0f172a', lineHeight: '1.28' },
   gridPrice: { color: '#ea580c', fontWeight: '900', fontSize: '15.5px', marginTop: '3px' },
-  btnAgregarFull: { width: '100%', minHeight: '38px', padding: '8px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' },
-  btnCantGrid: { flex: 1, height: '36px', borderRadius: '9px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', color: '#9a3412', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnCantAddGrid: { flex: 1, height: '36px', borderRadius: '9px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  prodRow: { display: 'flex', alignItems: 'center', gap: '12px', padding: '11px', border: '1.5px solid #fed7aa', borderRadius: '16px', backgroundColor: '#ffffff' },
-  prodImg: { width: '56px', height: '56px', objectFit: 'cover', borderRadius: '12px', border: '1px solid #fed7aa', flexShrink: 0 },
-  miniCatTag: { display: 'inline-block', fontSize: '10.5px', fontWeight: '700', color: '#9a3412', backgroundColor: '#ffedd5', padding: '2px 7px', borderRadius: '6px', marginBottom: '2px' },
-  btnCant: { width: '36px', height: '36px', borderRadius: '10px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', color: '#9a3412', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnCantAdd: { width: '36px', height: '36px', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  checkoutBox: { backgroundColor: '#fff7ed', padding: '15px', borderRadius: '18px', border: '1.5px solid #fdba74', display: 'flex', flexDirection: 'column', gap: '11px' },
-  domiPillOn: { padding: '7px 11px', borderRadius: '9px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
-  domiPillOff: { padding: '7px 11px', borderRadius: '9px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '12px', cursor: 'pointer' },
-  pagoBtnOn: { flex: 1, minHeight: '42px', padding: '9px 8px', borderRadius: '11px', border: '2px solid #ea580c', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '12.5px', cursor: 'pointer' },
-  pagoBtnOff: { flex: 1, minHeight: '42px', padding: '9px 8px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '12.5px', cursor: 'pointer' },
-  btnContraoferta: { backgroundColor: '#ea580c', color: '#ffffff', border: 'none', padding: '11px 14px', borderRadius: '11px', fontWeight: '800', fontSize: '13.5px', cursor: 'pointer' },
-  btnCancelarBusquedaMini: { backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', padding: '5px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
-  acuerdoPendBox: { backgroundColor: '#fff7ed', border: '1.5px solid #f97316', color: '#7c2d12', padding: '12px', borderRadius: '13px' },
-  btnPedir: { flex: 1, minHeight: '50px', padding: '14px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '900', fontSize: '15.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 8px 20px rgba(234, 88, 12, 0.35)' },
-  btnOmitir: { minHeight: '44px', padding: '11px 14px', backgroundColor: '#f1f5f9', color: '#64748b', border: 'none', borderRadius: '12px', fontWeight: '700', fontSize: '14px', cursor: 'pointer' },
-  starBtnOn: { flex: 1, padding: '10px 4px', borderRadius: '10px', border: '1.5px solid #f97316', backgroundColor: '#ffedd5', color: '#9a3412', fontWeight: '800', cursor: 'pointer', fontSize: '13.5px' },
-  starBtnSelected: { flex: 1, padding: '10px 4px', borderRadius: '10px', border: '2px solid #ea580c', backgroundColor: '#fdba74', color: '#7c2d12', fontWeight: '900', cursor: 'pointer', fontSize: '13.5px' },
-  starBtnOff: { flex: 1, padding: '10px 4px', borderRadius: '10px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '13.5px' },
-  input: { width: '100%', padding: '12px 13px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '15.5px', backgroundColor: '#ffffff', marginTop: '6px', boxSizing: 'border-box', outline: 'none' },
-  pedidoBox: { display: 'flex', flexDirection: 'column', gap: '11px', paddingBottom: '72px' },
-  estadoBanner: { background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', color: '#ffffff', padding: '15px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '12px', border: '1.5px solid #fdba74', boxShadow: '0 8px 20px rgba(234, 88, 12, 0.25)' },
-  estadoIconWrap: { width: '40px', height: '40px', borderRadius: '12px', backgroundColor: 'rgba(255, 255, 255, 0.22)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  repInfo: { backgroundColor: '#f0fdf4', border: '1.5px solid #86efac', padding: '12px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: '#14532d' },
+  btnAgregarFull: { width: '100%', minHeight: '38px', padding: '8px', background: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '999px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', boxShadow: '0 4px 10px rgba(234, 88, 12, 0.24)' },
+  btnCantGrid: { flex: 1, height: '36px', borderRadius: '999px', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', color: '#9a3412', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnCantAddGrid: { flex: 1, height: '36px', borderRadius: '999px', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  prodRow: { display: 'flex', alignItems: 'center', gap: '12px', padding: '11px', border: '1.5px solid #fed7aa', borderRadius: '18px', backgroundColor: '#ffffff', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.04)' },
+  prodImg: { width: '58px', height: '58px', objectFit: 'cover', borderRadius: '14px', border: '1px solid #fed7aa', flexShrink: 0 },
+  miniCatTag: { display: 'inline-block', fontSize: '10px', fontWeight: '700', color: '#9a3412', backgroundColor: '#ffedd5', padding: '2px 8px', borderRadius: '999px', marginBottom: '2px' },
+  btnCant: { width: '36px', height: '36px', borderRadius: '50%', border: '1.5px solid #fdba74', backgroundColor: '#fff7ed', color: '#9a3412', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btnCantAdd: { width: '36px', height: '36px', borderRadius: '50%', border: 'none', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 8px rgba(234, 88, 12, 0.25)' },
+  checkoutBox: { backgroundColor: '#fffaf5', padding: '15px', borderRadius: '20px', border: '1.5px solid #fed7aa', display: 'flex', flexDirection: 'column', gap: '11px' },
+  domiPillOn: { padding: '7px 12px', borderRadius: '999px', border: '1.5px solid #ea580c', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', fontWeight: '800', fontSize: '12px', cursor: 'pointer' },
+  domiPillOff: { padding: '7px 12px', borderRadius: '999px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '12px', cursor: 'pointer' },
+  pagoBtnOn: { flex: 1, minHeight: '42px', padding: '9px 10px', borderRadius: '999px', border: '2px solid #ea580c', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '12.5px', cursor: 'pointer' },
+  pagoBtnOff: { flex: 1, minHeight: '42px', padding: '9px 10px', borderRadius: '999px', border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', color: '#7c2d12', fontWeight: '700', fontSize: '12.5px', cursor: 'pointer' },
+  btnContraoferta: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', padding: '11px 16px', borderRadius: '999px', fontWeight: '800', fontSize: '13.5px', cursor: 'pointer' },
+  btnCancelarBusquedaMini: { backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', padding: '6px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
+  acuerdoPendBox: { backgroundColor: '#fffaf5', border: '1.5px solid #fb923c', color: '#7c2d12', padding: '12px 14px', borderRadius: '16px' },
+  btnPedir: { flex: 1, minHeight: '52px', padding: '14px', background: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '999px', fontWeight: '900', fontSize: '15.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 10px 22px rgba(234, 88, 12, 0.34)' },
+  btnOmitir: { minHeight: '44px', padding: '11px 16px', backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '999px', fontWeight: '700', fontSize: '14px', cursor: 'pointer' },
+  starBtnOn: { flex: 1, padding: '10px 4px', borderRadius: '12px', border: '1.5px solid #f97316', backgroundColor: '#ffedd5', color: '#9a3412', fontWeight: '800', cursor: 'pointer', fontSize: '13.5px' },
+  starBtnSelected: { flex: 1, padding: '10px 4px', borderRadius: '12px', border: '2px solid #ea580c', backgroundColor: '#fdba74', color: '#7c2d12', fontWeight: '900', cursor: 'pointer', fontSize: '13.5px' },
+  starBtnOff: { flex: 1, padding: '10px 4px', borderRadius: '12px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '13.5px' },
+  input: { width: '100%', padding: '12px 14px', borderRadius: '14px', border: '1.5px solid #fdba74', fontSize: '15px', backgroundColor: '#ffffff', marginTop: '6px', boxSizing: 'border-box', outline: 'none' },
+  pedidoBox: { display: 'flex', flexDirection: 'column', gap: '12px', paddingBottom: '72px' },
+  estadoBanner: { background: 'linear-gradient(135deg, #f97316 0%, #c2410c 100%)', color: '#ffffff', padding: '15px 16px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '12px', border: '1.5px solid #fdba74', boxShadow: '0 10px 22px rgba(234, 88, 12, 0.24)' },
+  estadoIconWrap: { width: '42px', height: '42px', borderRadius: '14px', backgroundColor: 'rgba(255, 255, 255, 0.22)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  repInfo: { backgroundColor: '#f0fdf4', border: '1.5px solid #86efac', padding: '12px 14px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: '#14532d' },
   ticketCard: {
     backgroundColor: '#fef9c3',
     border: '1.5px solid #facc15',
-    borderRadius: '18px',
+    borderRadius: '20px',
     padding: '15px 16px',
-    boxShadow: '0 6px 16px rgba(202, 138, 4, 0.12)'
+    boxShadow: '0 8px 18px rgba(202, 138, 4, 0.12)'
   },
-  ticketHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: '8px',
-    flexWrap: 'wrap',
-    marginBottom: '12px'
-  },
-  ticketTitle: {
-    fontSize: '12.5px',
-    fontWeight: '900',
-    color: '#854d0e',
-    letterSpacing: '0.4px',
-    textTransform: 'uppercase'
-  },
-  ticketPayBadgeGreen: {
-    backgroundColor: '#dcfce7',
-    color: '#166534',
-    padding: '4px 10px',
-    borderRadius: '999px',
-    fontSize: '11.5px',
-    fontWeight: '800',
-    whiteSpace: 'nowrap'
-  },
-  ticketPayBadgeOrange: {
-    backgroundColor: '#ffedd5',
-    color: '#9a3412',
-    padding: '4px 10px',
-    borderRadius: '999px',
-    fontSize: '11.5px',
-    fontWeight: '800',
-    whiteSpace: 'nowrap'
-  },
-  ticketPayBadgeBlue: {
-    backgroundColor: '#dbeafe',
-    color: '#1e40af',
-    padding: '4px 10px',
-    borderRadius: '999px',
-    fontSize: '11.5px',
-    fontWeight: '800',
-    whiteSpace: 'nowrap'
-  },
-  ticketItemsList: {
+  ticketHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' },
+  ticketTitle: { fontSize: '12.5px', fontWeight: '900', color: '#854d0e', letterSpacing: '0.4px', textTransform: 'uppercase' },
+  ticketPayBadgeGreen: { backgroundColor: '#dcfce7', color: '#166534', padding: '4px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '800', whiteSpace: 'nowrap' },
+  ticketPayBadgeOrange: { backgroundColor: '#ffedd5', color: '#9a3412', padding: '4px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '800', whiteSpace: 'nowrap' },
+  ticketPayBadgeBlue: { backgroundColor: '#dbeafe', color: '#1e40af', padding: '4px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '800', whiteSpace: 'nowrap' },
+  ticketItemsList: { display: 'flex', flexDirection: 'column', gap: '9px' },
+  ticketItemRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' },
+  ticketQtyBadge: { backgroundColor: '#f59e0b', color: '#ffffff', fontSize: '12px', fontWeight: '900', padding: '3px 9px', borderRadius: '999px', flexShrink: 0, minWidth: '28px', textAlign: 'center' },
+  ticketItemName: { fontSize: '14.5px', fontWeight: '800', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  ticketItemPrice: { fontSize: '14.5px', fontWeight: '900', color: '#0f172a', flexShrink: 0 },
+  ticketDivider: { borderTop: '1.5px dashed #eab308', margin: '12px 0 10px' },
+  ticketSubtotalRow: { display: 'flex', justifyContent: 'space-between', fontSize: '13.5px', color: '#713f12', marginBottom: '5px' },
+  ticketTotalRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px' },
+  ticketTotalLabel: { fontSize: '15px', fontWeight: '900', color: '#854d0e' },
+  ticketTotalValue: { fontSize: '18.5px', fontWeight: '900', color: '#0f172a' },
+  ticketLockBox: { marginTop: '12px', padding: '11px 13px', backgroundColor: 'rgba(255, 255, 255, 0.78)', border: '1.5px dashed #eab308', borderRadius: '14px' },
+
+  /* ================================================================
+     BOTONES FLOTANTES (PREGUNTAR + CARRITO CON TOTAL ABAJITO)
+  ================================================================ */
+  floatingShopDock: {
+    position: 'fixed',
+    bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
+    right: '16px',
+    zIndex: 1050,
     display: 'flex',
     flexDirection: 'column',
-    gap: '9px'
-  },
-  ticketItemRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: '10px'
+    gap: '12px',
+    pointerEvents: 'auto'
   },
-  ticketQtyBadge: {
-    backgroundColor: '#f59e0b',
+  fabPreguntar: {
+    position: 'relative',
+    width: '50px',
+    height: '50px',
+    borderRadius: '50%',
+    border: '2.5px solid #ffffff',
+    background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
     color: '#ffffff',
-    fontSize: '12px',
-    fontWeight: '900',
-    padding: '3px 8px',
-    borderRadius: '8px',
-    flexShrink: 0,
-    minWidth: '28px',
-    textAlign: 'center'
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    boxShadow: '0 10px 24px rgba(15, 23, 42, 0.36)'
   },
-  ticketItemName: {
-    fontSize: '14.5px',
-    fontWeight: '800',
-    color: '#0f172a',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
+  fabBadgeCount: {
+    position: 'absolute',
+    top: '-4px',
+    right: '-4px',
+    backgroundColor: '#ef4444',
+    color: '#ffffff',
+    fontSize: '10.5px',
+    fontWeight: '900',
+    minWidth: '20px',
+    height: '20px',
+    borderRadius: '999px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    border: '2px solid #ffffff'
+  },
+  fabCarritoWrap: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '5px',
+    background: 'none',
+    border: 'none',
+    padding: 0,
+    cursor: 'pointer'
+  },
+  fabCarritoOn: {
+    position: 'relative',
+    width: '58px',
+    height: '58px',
+    borderRadius: '50%',
+    border: '2.5px solid #ffffff',
+    background: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)',
+    color: '#ffffff',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 12px 28px rgba(234, 88, 12, 0.45)'
+  },
+  fabCarritoOff: {
+    position: 'relative',
+    width: '58px',
+    height: '58px',
+    borderRadius: '50%',
+    border: '2px solid #fdba74',
+    backgroundColor: '#ffffff',
+    color: '#ea580c',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 10px 22px rgba(15, 23, 42, 0.16)'
+  },
+  fabBadgeCarrito: {
+    position: 'absolute',
+    top: '-4px',
+    right: '-4px',
+    backgroundColor: '#0f172a',
+    color: '#fbbf24',
+    fontSize: '11px',
+    fontWeight: '900',
+    minWidth: '22px',
+    height: '22px',
+    borderRadius: '999px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    border: '2px solid #ffffff'
+  },
+  fabTotalLabel: {
+    backgroundColor: '#0f172a',
+    color: '#ffffff',
+    fontSize: '11.5px',
+    fontWeight: '900',
+    padding: '3px 10px',
+    borderRadius: '999px',
+    boxShadow: '0 6px 14px rgba(15, 23, 42, 0.32)',
+    border: '1.5px solid #fb923c',
     whiteSpace: 'nowrap'
   },
-  ticketItemPrice: {
-    fontSize: '14.5px',
-    fontWeight: '900',
-    color: '#0f172a',
-    flexShrink: 0
-  },
-  ticketDivider: {
-    borderTop: '1.5px dashed #eab308',
-    margin: '12px 0 10px'
-  },
-  ticketSubtotalRow: {
+  carritoItemsScroll: {
     display: 'flex',
-    justifyContent: 'space-between',
-    fontSize: '13.5px',
-    color: '#713f12',
-    marginBottom: '5px'
+    flexDirection: 'column',
+    gap: '8px',
+    maxHeight: '220px',
+    overflowY: 'auto',
+    paddingRight: '2px'
   },
-  ticketTotalRow: {
+  carritoItemRow: {
     display: 'flex',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: '6px'
-  },
-  ticketTotalLabel: {
-    fontSize: '15px',
-    fontWeight: '900',
-    color: '#854d0e'
-  },
-  ticketTotalValue: {
-    fontSize: '18.5px',
-    fontWeight: '900',
-    color: '#0f172a'
-  },
-  ticketLockBox: {
-    marginTop: '12px',
-    padding: '11px 13px',
-    backgroundColor: 'rgba(255, 255, 255, 0.72)',
-    border: '1.5px dashed #eab308',
-    borderRadius: '12px'
+    justifyContent: 'space-between',
+    gap: '10px',
+    padding: '10px 12px',
+    borderRadius: '14px',
+    backgroundColor: '#ffffff',
+    border: '1.5px solid #fed7aa',
+    boxShadow: '0 2px 8px rgba(249, 115, 22, 0.05)'
   }
 }

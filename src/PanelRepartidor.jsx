@@ -1779,13 +1779,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         </div>
       )}
 
-      {/* OVERLAY PARA CERRAR MENÚ DESPLEGABLE */}
-      {menuAbierto && (
-        <div
-          onClick={() => setMenuAbierto(false)}
-          style={st.menuBackdrop}
-        />
-      )}
+      
 
       {/* MODAL AUTO-OFFLINE INTELIGENTE (15 MIN SIN ACTIVIDAD) */}
       {modalSiguesEnLinea && (
@@ -1821,7 +1815,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   <Store size={17} color="#ea580c" /> Me deben las tiendas ({listaDeudasTiendas.length})
                 </h3>
               </div>
-              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}><X size={16} /></button>
+              <button type="button" onClick={() => setModalDeudasAbierto(false)} style={st.btnCloseMini}><X size={16} /></button>
             </div>
 
             {listaDeudasTiendas.length === 0 ? (
@@ -1890,7 +1884,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   <Wallet size={17} color="#16a34a" /> Mis Ganancias
                 </h3>
               </div>
-              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}><X size={16} /></button>
+              <button type="button" onClick={() => setModalGananciasAbierto(false)} style={st.btnCloseMini}><X size={16} /></button>
             </div>
 
             <div style={{ ...st.gananciasBox, marginBottom: 0 }}>
@@ -1967,7 +1961,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                   {billetera1} y {billetera2}
                 </h3>
               </div>
-              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}><X size={16} /></button>
+              <button type="button" onClick={() => setModalBilleteraPerfil(false)} style={st.btnCloseMini}><X size={16} /></button>
             </div>
             <p style={{ margin: '0 0 12px', fontSize: '13px', color: '#64748b' }}>
               Guarda tus cuentas para que las tiendas te escojan más rápido en pedidos con pago digital.
@@ -2003,7 +1997,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
                 <span style={st.badge}>HISTORIAL • CHATS Y EVIDENCIAS</span>
                 <h3 style={{ margin: '5px 0 0', fontSize: '17px', fontWeight: '800', color: '#0f172a' }}>Mis entregas recientes</h3>
               </div>
-              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}><X size={16} /></button>
+              <button type="button" onClick={() => { setModalHistorialChats(false); setPedidoChatHistorialSel(null) }} style={st.btnCloseMini}><X size={16} /></button>
             </div>
             {cargandoHistorialChats ? (
               <p style={{ textAlign: 'center', color: '#64748b', fontSize: '14px', padding: '20px 0' }}>Cargando historial...</p>
@@ -2273,6 +2267,12 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           </div>
 
           <div style={{ position: 'relative', flexShrink: 0, zIndex: 1050 }}>
+            {menuAbierto && (
+              <div
+                onClick={() => setMenuAbierto(false)}
+                style={st.menuBackdrop}
+              />
+            )}
             <button
               type="button"
               onClick={() => setMenuAbierto((v) => !v)}
@@ -2843,7 +2843,7 @@ const st = {
   menuBtnActive: { position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 13px', borderRadius: '13px', border: '1.5px solid #ea580c', backgroundColor: '#fff7ed', color: '#ea580c', cursor: 'pointer' },
   menuDotBadge: { position: 'absolute', top: '-5px', right: '-5px', backgroundColor: '#dc2626', color: '#ffffff', fontSize: '10px', fontWeight: '900', minWidth: '18px', height: '18px', borderRadius: '999px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #ffffff', padding: '0 3px' },
   menuCountPill: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11px', fontWeight: '900', padding: '2px 7px', borderRadius: '999px' },
-  menuDropdown: { position: 'absolute', top: '48px', right: 0, width: '265px', backgroundColor: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', boxShadow: '0 20px 45px rgba(15,23,42,0.16)', padding: '8px', zIndex: 1060, maxHeight: '78vh', overflowY: 'auto' },
+  menuDropdown: { position: 'absolute', top: '48px', right: 0, width: '265px', backgroundColor: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', boxShadow: '0 20px 45px rgba(15,23,42,0.16)', padding: '8px', zIndex: 1060, maxHeight: '78vh', overflowY: 'auto', pointerEvents: 'auto' },
   menuHeader: { padding: '6px 10px 4px' },
   menuItem: { width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 10px', borderRadius: '12px', border: 'none', backgroundColor: 'transparent', cursor: 'pointer', transition: 'background-color 0.15s ease' },
   menuIconBox: { width: '32px', height: '32px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
