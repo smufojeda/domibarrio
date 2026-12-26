@@ -1949,7 +1949,9 @@ const tiendasVisibles = baseTiendasFav.filter((t) => {
             </div>
           )}
 
-          <MascotaVecina estadoContexto={contextoMascota} nombreUsuario={perfil.nombres} silenciado={silenciado} />
+          {!tiendaSel && (
+  <MascotaVecina estadoContexto={contextoMascota} nombreUsuario={perfil.nombres} silenciado={silenciado} />
+)}
 
           {/* MODAL HISTORIAL */}
           {modalHistorial && (
