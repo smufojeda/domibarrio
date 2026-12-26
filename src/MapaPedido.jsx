@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from './supabaseClient'
 import {
-  Navigation, Store, Home, Footprints, Crosshair, Maximize2, Minimize2, ExternalLink, BellRing
+  Navigation, Store, Home, Footprints, Crosshair, Maximize2, Minimize2, ExternalLink, BellRing, X, MessageCircle
 } from 'lucide-react'
 
 const ESTILOS_MAPA_DOMIBARRIO = `
@@ -54,7 +55,23 @@ const ESTILOS_MAPA_DOMIBARRIO = `
 }
 `
 
-function crearIconoPin(emoji, bgColor, conPulso = false) {
+function crearIconoPin(emoji, bgColor, conPulso = false, rumbo = null) {
+  const flechaHtml = rumbo !== null
+    ? `<div style="
+        position: absolute;
+        top: -7px;
+        left: 50%;
+        width: 0;
+        height: 0;
+        border-left: 6px solid transparent;
+        border-right: 6px solid transparent;
+        border-bottom: 9px solid #15803d;
+        transform: translateX(-50%);
+        transform-origin: 50% 28px;
+        filter: drop-shadow(0 2px 3px rgba(0,0,0,0.28));
+      "></div>`
+    : ''
+
   return L.divIcon({
     className: 'domibarrio-pin',
     html: `
@@ -67,6 +84,11 @@ function crearIconoPin(emoji, bgColor, conPulso = false) {
             background: rgba(22, 163, 74, 0.42);
             animation: pulsoRadarRepartidor 1.8s ease-out infinite;
           "></div>
+        ` : ''}
+        ${rumbo !== null ? `
+          <div style="position: absolute; inset: 0; transform: rotate(${rumbo}deg); transition: transform 0.5s ease;">
+            ${flechaHtml}
+          </div>
         ` : ''}
         <div style="
           position: relative;
@@ -103,6 +125,16 @@ function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
   return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)))
 }
 
+function calcularRumbo(lat1, lon1, lat2, lon2) {
+  const toRad = (deg) => (deg * Math.PI) / 180
+  const toDeg = (rad) => (rad * 180) / Math.PI
+  const dLon = toRad(lon2 - lon1)
+  const y = Math.sin(dLon) * Math.cos(toRad(lat2))
+  const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+            Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon)
+  return (toDeg(Math.atan2(y, x)) + 360) % 360
+}
+
 function formatearDistancia(km) {
   if (km === null || km === undefined || !Number.isFinite(km)) return null
   return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(2)} km`
@@ -114,7 +146,10 @@ export default function MapaPedido({
   repartidorId,
   latCliente,
   lngCliente,
-  estadoPedido = ''
+  estadoPedido = '',
+  modoFlotante = false,
+  abiertoInicial = false,
+  onAvisarChat = null
 }) {
   const mapContainerRef = useRef(null)
   const mapInstanceRef = useRef(null)
@@ -123,14 +158,17 @@ export default function MapaPedido({
   const repMarkerRef = useRef(null)
   const animFrameRef = useRef(null)
   const ultimaFirmaEncuadreRef = useRef('')
-  const ultimaConsultaOsrmRef = useRef({ firma: '', timestamp: 0 })
+  const ultimaConsultaOsrmRef = useRef({ firma: '', timestamp: 0, lat: null, lng: null })
   const desmontadoRef = useRef(false)
   const posRepRef = useRef(null)
+  const rumboRef = useRef(null)
   const usuarioManipuloMapaRef = useRef(false)
 
   const [posRepartidor, setPosRepartidor] = useState(null)
   const [expandido, setExpandido] = useState(false)
+  const [abiertoFlotante, setAbiertoFlotante] = useState(abiertoInicial)
   const [siguiendoRepartidor, setSiguiendoRepartidor] = useState(false)
+  const [ahoraTick, setAhoraTick] = useState(Date.now())
   const [rutaVial, setRutaVial] = useState({
     tramoRecogida: [],
     tramoEntrega: [],
@@ -155,7 +193,14 @@ export default function MapaPedido({
     (posRepartidor.lat !== 0 || posRepartidor.lng !== 0)
   )
 
-  // 1. Escuchar ubicación EN VIVO del repartidor (priorizando lat_actual / lng_actual)
+  // Actualizar reloj interno para mostrar "GPS hace Xs" / "Señal pausada"
+  useEffect(() => {
+    if (!tieneRep) return
+    const timer = setInterval(() => setAhoraTick(Date.now()), 5000)
+    return () => clearInterval(timer)
+  }, [tieneRep])
+
+  // 1. Escuchar ubicación EN VIVO del repartidor
   useEffect(() => {
     if (!repartidorId) {
       setPosRepartidor(null)
@@ -181,16 +226,24 @@ export default function MapaPedido({
           if (prev && prev.lat === nuevaLat && prev.lng === nuevaLng && prev.nombre === nombreRep) {
             return prev
           }
+          if (prev) {
+            const distMovidaKm = calcularDistanciaKm(prev.lat, prev.lng, nuevaLat, nuevaLng)
+            if (distMovidaKm && distMovidaKm >= 0.004) {
+              rumboRef.current = calcularRumbo(prev.lat, prev.lng, nuevaLat, nuevaLng)
+            }
+          }
           return {
             lat: nuevaLat,
             lng: nuevaLng,
-            nombre: nombreRep
+            nombre: nombreRep,
+            actualizadoEn: Date.now()
           }
         })
       }
     }
 
     async function cargarUbicacionRep() {
+      if (document.hidden) return
       const { data } = await supabase
         .from('perfiles')
         .select('id, nombres, lat_actual, lng_actual, latitud, longitud')
@@ -214,7 +267,7 @@ export default function MapaPedido({
       )
       .subscribe()
 
-    const polling = setInterval(cargarUbicacionRep, 3500)
+    const polling = setInterval(cargarUbicacionRep, 4000)
 
     return () => {
       activo = false
@@ -223,7 +276,7 @@ export default function MapaPedido({
     }
   }, [repartidorId])
 
-  // 2. Determinar waypoints y separar recogida vs entrega
+  // 2. Waypoints y tramos
   const tramoActivo = useMemo(() => {
     const waypoints = []
     let destinoNav = null
@@ -270,7 +323,7 @@ export default function MapaPedido({
     return { waypoints, destinoNav, etiquetaDestino, incluyeRecogida }
   }, [tieneRep, posRepartidor, estadoPedido, tieneTienda, tieneCliente, latT, lngT, latC, lngC])
 
-  // 3. Consultar ruta peatonal/barrial en OSRM con respaldo y separación de tramos
+  // 3. Ruta OSRM con filtro de desplazamiento mínimo (20m) para ahorrar datos y batería
   useEffect(() => {
     const pts = tramoActivo.waypoints
     if (pts.length < 2) {
@@ -286,13 +339,19 @@ export default function MapaPedido({
 
     const firma = `${pts.map(([la, lo]) => `${la.toFixed(4)},${lo.toFixed(4)}`).join(';')}|${tramoActivo.incluyeRecogida}`
     const ahora = Date.now()
+    const prevOsrm = ultimaConsultaOsrmRef.current
+    const seMovioPoco =
+      prevOsrm.lat !== null &&
+      prevOsrm.lng !== null &&
+      (calcularDistanciaKm(prevOsrm.lat, prevOsrm.lng, pts[0][0], pts[0][1]) || 0) < 0.02
+
     if (
-      firma === ultimaConsultaOsrmRef.current.firma &&
-      ahora - ultimaConsultaOsrmRef.current.timestamp < 7000
+      (firma === prevOsrm.firma && ahora - prevOsrm.timestamp < 8000) ||
+      (prevOsrm.timestamp > 0 && seMovioPoco && ahora - prevOsrm.timestamp < 15000)
     ) {
       return
     }
-    ultimaConsultaOsrmRef.current = { firma, timestamp: ahora }
+    ultimaConsultaOsrmRef.current = { firma, timestamp: ahora, lat: pts[0][0], lng: pts[0][1] }
 
     const controller = new AbortController()
     const coordsQuery = pts.map(([la, lo]) => `${lo},${la}`).join(';')
@@ -354,7 +413,6 @@ export default function MapaPedido({
     return () => controller.abort()
   }, [tramoActivo])
 
-  // 4. Encuadrar puntos visibles
   const encuadrarMapa = useCallback((animar = true, forzar = false) => {
     const mapa = mapInstanceRef.current
     if (!mapa) return
@@ -383,9 +441,10 @@ export default function MapaPedido({
     } catch (e) {}
   }, [tieneTienda, tieneCliente, latT, lngT, latC, lngC])
 
-  // 5. Inicializar mapa Leaflet con OpenStreetMap oficial (sin API Key, Retina HD)
+  // Inicializar mapa
   useEffect(() => {
     desmontadoRef.current = false
+    if (modoFlotante && !abiertoFlotante) return
     if (!mapContainerRef.current) return
     if (!tieneTienda && !tieneCliente && !tieneRep) return
 
@@ -415,9 +474,22 @@ export default function MapaPedido({
       staticLayerRef.current = L.layerGroup().addTo(mapa)
       mapInstanceRef.current = mapa
     }
-  }, [tieneTienda, tieneCliente, tieneRep, latT, lngT, latC, lngC, posRepartidor])
 
-  // 6. Dibujar pines fijos (Tienda y Casa) separándolos al ladito si están en el mismo punto
+    return () => {
+      if (modoFlotante && mapInstanceRef.current) {
+        try {
+          mapInstanceRef.current.stop()
+          mapInstanceRef.current.remove()
+        } catch (e) {}
+        mapInstanceRef.current = null
+        staticLayerRef.current = null
+        routeLayerRef.current = null
+        repMarkerRef.current = null
+      }
+    }
+  }, [modoFlotante, abiertoFlotante, tieneTienda, tieneCliente, tieneRep, latT, lngT, latC, lngC, posRepartidor])
+
+  // Pines fijos
   useEffect(() => {
     const layer = staticLayerRef.current
     if (!layer) return
@@ -448,10 +520,11 @@ export default function MapaPedido({
   }, [
     tieneTienda, tieneCliente, latT, lngT, latC, lngC,
     tienda?.nombre_tienda, tienda?.direccion_texto,
-    cliente?.nombres, cliente?.direccion_texto
+    cliente?.nombres, cliente?.direccion_texto,
+    abiertoFlotante
   ])
 
-  // 7. Animar movimiento fluido del repartidor caminando (interpolación suave)
+  // Movimiento fluido y flecha direccional del repartidor
   useEffect(() => {
     const mapa = mapInstanceRef.current
     if (!mapa) return
@@ -465,16 +538,19 @@ export default function MapaPedido({
     }
 
     const destino = L.latLng(posRepartidor.lat, posRepartidor.lng)
+    const iconoActual = crearIconoPin('🚶', 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)', true, rumboRef.current)
 
     if (!repMarkerRef.current) {
       repMarkerRef.current = L.marker(destino, {
-        icon: crearIconoPin('🚶', 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)', true),
+        icon: iconoActual,
         zIndexOffset: 500
       })
         .bindPopup(`<b>🛵 Domiciliario: ${posRepartidor.nombre}</b><br/><span style="color:#16a34a;font-size:12px;font-weight:700;">● Transmitiendo GPS en vivo</span>`)
         .addTo(mapa)
       return
     }
+
+    repMarkerRef.current.setIcon(iconoActual)
 
     const origen = repMarkerRef.current.getLatLng()
     if (origen.lat === destino.lat && origen.lng === destino.lng) return
@@ -506,71 +582,27 @@ export default function MapaPedido({
     return () => {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current)
     }
-  }, [tieneRep, posRepartidor, siguiendoRepartidor])
+  }, [tieneRep, posRepartidor, siguiendoRepartidor, abiertoFlotante])
 
-  // 8. Dibujar polilíneas HD con borde blanco y sombra de profundidad
+  // Polilíneas
   useEffect(() => {
     const layer = routeLayerRef.current
     if (!layer) return
     layer.clearLayers()
 
-    // Tramo 1: Repartidor hacia tienda (azul punteado animado)
     if (rutaVial.tramoRecogida.length >= 2) {
-      L.polyline(rutaVial.tramoRecogida, {
-        color: 'rgba(15, 23, 42, 0.18)',
-        weight: 10,
-        lineCap: 'round',
-        lineJoin: 'round'
-      }).addTo(layer)
-
-      L.polyline(rutaVial.tramoRecogida, {
-        color: '#ffffff',
-        weight: 7,
-        opacity: 0.95,
-        lineCap: 'round',
-        lineJoin: 'round'
-      }).addTo(layer)
-
-      L.polyline(rutaVial.tramoRecogida, {
-        color: '#2563eb',
-        weight: 4.5,
-        opacity: 0.95,
-        dashArray: '8, 9',
-        className: 'domi-ruta-animada',
-        lineCap: 'round',
-        lineJoin: 'round'
-      }).addTo(layer)
+      L.polyline(rutaVial.tramoRecogida, { color: 'rgba(15, 23, 42, 0.18)', weight: 10, lineCap: 'round', lineJoin: 'round' }).addTo(layer)
+      L.polyline(rutaVial.tramoRecogida, { color: '#ffffff', weight: 7, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }).addTo(layer)
+      L.polyline(rutaVial.tramoRecogida, { color: '#2563eb', weight: 4.5, opacity: 0.95, dashArray: '8, 9', className: 'domi-ruta-animada', lineCap: 'round', lineJoin: 'round' }).addTo(layer)
     }
 
-    // Tramo 2: Entrega hacia cliente (naranja sólido con relieve)
     if (rutaVial.tramoEntrega.length >= 2) {
-      L.polyline(rutaVial.tramoEntrega, {
-        color: 'rgba(15, 23, 42, 0.18)',
-        weight: 11,
-        lineCap: 'round',
-        lineJoin: 'round'
-      }).addTo(layer)
-
-      L.polyline(rutaVial.tramoEntrega, {
-        color: '#ffffff',
-        weight: 8,
-        opacity: 0.98,
-        lineCap: 'round',
-        lineJoin: 'round'
-      }).addTo(layer)
-
-      L.polyline(rutaVial.tramoEntrega, {
-        color: '#ea580c',
-        weight: 5,
-        opacity: 1,
-        dashArray: rutaVial.esReal ? null : '7, 9',
-        lineCap: 'round',
-        lineJoin: 'round'
-      }).addTo(layer)
+      L.polyline(rutaVial.tramoEntrega, { color: 'rgba(15, 23, 42, 0.18)', weight: 11, lineCap: 'round', lineJoin: 'round' }).addTo(layer)
+      L.polyline(rutaVial.tramoEntrega, { color: '#ffffff', weight: 8, opacity: 0.98, lineCap: 'round', lineJoin: 'round' }).addTo(layer)
+      L.polyline(rutaVial.tramoEntrega, { color: '#ea580c', weight: 5, opacity: 1, dashArray: rutaVial.esReal ? null : '7, 9', lineCap: 'round', lineJoin: 'round' }).addTo(layer)
     }
-  }, [rutaVial])
+  }, [rutaVial, abiertoFlotante])
 
-  // 9. Encuadre inicial automático
   useEffect(() => {
     if (!mapInstanceRef.current) return
     const firmaEncuadre = `${tieneTienda ? `${latT.toFixed(4)},${lngT.toFixed(4)}` : 'noT'}|${tieneCliente ? `${latC.toFixed(4)},${lngC.toFixed(4)}` : 'noC'}|${tieneRep ? 'repOn' : 'repOff'}|${estadoPedido}`
@@ -578,19 +610,11 @@ export default function MapaPedido({
       ultimaFirmaEncuadreRef.current = firmaEncuadre
       encuadrarMapa(false, false)
     }
-  }, [tieneTienda, tieneCliente, tieneRep, latT, lngT, latC, lngC, estadoPedido, encuadrarMapa])
+  }, [tieneTienda, tieneCliente, tieneRep, latT, lngT, latC, lngC, estadoPedido, encuadrarMapa, abiertoFlotante])
 
-  // 10. Recalcular tamaño al expandir/contraer
   useEffect(() => {
     const timerResize = setTimeout(() => {
-      if (
-        desmontadoRef.current ||
-        !mapInstanceRef.current ||
-        !mapContainerRef.current ||
-        !mapContainerRef.current.offsetParent
-      ) {
-        return
-      }
+      if (desmontadoRef.current || !mapInstanceRef.current || !mapContainerRef.current || !mapContainerRef.current.offsetParent) return
       try {
         mapInstanceRef.current.invalidateSize({ pan: false })
         if (!usuarioManipuloMapaRef.current && !siguiendoRepartidor) {
@@ -598,24 +622,16 @@ export default function MapaPedido({
         }
       } catch (e) {}
     }, 180)
-
     return () => clearTimeout(timerResize)
-  }, [expandido, encuadrarMapa, siguiendoRepartidor])
+  }, [expandido, abiertoFlotante, encuadrarMapa, siguiendoRepartidor])
 
-  // 11. Limpieza al desmontar
   useEffect(() => {
     return () => {
       desmontadoRef.current = true
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current)
-      if (repMarkerRef.current) {
-        repMarkerRef.current.remove()
-        repMarkerRef.current = null
-      }
+      if (repMarkerRef.current) { repMarkerRef.current.remove(); repMarkerRef.current = null }
       if (mapInstanceRef.current) {
-        try {
-          mapInstanceRef.current.stop()
-          mapInstanceRef.current.remove()
-        } catch (e) {}
+        try { mapInstanceRef.current.stop(); mapInstanceRef.current.remove() } catch (e) {}
         mapInstanceRef.current = null
         staticLayerRef.current = null
         routeLayerRef.current = null
@@ -633,12 +649,17 @@ export default function MapaPedido({
     rutaVial.distanciaKm !== null &&
     rutaVial.distanciaKm <= 0.15
 
+  const segsDesdeUpdate = posRepartidor?.actualizadoEn
+    ? Math.max(0, Math.round((ahoraTick - posRepartidor.actualizadoEn) / 1000))
+    : null
+  const gpsPausado = segsDesdeUpdate !== null && segsDesdeUpdate > 25
+
   const urlGoogleMaps = tramoActivo.destinoNav
     ? `https://www.google.com/maps/dir/?api=1&destination=${tramoActivo.destinoNav.lat},${tramoActivo.destinoNav.lng}&travelmode=walking`
     : null
 
-  return (
-    <div style={st.wrapper}>
+  const contenidoMapa = (
+    <div style={modoFlotante ? st.wrapperFlotante : st.wrapper}>
       <style>{ESTILOS_MAPA_DOMIBARRIO}</style>
 
       <div style={st.topBar}>
@@ -651,39 +672,57 @@ export default function MapaPedido({
           )}
         </span>
 
-        <div style={st.legend}>
-          {tieneTienda && (
-            <span style={st.legItem}>
-              <Store size={11} color="#ea580c" /> Tienda
-            </span>
-          )}
-          {repartidorId && (
-            <span style={st.legItem}>
-              <Footprints size={11} color="#16a34a" /> {tieneRep ? 'GPS Activo' : 'Esperando...'}
-            </span>
-          )}
-          {tieneCliente && (
-            <span style={st.legItem}>
-              <Home size={11} color="#2563eb" /> Entrega
-            </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={st.legend}>
+            {tieneTienda && (
+              <span style={st.legItem}><Store size={11} color="#ea580c" /> Tienda</span>
+            )}
+            {repartidorId && (
+              <span style={{ ...st.legItem, color: gpsPausado ? '#b45309' : '#15803d', fontWeight: '800' }}>
+                <Footprints size={11} color={gpsPausado ? '#d97706' : '#16a34a'} />{' '}
+                {!tieneRep
+                  ? 'Esperando GPS...'
+                  : gpsPausado
+                    ? `Pausado hace ${segsDesdeUpdate}s`
+                    : `GPS hace ${segsDesdeUpdate ?? 0}s`}
+              </span>
+            )}
+            {tieneCliente && (
+              <span style={st.legItem}><Home size={11} color="#2563eb" /> Entrega</span>
+            )}
+          </div>
+          {modoFlotante && (
+            <button type="button" onClick={() => setAbiertoFlotante(false)} style={st.closeFloatBtn} title="Minimizar mapa">
+              <X size={15} strokeWidth={2.6} />
+            </button>
           )}
         </div>
       </div>
 
       {estaMuyCerca && (
         <div style={st.nearBanner}>
-          <BellRing size={14} color="#15803d" />
-          <span>¡Tu domiciliario está llegando! A menos de 150 metros.</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <BellRing size={14} color="#15803d" />
+            <span>¡Tu domiciliario está llegando! A menos de 150 m.</span>
+          </div>
+          {onAvisarChat && (
+            <button type="button" onClick={onAvisarChat} style={st.nearChatBtn}>
+              <MessageCircle size={12} /> Avisar
+            </button>
+          )}
         </div>
       )}
 
-      <div style={{ position: 'relative' }}>
+      <div style={{ position: 'relative', flex: modoFlotante ? 1 : 'unset' }}>
         <div
           ref={mapContainerRef}
-          style={{ ...st.mapBox, height: expandido ? '370px' : '220px' }}
+          style={{
+            ...st.mapBox,
+            height: modoFlotante ? '65dvh' : (expandido ? '370px' : '220px'),
+            maxHeight: modoFlotante ? '520px' : 'none'
+          }}
         />
 
-        {/* Botones flotantes estilo cristal sobre el mapa */}
         <div style={st.floatingControls}>
           {tieneRep && (
             <button
@@ -715,14 +754,16 @@ export default function MapaPedido({
             <Crosshair size={14} color="#0f172a" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => setExpandido((prev) => !prev)}
-            style={st.floatBtn}
-            title={expandido ? 'Reducir mapa' : 'Ampliar mapa'}
-          >
-            {expandido ? <Minimize2 size={14} color="#0f172a" /> : <Maximize2 size={14} color="#0f172a" />}
-          </button>
+          {!modoFlotante && (
+            <button
+              type="button"
+              onClick={() => setExpandido((prev) => !prev)}
+              style={st.floatBtn}
+              title={expandido ? 'Reducir mapa' : 'Ampliar mapa'}
+            >
+              {expandido ? <Minimize2 size={14} color="#0f172a" /> : <Maximize2 size={14} color="#0f172a" />}
+            </button>
+          )}
 
           {urlGoogleMaps && (
             <a
@@ -739,121 +780,110 @@ export default function MapaPedido({
       </div>
     </div>
   )
+
+  if (!modoFlotante) return contenidoMapa
+
+  return typeof document !== 'undefined' && createPortal(
+    <>
+      {!abiertoFlotante && (
+        <button
+          type="button"
+          onClick={() => setAbiertoFlotante(true)}
+          style={st.fabMapa}
+          aria-label="Abrir mapa en vivo"
+        >
+          <Navigation size={18} color="#ffffff" />
+          <span>{distanciaTexto ? `${distanciaTexto} • ~${rutaVial.mins || 1}m` : 'Ver Ruta'}</span>
+        </button>
+      )}
+      {abiertoFlotante && (
+        <div style={st.floatOverlay} onClick={() => setAbiertoFlotante(false)}>
+          <div style={st.floatDrawer} onClick={(e) => e.stopPropagation()}>
+            {contenidoMapa}
+          </div>
+        </div>
+      )}
+    </>,
+    document.body
+  )
 }
 
 const st = {
   wrapper: {
-    border: '1.5px solid #fed7aa',
-    borderRadius: '18px',
-    overflow: 'hidden',
-    backgroundColor: '#fffaf5',
-    boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)'
+    border: '1.5px solid #fed7aa', borderRadius: '18px', overflow: 'hidden',
+    backgroundColor: '#fffaf5', boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)'
+  },
+  wrapperFlotante: {
+    border: '1.5px solid #fdba74', borderRadius: '22px', overflow: 'hidden',
+    backgroundColor: '#fffaf5', boxShadow: '0 22px 55px rgba(15, 23, 42, 0.35)',
+    display: 'flex', flexDirection: 'column', width: '100%'
+  },
+  fabMapa: {
+    position: 'fixed', bottom: '86px', right: '16px', zIndex: 1190,
+    height: '44px', padding: '0 14px', borderRadius: '999px', border: '2px solid #ffffff',
+    background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)', color: '#ffffff',
+    boxShadow: '0 10px 24px rgba(37, 99, 235, 0.38)', display: 'inline-flex',
+    alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: '900', cursor: 'pointer'
+  },
+  floatOverlay: {
+    position: 'fixed', inset: 0, zIndex: 1300, backgroundColor: 'rgba(15, 23, 42, 0.48)',
+    backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+    padding: '12px'
+  },
+  floatDrawer: { width: '100%', maxWidth: '520px' },
+  closeFloatBtn: {
+    width: '26px', height: '26px', borderRadius: '999px', border: 'none',
+    backgroundColor: '#ef4444', color: '#ffffff', display: 'flex',
+    alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
   },
   topBar: {
-    padding: '9px 13px',
-    background: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)',
-    borderBottom: '1px solid #fed7aa',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: '6px',
-    flexWrap: 'wrap'
+    padding: '9px 13px', background: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)',
+    borderBottom: '1px solid #fed7aa', display: 'flex', justifyContent: 'space-between',
+    alignItems: 'center', gap: '6px', flexWrap: 'wrap'
   },
   title: {
-    fontSize: '12px',
-    fontWeight: '900',
-    color: '#7c2d12',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '5px',
-    flexWrap: 'wrap'
+    fontSize: '12px', fontWeight: '900', color: '#7c2d12',
+    display: 'inline-flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap'
   },
   etaBadge: {
-    backgroundColor: '#dcfce7',
-    color: '#15803d',
-    border: '1px solid #86efac',
-    padding: '2px 8px',
-    borderRadius: '999px',
-    fontSize: '10.5px',
-    fontWeight: '800'
+    backgroundColor: '#dcfce7', color: '#15803d', border: '1px solid #86efac',
+    padding: '2px 8px', borderRadius: '999px', fontSize: '10.5px', fontWeight: '800'
   },
   nearBanner: {
-    backgroundColor: '#dcfce7',
-    color: '#14532d',
-    borderBottom: '1px solid #86efac',
-    padding: '7px 12px',
-    fontSize: '11.5px',
-    fontWeight: '800',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px'
+    backgroundColor: '#dcfce7', color: '#14532d', borderBottom: '1px solid #86efac',
+    padding: '7px 12px', fontSize: '11.5px', fontWeight: '800',
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px'
+  },
+  nearChatBtn: {
+    border: 'none', backgroundColor: '#16a34a', color: '#ffffff', borderRadius: '999px',
+    padding: '4px 10px', fontSize: '11px', fontWeight: '800', cursor: 'pointer',
+    display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0
   },
   legend: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    fontSize: '10.5px',
-    fontWeight: '700',
-    color: '#475569'
+    display: 'flex', alignItems: 'center', gap: '8px', fontSize: '10.5px', fontWeight: '700', color: '#475569'
   },
-  legItem: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '3px'
-  },
-  mapBox: {
-    width: '100%',
-    transition: 'height 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-    zIndex: 1
-  },
+  legItem: { display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  mapBox: { width: '100%', transition: 'height 0.25s cubic-bezier(0.16, 1, 0.3, 1)', zIndex: 1 },
   floatingControls: {
-    position: 'absolute',
-    bottom: '12px',
-    right: '12px',
-    zIndex: 500,
-    display: 'flex',
-    alignItems: 'center',
-    gap: '7px'
+    position: 'absolute', bottom: '12px', right: '12px', zIndex: 500,
+    display: 'flex', alignItems: 'center', gap: '7px'
   },
   floatBtn: {
-    width: '34px',
-    height: '34px',
-    borderRadius: '11px',
-    backgroundColor: 'rgba(255, 255, 255, 0.92)',
-    backdropFilter: 'blur(8px)',
-    border: '1px solid rgba(226, 232, 240, 0.9)',
-    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.16)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: 'pointer',
-    padding: 0
+    width: '34px', height: '34px', borderRadius: '11px', backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    backdropFilter: 'blur(8px)', border: '1px solid rgba(226, 232, 240, 0.9)',
+    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.16)', display: 'flex',
+    alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0
   },
   floatBtnActive: {
-    width: '34px',
-    height: '34px',
-    borderRadius: '11px',
-    backgroundColor: '#16a34a',
-    border: '1.5px solid #15803d',
-    boxShadow: '0 4px 14px rgba(22, 163, 74, 0.38)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: 'pointer',
-    padding: 0
+    width: '34px', height: '34px', borderRadius: '11px', backgroundColor: '#16a34a',
+    border: '1.5px solid #15803d', boxShadow: '0 4px 14px rgba(22, 163, 74, 0.38)',
+    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0
   },
   navExternalBtn: {
-    height: '34px',
-    padding: '0 12px',
-    borderRadius: '11px',
-    background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-    color: '#ffffff',
-    fontSize: '11.5px',
-    fontWeight: '800',
-    textDecoration: 'none',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '5px',
+    height: '34px', padding: '0 12px', borderRadius: '11px',
+    background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)', color: '#ffffff',
+    fontSize: '11.5px', fontWeight: '800', textDecoration: 'none',
+    display: 'inline-flex', alignItems: 'center', gap: '5px',
     boxShadow: '0 4px 14px rgba(37, 99, 235, 0.38)'
   }
 }

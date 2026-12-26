@@ -11,6 +11,27 @@ const EMOJIS_CHATS = [
   '🔥', '📍', '🎉', '⚠️', '🤝', '🙌', '💯', '🕒'
 ]
 
+const RESPUESTAS_RAPIDAS_POR_ROL = {
+  repartidor: [
+    '🛵 Ya voy saliendo',
+    '🏪 Ya estoy en la tienda',
+    '📍 Estoy afuera',
+    '✅ ¡Gracias, ya entregué!'
+  ],
+  tienda: [
+    '📦 Ya estamos alistando',
+    '✅ Pedido listo para recoger',
+    '💸 ¿Me regalas el comprobante?',
+    '🙏 ¡Gracias por tu compra!'
+  ],
+  cliente: [
+    '🚪 Ya salgo a recibir',
+    '💸 Ya te hice la transferencia',
+    '📍 Es la casa de al lado',
+    '🙏 ¡Muchas gracias!'
+  ]
+}
+
 const EFECTOS_MSN = [
   { id: 'zumbido', emoji: '📳', titulo: 'Zumbido', textoChat: '📳 ¡ZUMBIDO! Llamando tu atención...', color: '#ea580c', bg: '#ffedd5' },
   { id: 'globo_agua', emoji: '💦', titulo: 'Globo de agua', textoChat: '💦 ¡SPLASH! Te lanzó un globo de agua', color: '#0284c7', bg: '#e0f2fe' },
@@ -94,6 +115,24 @@ const ESTILOS_MSN_CHAT = `
 }
 `
 
+// Única instancia global de AudioContext para no saturar Android WebView
+let audioCtxGlobal = null
+function obtenerAudioCtx() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext
+    if (!AudioCtx) return null
+    if (!audioCtxGlobal || audioCtxGlobal.state === 'closed') {
+      audioCtxGlobal = new AudioCtx()
+    }
+    if (audioCtxGlobal.state === 'suspended') {
+      audioCtxGlobal.resume().catch(() => {})
+    }
+    return audioCtxGlobal
+  } catch {
+    return null
+  }
+}
+
 async function comprimirImagenChat(archivo, maxLado = 1080, calidad = 0.78) {
   if (!archivo.type.startsWith('image/') || archivo.size < 280 * 1024) return archivo
   return new Promise((resolve) => {
@@ -127,9 +166,8 @@ async function comprimirImagenChat(archivo, maxLado = 1080, calidad = 0.78) {
 
 function reproducirSonidoMsn(tipo = 'mensaje') {
   try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext
-    if (!AudioCtx) return
-    const ctx = new AudioCtx()
+    const ctx = obtenerAudioCtx()
+    if (!ctx) return
     const ahora = ctx.currentTime
     if (tipo === 'zumbido') {
       const osc = ctx.createOscillator(), gain = ctx.createGain()
@@ -277,12 +315,10 @@ export default function ChatPedido({
   modoFlotante = false,
   abiertoInicial = false
 }) {
-  // Si nos pasan una lista de `pedidos`, permitimos navegar entre ellos por pestañas
   const [pedidoActivoId, setPedidoActivoId] = useState(
     pedidoId || (pedidos.length > 0 ? pedidos[0].id : null)
   )
 
-  // Sincronizar si el padre cambia `pedidoId`
   useEffect(() => {
     if (pedidoId) {
       setPedidoActivoId(pedidoId)
@@ -303,9 +339,9 @@ export default function ChatPedido({
   const [mostrarEfectosMsn, setMostrarEfectosMsn] = useState(false)
   const [mostrarMenuFoto, setMostrarMenuFoto] = useState(false)
 
-  // Estado para burbuja flotante y contador de no leídos
   const [abiertoFlotante, setAbiertoFlotante] = useState(abiertoInicial)
-  const [noLeidos, setNoLeidos] = useState(0)
+  const [noLeidosPorPedido, setNoLeidosPorPedido] = useState({})
+  const [cooldownEfectoSegs, setCooldownEfectoSegs] = useState(0)
 
   const [zumbando, setZumbando] = useState(false)
   const [guinoActivo, setGuinoActivo] = useState(null)
@@ -320,31 +356,52 @@ export default function ChatPedido({
   const galeriaInputRef = useRef(null)
   const inputTextoRef = useRef(null)
   const timerEfectoRef = useRef(null)
+  const ultimoEfectoTsRef = useRef(0)
 
-  const claveVisto = idActual ? `domi_chat_visto_${idActual}` : null
+  const totalNoLeidos = Object.values(noLeidosPorPedido).reduce((a, b) => a + b, 0)
+  const claveVisto = (pid) => (pid ? `domi_chat_visto_${pid}` : null)
 
-  const marcarComoLeido = useCallback((listaMensajes = []) => {
-    if (!claveVisto) return
+  const marcarComoLeido = useCallback((pid, listaMensajes = []) => {
+    const k = claveVisto(pid)
+    if (!k) return
     const ultimo = listaMensajes[listaMensajes.length - 1]
     const timestamp = ultimo?.creado_en ? new Date(ultimo.creado_en).getTime() : Date.now()
-    try {
-      localStorage.setItem(claveVisto, String(timestamp))
-    } catch { /* ignorar */ }
-    setNoLeidos(0)
-  }, [claveVisto])
+    try { localStorage.setItem(k, String(timestamp)) } catch { /* ignorar */ }
+    setNoLeidosPorPedido((prev) => (prev[pid] ? { ...prev, [pid]: 0 } : prev))
+  }, [])
 
-  const contarNoLeidos = useCallback((listaMensajes) => {
-    if (!modoFlotante || abiertoRef.current || !claveVisto) return 0
+  const contarNoLeidosDeLista = useCallback((pid, listaMensajes) => {
+    const k = claveVisto(pid)
+    if (!k) return 0
     let ultimoVisto = 0
-    try {
-      ultimoVisto = Number(localStorage.getItem(claveVisto) || 0)
-    } catch { ultimoVisto = 0 }
+    try { ultimoVisto = Number(localStorage.getItem(k) || 0) } catch { ultimoVisto = 0 }
     return listaMensajes.filter((m) => {
       if (!m || m.remitente_id === perfil?.id) return false
       const t = m.creado_en ? new Date(m.creado_en).getTime() : 0
       return t > ultimoVisto
     }).length
-  }, [modoFlotante, claveVisto, perfil?.id])
+  }, [perfil?.id])
+
+  // Cooldown visual de zumbidos/guiños
+  useEffect(() => {
+    if (cooldownEfectoSegs <= 0) return
+    const t = setTimeout(() => setCooldownEfectoSegs((s) => Math.max(0, s - 1)), 1000)
+    return () => clearTimeout(t)
+  }, [cooldownEfectoSegs])
+
+  // Soporte botón/gesto "Atrás" de Android para cerrar el cajón flotante
+  useEffect(() => {
+    if (!modoFlotante || !abiertoFlotante) return
+    const stateKey = { domiChatOpen: true }
+    window.history.pushState(stateKey, '')
+    const handlePopState = () => {
+      setAbiertoFlotante(false)
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => {
+      window.removeEventListener('popstate', handlePopState)
+    }
+  }, [modoFlotante, abiertoFlotante])
 
   const activarAnimacionMsn = useCallback((efecto, autorNombre = '') => {
     if (!efecto) return
@@ -365,7 +422,6 @@ export default function ChatPedido({
     if (!msg || !msg.id || String(msg.id).startsWith('temp_')) return
     if (idsProcesadosRef.current.has(msg.id)) return
     idsProcesadosRef.current.add(msg.id)
-
     if (!esMensajeReciente(msg.creado_en, 14)) return
 
     const efectoMsn = detectarEfectoMsn(msg)
@@ -387,10 +443,59 @@ export default function ChatPedido({
     if (onSeleccionarPedido) onSeleccionarPedido(nuevoId)
   }
 
+  // Escuchar no leídos de las OTRAS pestañas (si hay múltiples pedidos)
+  useEffect(() => {
+    if (!Array.isArray(pedidos) || pedidos.length <= 1 || soloLectura) return
+    const otrosIds = pedidos.map((p) => p.id).filter((pid) => pid && pid !== idActual)
+    if (otrosIds.length === 0) return
+
+    let activo = true
+    const cargarOtrosNoLeidos = async () => {
+      if (document.hidden) return
+      const { data } = await supabase
+        .from('mensajes')
+        .select('id, pedido_id, remitente_id, creado_en')
+        .in('pedido_id', otrosIds)
+      if (!activo || !data) return
+      const porPedido = {}
+      otrosIds.forEach((pid) => { porPedido[pid] = [] })
+      data.forEach((m) => { if (porPedido[m.pedido_id]) porPedido[m.pedido_id].push(m) })
+      setNoLeidosPorPedido((prev) => {
+        const next = { ...prev }
+        otrosIds.forEach((pid) => {
+          next[pid] = contarNoLeidosDeLista(pid, porPedido[pid])
+        })
+        return next
+      })
+    }
+
+    cargarOtrosNoLeidos()
+
+    const canalOtros = supabase
+      .channel(`chat_otros_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensajes' }, (payload) => {
+        const nuevo = payload.new
+        if (!nuevo || !otrosIds.includes(nuevo.pedido_id)) return
+        if (nuevo.remitente_id !== perfil?.id) {
+          reproducirSonidoMsn('mensaje')
+          setNoLeidosPorPedido((prev) => ({
+            ...prev,
+            [nuevo.pedido_id]: (prev[nuevo.pedido_id] || 0) + 1
+          }))
+        }
+      })
+      .subscribe()
+
+    return () => {
+      activo = false
+      supabase.removeChannel(canalOtros)
+    }
+  }, [pedidos, idActual, soloLectura, perfil?.id, contarNoLeidosDeLista])
+
+  // Mensajes del pedido activo
   useEffect(() => {
     prevCountRef.current = 0
     idsProcesadosRef.current = new Set()
-    setNoLeidos(0)
     if (!idActual) return
     cargarMensajes(true)
 
@@ -410,10 +515,11 @@ export default function ChatPedido({
               (item) => !(String(item.id).startsWith('temp_') && item.texto === nuevo.texto && item.remitente_id === nuevo.remitente_id)
             )
             const actualizados = [...sinTemp, nuevo]
-            if (abiertoRef.current) {
-              marcarComoLeido(actualizados)
+            if (!modoFlotante || abiertoRef.current) {
+              marcarComoLeido(idActual, actualizados)
             } else {
-              setNoLeidos(contarNoLeidos(actualizados))
+              const cant = contarNoLeidosDeLista(idActual, actualizados)
+              setNoLeidosPorPedido((p) => ({ ...p, [idActual]: cant }))
             }
             return actualizados
           })
@@ -421,21 +527,23 @@ export default function ChatPedido({
       )
       .subscribe()
 
-    const polling = setInterval(() => cargarMensajes(false), 4000)
+    const polling = setInterval(() => {
+      if (!document.hidden) cargarMensajes(false)
+    }, 4500)
 
     return () => {
       supabase.removeChannel(canal)
       clearInterval(polling)
       if (timerEfectoRef.current) clearTimeout(timerEfectoRef.current)
     }
-  }, [idActual, soloLectura, procesarNotificacionMensaje, marcarComoLeido, contarNoLeidos])
+  }, [idActual, soloLectura, modoFlotante, procesarNotificacionMensaje, marcarComoLeido, contarNoLeidosDeLista])
 
   useEffect(() => {
     if (modoFlotante) {
       document.body.classList.toggle('domi-chat-abierto', abiertoFlotante)
     }
-    if (abiertoFlotante) {
-      marcarComoLeido(mensajes)
+    if ((!modoFlotante || abiertoFlotante) && idActual) {
+      marcarComoLeido(idActual, mensajes)
       requestAnimationFrame(() => {
         if (listaRef.current) listaRef.current.scrollTop = listaRef.current.scrollHeight
       })
@@ -443,7 +551,7 @@ export default function ChatPedido({
     return () => {
       if (modoFlotante) document.body.classList.remove('domi-chat-abierto')
     }
-  }, [abiertoFlotante, modoFlotante, mensajes, marcarComoLeido])
+  }, [abiertoFlotante, modoFlotante, idActual, mensajes, marcarComoLeido])
 
   useEffect(() => {
     if (mensajes.length > prevCountRef.current && listaRef.current) {
@@ -475,10 +583,11 @@ export default function ChatPedido({
         data.forEach((m) => procesarNotificacionMensaje(m))
       }
       setMensajes(data)
-      if (abiertoRef.current) {
-        marcarComoLeido(data)
+      if (!modoFlotante || abiertoRef.current) {
+        marcarComoLeido(idActual, data)
       } else {
-        setNoLeidos(contarNoLeidos(data))
+        const cant = contarNoLeidosDeLista(idActual, data)
+        setNoLeidosPorPedido((p) => ({ ...p, [idActual]: cant }))
       }
     }
   }
@@ -512,6 +621,12 @@ export default function ChatPedido({
 
   const enviarEfectoMsn = async (efecto) => {
     if (soloLectura || subiendoFoto || !perfil || !idActual) return
+    const ahora = Date.now()
+    if (ahora - ultimoEfectoTsRef.current < 8000) {
+      return
+    }
+    ultimoEfectoTsRef.current = ahora
+    setCooldownEfectoSegs(8)
     setMostrarEfectosMsn(false); setMostrarEmojis(false); setMostrarMenuFoto(false)
     activarAnimacionMsn(efecto, perfil.nombres)
     await dispararEnvio(efecto.textoChat)
@@ -591,6 +706,8 @@ export default function ChatPedido({
     return 'msnSplashPop 2.2s ease-out forwards'
   }
 
+  const rolActual = (perfil?.rol || 'cliente').toLowerCase()
+  const respuestasRapidas = RESPUESTAS_RAPIDAS_POR_ROL[rolActual] || RESPUESTAS_RAPIDAS_POR_ROL.cliente
   const mostrarTabs = Array.isArray(pedidos) && pedidos.length > 1
 
   const contenidoChat = (
@@ -632,12 +749,13 @@ export default function ChatPedido({
         </div>
       </div>
 
-      {/* BARRA DE PESTAÑAS HORIZONTAL (SOLO SI HAY 2 O MÁS PEDIDOS) */}
+      {/* BARRA DE PESTAÑAS HORIZONTAL CON BADGE DE NO LEÍDOS POR PEDIDO */}
       {mostrarTabs && (
         <div className="domi-tabs-scroll" style={st.tabsBar}>
           {pedidos.map((p, idx) => {
             const activo = p.id === idActual
             const etiqueta = obtenerEtiquetaPedido(p, idx)
+            const sinLeerTab = activo ? 0 : (noLeidosPorPedido[p.id] || 0)
             return (
               <button
                 key={p.id}
@@ -649,6 +767,11 @@ export default function ChatPedido({
                 <span style={{ maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {etiqueta}
                 </span>
+                {sinLeerTab > 0 && (
+                  <span style={st.tabBadge}>
+                    {sinLeerTab > 9 ? '9+' : sinLeerTab}
+                  </span>
+                )}
               </button>
             )
           })}
@@ -659,7 +782,7 @@ export default function ChatPedido({
       <div
         ref={listaRef}
         className="domi-chat-scroll"
-        style={modoFlotante ? { ...st.lista, height: 'auto', flex: 1, minHeight: '220px' } : (soloLectura ? { ...st.lista, height: '295px' } : st.lista)}
+        style={modoFlotante ? { ...st.lista, height: 'auto', flex: 1, minHeight: '200px' } : (soloLectura ? { ...st.lista, height: '295px' } : st.lista)}
       >
         {mensajes.length === 0 && (
           <div style={st.emptyState}>
@@ -776,13 +899,44 @@ export default function ChatPedido({
         })}
       </div>
 
+      {/* RESPUESTAS RÁPIDAS (1 TOQUE) */}
+      {!soloLectura && (
+        <div className="domi-tabs-scroll" style={st.quickRepliesBar}>
+          {respuestasRapidas.map((resp) => (
+            <button
+              key={resp}
+              type="button"
+              disabled={subiendoFoto}
+              onClick={() => dispararEnvio(resp)}
+              style={st.quickReplyBtn}
+            >
+              {resp}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* BANDEJA DE GUIÑOS */}
       {!soloLectura && mostrarEfectosMsn && (
         <div style={st.msnTray}>
           {EFECTOS_MSN.map((ef) => (
-            <button key={ef.id} type="button" onClick={() => enviarEfectoMsn(ef)} style={{ ...st.msnEffectBtn, backgroundColor: ef.bg, borderColor: ef.color, color: ef.color }}>
+            <button
+              key={ef.id}
+              type="button"
+              disabled={cooldownEfectoSegs > 0}
+              onClick={() => enviarEfectoMsn(ef)}
+              style={{
+                ...st.msnEffectBtn,
+                backgroundColor: ef.bg,
+                borderColor: ef.color,
+                color: ef.color,
+                opacity: cooldownEfectoSegs > 0 ? 0.5 : 1
+              }}
+            >
               <span style={{ fontSize: '20px', lineHeight: 1 }}>{ef.emoji}</span>
-              <span style={{ fontSize: '10.5px', fontWeight: '900' }}>{ef.titulo}</span>
+              <span style={{ fontSize: '10.5px', fontWeight: '900' }}>
+                {cooldownEfectoSegs > 0 ? `Espera ${cooldownEfectoSegs}s` : ef.titulo}
+              </span>
             </button>
           ))}
         </div>
@@ -822,9 +976,9 @@ export default function ChatPedido({
         <form onSubmit={enviarMensaje} style={st.form}>
           <input ref={camaraInputRef} type="file" accept="image/*" capture="environment" onChange={manejarFoto} style={{ display: 'none' }} />
           <input ref={galeriaInputRef} type="file" accept="image/*" onChange={manejarFoto} style={{ display: 'none' }} />
-          <button type="button" onClick={() => { setMostrarMenuFoto(false); setMostrarEmojis(false); setMostrarEfectosMsn((p) => !p) }} style={mostrarEfectosMsn ? st.iconBtnActive : st.iconBtn}><Zap size={17} /></button>
-          <button type="button" onClick={() => { setMostrarMenuFoto(false); setMostrarEfectosMsn(false); setMostrarEmojis((p) => !p) }} style={mostrarEmojis ? st.iconBtnActive : st.iconBtn}><Smile size={18} /></button>
-          <button type="button" onClick={() => { setMostrarEmojis(false); setMostrarEfectosMsn(false); setMostrarMenuFoto((p) => !p) }} style={mostrarMenuFoto ? st.iconBtnActive : st.iconBtn}><Camera size={17} /></button>
+          <button type="button" onClick={() => { setMostrarMenuFoto(false); setMostrarEmojis(false); setMostrarEfectosMsn((p) => !p) }} style={mostrarEfectosMsn ? st.iconBtnActive : st.iconBtn} title="Zumbidos y guiños"><Zap size={17} /></button>
+          <button type="button" onClick={() => { setMostrarMenuFoto(false); setMostrarEfectosMsn(false); setMostrarEmojis((p) => !p) }} style={mostrarEmojis ? st.iconBtnActive : st.iconBtn} title="Emojis"><Smile size={18} /></button>
+          <button type="button" onClick={() => { setMostrarEmojis(false); setMostrarEfectosMsn(false); setMostrarMenuFoto((p) => !p) }} style={mostrarMenuFoto ? st.iconBtnActive : st.iconBtn} title="Enviar foto"><Camera size={17} /></button>
           <input ref={inputTextoRef} type="text" placeholder="Escribe un mensaje... 😊" value={texto} onChange={(e) => setTexto(e.target.value)} style={st.input} />
           <button type="submit" disabled={subiendoFoto || (!texto.trim() && !fotoAdjunta)} style={subiendoFoto || (!texto.trim() && !fotoAdjunta) ? { ...st.btnSend, opacity: 0.55 } : st.btnSend}><Send size={15} /></button>
         </form>
@@ -836,7 +990,6 @@ export default function ChatPedido({
     <>
       <style>{ESTILOS_MSN_CHAT}</style>
 
-      {/* OVERLAY GLOBAL DE GUIÑOS */}
       {guinoActivo && (
         <div style={st.globalWinkOverlay}>
           <div style={{ fontSize: '88px', lineHeight: 1, animation: obtenerAnimacionCssGuino(guinoActivo.id), filter: 'drop-shadow(0 12px 24px rgba(0,0,0,0.32))' }}>
@@ -847,7 +1000,6 @@ export default function ChatPedido({
         </div>
       )}
 
-      {/* LIGHTBOX */}
       {fotoAmpliada && (
         <div onClick={() => setFotoAmpliada(null)} style={st.lightboxOverlay}>
           <div style={st.lightboxCard} onClick={(e) => e.stopPropagation()}>
@@ -863,7 +1015,6 @@ export default function ChatPedido({
         typeof document !== 'undefined' &&
         createPortal(
           <>
-            {/* BURBUJA FLOTANTE DEL CHAT */}
             {!abiertoFlotante && (
               <button
                 type="button"
@@ -872,15 +1023,14 @@ export default function ChatPedido({
                 aria-label="Abrir chat del pedido"
               >
                 <MessageCircle size={26} color="#ffffff" strokeWidth={2.3} />
-                {noLeidos > 0 && (
+                {totalNoLeidos > 0 && (
                   <span className="domi-badge-pulse" style={st.fabBadge}>
-                    {noLeidos > 99 ? '99+' : noLeidos}
+                    {totalNoLeidos > 99 ? '99+' : totalNoLeidos}
                   </span>
                 )}
               </button>
             )}
 
-            {/* CAJÓN FLOTANTE CUANDO SE ABRE */}
             {abiertoFlotante && (
               <div style={st.floatOverlay} onClick={() => setAbiertoFlotante(false)}>
                 <div style={st.floatDrawer} onClick={(e) => e.stopPropagation()}>
@@ -904,7 +1054,7 @@ const st = {
   boxFlotante: {
     border: '1.5px solid #fdba74', borderRadius: '22px', overflow: 'hidden',
     backgroundColor: '#ffffff', boxShadow: '0 22px 55px rgba(15, 23, 42, 0.35)',
-    display: 'flex', flexDirection: 'column', width: '100%', height: '72vh', maxHeight: '560px'
+    display: 'flex', flexDirection: 'column', width: '100%', height: '72dvh', maxHeight: '580px'
   },
   tabsBar: {
     display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 10px',
@@ -922,6 +1072,21 @@ const st = {
     background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
     color: '#ffffff', fontSize: '11.5px', fontWeight: '900', cursor: 'pointer',
     flexShrink: 0, boxShadow: '0 2px 8px rgba(234, 88, 12, 0.28)'
+  },
+  tabBadge: {
+    backgroundColor: '#dc2626', color: '#ffffff', fontSize: '10px', fontWeight: '900',
+    minWidth: '17px', height: '17px', padding: '0 4px', borderRadius: '999px',
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center'
+  },
+  quickRepliesBar: {
+    display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 8px',
+    backgroundColor: '#fffaf5', borderTop: '1px solid #ffedd5',
+    overflowX: 'auto', whiteSpace: 'nowrap', flexShrink: 0
+  },
+  quickReplyBtn: {
+    padding: '5px 10px', borderRadius: '999px', border: '1px solid #fdba74',
+    backgroundColor: '#ffffff', color: '#9a3412', fontSize: '11px', fontWeight: '700',
+    cursor: 'pointer', flexShrink: 0
   },
   fabChat: {
     position: 'fixed', bottom: '20px', right: '16px', zIndex: 1200,

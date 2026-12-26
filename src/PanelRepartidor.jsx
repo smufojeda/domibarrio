@@ -4,11 +4,12 @@ import {
   Bike, Send, CheckCircle, Clock, Power, Navigation, PackageCheck,
   Hand, Star, ShieldAlert, DollarSign, XCircle, MessageSquare, Zap, X, ArrowLeft,
   Camera, MapPin, Wallet, AlertTriangle, History, Sparkles, ChevronRight, CreditCard, Crown,
-  Volume2, VolumeX, Store, Unlink
+  Volume2, VolumeX, Store, Unlink, Menu, LogOut, Eye, EyeOff
 } from 'lucide-react'
 import ChatPedido, { registrarEventoChat, subirFotoEvidenciaChat } from './ChatPedido'
 import MapaPedido from './MapaPedido'
 import { sonarPedidoEntregado, sonarAlertaNueva } from './sonidos'
+import { lanzarNotificacionNativa } from './notificaciones'
 import { useGpsObligatorio, AvisoGpsObligatorio } from './useGpsObligatorio'
 import ModalTuPlan, { BannerTuPlan } from './components/ModalTuPlan'
 import TarjetaImpulsoBarrio from './components/TarjetaImpulsoBarrio'
@@ -50,24 +51,20 @@ const CSS_RESPONSIVE_REPARTIDOR = `
   .pr-card {
     box-sizing: border-box;
   }
+  @keyframes prFadeIn {
+    from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .pr-menu-panel {
+    animation: prFadeIn 0.16s ease-out;
+  }
+  .pr-menu-item:hover {
+    background-color: #fff7ed !important;
+  }
   @media (max-width: 440px) {
     .pr-card {
       padding: 15px 13px !important;
-      border-radius: 18px !important;
-    }
-    .pr-header {
-      flex-direction: column !important;
-      align-items: stretch !important;
-      gap: 10px !important;
-    }
-    .pr-header-badges {
-      gap: 6px !important;
-    }
-    .pr-turno-btn {
-      width: 100% !important;
-      justify-content: center !important;
-      padding: 11px 14px !important;
-      font-size: 14.5px !important;
+      border-radius: 20px !important;
     }
     .pr-periodos-row {
       display: grid !important;
@@ -273,7 +270,7 @@ function MascotaRepartidor({ contexto, nombreRepartidor, libresCount, infoMoneda
           transform: animando ? 'scale(1.1) rotate(-5deg)' : 'scale(1) rotate(0deg)'
         }}
       >
-        <svg width="50" height="50" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg width="46" height="46" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <radialGradient id="capiPelajeGrad" cx="42%" cy="35%" r="68%">
               <stop offset="0%" stopColor="#d97706" />
@@ -342,14 +339,14 @@ function MascotaRepartidor({ contexto, nombreRepartidor, libresCount, infoMoneda
 }
 
 const stMascota = {
-  wrap: { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px', background: 'linear-gradient(135deg, #fffaf5 0%, #fff7ed 100%)', padding: '10px 12px', borderRadius: '18px', border: '1.5px solid #fed7aa', boxShadow: '0 4px 12px rgba(234, 88, 12, 0.08)' },
-  avatarBtn: { position: 'relative', width: '56px', height: '56px', borderRadius: '18px', border: '2px solid #ea580c', background: 'radial-gradient(circle at 30% 30%, #ffffff 0%, #ffedd5 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)', padding: 0, boxShadow: '0 6px 14px rgba(234, 88, 12, 0.22)' },
-  nombreTag: { position: 'absolute', bottom: '-6px', backgroundColor: '#18181b', color: '#fbbf24', fontSize: '9.5px', fontWeight: '900', padding: '1.5px 6px', borderRadius: '999px', letterSpacing: '0.3px', border: '1px solid #ea580c' },
-  bubble: { flex: 1, backgroundColor: '#ffffff', border: '1px solid #fde68a', borderRadius: '14px', padding: '9px 11px', boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)' },
-  bubbleHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11.5px', fontWeight: '800', color: '#c2410c', marginBottom: '3px' },
-  bubbleText: { margin: 0, fontSize: '13.5px', fontWeight: '600', color: '#334155', lineHeight: '1.42' },
-  nextTipBtn: { border: '1px solid #fed7aa', backgroundColor: '#fff7ed', color: '#ea580c', borderRadius: '6px', padding: '2px 6px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '2px' },
-  minBtn: { border: 'none', backgroundColor: '#f1f5f9', color: '#64748b', borderRadius: '6px', width: '22px', height: '22px', fontSize: '12px', fontWeight: '900', cursor: 'pointer', lineHeight: '1', padding: 0 },
+  wrap: { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px', background: 'linear-gradient(135deg, #fffaf5 0%, #fff7ed 100%)', padding: '10px 12px', borderRadius: '18px', border: '1px solid #fed7aa', boxShadow: '0 2px 10px rgba(234, 88, 12, 0.06)' },
+  avatarBtn: { position: 'relative', width: '52px', height: '52px', borderRadius: '16px', border: '2px solid #ea580c', background: 'radial-gradient(circle at 30% 30%, #ffffff 0%, #ffedd5 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)', padding: 0, boxShadow: '0 4px 12px rgba(234, 88, 12, 0.18)' },
+  nombreTag: { position: 'absolute', bottom: '-6px', backgroundColor: '#0f172a', color: '#fbbf24', fontSize: '9px', fontWeight: '900', padding: '1.5px 6px', borderRadius: '999px', letterSpacing: '0.3px', border: '1px solid #ea580c' },
+  bubble: { flex: 1, backgroundColor: '#ffffff', border: '1px solid #fde68a', borderRadius: '14px', padding: '9px 11px', boxShadow: '0 2px 6px rgba(15, 23, 42, 0.03)' },
+  bubbleHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', fontWeight: '800', color: '#c2410c', marginBottom: '3px' },
+  bubbleText: { margin: 0, fontSize: '13px', fontWeight: '600', color: '#334155', lineHeight: '1.4' },
+  nextTipBtn: { border: '1px solid #fed7aa', backgroundColor: '#fff7ed', color: '#ea580c', borderRadius: '6px', padding: '2px 6px', fontSize: '10.5px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '2px' },
+  minBtn: { border: 'none', backgroundColor: '#f1f5f9', color: '#64748b', borderRadius: '6px', width: '20px', height: '20px', fontSize: '12px', fontWeight: '900', cursor: 'pointer', lineHeight: '1', padding: 0 },
   pillExpand: { border: '1.5px dashed #fb923c', backgroundColor: '#ffffff', color: '#c2410c', borderRadius: '12px', padding: '9px 12px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', flex: 1, textAlign: 'left' }
 }
 
@@ -392,6 +389,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     activo: true
   })
 
+  const [menuAbierto, setMenuAbierto] = useState(false)
+  const [modalDeudasAbierto, setModalDeudasAbierto] = useState(false)
+  const [modalGananciasAbierto, setModalGananciasAbierto] = useState(false)
   const [silenciado, setSilenciado] = useState(false)
   const silenciadoRef = useRef(silenciado)
   silenciadoRef.current = silenciado
@@ -418,6 +418,8 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const esCuentaPruebas = correoActual === 'pruebas@gmail.com'
 
   const [tiendasCercanas, setTiendasCercanas] = useState([])
+  const [mostrarTiendas, setMostrarTiendas] = useState(true)
+  const [tabTiendas, setTabTiendas] = useState('verificado') // 'verificado' | 'no_verificado'
   const [misSolicitudes, setMisSolicitudes] = useState({})
   const [pedidoActivo, setPedidoActivo] = useState(null)
   const [pedidosLibres, setPedidosLibres] = useState([])
@@ -426,7 +428,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
   // Mini-panel "Me deben las tiendas"
   const [procesandoDeudaTiendaId, setProcesandoDeudaTiendaId] = useState(null)
-  const [tiendaDesvincularPrompt, setTiendaDesvincularPrompt] = useState(null) // { tienda_id, nombre_tienda }
+  const [tiendaDesvincularPrompt, setTiendaDesvincularPrompt] = useState(null)
 
   // Moneda LATAM
   const moneda = obtenerInfoMoneda(perfilVivo, pedidoActivo?.moneda_codigo || null)
@@ -522,6 +524,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     const chequear = setInterval(() => {
       if (Date.now() - ultimaActividadLocalRef.current >= INACTIVIDAD_OFFLINE_MS && !modalSiguesEnLinea) {
         if (!silenciadoRef.current) sonarAlertaNueva()
+        lanzarNotificacionNativa({
+          titulo: '⏱️ ¿Sigues en línea?',
+          cuerpo: 'Llevas 15 min sin actividad. Entra para no pasar a Offline.',
+          tag: `domibarrio-turno-${Date.now()}`
+        })
         setSegundosAutoOffline(60)
         setModalSiguesEnLinea(true)
       }
@@ -669,7 +676,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
   const modalesRepRef = useRef({})
   modalesRepRef.current = {
-    modalEvidencia, modalCancelarDomi, modalVerResenas, mostrarInputNegociar,
+    menuAbierto, modalDeudasAbierto, modalGananciasAbierto, modalEvidencia, modalCancelarDomi, modalVerResenas, mostrarInputNegociar,
     modalHistorialChats, modalBilleteraPerfil, modalPlanAbierto, tiendaDesvincularPrompt
   }
 
@@ -682,6 +689,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   useEffect(() => {
     const manejarAtrasCelular = () => {
       const m = modalesRepRef.current
+      if (m.menuAbierto) { setMenuAbierto(false); return }
+      if (m.modalDeudasAbierto) { setModalDeudasAbierto(false); return }
+      if (m.modalGananciasAbierto) { setModalGananciasAbierto(false); return }
       if (m.tiendaDesvincularPrompt) { setTiendaDesvincularPrompt(null); return }
       if (m.modalPlanAbierto) { setModalPlanAbierto(false); return }
       if (m.modalEvidencia) {
@@ -706,6 +716,9 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     if (window.history.state?.panel === 'repartidor') {
       window.history.back()
     } else {
+      setMenuAbierto(false)
+      setModalDeudasAbierto(false)
+      setModalGananciasAbierto(false)
       setTiendaDesvincularPrompt(null)
       setModalPlanAbierto(false)
       setModalEvidencia(null)
@@ -778,6 +791,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
       if (pedidoActivo.ok_tienda && !pedidoActivo.ok_repartidor) {
         if (!silenciadoRef.current) sonarAlertaNueva()
         mostrarToast(`🛵 ¡${pedidoActivo.tienda?.nombre_tienda || 'Una tienda'} te asignó un domicilio!`)
+        lanzarNotificacionNativa({
+          titulo: '🛵 ¡Te asignaron un domicilio!',
+          cuerpo: `${pedidoActivo.tienda?.nombre_tienda || 'Una tienda'} te escogió para un pedido.`,
+          tag: `domibarrio-asignado-${Date.now()}`
+        })
       }
     }
 
@@ -785,19 +803,38 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
     if (prevEstadoRef.current && prevEstadoRef.current !== firmaActual) {
       if (pedidoActivo.ok_cliente && !pedidoActivo.ok_repartidor && pedidoActivo.ok_tienda) {
         if (!silenciadoRef.current) sonarAlertaNueva()
-        mostrarToast(`💬 El vecino propone ${monAct.fmt(pedidoActivo.costo_domicilio)} por el domicilio`)
+        const msg = `El vecino propone ${monAct.fmt(pedidoActivo.costo_domicilio)} por el domicilio`
+        mostrarToast(`💬 ${msg}`)
+        lanzarNotificacionNativa({
+          titulo: '💬 Nueva contraoferta del vecino',
+          cuerpo: msg,
+          tag: `domibarrio-oferta-${Date.now()}`
+        })
       } else if (pedidoActivo.ok_cliente && pedidoActivo.ok_repartidor && pedidoActivo.ok_tienda) {
         if (!silenciadoRef.current) sonarAlertaNueva()
-        mostrarToast(`✅ ¡Trato cerrado por ${monAct.fmt(pedidoActivo.costo_domicilio)}!`)
+        const msg = `¡Trato cerrado por ${monAct.fmt(pedidoActivo.costo_domicilio)}!`
+        mostrarToast(`✅ ${msg}`)
+        lanzarNotificacionNativa({
+          titulo: '✅ ¡Trato cerrado!',
+          cuerpo: msg,
+          tag: `domibarrio-trato-${Date.now()}`
+        })
       } else if (pedidoActivo.ok_tienda && !pedidoActivo.ok_repartidor && !pedidoActivo.ok_cliente) {
         if (!silenciadoRef.current) sonarAlertaNueva()
-        mostrarToast(`✅ ¡La tienda te escogió! Elige cómo cobrar el envío`)
+        mostrarToast('✅ ¡La tienda te escogió! Elige cómo cobrar el envío')
+        lanzarNotificacionNativa({
+          titulo: '✅ ¡La tienda te escogió!',
+          cuerpo: 'Elige cómo cobrar el envío y negocia el valor.',
+          tag: `domibarrio-tienda-${Date.now()}`
+        })
       }
     }
     prevEstadoRef.current = firmaActual
   }, [pedidoActivo])
 
   const abrirHistorialChatsRep = async (pedidoEspecifico = null) => {
+    setMenuAbierto(false)
+    setModalGananciasAbierto(false)
     empujarHistorialRep('historial_chats')
     setModalHistorialChats(true)
     setCargandoHistorialChats(true)
@@ -923,8 +960,14 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         .order('creado_en', { ascending: true })
 
       const listaLibres = Array.isArray(libres) ? libres : []
-      if (listaLibres.length > prevLibresCountRef.current && disponible && !silenciadoRef.current) {
-        sonarAlertaNueva()
+      if (listaLibres.length > prevLibresCountRef.current && disponible) {
+        if (!silenciadoRef.current) sonarAlertaNueva()
+        const nuevo = listaLibres[listaLibres.length - 1]
+        lanzarNotificacionNativa({
+          titulo: '🔔 ¡Nuevo domicilio en tu zona!',
+          cuerpo: `${nuevo?.tienda?.nombre_tienda || 'Una tienda'} tiene un pedido disponible.`,
+          tag: `domibarrio-libre-${Date.now()}`
+        })
       }
       prevLibresCountRef.current = listaLibres.length
       setPedidosLibres(listaLibres)
@@ -1056,6 +1099,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
   const abrirReputacion = (idObjetivo, titulo, rol) => {
     if (!idObjetivo) return
+    setMenuAbierto(false)
     empujarHistorialRep('resenas')
     if (rol === 'repartidor') {
       const filtradas = todasResenas.filter((r) => r.repartidor_id === idObjetivo && r.estrellas_repartidor)
@@ -1497,7 +1541,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         const fotoOptimizada = await comprimirImagenEvidencia(fotoEvidencia, 850, 0.78)
         imagenUrl = await subirFotoEvidenciaChat(fotoOptimizada, copiaPedido.id, perfil.id)
       }
-      // Siempre registrar la alerta en el chat (con o sin foto/nota)
       await registrarEventoChat({
         pedidoId: copiaPedido.id,
         perfil,
@@ -1688,6 +1731,11 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
   const mostrarAvisoGpsSoloError =
     !coordsLiveWatch && (estadoGps === 'denegado' || estadoGps === 'error' || estadoGps === 'no_soportado')
 
+  // Listas separadas para las 2 pestañas de tiendas
+  const tiendasVerificadas = tiendasCercanas.filter((t) => misSolicitudes[t.id] === 'aprobado')
+  const tiendasNoVerificadas = tiendasCercanas.filter((t) => misSolicitudes[t.id] !== 'aprobado')
+  const tiendasMostradas = tabTiendas === 'verificado' ? tiendasVerificadas : tiendasNoVerificadas
+
   const renderSelectorCobroDomicilio = () => (
     <div style={st.cobroDomiBox}>
       <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#7c2d12', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
@@ -1731,6 +1779,14 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         </div>
       )}
 
+      {/* OVERLAY PARA CERRAR MENÚ DESPLEGABLE */}
+      {menuAbierto && (
+        <div
+          onClick={() => setMenuAbierto(false)}
+          style={st.menuBackdrop}
+        />
+      )}
+
       {/* MODAL AUTO-OFFLINE INTELIGENTE (15 MIN SIN ACTIVIDAD) */}
       {modalSiguesEnLinea && (
         <div style={st.intrusiveOverlay}>
@@ -1749,6 +1805,116 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               <button type="button" onClick={confirmarSigoEnLinea} style={{ ...st.btnApproveBig, flex: 1 }}>
                 ✅ Sí, sigo en línea
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL "ME DEBEN LAS TIENDAS" (AHORA DESDE EL MENÚ) */}
+      {modalDeudasAbierto && (
+        <div style={st.intrusiveOverlay}>
+          <div className="anim-card pr-modal-box" style={{ ...st.intrusiveBox, maxWidth: '420px', maxHeight: '88vh', overflowY: 'auto', textAlign: 'left' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+              <div>
+                <span style={st.badge}>SALDOS PENDIENTES</span>
+                <h3 style={{ margin: '5px 0 0', fontSize: '17px', fontWeight: '900', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Store size={17} color="#ea580c" /> Me deben las tiendas ({listaDeudasTiendas.length})
+                </h3>
+              </div>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}><X size={16} /></button>
+            </div>
+
+            {listaDeudasTiendas.length === 0 ? (
+              <p style={{ textAlign: 'center', color: '#64748b', fontSize: '13.5px', padding: '20px 0', backgroundColor: '#f8fafc', borderRadius: '14px' }}>
+                🎉 ¡Todo al día! Ninguna tienda te debe domicilios en este momento.
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {listaDeudasTiendas.map((d) => (
+                  <div key={d.tienda_id} style={st.deudaItem}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <div>
+                        <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>{d.nombre_tienda}</div>
+                        <div style={{ fontSize: '12px', color: '#64748b' }}>{d.pedidosIds.length} domicilio(s) cobrado(s) por la tienda</div>
+                      </div>
+                      <strong style={{ fontSize: '16px', fontWeight: '900', color: '#ea580c' }}>
+                        {obtenerInfoMoneda(perfilVivo, d.moneda_codigo).fmt(d.total)}
+                      </strong>
+                    </div>
+
+                    {d.tienePagoPendienteConfirmar ? (
+                      <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #fed7aa' }}>
+                        <div style={{ fontSize: '12px', fontWeight: '800', color: '#15803d', marginBottom: '6px' }}>
+                          💸 La tienda marcó este saldo como PAGADO. ¿Lo recibiste?
+                        </div>
+                        <div className="pr-actions-row" style={{ display: 'flex', gap: '6px' }}>
+                          <button
+                            type="button"
+                            disabled={procesandoDeudaTiendaId === d.tienda_id}
+                            onClick={() => confirmarPagoTiendaRecibido(d)}
+                            style={{ ...st.btnApproveBig, padding: '9px 10px', fontSize: '13px' }}
+                          >
+                            <CheckCircle size={14} /> Aceptar (Recibido)
+                          </button>
+                          <button
+                            type="button"
+                            disabled={procesandoDeudaTiendaId === d.tienda_id}
+                            onClick={() => rechazarPagoTiendaNoRecibido(d)}
+                            style={{ ...st.btnRejectBig, padding: '9px 10px', fontSize: '13px' }}
+                          >
+                            <XCircle size={14} /> No recibido
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: '11.5px', color: '#9a3412', fontWeight: '700', marginTop: '5px' }}>
+                        ⏳ Pendiente que la tienda marque como pagado.
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL "GANANCIAS" (AHORA DESDE EL MENÚ) */}
+      {modalGananciasAbierto && (
+        <div style={st.intrusiveOverlay}>
+          <div className="anim-card pr-modal-box" style={{ ...st.intrusiveBox, maxWidth: '420px', textAlign: 'left' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <div>
+                <span style={{ ...st.badge, backgroundColor: '#dcfce7', color: '#15803d', borderColor: '#86efac' }}>RESUMEN FINANCIERO</span>
+                <h3 style={{ margin: '5px 0 0', fontSize: '17px', fontWeight: '900', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Wallet size={17} color="#16a34a" /> Mis Ganancias
+                </h3>
+              </div>
+              <button type="button" onClick={cerrarOverlayRep} style={st.btnCloseMini}><X size={16} /></button>
+            </div>
+
+            <div style={{ ...st.gananciasBox, marginBottom: 0 }}>
+              <div className="pr-periodos-row" style={st.periodosRow}>
+                {PERIODOS_GANANCIAS.map((per) => (
+                  <button key={per.id} type="button" onClick={() => setPeriodoGanancias(per.id)} style={periodoGanancias === per.id ? st.periodoBtnOn : st.periodoBtnOff}>
+                    {per.label}
+                  </button>
+                ))}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '13px', fontWeight: '800', color: '#14532d', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                  Ganancias {etiquetaPeriodo} ({entregasFiltradas.length} {entregasFiltradas.length === 1 ? 'entrega' : 'entregas'})
+                </span>
+                <strong style={{ fontSize: '22px', fontWeight: '900', color: '#15803d' }}>{fmt(totalGanadoPeriodo)}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px', fontSize: '12.5px', color: '#166534', fontWeight: '700', flexWrap: 'wrap', gap: '6px' }}>
+                <span>💵 Efectivo: {entregasEfectivoPeriodo} • 📱 Digital: {entregasDigitalPeriodo}</span>
+                {entregasFiltradas.length > 0 && (
+                  <button type="button" onClick={() => abrirHistorialChatsRep(entregasFiltradas[0])} style={st.btnMiniChatHist}>
+                    <History size={12} /> Ver último chat
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -2074,30 +2240,202 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         </div>
       )}
 
+      {/* TARJETA PRINCIPAL REDISEÑADA */}
       <div className="anim-card pr-card" style={st.card}>
-        <div className="pr-header" style={st.header}>
-          <div>
-            <div className="pr-header-badges" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-              <span style={st.badge}>REPARTIDOR • {moneda.codigoMoneda}</span>
-              <button type="button" onClick={() => abrirReputacion(perfil.id, `${perfil.nombres} ${perfil.apellidos}`, 'repartidor')} style={st.starPillBtn}>
-                <Star size={12} fill="#f59e0b" color="#f59e0b" /> {promedioEstrellas || 'Nuevo'} ({misResenasRecibidas.length})
-              </button>
-              <button type="button" onClick={() => { empujarHistorialRep('billetera_perfil'); setModalBilleteraPerfil(true) }} style={st.btnHistorialTop}>
-                <CreditCard size={12} /> {esColombia ? 'Mi Nequi / Daviplata' : 'Mis Cuentas'}
-              </button>
-              <button type="button" onClick={() => abrirHistorialChatsRep()} style={st.btnHistorialTop}>
-                <History size={12} /> Chats y fotos
-              </button>
-              <button type="button" onClick={() => setSilenciado((s) => !s)} style={st.btnSoundTop}>
-                {silenciado ? <VolumeX size={13} color="#dc2626" /> : <Volume2 size={13} color="#ea580c" />}
-              </button>
+        {/* ENCABEZADO LIMPIO Y PROFESIONAL CON BOTÓN DE MENÚ */}
+        <div style={st.topBar}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+            <div style={st.avatarCircle}>
+              <span style={{ fontSize: '17px', fontWeight: '900', color: '#ffffff' }}>
+                {(perfil.nombres || 'R').charAt(0).toUpperCase()}
+              </span>
+              <span style={{ ...st.statusDot, backgroundColor: disponible ? '#22c55e' : '#94a3b8' }} />
             </div>
-            <h2 style={{ margin: '6px 0 2px', fontSize: '21px', fontWeight: '800', color: '#0f172a' }}>{perfil.nombres} {perfil.apellidos}</h2>
-            <small style={{ color: '#64748b', fontWeight: '600' }}>@{perfil.usuario}</small>
+            <div style={{ minWidth: 0 }}>
+              <h2 style={st.userName}>{perfil.nombres} {perfil.apellidos}</h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={toggleDisponible}
+                  disabled={cambiandoEstado}
+                  style={disponible ? st.turnoPillOn : st.turnoPillOff}
+                  title="Toca para cambiar tu estado"
+                >
+                  <Power size={11} />
+                  <span>{cambiandoEstado ? '...' : disponible ? 'En turno' : 'Offline'}</span>
+                  <span style={disponible ? st.miniTrackOn : st.miniTrackOff}>
+                    <span style={st.miniThumb} />
+                  </span>
+                </button>
+                <span style={st.badge}>REPARTIDOR • {moneda.codigoMoneda}</span>
+              </div>
+            </div>
           </div>
-          <button className="pr-turno-btn" onClick={toggleDisponible} disabled={cambiandoEstado} style={disponible ? st.btnOn : st.btnOff}>
-            <Power size={15} /> {cambiandoEstado ? 'Guardando...' : disponible ? 'En turno' : 'Offline'}
-          </button>
+
+          <div style={{ position: 'relative', flexShrink: 0, zIndex: 1050 }}>
+            <button
+              type="button"
+              onClick={() => setMenuAbierto((v) => !v)}
+              style={menuAbierto ? st.menuBtnActive : st.menuBtn}
+              aria-label="Abrir menú"
+            >
+              {menuAbierto ? <X size={19} /> : <Menu size={19} />}
+              <span style={{ fontSize: '13px', fontWeight: '800' }}>Menú</span>
+              {listaDeudasTiendas.length > 0 && !menuAbierto && (
+                <span style={st.menuDotBadge}>{listaDeudasTiendas.length}</span>
+              )}
+            </button>
+
+            {menuAbierto && (
+            <div className="pr-menu-panel" style={st.menuDropdown} onClick={(e) => e.stopPropagation()}>
+                <div style={st.menuHeader}>
+                  <span style={{ fontSize: '11px', fontWeight: '800', color: '#94a3b8', letterSpacing: '0.5px' }}>
+                    MI CUENTA Y OPCIONES
+                  </span>
+                </div>
+
+                {/* GANANCIAS */}
+                <button
+                  type="button"
+                  className="pr-menu-item"
+                  onClick={() => { setMenuAbierto(false); empujarHistorialRep('ganancias'); setModalGananciasAbierto(true) }}
+                  style={st.menuItem}
+                >
+                  <div style={{ ...st.menuIconBox, backgroundColor: '#dcfce7', color: '#16a34a' }}>
+                    <Wallet size={15} />
+                  </div>
+                  <div style={{ flex: 1, textAlign: 'left' }}>
+                    <div style={st.menuItemTitle}>Mis ganancias</div>
+                    <div style={st.menuItemSub}>{fmt(totalGanadoPeriodo)} ({etiquetaPeriodo})</div>
+                  </div>
+                  <ChevronRight size={15} color="#94a3b8" />
+                </button>
+
+                {/* ME DEBEN LAS TIENDAS */}
+                <button
+                  type="button"
+                  className="pr-menu-item"
+                  onClick={() => { setMenuAbierto(false); empujarHistorialRep('deudas'); setModalDeudasAbierto(true) }}
+                  style={st.menuItem}
+                >
+                  <div style={{ ...st.menuIconBox, backgroundColor: '#ffedd5', color: '#ea580c' }}>
+                    <Store size={15} />
+                  </div>
+                  <div style={{ flex: 1, textAlign: 'left' }}>
+                    <div style={st.menuItemTitle}>Me deben las tiendas</div>
+                    <div style={st.menuItemSub}>
+                      {listaDeudasTiendas.length > 0 ? `${listaDeudasTiendas.length} pendiente(s)` : 'Todo al día'}
+                    </div>
+                  </div>
+                  {listaDeudasTiendas.length > 0 ? (
+                    <span style={st.menuCountPill}>{listaDeudasTiendas.length}</span>
+                  ) : (
+                    <ChevronRight size={15} color="#94a3b8" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  className="pr-menu-item"
+                  onClick={() => abrirReputacion(perfil.id, `${perfil.nombres} ${perfil.apellidos}`, 'repartidor')}
+                  style={st.menuItem}
+                >
+                  <div style={{ ...st.menuIconBox, backgroundColor: '#fef3c7', color: '#d97706' }}>
+                    <Star size={15} fill="#f59e0b" />
+                  </div>
+                  <div style={{ flex: 1, textAlign: 'left' }}>
+                    <div style={st.menuItemTitle}>Mi reputación</div>
+                    <div style={st.menuItemSub}>{promedioEstrellas ? `⭐ ${promedioEstrellas} / 5` : 'Nuevo'} • {misResenasRecibidas.length} reseñas</div>
+                  </div>
+                  <ChevronRight size={15} color="#94a3b8" />
+                </button>
+
+                <button
+                  type="button"
+                  className="pr-menu-item"
+                  onClick={() => { setMenuAbierto(false); empujarHistorialRep('billetera_perfil'); setModalBilleteraPerfil(true) }}
+                  style={st.menuItem}
+                >
+                  <div style={{ ...st.menuIconBox, backgroundColor: '#ffedd5', color: '#ea580c' }}>
+                    <CreditCard size={15} />
+                  </div>
+                  <div style={{ flex: 1, textAlign: 'left' }}>
+                    <div style={st.menuItemTitle}>{esColombia ? 'Mi Nequi / Daviplata' : 'Mis cuentas de cobro'}</div>
+                    <div style={st.menuItemSub}>Configura tus billeteras digitales</div>
+                  </div>
+                  <ChevronRight size={15} color="#94a3b8" />
+                </button>
+
+                <button
+                  type="button"
+                  className="pr-menu-item"
+                  onClick={() => abrirHistorialChatsRep()}
+                  style={st.menuItem}
+                >
+                  <div style={{ ...st.menuIconBox, backgroundColor: '#e0f2fe', color: '#0284c7' }}>
+                    <History size={15} />
+                  </div>
+                  <div style={{ flex: 1, textAlign: 'left' }}>
+                    <div style={st.menuItemTitle}>Chats y fotos</div>
+                    <div style={st.menuItemSub}>Historial de entregas y evidencias</div>
+                  </div>
+                  <ChevronRight size={15} color="#94a3b8" />
+                </button>
+
+                {sistemaTokensActivo && (
+                  <button
+                    type="button"
+                    className="pr-menu-item"
+                    onClick={() => { setMenuAbierto(false); empujarHistorialRep('mi_plan'); setModalPlanAbierto(true) }}
+                    style={st.menuItem}
+                  >
+                    <div style={{ ...st.menuIconBox, backgroundColor: '#fef9c3', color: '#ca8a04' }}>
+                      <Crown size={15} />
+                    </div>
+                    <div style={{ flex: 1, textAlign: 'left' }}>
+                      <div style={st.menuItemTitle}>Tu Plan y Tokens</div>
+                      <div style={st.menuItemSub}>{tokensDisponibles} tokens disponibles</div>
+                    </div>
+                    <ChevronRight size={15} color="#94a3b8" />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="pr-menu-item"
+                  onClick={() => setSilenciado((s) => !s)}
+                  style={st.menuItem}
+                >
+                  <div style={{ ...st.menuIconBox, backgroundColor: silenciado ? '#fee2e2' : '#dcfce7', color: silenciado ? '#dc2626' : '#16a34a' }}>
+                    {silenciado ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                  </div>
+                  <div style={{ flex: 1, textAlign: 'left' }}>
+                    <div style={st.menuItemTitle}>Sonido de alertas</div>
+                    <div style={st.menuItemSub}>{silenciado ? 'Silenciado' : 'Activado'}</div>
+                  </div>
+                  <span style={{ fontSize: '11px', fontWeight: '800', color: silenciado ? '#dc2626' : '#16a34a' }}>
+                    {silenciado ? 'OFF' : 'ON'}
+                  </span>
+                </button>
+
+                <div style={{ height: '1px', backgroundColor: '#f1f5f9', margin: '6px 0' }} />
+
+                <button
+                  type="button"
+                  className="pr-menu-item"
+                  onClick={() => { setMenuAbierto(false); onCerrarSesion() }}
+                  style={st.menuItem}
+                >
+                  <div style={{ ...st.menuIconBox, backgroundColor: '#fee2e2', color: '#dc2626' }}>
+                    <LogOut size={15} />
+                  </div>
+                  <div style={{ flex: 1, textAlign: 'left' }}>
+                    <div style={{ ...st.menuItemTitle, color: '#dc2626' }}>Cerrar sesión</div>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <BannerTuPlan perfil={perfilVivo} rolActual="repartidor" onAbrirPlanes={() => { empujarHistorialRep('mi_plan'); setModalPlanAbierto(true) }} />
@@ -2124,87 +2462,6 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
         )}
 
         <MascotaRepartidor contexto={contextoMascota} nombreRepartidor={perfil.nombres} libresCount={pedidosLibres.length} infoMoneda={moneda} />
-
-        {/* MINI-PANEL "ME DEBEN LAS TIENDAS" (OCULTO DURANTE UN DOMICILIO ACTIVO) */}
-        {!pedidoActivo && listaDeudasTiendas.length > 0 && (
-          <div style={st.deudasBox}>
-            <div style={{ fontSize: '13.5px', fontWeight: '900', color: '#7c2d12', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Store size={16} color="#ea580c" /> Me deben las tiendas ({listaDeudasTiendas.length})
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {listaDeudasTiendas.map((d) => (
-                <div key={d.tienda_id} style={st.deudaItem}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>{d.nombre_tienda}</div>
-                      <div style={{ fontSize: '12px', color: '#64748b' }}>{d.pedidosIds.length} domicilio(s) cobrado(s) por la tienda</div>
-                    </div>
-                    <strong style={{ fontSize: '16px', fontWeight: '900', color: '#ea580c' }}>
-                      {obtenerInfoMoneda(perfilVivo, d.moneda_codigo).fmt(d.total)}
-                    </strong>
-                  </div>
-
-                  {d.tienePagoPendienteConfirmar ? (
-                    <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #fed7aa' }}>
-                      <div style={{ fontSize: '12px', fontWeight: '800', color: '#15803d', marginBottom: '6px' }}>
-                        💸 La tienda marcó este saldo como PAGADO. ¿Lo recibiste?
-                      </div>
-                      <div className="pr-actions-row" style={{ display: 'flex', gap: '6px' }}>
-                        <button
-                          type="button"
-                          disabled={procesandoDeudaTiendaId === d.tienda_id}
-                          onClick={() => confirmarPagoTiendaRecibido(d)}
-                          style={{ ...st.btnApproveBig, padding: '9px 10px', fontSize: '13px' }}
-                        >
-                          <CheckCircle size={14} /> Aceptar (Recibido)
-                        </button>
-                        <button
-                          type="button"
-                          disabled={procesandoDeudaTiendaId === d.tienda_id}
-                          onClick={() => rechazarPagoTiendaNoRecibido(d)}
-                          style={{ ...st.btnRejectBig, padding: '9px 10px', fontSize: '13px' }}
-                        >
-                          <XCircle size={14} /> No recibido
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div style={{ fontSize: '11.5px', color: '#9a3412', fontWeight: '700', marginTop: '5px' }}>
-                      ⏳ Pendiente que la tienda marque como pagado.
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* RESUMEN DE GANANCIAS (OCULTO DURANTE UN DOMICILIO ACTIVO) */}
-        {!pedidoActivo && (
-          <div style={st.gananciasBox}>
-            <div className="pr-periodos-row" style={st.periodosRow}>
-              {PERIODOS_GANANCIAS.map((per) => (
-                <button key={per.id} type="button" onClick={() => setPeriodoGanancias(per.id)} style={periodoGanancias === per.id ? st.periodoBtnOn : st.periodoBtnOff}>
-                  {per.label}
-                </button>
-              ))}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '13px', fontWeight: '800', color: '#14532d', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                <Wallet size={15} color="#16a34a" /> Ganancias {etiquetaPeriodo} ({entregasFiltradas.length} {entregasFiltradas.length === 1 ? 'entrega' : 'entregas'})
-              </span>
-              <strong style={{ fontSize: '18px', fontWeight: '900', color: '#15803d' }}>{fmt(totalGanadoPeriodo)}</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', fontSize: '12.5px', color: '#166534', fontWeight: '700', flexWrap: 'wrap', gap: '6px' }}>
-              <span>💵 Efectivo: {entregasEfectivoPeriodo} • 📱 Digital: {entregasDigitalPeriodo}</span>
-              {entregasFiltradas.length > 0 && (
-                <button type="button" onClick={() => abrirHistorialChatsRep(entregasFiltradas[0])} style={st.btnMiniChatHist}>
-                  <History size={12} /> Ver último chat
-                </button>
-              )}
-            </div>
-          </div>
-        )}
 
         {/* DOMICILIOS DISPONIBLES */}
         {!pedidoActivo && pedidosLibres.length > 0 && (
@@ -2460,7 +2717,7 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
               ? 'Tienes 1 domicilio activo. Entrégalo y califica para quedar disponible nuevamente.'
               : disponible
                 ? 'Estás en turno y libre. Te llegarán alertas en vivo de tus tiendas aprobadas.'
-                : 'Activa "En turno" para recibir alertas de nuevos domicilios.'}
+                : 'Activa tu turno arriba para recibir alertas de nuevos domicilios.'}
           </span>
         </div>
 
@@ -2468,63 +2725,95 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
           <TarjetaImpulsoBarrio rol="repartidor" cantidadActual={tiendasCercanas.length} />
         )}
 
-        {/* TIENDAS EN TU SECTOR (OCULTO DURANTE UN DOMICILIO ACTIVO) */}
+        {/* TIENDAS EN TU SECTOR CON OJITO, 2 PESTAÑAS Y SCROLL */}
         {!pedidoActivo && (
-          <>
-            <h4 style={{ margin: '18px 0 10px', fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
-              {esCuentaPruebas ? 'Todas las tiendas (Modo pruebas)' : 'Tiendas en tu sector (2 km)'}
-            </h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {tiendasCercanas.length === 0 && (
-                <p style={{ textAlign: 'center', color: '#78716c', padding: '16px', fontSize: '14px', backgroundColor: '#fff7ed', borderRadius: '14px' }}>
-                  {esCuentaPruebas
-                    ? 'No hay tiendas registradas en la plataforma aún.'
-                    : 'No hay tiendas registradas a menos de 2 km de tu ubicación.'}
-                </p>
-              )}
-              {tiendasCercanas.map((t) => {
-                const estado = misSolicitudes[t.id]
-                const resTienda = todasResenas.filter((r) => r.tienda_id === t.id && r.estrellas_tienda)
-                const promTienda = resTienda.length > 0
-                  ? (resTienda.reduce((a, b) => a + Number(b.estrellas_tienda), 0) / resTienda.length).toFixed(1)
-                  : null
-
-                return (
-                  <div key={t.id} className="pr-tienda-card" style={st.tiendaCard}>
-                    {t.foto_fachada_url ? (
-                      <img src={t.foto_fachada_url} alt={t.nombre_tienda} style={st.tiendaImg} />
-                    ) : (
-                      <div style={{ ...st.tiendaImg, backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', color: '#ea580c' }}>
-                        {t.nombre_tienda?.charAt(0)}
-                      </div>
-                    )}
-                    <div style={{ flex: 1, minWidth: '160px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
-                        <strong style={{ fontSize: '15px', color: '#0f172a' }}>{t.nombre_tienda}</strong>
-                        <button type="button" onClick={() => abrirReputacion(t.id, t.nombre_tienda, 'tienda')} style={st.btnMiniReputacion}>
-                          ⭐ {promTienda || 'Nueva'} ({resTienda.length})
-                        </button>
-                      </div>
-                      <div style={{ fontSize: '13px', color: '#64748b' }}>{t.direccion_texto}</div>
-                      <div style={{ fontSize: '12.5px', color: '#ea580c', fontWeight: '800', marginTop: '2px' }}>
-                        {formatearDistancia(t.distancia) ? `A ${formatearDistancia(t.distancia)}` : 'Sin GPS registrado'}
-                      </div>
-                    </div>
-                    {!estado && (
-                      <button className="pr-tienda-action" onClick={() => solicitarAprobacion(t.id)} style={st.btnSolicitar}>
-                        <Send size={13} /> Solicitar
-                      </button>
-                    )}
-                    {estado === 'pendiente' && <span className="pr-tienda-action" style={st.tagPend}><Clock size={12} /> Pendiente</span>}
-                    {estado === 'aprobado' && <span className="pr-tienda-action" style={st.tagOk}><CheckCircle size={12} /> Verificado</span>}
-                  </div>
-                )
-              })}
+          <div style={{ marginTop: '16px' }}>
+            <div style={st.tiendasHeader}>
+              <h4 style={{ margin: 0, fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>
+                {esCuentaPruebas ? 'Todas las tiendas' : 'Tiendas en tu sector (2 km)'} ({tiendasCercanas.length})
+              </h4>
+              <button
+                type="button"
+                onClick={() => setMostrarTiendas((v) => !v)}
+                style={st.btnEye}
+                title={mostrarTiendas ? 'Ocultar tiendas' : 'Mostrar tiendas'}
+              >
+                {mostrarTiendas ? <Eye size={16} /> : <EyeOff size={16} />}
+                <span>{mostrarTiendas ? 'Ocultar' : 'Mostrar'}</span>
+              </button>
             </div>
-          </>
-        )}
 
-        <button onClick={onCerrarSesion} style={st.btnLogout}>Cerrar Sesión</button>
+            {mostrarTiendas && (
+              <>
+                <div style={st.tabsRow}>
+                  <button
+                    type="button"
+                    onClick={() => setTabTiendas('verificado')}
+                    style={tabTiendas === 'verificado' ? st.tabBtnOn : st.tabBtnOff}
+                  >
+                    <CheckCircle size={14} /> Verificado ({tiendasVerificadas.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTabTiendas('no_verificado')}
+                    style={tabTiendas === 'no_verificado' ? st.tabBtnOnOrange : st.tabBtnOff}
+                  >
+                    <Clock size={14} /> No verificado ({tiendasNoVerificadas.length})
+                  </button>
+                </div>
+
+                <div style={st.tiendasScroll}>
+                  {tiendasMostradas.length === 0 ? (
+                    <p style={{ textAlign: 'center', color: '#78716c', padding: '16px', fontSize: '13.5px', backgroundColor: '#fff7ed', borderRadius: '14px', margin: 0 }}>
+                      {tabTiendas === 'verificado'
+                        ? 'Aún no tienes tiendas verificadas.'
+                        : 'No hay tiendas pendientes o sin solicitar.'}
+                    </p>
+                  ) : (
+                    tiendasMostradas.map((t) => {
+                      const estado = misSolicitudes[t.id]
+                      const resTienda = todasResenas.filter((r) => r.tienda_id === t.id && r.estrellas_tienda)
+                      const promTienda = resTienda.length > 0
+                        ? (resTienda.reduce((a, b) => a + Number(b.estrellas_tienda), 0) / resTienda.length).toFixed(1)
+                        : null
+
+                      return (
+                        <div key={t.id} className="pr-tienda-card" style={st.tiendaCard}>
+                          {t.foto_fachada_url ? (
+                            <img src={t.foto_fachada_url} alt={t.nombre_tienda} style={st.tiendaImg} />
+                          ) : (
+                            <div style={{ ...st.tiendaImg, backgroundColor: '#ffedd5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', color: '#ea580c' }}>
+                              {t.nombre_tienda?.charAt(0)}
+                            </div>
+                          )}
+                          <div style={{ flex: 1, minWidth: '140px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                              <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>{t.nombre_tienda}</strong>
+                              <button type="button" onClick={() => abrirReputacion(t.id, t.nombre_tienda, 'tienda')} style={st.btnMiniReputacion}>
+                                ⭐ {promTienda || 'Nueva'} ({resTienda.length})
+                              </button>
+                            </div>
+                            <div style={{ fontSize: '12px', color: '#64748b' }}>{t.direccion_texto}</div>
+                            <div style={{ fontSize: '11.5px', color: '#ea580c', fontWeight: '800', marginTop: '2px' }}>
+                              {formatearDistancia(t.distancia) ? `A ${formatearDistancia(t.distancia)}` : 'Sin GPS registrado'}
+                            </div>
+                          </div>
+                          {!estado && (
+                            <button className="pr-tienda-action" onClick={() => solicitarAprobacion(t.id)} style={st.btnSolicitar}>
+                              <Send size={13} /> Solicitar
+                            </button>
+                          )}
+                          {estado === 'pendiente' && <span className="pr-tienda-action" style={st.tagPend}><Clock size={12} /> Pendiente</span>}
+                          {estado === 'aprobado' && <span className="pr-tienda-action" style={st.tagOk}><CheckCircle size={12} /> Verificado</span>}
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -2532,26 +2821,57 @@ export default function PanelRepartidor({ perfil, onCerrarSesion }) {
 
 const st = {
   container: { minHeight: '88vh', display: 'flex', justifyContent: 'center', padding: '12px', fontSize: '15px' },
-  card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '480px', padding: '20px', borderRadius: '24px', boxShadow: '0 14px 36px rgba(15,23,42,0.09)', border: '1px solid #fed7aa', height: 'fit-content' },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px', gap: '8px' },
-  badge: { backgroundColor: '#fef3c7', color: '#b45309', padding: '5px 11px', borderRadius: '20px', fontSize: '12px', fontWeight: '800', border: '1px solid #fde68a' },
-  starPillBtn: { backgroundColor: '#fffbeb', color: '#92400e', padding: '5px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '4px', border: '1px solid #fde68a', cursor: 'pointer' },
-  btnHistorialTop: { backgroundColor: '#fff7ed', color: '#ea580c', padding: '5px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '4px', border: '1px solid #fed7aa', cursor: 'pointer' },
-  btnSoundTop: { backgroundColor: '#fff7ed', padding: '5px 9px', borderRadius: '20px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #fed7aa', cursor: 'pointer' },
+  card: { backgroundColor: '#ffffff', width: '100%', maxWidth: '480px', padding: '16px', borderRadius: '26px', boxShadow: '0 16px 40px rgba(15,23,42,0.08)', border: '1px solid #f1f5f9', height: 'fit-content', position: 'relative' },
+
+  // Header limpio con Avatar + Turno compacto + Menú
+  topBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '12px' },
+  avatarCircle: { position: 'relative', width: '44px', height: '44px', borderRadius: '14px', background: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 4px 12px rgba(234,88,12,0.28)' },
+  statusDot: { position: 'absolute', bottom: '-2px', right: '-2px', width: '12px', height: '12px', borderRadius: '999px', border: '2px solid #ffffff' },
+  userName: { margin: 0, fontSize: '16.5px', fontWeight: '900', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '205px' },
+  badge: { backgroundColor: '#fef3c7', color: '#b45309', padding: '2px 7px', borderRadius: '20px', fontSize: '9.5px', fontWeight: '900', border: '1px solid #fde68a', letterSpacing: '0.3px' },
+
+  // Switch compacto de Turno
+  turnoPillOn: { display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '3px 6px 3px 8px', borderRadius: '999px', border: '1.5px solid #86efac', backgroundColor: '#dcfce7', color: '#15803d', fontSize: '11.5px', fontWeight: '900', cursor: 'pointer' },
+  turnoPillOff: { display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '3px 6px 3px 8px', borderRadius: '999px', border: '1.5px solid #cbd5e1', backgroundColor: '#f1f5f9', color: '#475569', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer' },
+  miniTrackOn: { width: '24px', height: '14px', borderRadius: '999px', backgroundColor: '#16a34a', display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', padding: '2px', boxSizing: 'border-box' },
+  miniTrackOff: { width: '24px', height: '14px', borderRadius: '999px', backgroundColor: '#94a3b8', display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-start', padding: '2px', boxSizing: 'border-box' },
+  miniThumb: { width: '10px', height: '10px', borderRadius: '999px', backgroundColor: '#ffffff' },
+
+  // Botón Menú y Dropdown
+  menuBackdrop: { position: 'fixed', inset: 0, zIndex: 1040, backgroundColor: 'rgba(15,23,42,0.08)' },
+  menuBtn: { position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 13px', borderRadius: '13px', border: '1.5px solid #e2e8f0', backgroundColor: '#f8fafc', color: '#0f172a', cursor: 'pointer', boxShadow: '0 2px 6px rgba(15,23,42,0.04)' },
+  menuBtnActive: { position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 13px', borderRadius: '13px', border: '1.5px solid #ea580c', backgroundColor: '#fff7ed', color: '#ea580c', cursor: 'pointer' },
+  menuDotBadge: { position: 'absolute', top: '-5px', right: '-5px', backgroundColor: '#dc2626', color: '#ffffff', fontSize: '10px', fontWeight: '900', minWidth: '18px', height: '18px', borderRadius: '999px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #ffffff', padding: '0 3px' },
+  menuCountPill: { backgroundColor: '#ea580c', color: '#ffffff', fontSize: '11px', fontWeight: '900', padding: '2px 7px', borderRadius: '999px' },
+  menuDropdown: { position: 'absolute', top: '48px', right: 0, width: '265px', backgroundColor: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', boxShadow: '0 20px 45px rgba(15,23,42,0.16)', padding: '8px', zIndex: 1060, maxHeight: '78vh', overflowY: 'auto' },
+  menuHeader: { padding: '6px 10px 4px' },
+  menuItem: { width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 10px', borderRadius: '12px', border: 'none', backgroundColor: 'transparent', cursor: 'pointer', transition: 'background-color 0.15s ease' },
+  menuIconBox: { width: '32px', height: '32px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  menuItemTitle: { fontSize: '13.5px', fontWeight: '800', color: '#0f172a' },
+  menuItemSub: { fontSize: '11.5px', fontWeight: '600', color: '#64748b' },
+
+  // Sección de Tiendas (ojito + pestañas + scroll)
+  tiendasHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '10px' },
+  btnEye: { display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '6px 10px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc', color: '#334155', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
+  tabsRow: { display: 'flex', gap: '8px', marginBottom: '10px' },
+  tabBtnOn: { flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px', padding: '9px 10px', borderRadius: '12px', border: '1.5px solid #16a34a', backgroundColor: '#dcfce7', color: '#15803d', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' },
+  tabBtnOnOrange: { flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px', padding: '9px 10px', borderRadius: '12px', border: '1.5px solid #f97316', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' },
+  tabBtnOff: { flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px', padding: '9px 10px', borderRadius: '12px', border: '1.5px solid #e2e8f0', backgroundColor: '#f8fafc', color: '#64748b', fontSize: '12.5px', fontWeight: '700', cursor: 'pointer' },
+  tiendasScroll: { display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '340px', overflowY: 'auto', paddingRight: '2px' },
+
   btnMiniChatHist: { backgroundColor: '#ffffff', color: '#15803d', border: '1px solid #86efac', padding: '4px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' },
   histChipOn: { padding: '8px 12px', borderRadius: '11px', border: '1.5px solid #ea580c', backgroundColor: '#ea580c', color: '#ffffff', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap', fontSize: '13px' },
   histChipOff: { padding: '8px 12px', borderRadius: '11px', border: '1.5px solid #fed7aa', backgroundColor: '#fff7ed', color: '#7c2d12', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap', fontSize: '13px' },
 
-  deudasBox: { backgroundColor: '#fff7ed', border: '1.5px solid #fb923c', borderRadius: '16px', padding: '12px 13px', marginBottom: '12px' },
-  deudaItem: { backgroundColor: '#ffffff', border: '1px solid #fed7aa', borderRadius: '12px', padding: '10px 11px' },
+  deudaItem: { backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '12px', padding: '10px 11px' },
 
   limitBlockedBanner: { backgroundColor: '#fef2f2', border: '2px solid #ef4444', borderRadius: '16px', padding: '13px 14px', marginBottom: '12px', boxShadow: '0 6px 16px rgba(220, 38, 38, 0.14)' },
   btnUpgradeLimit: { background: 'linear-gradient(135deg, #fde047 0%, #f59e0b 100%)', color: '#111827', border: 'none', borderRadius: '10px', padding: '10px 14px', fontSize: '13.5px', fontWeight: '900', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 4px 10px rgba(245, 158, 11, 0.35)' },
 
-  gananciasBox: { backgroundColor: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '16px', padding: '12px 13px', marginBottom: '14px' },
+  gananciasBox: { background: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 55%, #f0fdf4 100%)', border: '1px solid #86efac', borderRadius: '18px', padding: '13px 14px', marginBottom: '14px', boxShadow: '0 4px 14px rgba(22,163,74,0.08)' },
   periodosRow: { display: 'flex', gap: '6px', marginBottom: '10px' },
-  periodoBtnOn: { flex: 1, padding: '7px 8px', borderRadius: '10px', border: '1.5px solid #16a34a', backgroundColor: '#16a34a', color: '#ffffff', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' },
-  periodoBtnOff: { flex: 1, padding: '7px 8px', borderRadius: '10px', border: '1px solid #bbf7d0', backgroundColor: '#ffffff', color: '#166534', fontSize: '12.5px', fontWeight: '700', cursor: 'pointer' },
+  periodoBtnOn: { flex: 1, padding: '7px 8px', borderRadius: '10px', border: '1.5px solid #16a34a', backgroundColor: '#16a34a', color: '#ffffff', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
+  periodoBtnOff: { flex: 1, padding: '7px 8px', borderRadius: '10px', border: '1px solid #bbf7d0', backgroundColor: '#ffffff', color: '#166534', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
 
   cobroDomiBox: { backgroundColor: '#fffaf5', border: '1.5px solid #fed7aa', borderRadius: '12px', padding: '10px 11px' },
   payMethodOn: { flex: 1, padding: '9px 6px', borderRadius: '9px', border: '1.5px solid #ea580c', backgroundColor: '#ffedd5', color: '#7c2d12', fontWeight: '800', fontSize: '13px', cursor: 'pointer' },
@@ -2560,10 +2880,8 @@ const st = {
 
   bannerDomiTienda: { backgroundColor: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '12px', padding: '10px 12px', marginTop: '8px' },
 
-  btnMiniReputacion: { backgroundColor: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', padding: '3px 8px', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
+  btnMiniReputacion: { backgroundColor: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', padding: '3px 8px', borderRadius: '8px', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer' },
   btnCloseMini: { background: '#fee2e2', color: '#dc2626', border: 'none', width: '32px', height: '32px', borderRadius: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  btnOn: { backgroundColor: '#dcfce7', color: '#15803d', border: '1.5px solid #16a34a', padding: '9px 15px', borderRadius: '20px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px', boxShadow: '0 3px 10px rgba(22,163,74,0.2)' },
-  btnOff: { backgroundColor: '#f1f5f9', color: '#475569', border: '1.5px solid #cbd5e1', padding: '9px 15px', borderRadius: '20px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px' },
 
   btnMapsMini: { flex: 1, padding: '10px 12px', borderRadius: '11px', border: '1px solid #fdba74', backgroundColor: '#ffffff', color: '#9a3412', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' },
   rapidosWrap: { display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' },
@@ -2575,7 +2893,7 @@ const st = {
   evidenciaPreview: { width: '100%', height: '165px', objectFit: 'cover', borderRadius: '12px', border: '1.5px solid #fdba74', marginTop: '10px' },
   notaInput: { width: '100%', marginTop: '10px', padding: '11px 13px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '14.5px', boxSizing: 'border-box', outline: 'none' },
 
-  toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#18181b', color: '#ffffff', padding: '11px 17px', borderRadius: '999px', fontSize: '13.5px', fontWeight: '800', boxShadow: '0 10px 25px rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '92vw', textAlign: 'center' },
+  toastFloat: { position: 'fixed', top: '16px', left: '50%', transform: 'translateX(-50%)', zIndex: 1200, backgroundColor: '#0f172a', color: '#ffffff', padding: '11px 17px', borderRadius: '999px', fontSize: '13.5px', fontWeight: '800', boxShadow: '0 10px 25px rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '92vw', textAlign: 'center' },
   intrusiveOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.72)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '14px', backdropFilter: 'blur(4px)' },
   intrusiveBox: { width: '100%', maxWidth: '410px', backgroundColor: '#ffffff', borderRadius: '24px', padding: '20px', textAlign: 'center', border: '2.5px solid #f97316', boxShadow: '0 24px 50px rgba(0,0,0,0.35)' },
   intrusiveBadge: { display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#ffedd5', color: '#c2410c', fontSize: '12px', fontWeight: '900', padding: '4px 12px', borderRadius: '999px', letterSpacing: '0.4px' },
@@ -2592,22 +2910,21 @@ const st = {
   manualInputWrap: { display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#fff7ed', border: '2px solid #f97316', borderRadius: '12px', padding: '7px 12px' },
   manualInput: { width: '100%', border: 'none', background: 'transparent', fontSize: '19px', fontWeight: '900', color: '#0f172a', outline: 'none' },
 
-  alertaLibre: { backgroundColor: '#fffbeb', border: '2px solid #f59e0b', padding: '14px', borderRadius: '18px', marginBottom: '16px', boxShadow: '0 6px 18px rgba(245,158,11,0.15)' },
+  alertaLibre: { backgroundColor: '#fffbeb', border: '2px solid #f59e0b', padding: '14px', borderRadius: '18px', marginBottom: '14px', boxShadow: '0 6px 18px rgba(245,158,11,0.15)' },
   freeOrderCard: { backgroundColor: '#ffffff', padding: '13px', borderRadius: '13px', marginBottom: '8px', border: '1.5px solid #fde68a' },
   btnTomar: { width: '100%', padding: '12px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '14.5px' },
   chipOk: { backgroundColor: '#dcfce7', color: '#15803d', padding: '4px 9px', borderRadius: '8px', border: '1px solid #86efac', fontSize: '12px' },
   chipWait: { backgroundColor: '#fef3c7', color: '#b45309', padding: '4px 9px', borderRadius: '8px', border: '1px solid #fcd34d', fontSize: '12px' },
-  pedidoCard: { backgroundColor: '#fff7ed', border: '2px solid #f97316', padding: '14px', borderRadius: '18px', marginBottom: '16px', boxShadow: '0 6px 18px rgba(249,115,22,0.12)' },
+  pedidoCard: { backgroundColor: '#fff7ed', border: '2px solid #f97316', padding: '14px', borderRadius: '18px', marginBottom: '14px', boxShadow: '0 6px 18px rgba(249,115,22,0.12)' },
   esperaTiendaBox: { backgroundColor: '#fef3c7', border: '1.5px solid #f59e0b', color: '#78350f', padding: '12px', borderRadius: '12px', marginTop: '10px', display: 'flex', gap: '10px', alignItems: 'flex-start', fontSize: '13.5px' },
-  estadoTag: { backgroundColor: '#18181b', color: '#fbbf24', fontSize: '12px', padding: '4px 10px', borderRadius: '20px', fontWeight: '800' },
+  estadoTag: { backgroundColor: '#0f172a', color: '#fbbf24', fontSize: '11.5px', padding: '4px 10px', borderRadius: '20px', fontWeight: '800' },
   btnAccion: { flex: 1, padding: '13px', background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '14.5px' },
   btnEntregado: { flex: 1, padding: '13px', backgroundColor: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '14.5px' },
-  infoBox: { backgroundColor: '#fff7ed', color: '#7c2d12', padding: '13px', borderRadius: '14px', fontSize: '14px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '10px', border: '1.5px solid #fed7aa' },
-  infoBoxOn: { backgroundColor: '#f0fdf4', color: '#14532d', padding: '13px', borderRadius: '14px', fontSize: '14px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '10px', border: '1.5px solid #86efac' },
-  tiendaCard: { display: 'flex', alignItems: 'center', gap: '12px', padding: '13px', border: '1.5px solid #f1f5f9', borderRadius: '16px', backgroundColor: '#ffffff' },
-  tiendaImg: { width: '56px', height: '56px', objectFit: 'cover', borderRadius: '12px', border: '1px solid #fed7aa', flexShrink: 0 },
-  btnSolicitar: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', padding: '9px 14px', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13.5px' },
-  tagPend: { backgroundColor: '#fef3c7', color: '#b45309', padding: '6px 11px', borderRadius: '10px', fontSize: '13px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '4px' },
-  tagOk: { backgroundColor: '#dcfce7', color: '#15803d', padding: '6px 11px', borderRadius: '10px', fontSize: '13px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '4px' },
-  btnLogout: { width: '100%', marginTop: '20px', padding: '13px', backgroundColor: '#18181b', color: '#ffffff', border: 'none', borderRadius: '14px', fontWeight: '800', fontSize: '14.5px', cursor: 'pointer' }
+  infoBox: { backgroundColor: '#fff7ed', color: '#7c2d12', padding: '12px 13px', borderRadius: '14px', fontSize: '13.5px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '10px', border: '1px solid #fed7aa' },
+  infoBoxOn: { backgroundColor: '#f0fdf4', color: '#14532d', padding: '12px 13px', borderRadius: '14px', fontSize: '13.5px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '10px', border: '1px solid #86efac' },
+  tiendaCard: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', border: '1px solid #e2e8f0', borderRadius: '16px', backgroundColor: '#ffffff', boxShadow: '0 2px 8px rgba(15,23,42,0.03)' },
+  tiendaImg: { width: '54px', height: '54px', objectFit: 'cover', borderRadius: '12px', border: '1px solid #fed7aa', flexShrink: 0 },
+  btnSolicitar: { background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', border: 'none', padding: '9px 14px', borderRadius: '10px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px' },
+  tagPend: { backgroundColor: '#fef3c7', color: '#b45309', padding: '6px 11px', borderRadius: '10px', fontSize: '12.5px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '4px' },
+  tagOk: { backgroundColor: '#dcfce7', color: '#15803d', padding: '6px 11px', borderRadius: '10px', fontSize: '12.5px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '4px' }
 }

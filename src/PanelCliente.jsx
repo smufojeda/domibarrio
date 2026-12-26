@@ -743,7 +743,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         if (tiendaSelRef.current?.id) recargarProductosTienda(tiendaSelRef.current.id)
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `cliente_id=eq.${perfil.id}` }, (payload) => {
-  if (payload.new?.estado === 'entregado' && pedidoActivoRef.current) {
+        if (payload.new?.estado === 'entregado' && pedidoActivoRef.current) {
           const pedidoCerrado = pedidoActivoRef.current
           notificar(
             '🎉 ¡Pedido entregado!',
@@ -806,7 +806,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     if (data) {
       if (prevPrecompraLenRef.current !== null && data.length > prevPrecompraLenRef.current) {
         const ultimo = data[data.length - 1]
-       if (ultimo && ultimo.emisor_rol === 'tendero' && !modalChatPrecompraRef.current) {
+        if (ultimo && ultimo.emisor_rol === 'tendero' && !modalChatPrecompraRef.current) {
           const nombreTienda = tiendaSelRef.current?.nombre_tienda || 'La tienda'
           notificar(
             `💬 ${nombreTienda}`,
@@ -832,7 +832,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     const firma = `${pedidoActivo.repartidor_id}_${pedidoActivo.costo_domicilio}_${pedidoActivo.ok_tienda}_${pedidoActivo.ok_repartidor}_${pedidoActivo.ok_cliente}_${pedidoActivo.estado}_${pedidoActivo.pago_confirmado}_${pedidoActivo.domicilio_pagado_a_tienda}`
     if (prevFirmaPedidoRef.current && prevFirmaPedidoRef.current !== firma) {
       const prevRepId = prevFirmaPedidoRef.current.split('_')[0]
-     if (pedidoActivo.repartidor_id && prevRepId !== String(pedidoActivo.repartidor_id)) {
+      if (pedidoActivo.repartidor_id && prevRepId !== String(pedidoActivo.repartidor_id)) {
         notificar(
           '🛵 Domiciliario asignado',
           '¡La tienda asignó domiciliario! Pronto te propondrá el valor del envío.',
@@ -1039,7 +1039,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         .select('id, estado')
         .eq('id', pedidoActivoRef.current.id)
         .maybeSingle()
-     if (recienCerrado?.estado === 'entregado') {
+      if (recienCerrado?.estado === 'entregado') {
         notificar(
           '🎉 ¡Pedido entregado!',
           `Tu pedido en ${pedidoActivoRef.current.tienda?.nombre_tienda || 'la tienda'} ya llegó. ¡Califícalo!`,
@@ -1337,7 +1337,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
       if (error) throw error
 
-    // Disparar notificación push directamente (sin depender de pg_net)
+      // Disparar notificación push directamente (sin depender de pg_net)
       if (pedidoCreado?.id) {
         supabase.functions.invoke('enviar-push', {
           body: {
@@ -1377,7 +1377,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
       setCarrito({})
       setPagoConEfectivo('')
       setPagarTodoATienda(false)
-     notificar(
+      notificar(
         '🛒 Orden enviada',
         'Te avisaremos apenas el domiciliario proponga el valor del envío.',
         'pedido_enviado',
@@ -2222,37 +2222,77 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 </p>
               )}
 
-              {/* RESUMEN FINAL + DESBLOQUEO DE PAGOS Y CAPTURAS RECIÉN AL ACORDAR */}
-              <div style={st.resumenBox}>
-                <strong style={{ color: '#0f172a', fontSize: '15px' }}>Resumen del pedido:</strong>
-                {pedidoActivo.items.map((it, idx) => (
-                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', marginTop: '6px', color: '#334155' }}>
-                    <span>{it.cantidad}x {it.nombre}</span>
-                    <span style={{ fontWeight: '700' }}>{fmt(it.precio * it.cantidad)}</span>
-                  </div>
-                ))}
-                <hr style={{ border: 'none', borderTop: '1px solid #fed7aa', margin: '11px 0' }} />
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', color: '#475569' }}>
-                  <span>Domicilio barrio:</span>
-                  <span>{acuerdoListo ? fmt(pedidoActivo.costo_domicilio) : `Por acordar (mín. ${fmt(domiBase)})`}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '900', marginTop: '7px', fontSize: '18px', color: '#ea580c' }}>
-                  <span>Total:</span>
-                  <span>{fmt(Number(pedidoActivo.total_productos) + Number(acuerdoListo ? pedidoActivo.costo_domicilio : domiBase))}</span>
+              {/* RESUMEN FINAL ESTILO TICKET + DESBLOQUEO DE PAGOS Y CAPTURAS RECIÉN AL ACORDAR */}
+              <div style={st.ticketCard}>
+                {/* Cabecera tipo ticket */}
+                <div style={st.ticketHeader}>
+                  <span style={st.ticketTitle}>🧾 RESUMEN DEL PEDIDO</span>
+                  <span
+                    style={
+                      pedidoActivo.domicilio_pagado_a_tienda
+                        ? st.ticketPayBadgeBlue
+                        : esDigitalActivo
+                          ? st.ticketPayBadgeOrange
+                          : st.ticketPayBadgeGreen
+                    }
+                  >
+                    {pedidoActivo.domicilio_pagado_a_tienda
+                      ? '🏪 Todo en 1 transf.'
+                      : esDigitalActivo
+                        ? (pedidoActivo.metodo_pago === 'daviplata' ? billetera2 : billetera1)
+                        : infoEfectivoActivo && infoEfectivoActivo !== 'exacto' && Number(infoEfectivoActivo) > 0
+                          ? `💵 Efectivo • Paga ${fmt(infoEfectivoActivo)}`
+                          : '💵 Efectivo • Exacto'}
+                  </span>
                 </div>
 
-                {!acuerdoListo ? (
-                  <div style={{ marginTop: '12px', padding: '12px', backgroundColor: '#fff7ed', border: '1.5px dashed #fdba74', borderRadius: '11px', fontSize: '13px', color: '#7c2d12', lineHeight: '1.45' }}>
-                    <div style={{ fontWeight: '800', color: '#9a3412', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <Lock size={15} color="#ea580c" /> Datos de pago y capturas bloqueados
+                {/* Lista de productos con badge naranja */}
+                <div style={st.ticketItemsList}>
+                  {pedidoActivo.items.map((it, idx) => (
+                    <div key={idx} style={st.ticketItemRow}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '9px', minWidth: 0, flex: 1 }}>
+                        <span style={st.ticketQtyBadge}>{it.cantidad}x</span>
+                        <span style={st.ticketItemName}>{it.nombre}</span>
+                      </div>
+                      <span style={st.ticketItemPrice}>{fmt(it.precio * it.cantidad)}</span>
                     </div>
-                    <div style={{ marginTop: '4px' }}>
-                      Apenas tú y el repartidor acuerden el valor del envío, aquí se desbloquearán los datos exactos y los botones para subir tu comprobante directo al chat.
+                  ))}
+                </div>
+
+                <div style={st.ticketDivider} />
+
+                {/* Totales claros */}
+                <div style={st.ticketSubtotalRow}>
+                  <span>Subtotal productos</span>
+                  <span style={{ fontWeight: '800', color: '#334155' }}>{fmt(pedidoActivo.total_productos)}</span>
+                </div>
+                <div style={st.ticketSubtotalRow}>
+                  <span>Domicilio barrio</span>
+                  <span style={{ fontWeight: '700', color: acuerdoListo ? '#15803d' : '#92400e' }}>
+                    {acuerdoListo ? fmt(pedidoActivo.costo_domicilio) : `Por acordar (mín. ${fmt(domiBase)})`}
+                  </span>
+                </div>
+
+                <div style={st.ticketTotalRow}>
+                  <span style={st.ticketTotalLabel}>Total a pagar:</span>
+                  <span style={st.ticketTotalValue}>
+                    {fmt(Number(pedidoActivo.total_productos) + Number(acuerdoListo ? pedidoActivo.costo_domicilio : domiBase))}
+                  </span>
+                </div>
+
+                {/* Bloque de datos de pago (bloqueado o desbloqueado) */}
+                {!acuerdoListo ? (
+                  <div style={st.ticketLockBox}>
+                    <div style={{ fontWeight: '900', color: '#92400e', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
+                      <Lock size={15} color="#d97706" /> Datos de pago bloqueados
+                    </div>
+                    <div style={{ marginTop: '4px', fontSize: '12.5px', color: '#78350f', lineHeight: '1.4' }}>
+                      Apenas tú y el repartidor acuerden el valor del envío, aquí se mostrarán los datos exactos y los botones para subir tu comprobante al chat.
                     </div>
                   </div>
                 ) : (
                   <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '9px' }}>
-                    <div style={{ fontSize: '12px', fontWeight: '900', color: '#15803d', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: '11.5px', fontWeight: '900', color: '#15803d', textTransform: 'uppercase', letterSpacing: '0.3px' }}>
                       🔓 ¡Acuerdo cerrado! Realiza tu pago y adjunta la captura:
                     </div>
 
@@ -2280,7 +2320,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     ) : (
                       <>
                         {esDigitalActivo ? (
-                          <div style={{ padding: '12px', backgroundColor: '#fff7ed', border: '1.5px solid #fdba74', borderRadius: '12px', fontSize: '13px', color: '#9a3412', lineHeight: '1.45' }}>
+                          <div style={{ padding: '12px', backgroundColor: '#ffffff', border: '1.5px solid #fdba74', borderRadius: '12px', fontSize: '13px', color: '#9a3412', lineHeight: '1.45' }}>
                             <div>
                               <strong>1. Tienda ({pedidoActivo.metodo_pago === 'daviplata' ? billetera2 : billetera1}):</strong>{' '}
                               <strong>{fmt(pedidoActivo.total_productos)}</strong> al{' '}
@@ -2342,14 +2382,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                 )}
               </div>
 
-             <ChatPedido
-  pedidoId={pedidoActivo.id}
-  perfil={perfil}
-  modoFlotante={true}
-  onNotificar={(titulo, cuerpo, tipo) =>
-    notificar(titulo, cuerpo, tipo, `domi-cli-chat-${pedidoActivo.id}-${Date.now()}`)
-  }
-/>
+              <ChatPedido
+                pedidoId={pedidoActivo.id}
+                perfil={perfil}
+                modoFlotante={true}
+                onNotificar={(titulo, cuerpo, tipo) =>
+                  notificar(titulo, cuerpo, tipo, `domi-cli-chat-${pedidoActivo.id}-${Date.now()}`)
+                }
+              />
 
               {puedeCancelarCliente && (
                 <button
@@ -2819,9 +2859,127 @@ const st = {
   starBtnSelected: { flex: 1, padding: '10px 4px', borderRadius: '10px', border: '2px solid #ea580c', backgroundColor: '#fdba74', color: '#7c2d12', fontWeight: '900', cursor: 'pointer', fontSize: '13.5px' },
   starBtnOff: { flex: 1, padding: '10px 4px', borderRadius: '10px', border: '1px solid #fed7aa', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer', fontSize: '13.5px' },
   input: { width: '100%', padding: '12px 13px', borderRadius: '12px', border: '1.5px solid #fdba74', fontSize: '15.5px', backgroundColor: '#ffffff', marginTop: '6px', boxSizing: 'border-box', outline: 'none' },
-  pedidoBox: { display: 'flex', flexDirection: 'column', gap: '11px' },
+  pedidoBox: { display: 'flex', flexDirection: 'column', gap: '11px', paddingBottom: '72px' },
   estadoBanner: { background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', color: '#ffffff', padding: '15px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '12px', border: '1.5px solid #fdba74', boxShadow: '0 8px 20px rgba(234, 88, 12, 0.25)' },
   estadoIconWrap: { width: '40px', height: '40px', borderRadius: '12px', backgroundColor: 'rgba(255, 255, 255, 0.22)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   repInfo: { backgroundColor: '#f0fdf4', border: '1.5px solid #86efac', padding: '12px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: '#14532d' },
-  resumenBox: { border: '1.5px solid #fed7aa', backgroundColor: '#ffffff', padding: '15px', borderRadius: '16px', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.06)' }
+  ticketCard: {
+    backgroundColor: '#fef9c3',
+    border: '1.5px solid #facc15',
+    borderRadius: '18px',
+    padding: '15px 16px',
+    boxShadow: '0 6px 16px rgba(202, 138, 4, 0.12)'
+  },
+  ticketHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '8px',
+    flexWrap: 'wrap',
+    marginBottom: '12px'
+  },
+  ticketTitle: {
+    fontSize: '12.5px',
+    fontWeight: '900',
+    color: '#854d0e',
+    letterSpacing: '0.4px',
+    textTransform: 'uppercase'
+  },
+  ticketPayBadgeGreen: {
+    backgroundColor: '#dcfce7',
+    color: '#166534',
+    padding: '4px 10px',
+    borderRadius: '999px',
+    fontSize: '11.5px',
+    fontWeight: '800',
+    whiteSpace: 'nowrap'
+  },
+  ticketPayBadgeOrange: {
+    backgroundColor: '#ffedd5',
+    color: '#9a3412',
+    padding: '4px 10px',
+    borderRadius: '999px',
+    fontSize: '11.5px',
+    fontWeight: '800',
+    whiteSpace: 'nowrap'
+  },
+  ticketPayBadgeBlue: {
+    backgroundColor: '#dbeafe',
+    color: '#1e40af',
+    padding: '4px 10px',
+    borderRadius: '999px',
+    fontSize: '11.5px',
+    fontWeight: '800',
+    whiteSpace: 'nowrap'
+  },
+  ticketItemsList: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '9px'
+  },
+  ticketItemRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '10px'
+  },
+  ticketQtyBadge: {
+    backgroundColor: '#f59e0b',
+    color: '#ffffff',
+    fontSize: '12px',
+    fontWeight: '900',
+    padding: '3px 8px',
+    borderRadius: '8px',
+    flexShrink: 0,
+    minWidth: '28px',
+    textAlign: 'center'
+  },
+  ticketItemName: {
+    fontSize: '14.5px',
+    fontWeight: '800',
+    color: '#0f172a',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap'
+  },
+  ticketItemPrice: {
+    fontSize: '14.5px',
+    fontWeight: '900',
+    color: '#0f172a',
+    flexShrink: 0
+  },
+  ticketDivider: {
+    borderTop: '1.5px dashed #eab308',
+    margin: '12px 0 10px'
+  },
+  ticketSubtotalRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    fontSize: '13.5px',
+    color: '#713f12',
+    marginBottom: '5px'
+  },
+  ticketTotalRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: '6px'
+  },
+  ticketTotalLabel: {
+    fontSize: '15px',
+    fontWeight: '900',
+    color: '#854d0e'
+  },
+  ticketTotalValue: {
+    fontSize: '18.5px',
+    fontWeight: '900',
+    color: '#0f172a'
+  },
+  ticketLockBox: {
+    marginTop: '12px',
+    padding: '11px 13px',
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    border: '1.5px dashed #eab308',
+    borderRadius: '12px'
+  }
 }
