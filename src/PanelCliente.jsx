@@ -545,6 +545,7 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
   const [tiendasFavIds, setTiendasFavIds] = useState(new Set())
   const [productosFavIds, setProductosFavIds] = useState(new Set())
   const [soloTiendasFav, setSoloTiendasFav] = useState(false)
+  const [categoriaTiendaFiltro, setCategoriaTiendaFiltro] = useState('Todas')
   const [soloProductosFav, setSoloProductosFav] = useState(false)
 
   const [productos, setProductos] = useState([])
@@ -1014,9 +1015,9 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
         .sort((a, b) => {
           if (a.esNueva && !b.esNueva) return -1
           if (!a.esNueva && b.esNueva) return 1
+          if (a.distancia !== b.distancia) return a.distancia - b.distancia
           if (b.promedioEstrellas !== a.promedioEstrellas) return b.promedioEstrellas - a.promedioEstrellas
-          if (b.totalResenas !== a.totalResenas) return b.totalResenas - a.totalResenas
-          return a.distancia - b.distancia
+          return b.totalResenas - a.totalResenas
         })
 
       setTiendas(cercanas)
@@ -1631,8 +1632,17 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
     ? (misResenasComoCliente.reduce((acc, r) => acc + Number(r.estrellas_cliente), 0) / misResenasComoCliente.length).toFixed(1)
     : null
 
-  const tiendasVisibles = soloTiendasFav ? tiendas.filter((t) => tiendasFavIds.has(t.id)) : tiendas
+  const baseTiendasFav = soloTiendasFav ? tiendas.filter((t) => tiendasFavIds.has(t.id)) : tiendas
 
+  const categoriasTiendasDisponibles = [
+  'Todas',
+  ...new Set(baseTiendasFav.map((t) => t.categoria_tienda || 'General'))
+]
+
+const tiendasVisibles = baseTiendasFav.filter((t) => {
+  if (categoriaTiendaFiltro === 'Todas') return true
+  return (t.categoria_tienda || 'General') === categoriaTiendaFiltro
+})
   const categoriasDisponibles = ['Todas', ...new Set(productos.map((p) => p.categoria || 'General'))]
   const productosFiltrados = productos
     .filter((p) => {
@@ -2419,14 +2429,39 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                   {estaEnOtroBarrio ? 'Tiendas en esta zona (Solo vista)' : 'Tiendas abiertas (2 km)'}
                 </h4>
                 <div style={{ display: 'flex', gap: '6px' }}>
-                  <button type="button" onClick={() => { reproducirEfectoUI('tap', silenciado); setSoloTiendasFav(false) }} style={!soloTiendasFav ? st.favFilterOn : st.favFilterOff}>
+                  <button type="button" onClick={() => { reproducirEfectoUI('tap', silenciado); setSoloTiendasFav(false); setCategoriaTiendaFiltro('Todas') }} style={!soloTiendasFav ? st.favFilterOn : st.favFilterOff}>
                     Todas ({tiendas.length})
                   </button>
-                  <button type="button" onClick={() => { reproducirEfectoUI('tap', silenciado); setSoloTiendasFav(true) }} style={soloTiendasFav ? st.favFilterHeartOn : st.favFilterOff}>
+                  <button type="button" onClick={() => { reproducirEfectoUI('tap', silenciado); setSoloTiendasFav(true); setCategoriaTiendaFiltro('Todas') }} style={soloTiendasFav ? st.favFilterHeartOn : st.favFilterOff}>
                     <Heart size={13} fill={soloTiendasFav ? '#ffffff' : '#ea580c'} color={soloTiendasFav ? '#ffffff' : '#ea580c'} /> Favoritas ({tiendas.filter((t) => tiendasFavIds.has(t.id)).length})
                   </button>
                 </div>
               </div>
+
+              {baseTiendasFav.length > 0 && (
+                <div style={{ ...st.catScroll, paddingTop: '0px', paddingBottom: '12px' }}>
+                  {categoriasTiendasDisponibles.map((cat) => {
+                    const activo = categoriaTiendaFiltro === cat
+                const conteo =
+  cat === 'Todas'
+    ? baseTiendasFav.length
+    : baseTiendasFav.filter((t) => (t.categoria_tienda || 'General') === cat).length
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => {
+                          reproducirEfectoUI('tap', silenciado)
+                          setCategoriaTiendaFiltro(cat)
+                        }}
+                        style={activo ? st.catChipActive : st.catChip}
+                      >
+                        {cat} ({conteo})
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
 
               {tiendasVisibles.length === 0 && (
                 <p style={{ textAlign: 'center', color: '#7c2d12', padding: '28px 16px', fontSize: '14.5px', backgroundColor: '#fff7ed', borderRadius: '18px', border: '1.5px dashed #fdba74', lineHeight: '1.45' }}>
@@ -2438,44 +2473,77 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
 
               {!soloTiendasFav && <TarjetaImpulsoBarrio rol="cliente" cantidadActual={tiendas.length} />}
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={st.tiendasGrid}>
                 {tiendasVisibles.map((t) => {
                   const rat = ratingsTiendas[t.id]
                   const promedio = rat ? (rat.suma / rat.total).toFixed(1) : 'Nuevo'
                   const esFav = tiendasFavIds.has(t.id)
                   return (
-                    <div key={t.id} onClick={() => seleccionarTienda(t)} className="domi-store-card" style={t.esNueva ? st.tiendaCardNueva : st.tiendaCard}>
-                      {t.foto_fachada_url ? (
-                        <img src={t.foto_fachada_url} alt={t.nombre_tienda} style={st.tiendaImg} />
-                      ) : (
-                        <div style={{ ...st.tiendaImg, background: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: '22px', color: '#ffffff' }}>
-                          {t.nombre_tienda?.charAt(0)}
+                    <div
+                      key={t.id}
+                      onClick={() => seleccionarTienda(t)}
+                      className="domi-store-card"
+                      style={t.esNueva ? st.tiendaGridCardNueva : st.tiendaGridCard}
+                    >
+                      <div style={st.tiendaGridImgWrap}>
+                        {t.foto_fachada_url ? (
+                          <img src={t.foto_fachada_url} alt={t.nombre_tienda} style={st.tiendaGridImg} />
+                        ) : (
+                          <div style={st.tiendaGridPlaceholder}>
+                            {t.nombre_tienda?.charAt(0)}
+                          </div>
+                        )}
+
+                        {t.esNueva && (
+                          <span style={{ ...st.newBadge, position: 'absolute', top: '7px', left: '7px' }}>
+                            <Sparkles size={10} /> NUEVA
+                          </span>
+                        )}
+
+                        <span
+  style={{
+    ...st.gridCatBadge,
+    top: t.esNueva ? '28px' : '7px',
+    left: '7px'
+  }}
+>
+  {t.categoria_tienda || 'General'}
+</span>
+
+                        {!t.habilitadaParaPedir && (
+                          <span style={{ ...st.soloVistaBadge, position: 'absolute', bottom: '7px', left: '7px' }}>
+                            Solo vista
+                          </span>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={(e) => toggleTiendaFavorita(e, t.id)}
+                          className="domi-btn-press"
+                          style={st.tiendaGridFavBtn}
+                        >
+                          <Heart size={15} fill={esFav ? '#ef4444' : 'none'} color={esFav ? '#ef4444' : '#475569'} />
+                        </button>
+                      </div>
+
+                      <div style={{ padding: '10px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '6px' }}>
+                        <div>
+                          <div style={st.tiendaGridTitle}>{t.nombre_tienda}</div>
+                          <div style={st.tiendaGridDir}>{t.direccion_texto}</div>
                         </div>
-                      )}
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                          <strong style={{ fontSize: '16px', color: '#0f172a', fontWeight: '800' }}>{t.nombre_tienda}</strong>
-                          {t.esNueva && <span style={st.newBadge}><Sparkles size={10} /> NUEVA</span>}
-                          {!t.habilitadaParaPedir && <span style={st.soloVistaBadge}>Solo vista</span>}
-                        </div>
-                        <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>{t.direccion_texto}</div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginTop: '7px', fontSize: '12.5px', flexWrap: 'wrap' }}>
-                          <span style={{ color: '#c2410c', fontWeight: '800', backgroundColor: '#ffedd5', padding: '2px 9px', borderRadius: '999px' }}>
+
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', flexWrap: 'wrap' }}>
+                          <span style={st.tiendaGridDist}>
                             📍 {t.distancia < 1 ? `${(t.distancia * 1000).toFixed(0)} m` : `${t.distancia.toFixed(1)} km`}
                           </span>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontWeight: '800', color: '#d97706' }}>
-                            <Star size={13} fill="#f59e0b" color="#f59e0b" /> {promedio}
-                          </span>
-                          <button type="button" onClick={(e) => abrirResenasTienda(e, t)} style={st.btnLeerResenas}>
-                            <MessageSquareText size={12} /> ({rat?.total || 0})
+                          <button
+                            type="button"
+                            onClick={(e) => abrirResenasTienda(e, t)}
+                            style={st.tiendaGridRatingBtn}
+                          >
+                            <Star size={11} fill="#f59e0b" color="#f59e0b" /> {promedio}
                           </button>
                         </div>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <button type="button" onClick={(e) => toggleTiendaFavorita(e, t.id)} className="domi-btn-press" style={esFav ? st.heartBtnOn : st.heartBtnOff}>
-                          <Heart size={17} fill={esFav ? '#ef4444' : 'none'} color={esFav ? '#ef4444' : '#94a3b8'} />
-                        </button>
-                        <div style={st.chevronCircle}><ChevronRight size={18} color="#ea580c" /></div>
                       </div>
                     </div>
                   )
@@ -3109,5 +3177,113 @@ const st = {
     backgroundColor: '#ffffff',
     border: '1.5px solid #fed7aa',
     boxShadow: '0 2px 8px rgba(249, 115, 22, 0.05)'
+  },
+
+  /* ================================================================
+     GRID CUADRADO DE TIENDAS (2 POR FILA)
+  ================================================================ */
+  tiendasGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, 1fr)',
+    gap: '11px'
+  },
+  tiendaGridCard: {
+    border: '1.5px solid #fed7aa',
+    borderRadius: '18px',
+    overflow: 'hidden',
+    backgroundColor: '#ffffff',
+    display: 'flex',
+    flexDirection: 'column',
+    cursor: 'pointer',
+    boxShadow: '0 4px 12px rgba(249, 115, 22, 0.06)'
+  },
+  tiendaGridCardNueva: {
+    border: '2px solid #fb923c',
+    borderRadius: '18px',
+    overflow: 'hidden',
+    backgroundColor: '#fffaf5',
+    display: 'flex',
+    flexDirection: 'column',
+    cursor: 'pointer',
+    boxShadow: '0 8px 18px rgba(249, 115, 22, 0.14)'
+  },
+  tiendaGridImgWrap: {
+    position: 'relative',
+    width: '100%',
+    height: '140px',
+    overflow: 'hidden',
+    backgroundColor: '#fff7ed',
+    flexShrink: 0
+  },
+  tiendaGridImg: {
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',
+    display: 'block'
+  },
+  tiendaGridPlaceholder: {
+    width: '100%',
+    height: '100%',
+    background: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontWeight: '900',
+    fontSize: '34px',
+    color: '#ffffff'
+  },
+  tiendaGridFavBtn: {
+    position: 'absolute',
+    top: '7px',
+    right: '7px',
+    width: '30px',
+    height: '30px',
+    borderRadius: '50%',
+    border: '1px solid #fed7aa',
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 2px 8px rgba(0,0,0,0.14)'
+  },
+  tiendaGridTitle: {
+    fontSize: '14.5px',
+    fontWeight: '900',
+    color: '#0f172a',
+    lineHeight: '1.25',
+    display: '-webkit-box',
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: 'vertical',
+    overflow: 'hidden'
+  },
+  tiendaGridDir: {
+    fontSize: '11.5px',
+    color: '#64748b',
+    marginTop: '2px',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis'
+  },
+  tiendaGridDist: {
+    color: '#c2410c',
+    fontWeight: '800',
+    fontSize: '11px',
+    backgroundColor: '#ffedd5',
+    padding: '2px 7px',
+    borderRadius: '999px'
+  },
+  tiendaGridRatingBtn: {
+    backgroundColor: '#fffaf5',
+    color: '#d97706',
+    border: '1px solid #fdba74',
+    padding: '2px 7px',
+    borderRadius: '999px',
+    fontSize: '11px',
+    fontWeight: '800',
+    cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '3px'
   }
 }
