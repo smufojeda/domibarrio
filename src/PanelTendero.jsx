@@ -1279,30 +1279,45 @@ export default function PanelTendero({ perfil, onActualizarPerfil, onCerrarSesio
 
     const canal = supabase
       .channel(`panel_tendero_${tId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, (payload) => {
-        const tid = payload.new?.tienda_id ?? payload.old?.tienda_id
-        if (tid && tid !== tId) return
-        if (payload.new?.tienda_id === tId && payload.new?.estado === 'entregado') {
-          const previo = pedidosActivosRef.current.find((p) => p.id === payload.new.id)
-          if (previo) {
-            if (!pedidosContadosCupoRef.current.has(payload.new.id)) {
-              pedidosContadosCupoRef.current.add(payload.new.id)
-              registrarPedidoCompletadoEnCupo()
-            }
-            notificar(
-              '✅ Pedido entregado',
-              `Un pedido de ${tiendaActiva?.nombre_tienda || 'tu tienda'} fue marcado como entregado`,
-              'entregado',
-              `domibarrio-${Date.now()}-ent-${payload.new.id}`
-            )
-            iniciarCalificacionObligatoria({ ...previo, ...payload.new })
-          }
-        }
-        cargarPedidos(tId)
-        cargarHistorialVentas(tId)
-        cargarDeudasRepartidores(tId)
-        cargarRepartidoresOcupados()
-      })
+     .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, (payload) => {
+  const tid = payload.new?.tienda_id ?? payload.old?.tienda_id
+  if (tid && tid !== tId) return
+
+  // ✅ ALERTA INMEDIATA AL CELULAR CUANDO ENTRA UN PEDIDO NUEVO
+  if (payload.eventType === 'INSERT' && payload.new?.tienda_id === tId) {
+    const idNuevo = payload.new.id
+    if (!firmaPedidosRef.current || !firmaPedidosRef.current[idNuevo]) {
+      notificar(
+        '🛒 Nuevo pedido',
+        `¡Llegó un nuevo pedido a ${tiendaActiva?.nombre_tienda || 'tu tienda'}!`,
+        'pedido_nuevo',
+        `domibarrio-${Date.now()}-ped-${idNuevo}`
+      )
+      mostrarToast('🛒 ¡Nuevo pedido recibido en tu tienda!')
+    }
+  }
+
+  if (payload.new?.tienda_id === tId && payload.new?.estado === 'entregado') {
+    const previo = pedidosActivosRef.current.find((p) => p.id === payload.new.id)
+    if (previo) {
+      if (!pedidosContadosCupoRef.current.has(payload.new.id)) {
+        pedidosContadosCupoRef.current.add(payload.new.id)
+        registrarPedidoCompletadoEnCupo()
+      }
+      notificar(
+        '✅ Pedido entregado',
+        `Un pedido de ${tiendaActiva?.nombre_tienda || 'tu tienda'} fue marcado como entregado`,
+        'entregado',
+        `domibarrio-${Date.now()}-ent-${payload.new.id}`
+      )
+      iniciarCalificacionObligatoria({ ...previo, ...payload.new })
+    }
+  }
+  cargarPedidos(tId)
+  cargarHistorialVentas(tId)
+  cargarDeudasRepartidores(tId)
+  cargarRepartidoresOcupados()
+})
       .on('postgres_changes', { event: '*', schema: 'public', table: 'productos', filter: `tienda_id=eq.${tId}` }, () => {
         cargarProductos(tId)
       })
