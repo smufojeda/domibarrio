@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { supabase } from './supabaseClient'
 import {
   ShoppingBag, Plus, Minus, CheckCircle, Clock, Sparkles, Star,
@@ -2633,8 +2634,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
               </div>
 
               {/* ESPACIO PARA QUE LOS BOTONES FLOTANTES NO TAPEN EL ÚLTIMO PRODUCTO */}
-            {/* ESPACIO PARA QUE LOS BOTONES FLOTANTES NO TAPEN EL ÚLTIMO PRODUCTO */}
               <div style={{ height: '105px' }} />
+
               {/* MODAL DEL CARRITO FLOTANTE */}
               {modalCarrito && (
                 <div style={st.modalOverlay}>
@@ -2791,14 +2792,14 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
                     )}
                   </div>
                 </div>
- )}
+              )}
             </div>
           )}
         </div>
       </div>
 
-      {/* BOTONES FLOTANTES: PREGUNTAR + CARRITO CON TOTAL ABAJITO (AFUERA DE ST.CARD) */}
-      {!pedidoPorCalificar && !pedidoActivo && tiendaSel && (
+      {/* BOTONES FLOTANTES: SIEMPRE EN PANTALLA VIA PORTAL */}
+      {!pedidoPorCalificar && !pedidoActivo && tiendaSel && createPortal(
         <div style={st.floatingShopDock}>
           <button
             type="button"
@@ -2837,7 +2838,8 @@ export default function PanelCliente({ perfil, onAbrirEditarCasa, onCerrarSesion
             </div>
             <span style={st.fabTotalLabel}>{fmt(totalProductos)}</span>
           </button>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )
@@ -2987,8 +2989,8 @@ const st = {
   ================================================================ */
   floatingShopDock: {
     position: 'fixed',
-    bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
-    right: '16px',
+    bottom: 'calc(85px + env(safe-area-inset-bottom, 0px))',
+    right: '18px',
     zIndex: 1050,
     display: 'flex',
     flexDirection: 'column',
